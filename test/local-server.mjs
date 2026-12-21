@@ -52,10 +52,14 @@ http.createServer(async (req, res) => {
     res.end(Buffer.from(await out.arrayBuffer()));
     return;
   }
-  let file = path.join(root, url.pathname === "/" ? "index.html" : url.pathname);
-  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  let file = path.resolve(root, "." + (url.pathname === "/" ? "/index.html" : url.pathname));
+  const rel = path.relative(root, file);
+  if (rel.startsWith("..") || path.isAbsolute(rel) ||
+      /^(backups|test|scripts|contracts|\.git)(\/|$)/.test(rel) ||
+      /\.(md|gpg|sql|key|pem)$/.test(rel) ||
+      !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404); res.end("not found"); return;
   }
   res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream" });
   fs.createReadStream(file).pipe(res);
-}).listen(PORT, () => console.log("local harness on " + PORT));
+}).listen(PORT, "127.0.0.1", () => console.log("local harness on 127.0.0.1:" + PORT));

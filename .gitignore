@@ -18,3 +18,22 @@ node_modules/
 # Screenshot/preview kerja: jangan commit (bikin repo+deploy bengkak)
 shots-*/
 shots-*.png
+
+# Audit keamanan 21 Des 2026: jangan sampai backup/secret ikut commit
+*.sql.gpg
+*.gpg
+*.bak
+*.zip
+*.tar
+*.tgz
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*
+.dev.vars.*
+.wrangler/
+.backup-passphrase
+SECURITY-KEYS.md
+BACKUP-RESTORE.md
+draf-banding-metamask-blockaid.md

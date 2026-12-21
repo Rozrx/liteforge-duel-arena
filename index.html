@@ -8038,6 +8038,20 @@ function nftPool(pack){return Object.keys(CARDS).filter(id=>CARDS[id].pack===pac
 let LF_CFG={combineRequired:null,combineCost:null,combineOdds:null,chainId:4441,chainIdHex:"0x1159",
  chainName:"LitVM LiteForge",rpcUrl:"https://rpc.testnet.liteforge.zeeve.net/",
  explorerUrl:"https://explorer.testnet.liteforge.zeeve.net",contractAddress:null}; function exTx(h){return /^0x[0-9a-fA-F]{64}$/.test(h||"")?LF_CFG.explorerUrl+"/tx/"+h:null} function exAddr(a){return /^0x[0-9a-fA-F]{40}$/.test(a||"")?LF_CFG.explorerUrl+"/address/"+a:null} function exNft(c,t){return /^0x[0-9a-fA-F]{40}$/.test(c||"")&&t!==null&&t!==undefined?LF_CFG.explorerUrl+"/token/"+c+"/instance/"+t:null}
+/* lf-security-audit-21des: client-side wallet guard: never sign/send server-supplied tx
+   blindly. Plain payments must match the price shown to the player
+   exactly and carry no calldata (never an approval). */
+function lfWeiHex(decimal){const t=String(decimal).trim();
+ if(!/^\d+(\.\d{1,18})?$/.test(t))return null;
+ const [w,f=""]=t.split(".");return "0x"+(BigInt(w)*10n**18n+
+  BigInt((f+"000000000000000000").slice(0,18))).toString(16)}
+function lfCheckPlainPay(pay,priceDecimal){
+ if(!pay||!/^0x[0-9a-fA-F]{40}$/.test(pay.to||"")||pay.data)
+  throw new Error("Payment details failed the safety check — nothing was sent");
+ const want=lfWeiHex(priceDecimal);
+ if(!want||String(pay.valueHex||pay.value||"").toLowerCase()!==want)
+  throw new Error("Payment amount does not match the price shown — nothing was sent");
+ return pay}
 let _lfCfgPromise=null;
 async function loadLfConfig(){
  if(_lfCfgPromise)return _lfCfgPromise;
@@ -8131,6 +8145,12 @@ async function connectWallet(){
   if(now&&now[0]&&now[0].toLowerCase()!==addr){
    toast("Active wallet account changed — tap Connect Wallet again with "+shortAddr(addr)+" selected",6000);
    sfx("error");return false}
+  if(typeof nd.message!=="string"||
+   !nd.message.startsWith("LiteForge Duel Arena: link this wallet to my game account.\n")||
+   !nd.message.includes("\nWallet: "+addr+"\n")||
+   !nd.message.includes("\nChain: 4441\n")||
+   !/\nNonce: [0-9a-f]{32}$/.test(nd.message))
+   throw new Error("Link message failed the safety check — nothing was signed");
   toast("Sign the free message in MetaMask to link your wallet",5000);
   const msgHex="0x"+[...new TextEncoder().encode(nd.message)].map(b=>b.toString(16).padStart(2,"0")).join("");
   const signature=await window.ethereum.request({method:"personal_sign",params:[msgHex,signAddr]});
@@ -8752,6 +8772,7 @@ async function buyNftGacha(kind,series,cardId){
    throw new Error("Switch your wallet to the linked address "+shortAddr(order.wallet)+" to pay");
   await ensureLiteForgeChain();
   toast("Confirm the "+price+" zkLTC payment in your wallet…",6000);
+  lfCheckPlainPay(od.pay,price);
   const payTx=await window.ethereum.request({method:"eth_sendTransaction",params:[{
    from:order.wallet,to:od.pay.to,value:od.pay.valueHex}]});
   try{localStorage.setItem("lf_pending_gacha",JSON.stringify({orderId:order.id,txHash:payTx}))}catch(e){}
@@ -9155,6 +9176,7 @@ async function buyZkltcShop(product,series){
    throw new Error("Switch your wallet to the linked address "+shortAddr(order.wallet)+" to pay");
   await ensureLiteForgeChain();
   toast("Confirm the "+cfg.price+" zkLTC payment in your wallet…",6000);
+  lfCheckPlainPay(od.pay,cfg.price);
   const payTx=await window.ethereum.request({method:"eth_sendTransaction",params:[{
    from:order.wallet,to:od.pay.to,value:od.pay.valueHex}]});
   txSent=true;
@@ -9221,8 +9243,15 @@ async function depositAegis(){
    throw new Error("Switch your wallet to the linked address "+shortAddr(order.wallet)+" to deposit");
   await ensureLiteForgeChain();
   toast("Confirm the "+amount+" AEGIS transfer in your wallet…",6000);
+  const depTenths=Math.round(Number(amount)*10);
+  const depData="0xa9059cbb"+String(treasury).toLowerCase().replace("0x","").padStart(64,"0")+
+   (BigInt(depTenths)*10n**17n).toString(16).padStart(64,"0");
+  if(!/^0x[0-9a-fA-F]{40}$/.test(String(treasury))||
+     !/^0x[0-9a-fA-F]{40}$/.test(od.pay.to||"")||
+     String(od.pay.value||"").toLowerCase()!=="0x0")
+   throw new Error("Deposit details failed the safety check — nothing was sent");
   const payTx=await window.ethereum.request({method:"eth_sendTransaction",params:[{
-   from:order.wallet,to:od.pay.to,value:od.pay.value,data:od.pay.data}]});
+   from:order.wallet,to:od.pay.to,value:"0x0",data:depData}]});
   txSent=true;
   try{localStorage.setItem("lf_pending_deposit",
    JSON.stringify({orderId:order.id,txHash:payTx,amount}))}catch(e){}
@@ -11204,7 +11233,7 @@ async function listNftForSale(token,contract){
 }
 async function depositNftToEscrow(listingId,contract,token,escrow,deposit){
  const linked=(S.wallet.addr||"").toLowerCase();
- const data=(deposit&&deposit.data)||("0x23b872dd"+
+ const data=("0x23b872dd"+
   linked.replace("0x","").padStart(64,"0")+
   escrow.toLowerCase().replace("0x","").padStart(64,"0")+
   BigInt(token).toString(16).padStart(64,"0"));
@@ -11304,6 +11333,7 @@ async function buyNftListing(listingId){
   const r=await nftMarketPost("/api/nft-market/buy",{listingId});
   if(!r.ok)throw new Error(r.data.error||"Could not reserve this NFT");
   const linked=(S.wallet.addr||"").toLowerCase();
+  lfCheckPlainPay(r.data.pay,l.price);
   const txHash=await walletSendChecked(
    {from:linked,to:r.data.pay.to,value:r.data.pay.valueHex},
    "MetaMask: pay exactly "+l.price+" zkLTC to escrow "+shortAddr(r.data.pay.to));
@@ -18415,7 +18445,7 @@ async function lfSaveEmail(){
  }catch(e){toast("Cannot reach the account server. Email not saved.")}}
 async function lfLogout(){
  await lfSave(true);
- try{await fetch("/api/logout",{method:"POST"})}catch(e){}
+ try{await fetch("/api/logout",{method:"POST",headers:{"content-type":"application/json"},body:"{}"})}catch(e){}
  try{localStorage.removeItem(LS_SES);localStorage.removeItem(LS_SES2)}catch(e){}
  lfAuthed=false;location.reload();}
 let _lfSaveChain=Promise.resolve();
@@ -22948,7 +22978,7 @@ async function showPublicProfile(name){
   const sc=p.showcase&&CARDS[p.showcase.cardId]?p.showcase:null;
   ov.innerHTML=`<div class="pubprof" role="dialog" aria-label="Player profile ${esc(p.username)}">
    <div class="pubprof-head">
-    <img class="pubprof-ava${p.border?" bordered":""}" src="${esc(p.avatar)}" alt="" onerror="this.onerror=null;this.src='assets/hero.webp'">
+    <img class="pubprof-ava${p.border?" bordered":""}" src="${esc(pvpCleanAvatar(p.avatar)||(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar||"")&&p.avatar.length<=220000?p.avatar:"assets/hero.webp"))}" alt="" onerror="this.onerror=null;this.src='assets/hero.webp'">
     <div><h3>${esc(p.username)}</h3>
      <div class="pubprof-sub">Level ${p.level} · Rank #${p.rank} · ${tierLogo(t,15)} ${t.name}<br>
      ${p.rp.toLocaleString("en-US")} RP · player rank (no BOT)${p.wallet?" · Wallet "+esc(p.wallet):""}</div></div></div>

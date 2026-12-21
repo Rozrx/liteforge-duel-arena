@@ -2499,7 +2499,15 @@ function normalizeEmail(value) {
   if (email.length < 3 || email.length > 254) return null;
   if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(email))
     return null;
-  return email;
+  /* lf-security-audit-21des: canonical form for one-account-per-email: +tag aliases are the
+     same mailbox; Gmail also ignores dots and googlemail.com. */
+  let [local, domain] = email.split("@");
+  local = local.split("+")[0];
+  if (!local) return null;
+  if (domain === "gmail.com" || domain === "googlemail.com") {
+    local = local.replace(/\./g, ""); domain = "gmail.com";
+  }
+  return local + "@" + domain;
 }
 function accountPrivate(row) {
   const email = row && row.email ? String(row.email) : null;
@@ -4927,7 +4935,8 @@ async function fusionVoucherFor(db, user, order) {
       signature, Date.now(), FUSION_CONTRACT_ADDRESS).run();
   const upd = await db.prepare(`UPDATE fusion_combine_orders
     SET voucher_id = ?, status = 'voucher_issued', updated_at = ?
-    WHERE id = ? AND status IN ('awaiting_burns','voucher_issued')`)
+    WHERE id = ? AND voucher_id IS NULL
+      AND status IN ('awaiting_burns','voucher_issued')`)
     .bind(ins.meta.last_row_id, Date.now(), order.id).run();
   if (!upd.meta || upd.meta.changes !== 1) {
     // Lost a race: kill our voucher, return the winner's.
@@ -8634,6 +8643,9 @@ async function pvpRoute(db, request, route, method) {
   const econ = await ensureEconomy(db, user);
   const myRp = econ ? econ.rp : 0;
   const body = method === "POST" ? await request.json().catch(() => ({})) : {};
+  if (method === "POST" &&
+      !(await claimRateSlot(db, `pvp|${user.id}`, 300, RATE_WINDOW_MS)))
+    return json({ error: "Too many requests. Try again in a few minutes." }, 429);
 
   if (route === "pvp/queue/join" && method === "POST") {
     let match = await pvpActiveMatch(db, user.id);
@@ -9197,7 +9209,10 @@ export async function onRequest(context) {
         return json({ error: `Too many failed login attempts. Try again in ${Math.ceil(retry / 60)} minute(s).`,
           retryAfter: retry }, 429, { "retry-after": String(retry) });
       }
-      const claimGlobal = await claimRateSlot(db, userKey, 100,
+      const knownIp = !!knownRow && Date.now() - knownRow.updated_at <= LOGIN_KNOWN_IP_MS;
+      /* IP dikenal tidak ikut antre slot global: penyerang dari IP
+         berganti-ganti tidak bisa mengunci pemilik akun (Bos). */
+      const claimGlobal = knownIp ? true : await claimRateSlot(db, userKey, 100,
         LOGIN_USER_WINDOW_MS);
       if (!claimGlobal) {
         await Promise.all([releaseRateSlot(db, ipUserKey),
@@ -9209,7 +9224,6 @@ export async function onRequest(context) {
          jeda progresif untuk IP asing. IP yang pernah login sukses (Bos)
          bebas jeda, dan password benar tetap masuk sesudah jeda — tidak
          pernah terkunci oleh ulah penyerang. */
-      const knownIp = !!knownRow && Date.now() - knownRow.updated_at <= LOGIN_KNOWN_IP_MS;
       const userFails = userRow && Date.now() - userRow.window_start <= LOGIN_USER_WINDOW_MS
         ? userRow.fails : 0;
       if (!knownIp && userFails >= 10)
@@ -9224,7 +9238,8 @@ export async function onRequest(context) {
         // Slot yang diklaim = catatan gagalnya; tidak dihitung ganda.
         return json({ error: "Wrong username or password." }, 401);
       }
-      await Promise.all([clearFails(db, ipUserKey), clearFails(db, userKey),
+      await Promise.all([clearFails(db, ipUserKey),
+        knownIp ? Promise.resolve() : clearFails(db, userKey),
         releaseRateSlot(db, ipKey)]);
       const knownNow = Date.now();
       await db.prepare(`INSERT INTO auth_attempts (key, fails, window_start, updated_at)
@@ -9476,6 +9491,8 @@ export async function onRequest(context) {
     if (route === "holder-pool/claim" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
+      if (!(await claimRateSlot(db, `holderclaim|${user.id}`, 30, RATE_WINDOW_MS)))
+        return json({ error: "Too many requests. Try again in a few minutes." }, 429);
       await ensureEconomy(db, user);
       const body = await request.json().catch(() => ({}));
       const snap = await db.prepare(
@@ -9554,6 +9571,8 @@ export async function onRequest(context) {
     if (route === "nft-rent/rent" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Login to rent an NFT." }, 401);
+      if (!(await claimRateSlot(db, `rent|${user.id}`, 30, RATE_WINDOW_MS)))
+        return json({ error: "Too many requests. Try again in a few minutes." }, 429);
       await ensureEconomy(db, user);
       const body = await request.json().catch(() => ({}));
       const cardId = String(body.cardId || "");
@@ -9682,8 +9701,7 @@ export async function onRequest(context) {
     if (route === "wallet/nonce" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
-      const rateKey = `wallet|${ip}|${user.id}`;
-      if (await rateLimited(db, rateKey))
+      if (!(await claimRateSlot(db, `walletnonce|${ip}|${user.id}`, 30, RATE_WINDOW_MS)))
         return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
       if (!isAddress(body.address)) return json({ error: "Invalid wallet address." }, 400);
@@ -10726,6 +10744,8 @@ export async function onRequest(context) {
     if (route === "nft-gacha/order" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Login to your game account first." }, 401);
+      if (!(await claimRateSlot(db, `gachaorder|${user.id}`, 30, RATE_WINDOW_MS)))
+        return json({ error: "Too many requests. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
       const kind = String(body.kind || "");
       const series = String(body.series || "");
@@ -10890,6 +10910,8 @@ export async function onRequest(context) {
     if (route === "aegis-deposit/order" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Login to your game account first." }, 401);
+      if (!(await claimRateSlot(db, `depositorder|${user.id}`, 30, RATE_WINDOW_MS)))
+        return json({ error: "Too many requests. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
       const tenths = wdParseTenths(body.amount);
       if (!tenths || tenths < AEGIS_DEPOSIT_MIN_TENTHS ||
@@ -11043,6 +11065,8 @@ export async function onRequest(context) {
     if (route === "zkltc-shop/order" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Login to your game account first." }, 401);
+      if (!(await claimRateSlot(db, `zkorder|${user.id}`, 30, RATE_WINDOW_MS)))
+        return json({ error: "Too many requests. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
       const product = String(body.product || "");
       const series = body.series ? String(body.series) : null;

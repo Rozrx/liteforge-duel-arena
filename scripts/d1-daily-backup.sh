@@ -8,12 +8,12 @@
 set -euo pipefail
 export TZ=Asia/Jakarta
 HELPER="$HOME/workspace/custom-connectors/custom.cloudflare/bin/d1_backup.py"
-DIR1="$HOME/workspace/litvm-duel-naga/backups"
+DIR1="$HOME/workspace/backups-private/liteforge-copy2"
 DIR2="$HOME/workspace/backups-private/liteforge"
 PASSFILE="$DIR2/.backup-passphrase"
 KEEP=14
 mkdir -p "$DIR1" "$DIR2"
-chmod 700 "$HOME/workspace/backups-private" "$DIR2"
+chmod 700 "$HOME/workspace/backups-private" "$DIR1" "$DIR2"
 test -s "$PASSFILE"
 chmod 600 "$PASSFILE"
 STAMP="$(date +%Y-%m-%d-%H%M)"
