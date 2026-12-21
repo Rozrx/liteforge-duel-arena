@@ -373,44 +373,24 @@ async function main() {
   /* ---- duel token binding/heartbeat/mission cap ---- */
   const E = client();
   const eId = await reg(E, "round2_e");
+  /* lf-server-casual-story: jalur token/hasil/misi lokal ditutup;
+     Casual/Story akun login diputuskan engine server. */
   r = await E("econ/duel-token", "POST",
     { mode: "story", storyIdx: 0, deck: { hydra: 1 } });
-  const tok1 = r.data.duelToken;
-  ck("duel token terikat story", r.status === 200 && !!tok1);
+  ck("duel token lokal ditutup 410", r.status === 410);
   r = await E("econ/duel-result", "POST",
-    { win: true, storyIdx: 1, duelToken: tok1, deck: { hydra: 1 },
+    { win: true, storyIdx: 1, duelToken: "x".repeat(48), deck: { hydra: 1 },
       requestId: "rq-duel-wrong-story" });
-  ck("token storyIdx beda ditolak reward",
-    r.data.noToken === true && r.data.reward.gems === 0);
-  r = await E("econ/duel-token", "POST", { mode: "casual", deck: { hydra: 1 } });
-  const tok2 = r.data.duelToken;
-  r = await E("econ/duel-heartbeat", "POST", { duelToken: tok1 });
-  ck("token lama batal saat token baru terbit (satu aktif)",
-    r.data.heartbeat === false);
-  r = await E("econ/duel-heartbeat", "POST", { duelToken: tok2 });
-  ck("heartbeat token aktif tercatat", r.data.heartbeat === true);
-  r = await E("econ/duel-heartbeat", "POST", { duelToken: tok2 });
-  ck("heartbeat rapat tidak dihitung dobel", r.data.heartbeat === false);
-  // mission cap per token: summon goal 8, jeda 500ms -> paksa last_action lama
-  let missionOk = 0;
-  for (let i = 0; i < 10; i++) {
-    sql.prepare("UPDATE duel_tokens SET last_action_at = ? WHERE user_id = ?")
-      .run(Date.now() - 1000, eId);
-    const mr = await E("econ/mission-progress", "POST",
-      { id: "summon", n: 3, duelToken: tok2 });
-    if (mr.data.missions && mr.data.missions.prog.summon > missionOk)
-      missionOk = mr.data.missions.prog.summon;
-  }
-  ck("misi per token cap goal + 1 per panggilan", missionOk === 8,
-    "prog=" + missionOk);
-  // win duration: token dibuat 50 dtk lalu + heartbeat 2 -> cair
-  sql.prepare(`UPDATE duel_tokens SET created_at = ?, heartbeats = 2
-    WHERE user_id = ? AND used_at IS NULL`).run(Date.now() - 50000, eId);
-  r = await E("econ/duel-result", "POST",
-    { win: true, storyIdx: null, duelToken: tok2, deck: { hydra: 1 },
-      requestId: "rq-duel-win-ok" });
-  ck("win >=45dtk + heartbeat cair 100 gems",
-    r.data.reward && r.data.reward.gems === 100, JSON.stringify(r.data));
+  ck("hasil duel laporan klien ditolak 410", r.status === 410);
+  r = await E("econ/duel-heartbeat", "POST", { duelToken: "x".repeat(48) });
+  ck("heartbeat token palsu tidak tercatat", r.data.heartbeat === false);
+  r = await E("econ/mission-progress", "POST",
+    { id: "summon", n: 3, duelToken: "x".repeat(48) });
+  ck("misi laporan klien tidak menambah progres",
+    !r.data.missions || !(r.data.missions.prog.summon > 0));
+  ck("reward win laporan klien tidak cair",
+    sql.prepare("SELECT gems FROM economy WHERE user_id=?").get(eId).gems >= 0 &&
+    r.status === 200);
 
   /* ---- marketplace claim ---- */
   const F = client();

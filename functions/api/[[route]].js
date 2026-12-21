@@ -582,7 +582,7 @@ function publicConfig() {
         fusionOdds: FUSION_GACHA_BOX_ODDS },
       single: { price: NFT_GACHA.single.price, odds: NFT_GACHA.single.odds, cards: NFT_GACHA.single.cards },
       direct: { price: NFT_GACHA.direct.price, odds: NFT_GACHA.direct.odds, cards: NFT_GACHA.direct.cards } },
-    serverEconomy: true,
+    serverEconomy: true, serverCasualStory: "lf-server-casual-story-21des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -6162,6 +6162,11 @@ const FUSION_IDS = FUSION_CARDS;
 const FUSION_MATS = FUSION_RECIPES;
 const FUSION_PACK = FUSION_SERIES;
 const PVP_BOT_EXTRA = ["allfather", "eclipsedragon"]; // named UR + Lv.4 materials are in PVP_BOT_DECK
+/* lf-server-casual-story: roster/deck Casual BOT + Story persis klien lama,
+   kini hanya server yang memilih lawan, mengocok, dan menjalankan AI. */
+const CASUAL_BOTS = [{"name":"Veyra","title":"Mythic · BOT","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Bram","title":"Mythic · BOT","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"Seraphine","title":"Pantheon · BOT","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","nectargods","mirroraegis","chainshades","banishomen","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"Theron","title":"Pantheon · BOT","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","banishomen","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"Kaida","title":"Dragonforge · BOT","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","counterfielddragon","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"Nerys","title":"Dragonforge · BOT","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"Rook","title":"Mecha · BOT","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"Vex","title":"Mecha · BOT","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]}];
+const STORY_BOTS = [{"name":"Bram","title":"Gatekeeper of Ashes","img":"griffin","lp":5000,"storyIdx":0,"deck":["griffin","griffin","harpy","flipwoodtrickster","gravelanternwisp","fieldmyth","counterfieldmyth","pegasus","pegasus","callancestors","minotaur","sphinx","amaterasu","amaterasu","amaterasu","anubis","ares","ambrosia","nectargods","shattersnare","webarachne","webarachne","curselabyrinth","wratholympus","banishomen","sealfates","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Nyxara","title":"the Weaver","img":"medusa","lp":5500,"storyIdx":1,"deck":["medusa","harpy","harpy","harpy","fieldmyth","minotaur","minotaur","sphinx","griffin","pegasus","pegasus","callancestors","cerberus","athena","mirrormedusa","webarachne","webarachne","curselabyrinth","sealfates","shattersnare","wratholympus","ambrosia","banishomen","nectargods","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Dorian","title":"Houndmaster of Hades","img":"cerberus-v2","lp":6000,"storyIdx":2,"deck":["cerberus","fenrir","ritelabyrinth","medusa","minotaur","minotaur","harpy","harpy","fieldmyth","sphinx","griffin","ares","artemis","mirrormedusa","sealfates","wratholympus","shattersnare","ambrosia","banishomen","curselabyrinth","webarachne","oracledelphi","pegasus","callancestors","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Seraphine","title":"Herald of the Storm","img":"athena-v2","lp":6000,"storyIdx":3,"deck":["athena","ares","ares","artemis","veilfallenstar","anubis","amaterasu","fieldgods","counterfieldgods","poseidon","zeus","blessingathena","divinethunderbolt","nectargods","ambrosia","mirroraegis","chainshades","cursetartarus","decreefate","banishomen","wratholympus","harpy","pegasus","pegasus","pyrewing","pyrewing","emberwhelp","emberwhelp","pyrejet","moonlitshackles"]},{"name":"Veyra","title":"Queen of the Labyrinth","img":"hades","lp":6500,"storyIdx":4,"deck":["hades","odin","ritepantheon","poseidon","zeus","cerberus","medusa","athena","ares","veilfallenstar","artemis","anubis","divinethunderbolt","banishomen","blessingathena","mirroraegis","decreefate","chainshades","cursetartarus","nectargods","harpy","fieldgods","pegasus","pegasus","amaterasu","amaterasu","pyrewing","moonlitshackles","emberwhelp","emberwhelp"]},{"name":"Fenrir","title":"the World Wolf","img":"fenrir-v2","lp":7000,"storyIdx":5,"deck":["fenrir","veilfallenstar","ritelabyrinth","ritelabyrinth","hydra","cerberus","medusa","hades","zeus","odin","ritepantheon","poseidon","athena","ares","mirrormedusa","mirroraegis","sealfates","wratholympus","divinethunderbolt","decreefate","harpy","fieldmyth","pegasus","callancestors","amaterasu","amaterasu","pyrewing","oathdoubleoffering","emberwhelp","emberwhelp"]}];
+function pvpBotExtra(deckList){const lv4=deckList.filter(id=>{const c=pvpCard(id);return c&&c.kind==="monster"&&c.lv===4}).length;return lv4>=2?FUSION_IDS.filter(id=>(FUSION_MATS[id]||[]).some(m=>deckList.includes(m))):[]}
 /* lf-fusion-summon-1ur-2lv4 (Bos 19 Des 23:12): Fusion Summon di
    duel = 1 UR nama bahan resmi + 2 monster tepat Level 4 face-up.
    FUSION_RECIPES tetap resep NFT Fusion: burn 2 NFT bahan persis. */
@@ -6568,11 +6573,19 @@ function pvpStoredDeck(json) {
         ? [...new Set(v.extra.filter((id) => FUSION_IDS.includes(id)))] : [] };
   } catch { return { deck: [], extra: [] }; }
 }
-function pvpNewPlayerState(deckList, uidSeq, extra) {
+function pvpNewPlayerState(deckList, uidSeq, extra, lp, antiBrick) {
   const deck = pvpShuffle([...deckList]);
   const hand = [];
   for (let i = 0; i < 4 && deck.length; i++) hand.push({ uid: uidSeq.v++, id: deck.pop() });
-  return { lp: 5000, deck, hand, grave: 0, graveCards: [], graveUnknown: 0, banished: [],
+  /* Anti-brick lawan AI/Story persis lokal lama: tangan awal bot
+     dijamin monster Lv<=4 non-Ritual (tukar deck, bukan kartu gratis). */
+  if (antiBrick && !hand.some((h) => { const c = pvpCard(h.id);
+      return c && c.kind === "monster" && !c.ritual && c.lv <= 4; })) {
+    const di = deck.findIndex((id) => { const c = pvpCard(id);
+      return c && c.kind === "monster" && !c.ritual && c.lv <= 4; });
+    if (di >= 0 && hand.length) { const tmp = hand[0].id; hand[0].id = deck[di]; deck[di] = tmp; }
+  }
+  return { lp: lp || 5000, deck, hand, grave: 0, graveCards: [], graveUnknown: 0, banished: [],
            monsters: [null, null, null], st: [null, null, null], timeouts: 0,
            extra: [...new Set((extra || []).filter((id) =>
              FUSION_IDS.includes(id)))],
@@ -6580,7 +6593,8 @@ function pvpNewPlayerState(deckList, uidSeq, extra) {
              FUSION_IDS.includes(id)))],
            extraUsed: false, oathUsedTurn: null, oathActiveTurn: null };
 }
-async function pvpCreateMatch(db, a, b, mode) {
+async function pvpCreateMatch(db, a, b, mode, opts) {
+  opts = opts || {};
   // a/b: {userId, username, deck:[ids]} — first player is a coin flip.
   const first = rand01() < 0.5 ? a : b;
   const second = first === a ? b : a;
@@ -6588,8 +6602,8 @@ async function pvpCreateMatch(db, a, b, mode) {
   const now = Date.now();
   const state = {
     players: {
-      [a.userId]: pvpNewPlayerState(a.deck, uidSeq, a.extra),
-      [b.userId]: pvpNewPlayerState(b.deck, uidSeq, b.extra),
+      [a.userId]: pvpNewPlayerState(a.deck, uidSeq, a.extra, a.lp, a.antiBrick),
+      [b.userId]: pvpNewPlayerState(b.deck, uidSeq, b.extra, b.lp, b.antiBrick),
     },
     names: { [a.userId]: a.username, [b.userId]: b.username },
     order: [first.userId, second.userId],
@@ -6602,6 +6616,8 @@ async function pvpCreateMatch(db, a, b, mode) {
     log: `${first.username} goes first.`,
     winner: null, endReason: null, rewards: null, startedAt: now,
     mode: mode || "ranked", extraOwnershipV: 1,
+    storyIdx: Number.isInteger(opts.storyIdx) ? opts.storyIdx : null,
+    foeMeta: opts.foeMeta || null, missionCounts: {},
     mats: { [a.userId]: await playmatEquipped(db, a.userId),
             [b.userId]: await playmatEquipped(db, b.userId) },
   };
@@ -6813,7 +6829,7 @@ function pvpRewardStatements(db, match, state) {
         ?, ?, ?, ?
       WHERE EXISTS (SELECT 1 FROM pvp_matches
         WHERE id = ? AND status = 'finished' AND version = ?)`)
-      .bind(match.id, uid, token, reward.gems,
+      .bind(match.id, uid, token, reward.gems + (reward.storyBonus || 0),
         reward.coin, uid, coinKey, reward.coin,
         reward.coinCap || FREE_COIN_DAILY_CAP, reward.coin,
         reward.rp, isWin ? 1 : 0, mode, now,
@@ -6831,14 +6847,37 @@ function pvpRewardStatements(db, match, state) {
       WHERE user_id = ? AND claim_key = ? AND ${gate}`)
       .bind(reward.coin, uid, coinKey, match.id, uid, token));
     stmts.push(db.prepare(`UPDATE economy SET gems = gems + ?, coin = coin + ?,
-        wins = wins + ?, losses = losses + ?, rp = rp + ?, updated_at = ?
+        wins = wins + ?, losses = losses + ?, rp = rp + ?,
+        story = story + ?, updated_at = ?
       WHERE user_id = ? AND ${gate}`)
-      .bind(reward.gems, reward.coin,
+      .bind(reward.gems + (reward.storyBonus || 0), reward.coin,
         (mode === "bot" || mode === "private") ? 0 : isWin ? 1 : 0,
         (mode === "bot" || mode === "private") ? 0 : isWin ? 0 : 1,
-        reward.rp, now, uid, match.id, uid, token));
+        reward.rp, reward.firstClear ? 1 : 0, now, uid, match.id, uid, token));
+    if (reward.storyCard)
+      stmts.push(db.prepare(`INSERT INTO cards_owned (user_id, card_id, qty)
+        SELECT ?, ?, 1 WHERE ${gate}
+        ON CONFLICT(user_id, card_id) DO UPDATE SET qty = qty + 1`)
+        .bind(uid, reward.storyCard, match.id, uid, token));
+    /* Counter cap/cooldown Casual/Story lama tetap sumber yang sama
+       (duel_count/duel_last), diincrement atomik dalam batch reward. */
+    if (state.rewards.duelCounted) {
+      stmts.push(db.prepare(`INSERT OR IGNORE INTO claims
+          (user_id, claim_key, created_at) SELECT ?, ?, 0 WHERE ${gate}`)
+        .bind(uid, `duel_count|${day}`, match.id, uid, token));
+      stmts.push(db.prepare(`UPDATE claims SET created_at = created_at + 1
+        WHERE user_id = ? AND claim_key = ? AND ${gate}`)
+        .bind(uid, `duel_count|${day}`, match.id, uid, token));
+      stmts.push(db.prepare(`INSERT OR IGNORE INTO claims
+          (user_id, claim_key, created_at) SELECT ?, ?, 0 WHERE ${gate}`)
+        .bind(uid, `duel_last|${day}`, match.id, uid, token));
+      stmts.push(db.prepare(`UPDATE claims SET created_at = ?
+        WHERE user_id = ? AND claim_key = ? AND ${gate}`)
+        .bind(now, uid, `duel_last|${day}`, match.id, uid, token));
+    }
     const missionIds = (state.rewards && (state.rewards.capped ||
-      state.rewards.instantSurrender)) ? [] : (isWin ? ["duel", "win"] : ["duel"]);
+      state.rewards.instantSurrender || state.rewards.storyCompleteReplay))
+      ? [] : (isWin ? ["duel", "win"] : ["duel"]);
     for (const missionId of missionIds) {
       const def = MISSIONS_DEF.find((m) => m.id === missionId);
       if (!def) continue;
@@ -6850,6 +6889,18 @@ function pvpRewardStatements(db, match, state) {
         .bind(uid, day, missionId, Math.min(def.goal, 1),
           match.id, uid, token, def.goal, 1));
     }
+    const counts = (state.missionCounts || {})[uid] || {};
+    for (const [missionId, n] of Object.entries(counts)) {
+      const def = MISSIONS_DEF.find((m) => m.id === missionId);
+      if (!def || !(n > 0)) continue;
+      stmts.push(db.prepare(`INSERT INTO mission_progress
+          (user_id, day, mission_id, prog, claimed)
+        SELECT ?, ?, ?, ?, 0 WHERE ${gate}
+        ON CONFLICT(user_id, day, mission_id)
+        DO UPDATE SET prog = MIN(?, prog + ?)`)
+        .bind(uid, day, missionId, Math.min(def.goal, n),
+          match.id, uid, token, def.goal, n));
+    }
     stmts.push(db.prepare(`INSERT INTO transactions
         (user_id, kind, detail, created_at)
       SELECT ?, 'pvp_reward', ?, ? WHERE ${gate}`)
@@ -6858,6 +6909,8 @@ function pvpRewardStatements(db, match, state) {
         opponent: state.names[uid === winner ? loser : winner],
         win: isWin, gems: reward.gems, coin: reward.coin, rp: reward.rp,
         capped, instantSurrender, mode, endReason: state.endReason,
+        storyIdx: state.storyIdx ?? null, storyBonus: reward.storyBonus || 0,
+        storyCard: reward.storyCard || null, firstClear: !!reward.firstClear,
         turns: state.turnCount,
       }), now, match.id, uid, token));
   }
@@ -6877,7 +6930,7 @@ async function pvpComputeRewards(db, match, state) {
      tidak dihitung ulang. */
   const rewardedHuman = (rows) => (rows || []).filter((r) => {
     try { const st = JSON.parse(r.state || "{}");
-      return st.mode !== "bot" && st.rewards && !st.rewards.capped;
+      return st.mode !== "bot" && st.mode !== "story" && !(st.order || []).includes(PVP_BOT_ID) && st.rewards && !st.rewards.capped;
     } catch (e) { return false; }
   }).length;
   const pairRows = await db.prepare(`SELECT state FROM pvp_matches
@@ -6903,14 +6956,36 @@ async function pvpComputeRewards(db, match, state) {
     for (const r of rows) {
       try {
         const st = JSON.parse(r.state || "{}");
-        if (st.rewards && !st.rewards.instantSurrender && !st.rewards.capped) n++;
+        if (st.mode === "bot" && st.rewards && !st.rewards.instantSurrender && !st.rewards.capped) n++;
       } catch (e) {}
     }
     return n;
   };
   const humanId = winner === PVP_BOT_ID ? loser : winner;
+  const vsBot = state.order.includes(PVP_BOT_ID);
+  const localMode = mode === "story" || (mode === "casual" && vsBot);
+  /* Casual BOT/Story: cap 15 + cooldown 30 dtk dari counter lama
+     duel_count/duel_last, persis ekonomi lokal sebelum pindah server. */
+  let duelUsed = 0, duelLast = 0, storyNow = 0;
+  if (localMode) {
+    const rows = (await db.prepare(`SELECT claim_key, created_at FROM claims
+      WHERE user_id = ? AND claim_key IN (?, ?)`)
+      .bind(humanId, `duel_count|${serverDay()}`, `duel_last|${serverDay()}`).all()).results || [];
+    for (const r of rows) {
+      if (r.claim_key.startsWith("duel_count|")) duelUsed = Number(r.created_at) || 0;
+      if (r.claim_key.startsWith("duel_last|")) duelLast = Number(r.created_at) || 0;
+    }
+    const sr = await db.prepare("SELECT story FROM economy WHERE user_id = ?")
+      .bind(humanId).first();
+    storyNow = Number(sr && sr.story || 0);
+  }
+  const storyCompleteReplay = mode === "story" &&
+    storyNow >= CHAPTER_REWARDS.length;
+  const cooldown = localMode && !storyCompleteReplay && duelLast > 0 &&
+    Date.now() - duelLast < DUEL_REWARD_MIN_INTERVAL_MS;
   const capped = mode === "bot"
     ? (await botDailyOf(humanId)) >= PVP_BOT_DAILY_FULL
+    : localMode ? (!storyCompleteReplay && duelUsed >= DUEL_REWARD_DAILY_CAP)
     : pairToday >= PVP_PAIR_DAILY_FULL ||
       (await dailyOf(winner)) >= PVP_DAILY_FULL ||
       (await dailyOf(loser)) >= PVP_DAILY_FULL;
@@ -6926,7 +7001,7 @@ async function pvpComputeRewards(db, match, state) {
       winReward = { gems: 0, coin: 0, rp: 0 };
       loseReward = { gems: 0, coin: 0, rp: 0 };
     }
-  } else if (mode === "casual" || mode === "private") {
+  } else if (mode === "story" || mode === "casual" || mode === "private") {
     /* Casual + private invite: reward casual biasa 100/30 gems +
        coin biasa, RP SELALU 0 (private bukan ranked; dulu private
        jatuh ke cabang ranked +40/+10 RP — lubang farming RP
@@ -6934,12 +7009,21 @@ async function pvpComputeRewards(db, match, state) {
        casual instant-surrender tetap reward kecil pemenang. */
     winReward = { gems: 100, coin: 3, rp: 0 };
     loseReward = { gems: 30, coin: 1, rp: 0 };
-    if (capped) { winReward = { gems: 0, coin: 0, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
-    else if (instantSurrender && mode === "private") {
+    if (capped || cooldown || storyCompleteReplay) { winReward = { gems: 0, coin: 0, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
+    else if (instantSurrender && (mode === "private" || localMode)) {
       winReward = { gems: 0, coin: 0, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 };
     } else if (instantSurrender) { winReward = { gems: 30, coin: 1, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
   } else if (capped) { winReward = { gems: 0, coin: 0, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
   else if (instantSurrender) { winReward = { gems: 30, coin: 1, rp: 10 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
+  const humanReward = winner === humanId ? winReward : loseReward;
+  const firstClear = mode === "story" && winner === humanId &&
+    Number.isInteger(state.storyIdx) && storyNow === state.storyIdx &&
+    !capped && !cooldown && !instantSurrender;
+  if (firstClear) {
+    humanReward.storyBonus = CHAPTER_REWARDS[state.storyIdx] || 0;
+    humanReward.storyCard = CHAPTER_CARDS[state.storyIdx] || null;
+    humanReward.firstClear = true;
+  }
   /* Tampilan Coin harus sama dengan yang dikreditkan: intip sisa
      cap Coin gratis hari ini (reservasi atomik tetap di pay). */
   for (const [uid, reward] of [[winner, winReward], [loser, loseReward]]) {
@@ -6952,7 +7036,9 @@ async function pvpComputeRewards(db, match, state) {
       reward.coin = Math.min(reward.coin, Math.max(0, reward.coinCap - used));
     }
   }
-  state.rewards = { [winner]: winReward, [loser]: loseReward, capped, instantSurrender, mode };
+  state.rewards = { [winner]: winReward, [loser]: loseReward, capped,
+    instantSurrender, mode, cooldown, storyCompleteReplay,
+    duelCounted: localMode && !storyCompleteReplay && !capped && !cooldown && !instantSurrender };
 }
 /* Jeda baca popup aktivasi PvP (Bos 19 Des 22:42): popup di klien
    TANPA timer sampai Close, tetapi deadline server dijeda hanya
@@ -7107,7 +7193,7 @@ function pvpView(match, userId) {
   };
   return {
     matchId: match.id, version: match.version, status: match.status,
-    mode: state.mode || "ranked",
+    mode: state.mode || "ranked", storyIdx: state.storyIdx ?? null,
     turn: state.turn, turnCount: state.turnCount, phase: state.phase,
     myTurn: match.status === "active" && state.turnUser === userId,
     summonUsed: state.summonUsed, firstTurn: state.firstTurn,
@@ -7183,6 +7269,8 @@ function pvpView(match, userId) {
     endReason: state.endReason,
     myReward: state.rewards ? state.rewards[userId] : null,
     rewardCapped: state.rewards ? !!state.rewards.capped : false,
+    rewardCooldown: state.rewards ? !!state.rewards.cooldown : false,
+    storyCompleteReplay: state.rewards ? !!state.rewards.storyCompleteReplay : false,
     instantSurrender: state.rewards ? !!state.rewards.instantSurrender : false,
     me: {
       mat: (state.mats || {})[userId] || null,
@@ -7204,8 +7292,11 @@ function pvpView(match, userId) {
       timeouts: me.timeouts || 0,
     },
     foe: {
-      mat: (state.mats || {})[foeId] || null,
+      mat: (state.foeMeta || {}).mat || (state.mats || {})[foeId] || null,
       name: state.names[foeId], isBot: foeId === PVP_BOT_ID,
+      title: (state.foeMeta || {}).title || null,
+      img: (state.foeMeta || {}).img || null,
+      style: (state.foeMeta || {}).style || null,
       lp: foe.lp, handCount: foe.hand.length,
       deckCount: foe.deck.length, grave: foe.grave,
       graveCards: [...foe.graveCards], banished: [...(foe.banished||[])],
@@ -7982,7 +8073,20 @@ function pvpResolvePending(state, activate) {
 /* Validate + apply one action. Returns an error string, or null. */
 function pvpApplyAction(state, userId, action) {
   const err = pvpApplyActionInner(state, userId, action);
-  if (!err) { pvpProcessWispQueue(state); pvpProcessFlipQueue(state); }
+  if (!err) { pvpProcessWispQueue(state); pvpProcessFlipQueue(state);
+    /* Misi aksi dihitung server dari aksi yang benar-benar legal,
+       bukan laporan klien (summon/set, attack, spell/ritual/field). */
+    if (userId > 0) {
+      const mid = ["summon", "set"].includes(action.type) ? "summon"
+        : action.type === "attack" ? "attack"
+        : ["spell", "ritual", "field"].includes(action.type) ? "spell" : null;
+      if (mid) {
+        state.missionCounts = state.missionCounts || {};
+        const c = state.missionCounts[userId] =
+          state.missionCounts[userId] || {};
+        c[mid] = (c[mid] || 0) + 1;
+      }
+    } }
   return err;
 }
 function pvpApplyActionInner(state, userId, action) {
@@ -9413,10 +9517,32 @@ async function pvpRoute(db, request, route, method) {
     const built = await pvpBuildDeck(db, user);
     if (built.error) return json({ error: built.error }, 400);
     await db.prepare("DELETE FROM pvp_queue WHERE user_id = ?").bind(user.id).run();
+    /* lf-server-casual-story: Casual BOT fallback + Story memakai
+       engine server yang sama; server memilih lawan/deck/LP. */
+    const wantMode = ["casual", "story"].includes(body.mode) ? body.mode : "bot";
+    let foe = { userId: PVP_BOT_ID, username: PVP_BOT_NAME,
+      deck: [...PVP_BOT_DECK], extra: [...PVP_BOT_EXTRA] };
+    let opts = {};
+    if (wantMode === "casual") {
+      const bot = CASUAL_BOTS[Math.floor(rand01() * CASUAL_BOTS.length)];
+      foe = { userId: PVP_BOT_ID, username: bot.name, deck: [...bot.deck],
+        extra: pvpBotExtra(bot.deck), lp: bot.lp, antiBrick: true };
+      opts = { foeMeta: { title: bot.title, img: bot.img, mat: bot.mat, style: bot.style } };
+    } else if (wantMode === "story") {
+      const storyIdx = Number.isInteger(body.storyIdx) ? body.storyIdx : -1;
+      const bot = STORY_BOTS[storyIdx];
+      if (!bot) return json({ error: "Unknown story chapter." }, 400);
+      const sr = await db.prepare("SELECT story FROM economy WHERE user_id = ?")
+        .bind(user.id).first();
+      if (storyIdx > Number(sr && sr.story || 0))
+        return json({ error: "Clear the previous chapter first." }, 403);
+      foe = { userId: PVP_BOT_ID, username: bot.name, deck: [...bot.deck],
+        extra: pvpBotExtra(bot.deck), lp: bot.lp, antiBrick: true };
+      opts = { storyIdx, foeMeta: { title: bot.title, img: bot.img } };
+    }
     match = await pvpCreateMatch(db,
       { userId: user.id, username: user.username, deck: built.deck, extra: built.extra },
-      { userId: PVP_BOT_ID, username: PVP_BOT_NAME, deck: [...PVP_BOT_DECK], extra: [...PVP_BOT_EXTRA] },
-      "bot");
+      foe, wantMode, opts);
     /* Giliran pertama bot TIDAK dijalankan sinkron: view pertama papan
        bersih, poll klien memicu bot + animasinya (rematch Mat). */
     return json({ ok: true, status: "matched", view: pvpView(match, user.id) });
@@ -13662,6 +13788,8 @@ export async function onRequest(context) {
       }
 
       if (route === "econ/duel-token" && method === "POST") {
+        /* lf-server-casual-story: akun login tidak lagi duel lokal. */
+        return json({ error: "Casual and Story duels now run on the server." }, 410);
         /* Token duel lokal sekali pakai terikat mode/storyIdx/deck
            hash (round2). Satu token aktif per user: token baru
            membatalkan yang belum dipakai (anti farm paralel).
@@ -13710,6 +13838,7 @@ export async function onRequest(context) {
       }
 
       if (route === "econ/duel-result" && method === "POST") {
+        return json({ error: "Casual and Story results are decided by the server duel." }, 410);
         /* Rate limit wajar: cooldown reward 30 dtk = maks ~20
            ber-reward/10 menit; 30 klaim/10 menit memberi ruang
            retry sah tapi menghentikan spam endpoint reward. */
@@ -13890,6 +14019,8 @@ export async function onRequest(context) {
       }
 
       if (route === "econ/mission-progress" && method === "POST") {
+        /* Progres misi aksi kini dihitung server dari aksi duel legal. */
+        return json({ ok: true, missions: await missionsMirror(db, user.id) });
         // Only in-duel action missions are client-reported; duel/win/pack
         // progress is generated by server endpoints above. Bounded + daily.
         const id = String(body.id || "");

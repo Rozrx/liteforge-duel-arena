@@ -35,7 +35,7 @@ async function main() {
     routeSrc.includes("m.close_at + 120000"));
   ck("prediction lock bet 60dtk/1jam", routeSrc.includes("function predLockMs") &&
     html.includes("data-lockat"));
-  ck("client minta token duel", html.includes("/api/econ/duel-token"));
+  ck("client Casual/Story server", html.includes("serverBotDuel"));
 
   const tmp = path.join(os.tmpdir(), "lf-route-secfix21-test.mjs");
   fs.writeFileSync(tmp, routeSrc);
@@ -72,34 +72,16 @@ async function main() {
   ck("saldo tidak berubah oleh requestId jahat",
     sq.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems === gemsBefore);
 
-  // duel-result tanpa token: reward tidak cair
+  /* lf-server-casual-story: klaim hasil/misi lokal ditutup. */
   r = await a("econ/duel-result", "POST", { win: true, storyIdx: 0, requestId: "rqnotoken123" });
-  ck("duel-result tanpa token reward 0",
-    r.status === 200 && r.data.noToken === true && r.data.reward.gems === 0, JSON.stringify(r.data));
-  ck("story tidak maju tanpa token",
+  ck("duel-result laporan klien ditolak 410", r.status === 410, JSON.stringify(r.data));
+  ck("story tidak maju dari laporan klien",
     sq.prepare("SELECT story FROM economy WHERE user_id=?").get(uid).story === 0);
-  // mission-progress tanpa token: tidak nambah
   r = await a("econ/mission-progress", "POST", { id: "summon", n: 3 });
   const mp = sq.prepare("SELECT prog FROM mission_progress WHERE user_id=? AND mission_id='summon'").get(uid);
-  ck("mission-progress tanpa token tidak tercatat", !mp || mp.prog === 0);
-
-  // token duel: terbit, belum 20 detik ditolak, backdate lalu cair sekali
+  ck("mission-progress laporan klien tidak tercatat", !mp || mp.prog === 0);
   r = await a("econ/duel-token", "POST", {});
-  ck("token duel terbit", r.status === 200 && /^[0-9a-f]{48}$/.test(r.data.duelToken || ""));
-  const tok = r.data.duelToken;
-  r = await a("econ/mission-progress", "POST", { id: "summon", n: 2, duelToken: tok });
-  const mp2 = sq.prepare("SELECT prog FROM mission_progress WHERE user_id=? AND mission_id='summon'").get(uid);
-  ck("mission-progress 1 aksi per panggilan (round2)", mp2 && mp2.prog === 1, JSON.stringify(mp2));
-  r = await a("econ/duel-result", "POST", { win: true, storyIdx: null, duelToken: tok, requestId: "rqfastduel1" });
-  ck("duel <20 detik reward tidak cair", r.data.noToken === true, JSON.stringify(r.data));
-  sq.prepare("UPDATE duel_tokens SET created_at = created_at - 130000 WHERE user_id=?").run(uid);
-  const gemsMid = sq.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems;
-  r = await a("econ/duel-result", "POST", { win: true, storyIdx: null, duelToken: tok, requestId: "rqrealduel1" });
-  ck("duel bertoken win >=45dtk reward cair", r.status === 200 && r.data.reward.gems > 0, JSON.stringify(r.data));
-  ck("gems bertambah persis reward",
-    sq.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems === gemsMid + r.data.reward.gems);
-  r = await a("econ/duel-result", "POST", { win: true, storyIdx: null, duelToken: tok, requestId: "rqrealduel2" });
-  ck("token sekali pakai: pakai ulang ditolak", r.data.noToken === true, JSON.stringify(r.data));
+  ck("duel-token lokal ditutup 410", r.status === 410);
 
   // sybil: akun baru tidak bisa jual / withdraw
   r = await a("market/list", "POST", { cardId: "zeus", requestId: "rqmarket123" });

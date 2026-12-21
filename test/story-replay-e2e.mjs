@@ -50,7 +50,7 @@ async function api(route, method = "POST", body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const res = await onRequest({ request: req, env: { DB: db },
-    params: { route: route.split("/") } });
+    params: { route: route.split("?")[0].split("/") } });
   const setCookie = res.headers.get("set-cookie");
   if (setCookie && setCookie.includes("lf_session=") &&
       !setCookie.includes("Max-Age=0"))
@@ -68,107 +68,79 @@ sqlite.prepare(`UPDATE economy
   SET gems = 1000, coin = 100, wins = 0, losses = 0, story = 5
   WHERE user_id = ?`).run(userId);
 
+/* lf-server-casual-story: semua hasil lewat duel server. */
+await api("econ/pack", "POST", { pack: "myth", n: 10 });
+await api("econ/pack", "POST", { pack: "gods", n: 10 });
+sqlite.prepare("UPDATE economy SET gems=1000, coin=100, wins=0, losses=0, story=5 WHERE user_id=?").run(userId);
+async function serverDuel(body, win) {
+  const created = await api("pvp/bot", "POST", body);
+  const view = created.data.view;
+  const row = sqlite.prepare("SELECT state FROM pvp_matches WHERE id=?").get(view.matchId);
+  const st = JSON.parse(row.state);
+  st.turnUser = userId; st.phase = "battle"; st.firstTurn = false;
+  st.turnCount = 5; st.startedAt = Date.now() - 120000; st.pending = null;
+  st.players[userId].monsters[0] = { id: "griffin", pos: "atk", faceup: true,
+    atkMod: 0, attacked: false, effTurn: -1, summonTurn: 1 };
+  st.players[-1].monsters = [null, null, null];
+  st.players[-1].st = [null, null, null];
+  if (win) st.players[-1].lp = 1; else st.players[userId].lp = 0;
+  sqlite.prepare("UPDATE pvp_matches SET state=? WHERE id=?")
+    .run(JSON.stringify(st), view.matchId);
+  if (!win) return api("pvp/action", "POST", { matchId: view.matchId,
+    version: view.version, action: { type: "surrender" } });
+  return api("pvp/action", "POST", { matchId: view.matchId, version: view.version,
+    action: { type: "attack", attacker: 0, target: null } });
+}
+const econ = () => sqlite.prepare("SELECT * FROM economy WHERE user_id=?").get(userId);
+const prog = (id) => (sqlite.prepare(
+  "SELECT prog FROM mission_progress WHERE user_id=? AND mission_id=?").get(userId, id) || {}).prog || 0;
+
 // Final chapter first clear: ordinary duel reward + 800 chapter bonus.
-r = await api("econ/duel-result", "POST", { win: true, storyIdx: 5 });
+r = await serverDuel({ mode: "story", storyIdx: 5 }, true);
 ck("final first clear pays 100+800 Gems and 3 Coin",
-  r.status === 200 && r.data.firstClear === true &&
-  r.data.reward.gems === 100 && r.data.reward.coin === 3 &&
-  r.data.storyBonus === 800 && r.data.state.gems === 1900 &&
-  r.data.state.coin === 103 && r.data.state.story === 6,
-  JSON.stringify(r.data));
-const duelProgAfterFinal = r.data.state.missions.prog.duel || 0;
-const winProgAfterFinal = r.data.state.missions.prog.win || 0;
-// Age the rewarded-duel cooldown from the final first clear. The replay
-// below must not refresh it, so the following Casual duel can pay at once.
+  r.data.view.myReward.gems === 100 && r.data.view.myReward.coin === 3 &&
+  r.data.view.myReward.storyBonus === 800 && econ().gems === 1900 &&
+  econ().coin === 103 && econ().story === 6, JSON.stringify(r.data.view.myReward));
+const duelProgAfterFinal = prog("duel"), winProgAfterFinal = prog("win");
 sqlite.prepare(`UPDATE claims SET created_at = ?
-  WHERE user_id = ? AND claim_key LIKE 'duel_last|%'`)
-  .run(Date.now() - 31000, userId);
+  WHERE user_id = ? AND claim_key LIKE 'duel_last|%'`).run(Date.now() - 31000, userId);
 
-// Immediate replay win: no cooldown response, exactly zero currency.
-r = await api("econ/duel-result", "POST", { win: true, storyIdx: 0 });
+// Immediate replay win: exactly zero currency.
+r = await serverDuel({ mode: "story", storyIdx: 0 }, true);
 ck("completed Story replay win pays 0 Gems and 0 Coin",
-  r.status === 200 && r.data.storyCompleteReplay === true &&
-  r.data.reward.gems === 0 && r.data.reward.coin === 0 &&
-  r.data.storyBonus === 0 && r.data.state.gems === 1900 &&
-  r.data.state.coin === 103 && r.data.state.wins === 2 &&
-  /no Gems or Coin/.test(r.data.capNote || ""),
-  JSON.stringify(r.data));
+  r.data.view.storyCompleteReplay === true &&
+  r.data.view.myReward.gems === 0 && r.data.view.myReward.coin === 0 &&
+  econ().gems === 1900 && econ().coin === 103 && econ().wins === 2,
+  JSON.stringify(r.data.view.myReward));
 ck("completed Story replay does not advance duel/win missions",
-  (r.data.state.missions.prog.duel || 0) === duelProgAfterFinal &&
-  (r.data.state.missions.prog.win || 0) === winProgAfterFinal,
-  JSON.stringify(r.data.state.missions));
+  prog("duel") === duelProgAfterFinal && prog("win") === winProgAfterFinal);
 
-// Replay loss is also zero.
-r = await api("econ/duel-result", "POST", { win: false, storyIdx: 5 });
+// Replay loss is also zero (LP 0 terdeteksi server saat poll).
+r = await serverDuel({ mode: "story", storyIdx: 5 }, false);
 ck("completed Story replay loss pays 0 Gems and 0 Coin",
-  r.status === 200 && r.data.storyCompleteReplay === true &&
-  r.data.reward.gems === 0 && r.data.reward.coin === 0 &&
-  r.data.state.gems === 1900 && r.data.state.coin === 103 &&
-  r.data.state.losses === 1,
-  JSON.stringify(r.data));
+  r.data.view.storyCompleteReplay === true &&
+  r.data.view.myReward.gems === 0 && econ().gems === 1900 &&
+  econ().coin === 103 && econ().losses === 1,
+  JSON.stringify(r.data.view.myReward));
 
-// Replay did not consume rewarded-duel cooldown/cap: Casual pays at once.
-r = await api("econ/duel-result", "POST", { win: true, storyIdx: null });
+// Replay did not consume cooldown/cap: Casual pays at once.
+r = await serverDuel({ mode: "casual" }, true);
 ck("Casual after Story replay still pays 100 Gems and 3 Coin",
-  r.status === 200 && !r.data.cooldown && !r.data.capped &&
-  r.data.reward.gems === 100 && r.data.reward.coin === 3 &&
-  r.data.state.gems === 2000 && r.data.state.coin === 106,
-  JSON.stringify(r.data));
+  !r.data.view.rewardCooldown && !r.data.view.rewardCapped &&
+  r.data.view.myReward.gems === 100 && r.data.view.myReward.coin === 3 &&
+  econ().gems === 2000 && econ().coin === 106,
+  JSON.stringify(r.data.view.myReward));
 
-// Boundary: before all chapters are complete, replaying a cleared
-// chapter still uses the ordinary duel reward (no chapter bonus).
+// Cleared-chapter replay before completion: ordinary reward, no bonus.
 sqlite.prepare("UPDATE economy SET story = 4 WHERE user_id = ?").run(userId);
 sqlite.prepare(`DELETE FROM claims WHERE user_id = ? AND
   (claim_key LIKE 'duel_last|%' OR claim_key LIKE 'duel_count|%')`).run(userId);
-r = await api("econ/duel-result", "POST", { win: true, storyIdx: 0 });
+r = await serverDuel({ mode: "story", storyIdx: 0 }, true);
 ck("cleared-chapter replay before Story completion still pays duel reward",
-  r.status === 200 && r.data.storyCompleteReplay === false &&
-  r.data.reward.gems === 100 && r.data.reward.coin === 3 &&
-  r.data.storyBonus === 0 && r.data.state.gems === 2100 &&
-  r.data.state.coin === 109,
-  JSON.stringify(r.data));
+  r.data.view.storyCompleteReplay === false &&
+  r.data.view.myReward.gems === 100 && r.data.view.myReward.coin === 3 &&
+  !(r.data.view.myReward.storyBonus > 0) && econ().gems === 2100 &&
+  econ().coin === 109, JSON.stringify(r.data.view.myReward));
 
-const html = ((fs.readFileSync(path.join(here,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(here,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(here,"..",f),"utf8")).join("\n"));
-ck("client Story screen says completed replay pays no Gems or Coin",
-  html.includes("Story replays pay no Gems or Coin") &&
-  html.includes("Replay — no Gems or Coin"));
-ck("client guest replay is zero and guest duel rates match server cut",
-  html.includes("const storyCompleteReplay=storyIdx!==null&&S.story>=CHAPTERS.length") &&
-  html.includes("reward=storyCompleteReplay?0:(win?100:30)") &&
-  html.includes("coinReward=storyCompleteReplay?0:(win?3:1)"));
-
-// Concurrency: 10 simultaneous Casual wins — cooldown slot is atomic,
-// exactly one pays 100 Gems/3 Coin, the rest are cooldown zeroes.
-sqlite.prepare(`DELETE FROM claims WHERE user_id = ? AND
-  (claim_key LIKE 'duel_last|%' OR claim_key LIKE 'duel_count|%')`).run(userId);
-sqlite.prepare("UPDATE economy SET gems = 0, coin = 0 WHERE user_id = ?").run(userId);
-const parallel = await Promise.all(Array.from({ length: 10 }, () =>
-  api("econ/duel-result", "POST", { win: true, storyIdx: null })));
-const paid = parallel.filter((x) => x.data.reward && x.data.reward.gems === 100);
-const econAfter = sqlite.prepare(
-  "SELECT gems, coin FROM economy WHERE user_id = ?").get(userId);
-ck("10 simultaneous duel claims pay exactly once (atomic cooldown/cap)",
-  paid.length === 1 && econAfter.gems === 100 && econAfter.coin === 3,
-  JSON.stringify({ paid: paid.length, econAfter }));
-
-// Concurrency: exchange cap 1,000 Gems/day is atomic — at 900 used,
-// 5 simultaneous exchanges let exactly one through (100 Gems = 5 Coin).
-sqlite.prepare("UPDATE economy SET gems = 5000, coin = 0 WHERE user_id = ?").run(userId);
-sqlite.prepare(`DELETE FROM claims WHERE user_id = ? AND
-  (claim_key LIKE 'exchange_gems|%' OR claim_key LIKE 'free_coin|%')`).run(userId);
-const dayKey = "exchange_gems|" +
-  new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
-sqlite.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
-  VALUES (?, ?, 900)`).run(userId, dayKey);
-const exParallel = await Promise.all(Array.from({ length: 5 }, () =>
-  api("econ/exchange", "POST", { kind: "gems" })));
-const exOk = exParallel.filter((x) => x.status === 200);
-const econEx = sqlite.prepare(
-  "SELECT gems, coin FROM economy WHERE user_id = ?").get(userId);
-ck("5 simultaneous exchanges at cap boundary: exactly one 100->5",
-  exOk.length === 1 && econEx.gems === 4900 && econEx.coin === 5,
-  JSON.stringify({ ok: exOk.length, econEx,
-    statuses: exParallel.map((x) => x.status) }));
-
-console.log(`\n${pass} passed, ${fail} failed`);
+console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

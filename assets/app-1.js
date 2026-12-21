@@ -910,7 +910,7 @@ function missionTrack(id,n){
  const m=initMissions(),def=MISSIONS.find(x=>x.id===id);if(!def)return;
  const before=m.prog[id]||0;
  m.prog[id]=Math.min(def.goal,before+(n||1));
- if(["summon","attack","spell"].includes(id)&&typeof lfAuthed!=="undefined"&&lfAuthed)
+ if(["summon","attack","spell"].includes(id)&&typeof lfAuthed!=="undefined"&&lfAuthed&&!(D&&D.pvpServer))
   lfEcon("/api/econ/mission-progress",{id,n:n||1,duelToken:window._lfDuelToken||null},{silent:true})
    .then(d=>{if(d.missions){const cur=initMissions();
      for(const k in (d.missions.prog||{}))
@@ -1138,7 +1138,17 @@ function closeStoryDlg(){$("#storydlg").classList.remove("on");storyDlg=null;sfx
 function startStoryDuel(){
  const i=storyDlg.chap,c=CHAPTERS[i];
  $("#storydlg").classList.remove("on");storyDlg=null;
+ /* lf-server-casual-story: akun login Story di engine server;
+    guest tetap lokal (tanpa reward server). */
+ if(typeof lfAuthed!=="undefined"&&lfAuthed){serverBotDuel({mode:"story",storyIdx:i});return}
  beginDuel({deck:c.deck,lp:c.lp,story:i,foe:{name:c.foe,title:c.foeTitle,img:c.img}});
+}
+async function serverBotDuel(body){
+ sfx("spell");pvpMatchSearchUi(false);
+ try{
+  const d=await pvpApi("/api/pvp/bot","POST",body||{});
+  pvpQueueUi(false);pvpEnter(d.view);
+ }catch(e){pvpQueueUi(false);toast(e.message);sfx("error")}
 }
 function foeName(){return D&&D.foe?D.foe.name:"Veyra"}
 function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch(e){}
@@ -9124,7 +9134,7 @@ async function casualBotFallback(){
  }
  pvpQueueUi(false);PVP.queueMode="ranked";
  toast("No duelist found — BOT opponent instead");
- startDuel();
+ serverBotDuel({mode:"casual"});
 }
 async function pvpPlayBot(){
  if(!lfAuthed){pvpStatus("Log in with your account to duel the BOT — guests cannot play server duels.","err");return}
@@ -9309,11 +9319,11 @@ async function pvpApplyView(view,animate){
     turn:view.turnCount||view.turn,phase:view.phase,myTurn:view.myTurn,summonUsed:view.summonUsed,
     attacker:view.myTurn?prevAttacker:null,pending:prevPending,
     busy:false,over:view.status==="finished",justSet:null,trapFx:null,
-    log:view.log,story:null,pvp:true,pvpServer:true,matchId:view.matchId,
+    log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
     deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
     foe:{mat:view.foe.mat||null,name:view.foe.name,
-     title:view.foe.isBot?"BOT · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist",
-     img:"hades",avatar:null}};
+     title:view.foe.title||(view.foe.isBot?"BOT · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
+     style:view.foe.style||null,img:view.foe.img||"hades",avatar:null}};
  ["me","ai"].forEach(sd=>{let _tn=0;D[sd].monsters.forEach((m,z)=>{
    if(!m||m.id!=="embertoken")return;
    const prev=prevSnap&&prevSnap[sd].monsters[z];
@@ -9605,23 +9615,39 @@ async function pvpShowResult(view){
   :view.endReason==="deckout"?(win?esc(view.foe.name)+" cannot draw — their deck is empty.":"You cannot draw — your deck is empty.")
   :(win?"The arena roars your name, "+esc(S.name)+".":esc(view.foe.name)+" takes this duel. Shuffle up and strike back.");
  const tierNow=tierOf(S.rp),tierWas=tierOf(Math.max(0,S.rp-(r.rp||0)));
+ const chap=view.mode==="story"&&view.storyIdx!==null&&view.storyIdx!==undefined?CHAPTERS[view.storyIdx]:null;
  $("#result").innerHTML=resultHTML({
-  win,title:win?"VICTORY!":"DEFEAT",sub:reason,
+  win,title:win?(chap?"CHAPTER CLEAR!":"VICTORY!"):"DEFEAT",
+  sub:chap&&win?"“"+esc(chap.win)+"” — "+esc(view.foe.name):reason,
+  extra:r.storyCard?`<p class="resnote">★ New card reward — added to your Collection</p>`+cardHTML(r.storyCard):"",
   chips:[
    {icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',val:"+"+(r.gems||0),label:"Gems",cls:"gem"},
    {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',val:"+"+(r.coin||0),label:"Coin",cls:"coin"},
+   (r.storyBonus||0)>0?{icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',val:"+"+r.storyBonus,label:"Chapter bonus",cls:"gem"}:null,
    (r.rp||0)>0?{icon:"★",val:"+"+r.rp,label:"Ranked RP",cls:"rp"}:null,
    {icon:"★",val:"+"+((win?200:80)+(r.rp||0)),label:"XP",cls:"rp"}], /* lf-mat12-xp */
   rankUp:tierNow!==tierWas?tierNow:null,
   rankLine:tierLogo(tierNow,16)+" "+tierNow.name+" · "+S.rp.toLocaleString("en-US")+" RP · Rank #"+myRankPos(),
-  note:view.mode==="casual"
-      ?(view.rewardCapped?"Daily PvP reward cap reached — no Gems/Coin for this duel.":"Casual duel — no ranked RP.")
+  note:view.storyCompleteReplay?"Story complete — replay duels pay no Gems or Coin."
+      :view.rewardCooldown?"Reward cooldown — wait a few seconds between duels."+(chap&&win?" Chapter bonus is kept — clear it again after the cooldown.":"")
+      :view.mode==="story"
+      ?(view.rewardCapped?"Daily duel reward cap reached — chapter bonus is kept for tomorrow, story not advanced.":"Story duel · no RP")
+      :view.mode==="casual"
+      ?(view.rewardCapped?(view.foe.isBot?"Daily duel reward cap reached — no Gems/Coin for this duel.":"Daily PvP reward cap reached — no Gems/Coin for this duel."):"Casual duel — no ranked RP.")
       :view.mode==="bot"
       ?(view.instantSurrender?"Instant surrender — no BOT reward."
         :view.rewardCapped?"Daily BOT reward cap reached (5/day) — no Gems/Coin for this duel."
         :"BOT duel — no ranked RP, max 5 rewarded BOT duels/day.")
       :view.rewardCapped?"Daily PvP reward cap reached — RP only.":"",
-  acts:view.mode==="casual"
+  acts:chap
+   ?(win
+     ?`${S.story<CHAPTERS.length?`<button class="actbtn" data-lf-onclick="h183" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(S.story)]))}">NEXT CHAPTER ›</button>`:""}
+       <button class="actbtn blue" data-lf-onclick="h184">STORY MAP</button>
+       <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`
+     :`<button class="actbtn" data-lf-onclick="h186" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.storyIdx)]))}">RETRY CHAPTER</button>
+       <button class="actbtn blue" data-lf-onclick="h184">STORY MAP</button>
+       <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`)
+   :view.mode==="casual"
    ?`<button class="actbtn" data-lf-onclick="h189">REMATCH CASUAL</button>
      <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`
    :`<button class="actbtn" data-lf-onclick="h191" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.mode)]))}">${view.mode==="bot"?"REMATCH BOT":"PVP REMATCH"}</button>
