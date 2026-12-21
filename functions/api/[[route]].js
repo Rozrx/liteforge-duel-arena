@@ -253,10 +253,15 @@ function hex(buf) {
 async function sha256(text) {
   return hex(await crypto.subtle.digest("SHA-256", enc.encode(text)));
 }
-/* Cloudflare Workers membatasi PBKDF2 deriveBits maks 100.000 iterasi;
-   210.000 membuat login/register 500 (21 Des 22:38 WIB). Jangan naikkan
-   di atas batas runtime. */
-const PBKDF2_ITERATIONS = 100000;
+/* Cloudflare Workers membatasi PBKDF2 deriveBits maks 100.000 iterasi
+   per panggilan; 210.000 sekali panggil membuat login/register 500
+   (21 Des 22:38 WIB). Kekuatan total 200.000 dicapai dengan dua ronde
+   berantai 100.000 (hasil ronde pertama jadi kunci ronde kedua), jadi
+   tiap panggilan tetap di bawah batas runtime. pass_iter menyimpan
+   total iterasi; akun lama 100.000 terverifikasi satu ronde lalu
+   di-rehash naik saat login sukses. */
+const PBKDF2_ITERATIONS = 200000;
+const PBKDF2_ROUND_MAX = 100000;
 const COMMON_PASSWORDS = new Set(["password1234", "qwerty1234",
   "1234567890", "letmein123", "admin12345", "liteforge123",
   "duelarena123", "iloveyou123"]);
@@ -266,12 +271,19 @@ function validNewPassword(p) {
 }
 async function hashPassword(password, saltHex, iterations) {
   const salt = Uint8Array.from(saltHex.match(/../g).map((h) => parseInt(h, 16)));
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const safeIterations = Math.max(1, Math.min(PBKDF2_ITERATIONS,
+  let remaining = Math.max(1, Math.min(PBKDF2_ITERATIONS,
     Math.floor(Number(iterations) || PBKDF2_ITERATIONS)));
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt,
-      iterations: safeIterations }, key, 256);
+  let material = enc.encode(password);
+  let bits = null;
+  while (remaining > 0) {
+    const round = Math.min(PBKDF2_ROUND_MAX, remaining);
+    const key = await crypto.subtle.importKey("raw", material, "PBKDF2", false, ["deriveBits"]);
+    bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt,
+        iterations: round }, key, 256);
+    material = new Uint8Array(bits);
+    remaining -= round;
+  }
   return hex(bits);
 }
 function randomHex(bytes) {
@@ -584,6 +596,7 @@ function publicConfig() {
       direct: { price: NFT_GACHA.direct.price, odds: NFT_GACHA.direct.odds, cards: NFT_GACHA.direct.cards } },
     serverEconomy: true, serverCasualStory: "lf-server-casual-story-21des",
     botPacing: "lf-bot-pacing-22des",
+    botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
@@ -9176,9 +9189,10 @@ function pvpBotAction(state) {
       return { type: "spell", handUid: stkill.uid, cardId: stkill.id, targetZone: 3 };
     if (stkill && foe.st.some(Boolean) && myMons.some((x) => x.m.faceup && x.m.pos === "atk"))
       return { type: "spell", handUid: stkill.uid, cardId: stkill.id,
-               targetZone: foe.st.findIndex((x) => x && x.continuous) >= 0
-                 ? foe.st.findIndex((x) => x && x.continuous)
-                 : foe.st.findIndex(Boolean) };
+               /* lf-bos-ai-tidak-intip-tangan: identitas Set card
+                  pemain (termasuk continuous) tidak dipakai bot;
+                  target Set pertama yang terlihat saja. */
+               targetZone: foe.st.findIndex(Boolean) };
     // 6) Boost when it turns a clash into a kill (or lethal direct).
     const boost = hand.find((h) => h.c.fx === "boost");
     if (boost) {

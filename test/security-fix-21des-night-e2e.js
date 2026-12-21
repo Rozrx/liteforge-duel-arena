@@ -101,7 +101,7 @@ async function main() {
 
   // PBKDF2 iterasi baru + login tetap jalan (rehash)
   const iter = sq.prepare("SELECT pass_iter FROM users WHERE id=?").get(uid).pass_iter;
-  ck("PBKDF2 iterasi naik 210000", iter === 210000, "iter=" + iter);
+  ck("PBKDF2 iterasi naik 200000 berantai", iter === 200000, "iter=" + iter);
   r = await a("login", "POST", { username: "fix_bos", password: "passwordbenar1" });
   ck("login sesudah naik iterasi ok", r.status === 200, "status=" + r.status);
 
