@@ -5,6 +5,18 @@ import fs from "fs";
 import path from "path";
 import { DatabaseSync } from "node:sqlite";
 import { onRequest } from "../functions/api/[[route]].js";
+const CSP = "default-src 'self'; " +
+  "script-src 'self'; " +
+  "script-src-attr 'none'; " +
+  "style-src 'self' https://fonts.googleapis.com; " +
+  "style-src-attr 'none'; " +
+  "font-src 'self' data: https://fonts.gstatic.com; " +
+  "img-src 'self' data: blob: https:; media-src 'self' data: blob:; " +
+  "connect-src 'self' https://rpc.testnet.liteforge.zeeve.net; " +
+  "frame-src 'none'; frame-ancestors 'none'; " +
+  "worker-src 'self'; manifest-src 'self'; child-src 'none'; " +
+  "base-uri 'self'; object-src 'none'; form-action 'self'; " +
+  "upgrade-insecure-requests"; /* salinan functions/_middleware.js, tanpa upgrade-insecure-requests untuk localhost */
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const sqlite = new DatabaseSync(":memory:");
@@ -60,6 +72,7 @@ http.createServer(async (req, res) => {
       !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404); res.end("not found"); return;
   }
-  res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream" });
+  res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream",
+    "content-security-policy": CSP.replace("upgrade-insecure-requests","") });
   fs.createReadStream(file).pipe(res);
 }).listen(PORT, "127.0.0.1", () => console.log("local harness on 127.0.0.1:" + PORT));

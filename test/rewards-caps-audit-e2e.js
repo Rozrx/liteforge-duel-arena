@@ -96,7 +96,7 @@ async function main() {
   ck("history label Exchange 37 $AEGIS",
     hist && hist.label.includes("Exchange 37 $AEGIS") &&
     hist.price === "37 $AEGIS", JSON.stringify(hist));
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   const fnAt = html.indexOf("function lfRewardsCapsHTML()");
   ck("panel Rewards & daily caps di Profile History + pemakaian server",
     fnAt > 0 && html.includes('S.profTab==="history"') &&

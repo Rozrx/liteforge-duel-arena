@@ -58,7 +58,7 @@ try{
         img:!!h.querySelector("img"),
         float:getComputedStyle(h).animationName};
     });
-    return {marker:!!document.querySelector("#lf-holo-sparkle-awal"),
+    return {marker:!!document.querySelector('link[href*="assets/app.css"]'),
       oldMarker:!!document.querySelector("#lf-holo-magic-sparkles"),
       count:holos.length,rows,
       overflow:document.documentElement.scrollWidth-innerWidth};
@@ -71,7 +71,7 @@ try{
     await cdp("Page.navigate",{url:"http://localhost:"+PORT+"/"});
     await sleep(2600);
     for(let k=0;k<20;k++){const ok=await ev(
-      `!!document.querySelector("#lf-holo-sparkle-awal")`);
+      `!!document.querySelector('link[href*="assets/app.css"]')`);
       if(ok)break;await sleep(400)}
     await sleep(400);
     const r=await ev(setup);

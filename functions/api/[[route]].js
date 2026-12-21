@@ -10180,6 +10180,7 @@ export async function onRequest(context) {
       cfg.securityFix = "lf-security-fix-21des-round2";
       cfg.securityAuditFile = "lf-security-audit-file-21des";
       cfg.backupHmac = "lf-backup-hmac-21des";
+      cfg.cspRefactor = "lf-csp-refactor-21des";
       cfg.backupSigningConfigured = backupSigningConfigured();
       // Ecosystem pool transparency: issued vs cap (burn payouts and
       // holder grants draw from here; it can never go negative).

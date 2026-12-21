@@ -2,18 +2,15 @@
 const BLOCKED = [/^\/(test|scripts|tools|backups|contracts|x-project)(\/|$)/,
   /^\/shots-[^/]+(\/|$)/, /\.md$/, /(^|\/)\.(?!well-known\/)/,
   /^\/(security-keys|backup-restore|economy|token-listing)/];
-/* lf-security-fix-21des-round2: CSP diperketat di semua direktif
-   yang bisa tanpa mematikan app. 'unsafe-inline' script/style
-   BELUM bisa dicabut: index.html adalah satu file dengan inline
-   script/style + ratusan handler onclick inline; mencabutnya
-   mematikan game. Jalan keluar = ekstrak JS/CSS + event listener
-   + nonce/hash, pekerjaan refactor terpisah. Sisanya dikunci:
-   object/base/frame-ancestors/form-action/worker/manifest. */
+/* lf-csp-refactor-21des: JS/CSS diekstrak ke assets/app-*.js +
+   assets/app.css, handler on* jadi registry assets/lf-csp.js,
+   style attr diterapkan via CSSOM. CSP ketat tanpa inline
+   sama sekali; script/style inline dan atribut handler/style ditolak. */
 const CSP = "default-src 'self'; " +
-  "script-src 'self' 'unsafe-inline'; " +
-  "script-src-attr 'unsafe-inline'; " +
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-  "style-src-attr 'unsafe-inline'; " +
+  "script-src 'self'; " +
+  "script-src-attr 'none'; " +
+  "style-src 'self' https://fonts.googleapis.com; " +
+  "style-src-attr 'none'; " +
   "font-src 'self' data: https://fonts.gstatic.com; " +
   "img-src 'self' data: blob: https:; media-src 'self' data: blob:; " +
   "connect-src 'self' https://rpc.testnet.liteforge.zeeve.net; " +

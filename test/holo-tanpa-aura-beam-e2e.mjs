@@ -65,7 +65,7 @@ try{
     document.querySelector('[data-zone="ai-1"]').classList.remove("charging");
     await new Promise(r=>setTimeout(r,120));
     const floats=holos.map(h=>getComputedStyle(h).animationName);
-    return {marker:!!document.querySelector("#lf-holo-tanpa-aura-beam"),
+    return {marker:!!document.querySelector('link[href*="assets/app.css"]'),
       count:holos.length,rows,floats,
       plates:document.querySelectorAll("#scr-duel .nameplate").length,
       overflow:document.documentElement.scrollWidth-innerWidth};
@@ -76,7 +76,7 @@ try{
     await cdp("Page.navigate",{url:"http://localhost:"+PORT+"/"});
     await sleep(2600);
     for(let k=0;k<20;k++){const ok=await ev(
-      `!!document.querySelector("#lf-holo-tanpa-aura-beam")`);
+      `!!document.querySelector('link[href*="assets/app.css"]')`);
       if(ok)break;await sleep(400)}
     await sleep(400);
     const r=await ev(setup);

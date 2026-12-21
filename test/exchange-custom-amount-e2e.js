@@ -202,7 +202,7 @@ async function main() {
   sql.prepare("UPDATE economy SET token_tenths=1000000 WHERE user_id=?").run(uid("exch_fusion"));
   r = await F("econ/exchange", "POST", { kind: "aegis", amount: 100000, requestId: "tier-fus-s1" });
   ck("Fusion sell 100000 AEGIS sekali transaksi", r.status === 200 && r.data.amount === 100000 && r.data.coin === 500000, JSON.stringify(r.data));
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   ck("UI MAX gems/buy/sell sekali limit", ["lfExchMax('gems')", "lfExchMax('buy')", "lfExchMax('sell')", "lf-exchange-max-sekali"].every((x) => html.includes(x)));
 
   console.log(`\n${pass} pass, ${fail} fail`);

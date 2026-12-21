@@ -77,7 +77,7 @@ try{
     await cdp("Page.navigate",{url:"http://localhost:"+PORT+"/"});
     await sleep(2800);
     for(let k=0;k<20;k++){const ok=await ev(
-      `!!document.querySelector("#lf-holo-muncul-ringan")`);
+      `!!document.querySelector('link[href*="assets/app.css"]')`);
       if(ok)break;await sleep(400)}
     await sleep(500);
     const r=await ev(setup);

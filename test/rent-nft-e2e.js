@@ -174,7 +174,7 @@ async function main() {
       fusionUnlocked: r.data.state.fusionUnlocked,
       rentals: r.data.state.nftRentals }));
 
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   ck("UI tab Rent terbuka, semua 16, durasi, escrow utility",
     html.includes("RENT NFT · ALL 16") &&
     html.includes("Rent NFT — all 16 NFTs from treasury escrow") &&

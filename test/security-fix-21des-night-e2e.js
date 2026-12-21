@@ -20,7 +20,7 @@ function makeDb() {
 }
 async function main() {
   const routeSrc = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "[[route]].js"), "utf8");
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   ck("requestId whitelist + tolak 400", routeSrc.includes("/^[A-Za-z0-9_-]{8,100}$/") &&
     routeSrc.includes('return { error: "Invalid request id.", status: 400 }'));
   ck("combine voucher hanya sesudah burn/debit/insert/ledger terverifikasi",

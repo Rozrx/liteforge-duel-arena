@@ -16,7 +16,7 @@ async function api(path, body, method = "POST") {
   return { status: r.status, d: await r.json().catch(() => ({})) };
 }
 try {
-  const html = fs.readFileSync("index.html", "utf8");
+  const html = (fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));
   ok("label Box jujur 15 CARDS, tanpa 10 PACKS/30 CARDS",
     html.includes("15 CARDS") && !html.includes("10 PACKS") && !html.includes("BOOSTER BOX · 15 CARDS · 30"));
   ok("prompt trap 30 detik", (html.match(/LIMIT=30000/g) || []).length === 2);

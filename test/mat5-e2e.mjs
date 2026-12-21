@@ -2,7 +2,7 @@
 import fs from "fs";
 let pass = 0, fail = 0;
 const ok = (n, c, x = "") => { c ? (pass++, console.log("PASS", n)) : (fail++, console.log("FAIL", n, x)); };
-const html = fs.readFileSync("index.html", "utf8");
+const html = (fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));
 const route = fs.readFileSync("functions/api/[[route]].js", "utf8");
 
 // 1 toast/processing basi
@@ -36,7 +36,7 @@ ok("AI lokal serang trade", html.includes("atkOf(m)>=1400&&atkOf(m)>=atkOf(D.me.
 ok("bot server serang trade", route.includes("pvpAtk(a.m) >= pvpAtk(weakest.m) - 500"));
 
 // 7 duel log dibuka ulang
-ok("duel log overlay + tombol", html.includes("function duelLogOpen()") && html.includes('onclick="duelLogOpen()">LOG<'));
+ok("duel log overlay + tombol", html.includes("function duelLogOpen()") && html.includes("duelLogOpen()") && html.includes('data-lf-onclick=') && html.includes('>LOG<'));
 ok("log history terkumpul", html.includes("D.logHist.push(D.log)"));
 
 // 8 prompt respon semua kartu

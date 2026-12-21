@@ -34,7 +34,7 @@ function makeDb() {
 
 async function main() {
   /* ---- definisi / limit / pack / artwork / hitungan ---- */
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   const route = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "[[route]].js"), "utf8");
   ck("client: definisi Oath SR Spell Dragonforge Limit 2",
     /oathdoubleoffering:\{name:"Oath of the Double Offering",kind:"spell"[^}]*type:"Spell Card",rar:"SR",img:"oathdoubleoffering-v1"[^}]*pack:"dragon",fx:"oath",limit:2\}/.test(html));

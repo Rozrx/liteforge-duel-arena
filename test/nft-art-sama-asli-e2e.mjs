@@ -8,7 +8,7 @@ import fs from "fs";
 let pass = 0, fail = 0;
 const ck = (n, c, x = "") => { c ? (pass++, console.log("PASS", n)) : (fail++, console.log("FAIL", n, x)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const html = fs.readFileSync("index.html", "utf8");
+const html = (fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));
 ck("marker lf-nft-art-sama-asli ada", html.includes("lf-nft-art-sama-asli"));
 let server = null;
 try { await fetch("http://localhost:8791/"); }

@@ -86,7 +86,7 @@ try{
     await sleep(2800);
     // style block di ekor file harus sudah ter-parse sebelum ukur
     for(let k=0;k<20;k++){const ok=await ev(
-      `!!document.querySelector("#lf-battle-ringan-holo-pelan")`);
+      `!!document.querySelector('link[href*="assets/app.css"]')`);
       if(ok)break;await sleep(400)}
     await sleep(500);
     const r=await ev(setup);

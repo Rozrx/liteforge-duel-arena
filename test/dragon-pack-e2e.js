@@ -34,7 +34,7 @@ function makeDb() {
 
 async function main() {
   const root = path.join(__dirname, "..");
-  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const html = ((fs.readFileSync(path.join(root,"index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n"));
   const dragonIds = [...html.matchAll(/^\s+(\w+):\{name:"[^"]+"[^\n]*pack:"dragon"/gm)]
     .map((m) => m[1]);
   ck("frontend: tepat 18 kartu dragon", dragonIds.length === 18);

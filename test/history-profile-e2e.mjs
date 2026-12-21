@@ -1,14 +1,14 @@
 // Bos 21 Des 01:55: History jangan di Shop; panel reward cap
 // transparansi di menu History. History = tab Profile, panel
 // Rewards & daily caps + Purchase/Account History di sana,
-// Shop 4 tab tanpa History/Exchange, tanpa panel cap.
+// Shop 5 tab (Marketplace masuk) tanpa History/Exchange, tanpa panel cap.
 // Jalankan: node test/history-profile-e2e.mjs
 import { spawn } from "child_process";
 import fs from "fs";
 let pass = 0, fail = 0;
 const ck = (n, c, x = "") => { c ? (pass++, console.log("PASS", n)) : (fail++, console.log("FAIL", n, x)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const html = fs.readFileSync("index.html", "utf8");
+const html = (fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));
 ck("marker lf-history-profile ada", (html.match(/lf-history-profile/g) || []).length >= 3);
 ck("tidak ada shopTab history", !html.includes('S.shopTab==="history"') &&
   !html.includes('"special","history"]'));
@@ -79,8 +79,8 @@ try {
     })()`);
     ck(`${label} Profile History: reward cap + usage + purchase/account`,
       r.hasRewards && r.hasUsage && r.hasPurchase && r.hasAccount, JSON.stringify(r).slice(0, 500));
-    ck(`${label} Shop 4 tab tanpa History/Exchange, tanpa panel cap`,
-      r.shopTabs.length === 4 && !r.shopHasHistoryTab && !r.shopHasRewards &&
+    ck(`${label} Shop 5 tab (Marketplace masuk) tanpa History/Exchange, tanpa panel cap`,
+      r.shopTabs.length === 5 && !r.shopHasHistoryTab && !r.shopHasRewards &&
       r.forcedTab === "shop", JSON.stringify(r.shopTabs));
     ck(`${label} 5 tab Profile utuh tanpa clip/overflow`,
       r.tabs.length === 5 && r.tabs.every((t) => !t.clip) && r.overflow <= 1,

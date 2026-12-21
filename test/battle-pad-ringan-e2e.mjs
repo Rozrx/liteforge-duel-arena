@@ -70,7 +70,7 @@ try{
     await cdp("Page.navigate",{url:"http://localhost:8791/"});
     await sleep(2800);
     for(let k=0;k<20;k++){const ok=await ev(
-      `!!document.querySelector("#lf-battle-pad-ringan")`);
+      `!!document.querySelector('link[href*="assets/app.css"]')`);
       if(ok)break;await sleep(400)}
     await sleep(400);
     const r=await ev(setup);

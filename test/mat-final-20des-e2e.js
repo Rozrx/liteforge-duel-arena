@@ -1,4 +1,4 @@
-const fs=require('fs');const html=fs.readFileSync('index.html','utf8');const srv=fs.readFileSync('functions/api/[[route]].js','utf8');
+const fs=require('fs');const html=(fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));const srv=fs.readFileSync('functions/api/[[route]].js','utf8');
 let pass=0,fail=0;const t=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n)};
 // gameplay
 t('battle final render force',html.includes('lf-mat-final-battle')&&html.includes('renderDuel._sec=null;renderDuel._last=null;renderDuel()'));

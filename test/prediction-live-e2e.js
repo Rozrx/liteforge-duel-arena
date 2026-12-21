@@ -345,7 +345,7 @@ async function main() {
 
   // Fee sekali saja (Bos 18 Des): odds event adil tanpa potongan 95%,
   // fee 5% hanya dari profit saat settle. Stake 500 @50% -> 975.
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   const predMult = (cents) => Math.max(1.05, Math.round((100 / Math.max(5, cents)) * 100) / 100);
   const mult50 = predMult(50);
   const payout500 = 500 + Math.floor(Math.round(500 * (mult50 - 1)) * 0.95);

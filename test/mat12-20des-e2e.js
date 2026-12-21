@@ -1,5 +1,5 @@
 const fs=require('fs');
-const html=fs.readFileSync('index.html','utf8');
+const html=(fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));
 const route=fs.readFileSync('functions/api/[[route]].js','utf8');
 let pass=0,fail=0;const ck=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n)};
 ck('1 zone handoff atomik',html.includes('lf-mat12-zone')&&html.indexOf('renderDuel();\n for(const f of flights)')<html.indexOf('f.fly.remove()'));

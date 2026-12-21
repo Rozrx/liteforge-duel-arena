@@ -7,7 +7,7 @@ import path from "path";
 let pass = 0, fail = 0;
 const ck = (n, c, x = "") => { c ? (pass++, console.log("PASS", n)) : (fail++, console.log("FAIL", n, x)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const html = fs.readFileSync("index.html", "utf8");
+const html = (fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));
 ck("marker lf-pred-dua-kolom ada", html.includes("lf-pred-dua-kolom"));
 ck("marker lf-pred-banner-stock-rwa ada", html.includes("lf-pred-banner-stock-rwa"));
 ck("marker lf-pred-banner-populer ada", html.includes("lf-pred-banner-populer"));

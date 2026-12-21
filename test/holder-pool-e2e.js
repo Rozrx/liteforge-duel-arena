@@ -114,7 +114,7 @@ async function main(){
  const balAgain=sql.prepare("SELECT token_tenths FROM economy WHERE user_id=?").get(uid).token_tenths;
  ck("klaim kedua already, saldo tidak dobel",r.data.already===true&&balAgain===balAfter);
 
- const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+ const html=((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
  ck("UI panel Holder Pool + split 20/60/20, teks lama hilang",
   html.includes("Holder Pool · Season 1")&&html.includes("/api/holder-pool")&&
   html.includes("20% burn · 60% treasury · 20% Holder Pool")&&

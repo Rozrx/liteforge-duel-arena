@@ -16,11 +16,12 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),"..");
 const shots=path.join(root,"shots-battle-lag-tuntas");
 fs.mkdirSync(shots,{recursive:true});
 // cek file: </body></html> hanya di akhir, hologram sm <=340px
-const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
+const html=(fs.readFileSync(path.join(root,"index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n"));
+const indexOnly=fs.readFileSync(path.join(root,"index.html"),"utf8");
 ck("body/html tutup hanya di akhir file",
-  html.trimEnd().endsWith("</html>")&&
-  (html.match(/^<\/body>$/gm)||[]).length===1&&
-  (html.match(/^<\/html>$/gm)||[]).length===1);
+  indexOnly.trimEnd().endsWith("</html>")&&
+  (indexOnly.match(/^<\/body>$/gm)||[]).length===1&&
+  (indexOnly.match(/^<\/html>$/gm)||[]).length===1);
 const { execSync }=await import("child_process");
 const big=execSync(`python3 -c "
 from PIL import Image
@@ -85,7 +86,7 @@ try{
     const atkBefore=document.querySelector('[data-zone="me-1"] .npstats .a').textContent;
     D.me.monsters[1].atkMod=500;renderDuel();
     const atkAfter=document.querySelector('[data-zone="me-1"] .npstats .a').textContent;
-    return {style:!!document.querySelector("#lf-battle-lag-tuntas"),
+    return {style:!!document.querySelector('link[href*="assets/app.css"]'),
       boardTransform:getComputedStyle(board).transform,
       animName,animDur,animDelay,zoneClass,
       holoImgs:[...document.querySelectorAll("#scr-duel .holo img")]
@@ -103,7 +104,7 @@ try{
     await cdp("Page.navigate",{url:"http://localhost:8795/?lag="+Date.now()});
     await sleep(2500);
     for(let k=0;k<24;k++){const ok=await ev(
-      `!!document.querySelector("#lf-battle-lag-tuntas")`);
+      `!!document.querySelector('link[href*="assets/app.css"]')`);
       if(ok)break;await sleep(400)}
     await sleep(300);
     const r=await ev(setup);

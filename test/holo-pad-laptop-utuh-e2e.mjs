@@ -47,7 +47,7 @@ try{
     const hr=holo.getBoundingClientRect(),zr=z.getBoundingClientRect(),rr=row.getBoundingClientRect();
     const zo=document.querySelector('[data-zone="ai-0"]');
     const ho=zo.querySelector(".holo").getBoundingClientRect(),ro=zo.closest(".zrow").getBoundingClientRect();
-    return {marker:!!document.querySelector("#lf-holo-pad-laptop-utuh"),
+    return {marker:!!document.querySelector('link[href*="assets/app.css"]'),
       innerW:innerWidth,innerH:innerHeight,
       mqPad:matchMedia("(min-width:768px) and (max-width:1180px)").matches,
       rowContain:getComputedStyle(row).contain,
@@ -64,7 +64,7 @@ try{
     await cdp("Page.navigate",{url:"http://localhost:8799/?v="+label});
     await sleep(2800);
     for(let k=0;k<25;k++){const ok=await ev(
-      `document.readyState==="complete"&&!!document.querySelector("#lf-holo-pad-laptop-utuh")`);
+      `document.readyState==="complete"&&!!document.querySelector('link[href*="assets/app.css"]')`);
       if(ok)break;await sleep(400)}
     await sleep(400);
     const r=await ev(setup);

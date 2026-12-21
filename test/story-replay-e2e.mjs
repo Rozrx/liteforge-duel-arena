@@ -128,7 +128,7 @@ ck("cleared-chapter replay before Story completion still pays duel reward",
   r.data.state.coin === 109,
   JSON.stringify(r.data));
 
-const html = fs.readFileSync(path.join(here, "..", "index.html"), "utf8");
+const html = ((fs.readFileSync(path.join(here,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(here,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(here,"..",f),"utf8")).join("\n"));
 ck("client Story screen says completed replay pays no Gems or Coin",
   html.includes("Story replays pay no Gems or Coin") &&
   html.includes("Replay — no Gems or Coin"));

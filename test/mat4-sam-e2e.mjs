@@ -16,7 +16,7 @@ async function api(path, body, method = "POST") {
   return { status: r.status, d: await r.json().catch(() => ({})) };
 }
 try {
-  const html = fs.readFileSync("index.html", "utf8");
+  const html = (fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));
   const route = fs.readFileSync("functions/api/[[route]].js", "utf8");
   // 1 prompt trap PvP server + lokal 30 dtk
   ok("server pending trap + trapResponse", route.includes("pvpResolvePending") && route.includes('"trapResponse"'));

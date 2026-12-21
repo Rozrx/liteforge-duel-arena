@@ -19,7 +19,7 @@ function makeDb() {
   return { prepare: (sql) => wrap(sql, []), batch, _sqlite: sqlite };
 }
 async function main() {
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   const route = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "[[route]].js"), "utf8");
   ck("client definisi Mythic SR Lv3 1000/1400 Limit 2",
     /flipwoodtrickster:\{name:"Flipwood Trickster",kind:"monster",lv:3,atk:1000,def:1400[^}]*type:"Plant \/ Flip \/ Effect",rar:"SR",img:"flipwoodtrickster-v1"[^}]*pack:"myth",fx:"flipbounce",limit:2\}/.test(html));

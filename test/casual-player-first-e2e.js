@@ -37,7 +37,7 @@ function makeDb() {
 }
 
 async function main() {
-  const idx = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const idx = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   ck("Home Casual tanpa label AI",
     idx.includes(">CASUAL</button>") && !idx.includes("CASUAL · AI") &&
     !idx.includes("Casual · AI opponent") && !idx.includes("DUEL AI"));

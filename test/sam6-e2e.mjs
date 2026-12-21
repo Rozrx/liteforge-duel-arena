@@ -3,7 +3,7 @@
 import fs from "fs";
 let pass = 0, fail = 0;
 const ok = (n, c, x = "") => { c ? (pass++, console.log("PASS", n)) : (fail++, console.log("FAIL", n, x)); };
-const html = fs.readFileSync("index.html", "utf8");
+const html = (fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));
 const route = fs.readFileSync("functions/api/[[route]].js", "utf8");
 
 // 1 pesan enemy field empty beralasan spesifik

@@ -139,7 +139,7 @@ async function main() {
 
   /* 5. Statis klien: Odin 2850, CARDS beku, turn satu sumber,
         spasi non-breaking, retry artwork, CSS pad/laptop >=768 */
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   ck("Odin ATK dasar 2850 di definisi", /odin:\{[^}]*atk:2850/.test(html));
   ck("definisi CARDS dibekukan", html.includes("Object.freeze(CARDS)"));
   ck("aria turn = sumber yang sama dengan HUD",
@@ -170,7 +170,7 @@ async function main() {
   ck("profil tidak ada 404", r.status === 404);
   r = await G("profile?u=" + encodeURIComponent("a';DROP"), "GET");
   ck("profil username invalid 404", r.status === 404);
-  const html2 = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html2 = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   ck("klik profil: leaderboard+marketplace+PvP terpasang",
     (html2.match(/showPublicProfile\(/g) || []).length >= 4);
 

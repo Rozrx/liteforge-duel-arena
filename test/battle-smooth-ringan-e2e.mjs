@@ -59,7 +59,7 @@ try{
     const atkBefore=z.querySelector(".npstats .a").textContent;
     D.me.monsters[1].atkMod=500;renderDuel();
     const atkAfter=document.querySelector('[data-zone="me-1"] .npstats .a').textContent;
-    return {style:!!document.querySelector("#lf-battle-smooth-ringan"),
+    return {style:!!document.querySelector('link[href*="assets/app.css"]'),
       animName:cs.animationName,animDur:cs.animationDuration,
       idleDur:getComputedStyle(idle).animationDuration,
       will:getComputedStyle(idle).willChange,
@@ -86,7 +86,7 @@ try{
     await cdp("Page.navigate",{url:"http://localhost:8799/?smooth="+Date.now()});
     await sleep(2800);
     for(let k=0;k<20;k++){const ok=await ev(
-      `!!document.querySelector("#lf-battle-smooth-ringan")`);
+      `!!document.querySelector('link[href*="assets/app.css"]')`);
       if(ok)break;await sleep(400)}
     await sleep(300);
     const r=await ev(setup);

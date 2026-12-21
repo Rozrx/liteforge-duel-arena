@@ -130,7 +130,7 @@ try {
       m.outsideSpell && m.outsideSpell.length === 1 && /spell/.test(m.outsideSpell[0]), JSON.stringify(m));
     ck(tag + " tanpa overflow", m.overflow <= 0, JSON.stringify(m));
   }
-  const src = fs.readFileSync("index.html", "utf8");
+  const src = (fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(f,"utf8")).join("\n"));
   ck("marker lf-tanpa-sfx-spell-trap ada", src.includes("lf-tanpa-sfx-spell-trap"));
   ck("marker lf-sfx-activated-kembali ada", src.includes("lf-sfx-activated-kembali"));
 } finally {
