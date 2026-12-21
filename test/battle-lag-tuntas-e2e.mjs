@@ -112,8 +112,8 @@ try{
     ck(label+" render jalan",r&&!r.err,JSON.stringify(r));
     ck(label+" style lag tuntas terpasang",r.style===true);
     ck(label+" tanpa overflow",r.overflow<=0,String(r.overflow));
-    ck(label+" holoraise tetap 2 detik jeda 0,35",
-      /holoraise/.test(r.animName||"")&&/^2s/.test(r.animDur||"")&&
+    ck(label+" holoraise tetap 1,2 detik jeda 0,35",
+      /holoraise/.test(r.animName||"")&&/^1\.2s/.test(r.animDur||"")&&
       /^0\.35s/.test(r.animDelay||""),r.animDur+"/"+r.animDelay);
     if(label.startsWith("laptop")){
       ck(label+" hologram HD full path",r.holoImgs.every(n=>n>=512),

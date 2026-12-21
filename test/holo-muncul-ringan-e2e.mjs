@@ -84,8 +84,8 @@ try{
     console.log(label,JSON.stringify(r));
     ck(label+" render jalan",r&&!r.err,JSON.stringify(r));
     ck(label+" tanpa overflow",r&&r.overflow<=0);
-    ck(label+" holoraise slow-mo 2 detik jeda 0,35",
-      /holoraise/.test(r.animName||"")&&/^2s/.test(r.animDur||"")&&
+    ck(label+" holoraise 1,2 detik jeda 0,35",
+      /holoraise/.test(r.animName||"")&&/^1\.2s/.test(r.animDur||"")&&
       /^0\.35s/.test(r.animDelay||""),r.animDur+"/"+r.animDelay);
     ck(label+" fade jalan running",/^running/.test(r.playState||""),r.playState);
     const m=/matrix\(([^)]+)\)/.exec(r.transformMid||"");

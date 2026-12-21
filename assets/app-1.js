@@ -5604,9 +5604,9 @@ function summonLanded(side,i,color){
     di HP, hologram slow-mo jadi fokusnya. */
  /* lf-holo-2s-hp-ringan (Bos 21 Des 15:42: "ubah ke 2 detik
     aja dan lag serta beratnya masih terasa"): hologram keluar
-    slow-mo 2 detik sesudah jeda 0,35 detik (lf-holo-jeda-035,
+    fade 1,2 detik sesudah jeda 0,35 detik (lf-holo-jeda-035,
     Bos 21 Des 17:21) — kelas justsummoned ditahan sampai fade
-    selesai (2.430ms)
+    selesai (1.630ms)
     supaya tidak terpotong snap. Waktu mulai dicatat supaya
     rerender di tengah fade melanjutkan dari posisi yang sama
     (animation-delay negatif), bukan mengulang dari nol. */
@@ -5618,16 +5618,16 @@ function summonLanded(side,i,color){
     waktu berlalu supaya slow-mo tetap halus tanpa lompat. */
  if(_jsTok){const _sync=()=>{if(!D||D.justSummoned!==_jsTok)return;
    const e=zoneEl(side,i),el=Date.now()-_jsTok.at;
-   if(e&&el<2350){const h=e.querySelector(".holo"),np=e.querySelector(".nameplate");
+   if(e&&el<1550){const h=e.querySelector(".holo"),np=e.querySelector(".nameplate");
     for(const t of[h,np]){if(!t||!t.getAnimations)continue;
      for(const a of t.getAnimations()){
       if((a.animationName==="holoraise"||a.animationName==="lfNameplateFade")&&
          Math.abs((a.currentTime||0)-el)>140)a.currentTime=el}}}
-   if(el<2350)setTimeout(_sync,250)};setTimeout(_sync,60)}
+   if(el<1550)setTimeout(_sync,250)};setTimeout(_sync,60)}
  setTimeout(()=>{if(D&&D.justSummoned===_jsTok)D.justSummoned=null;
   const e=zoneEl(side,i);
   if(e&&(!D||!D.justSummoned))e.classList.remove("justsummoned");
-  document.body.classList.remove("lf-fx-busy")},2430);
+  document.body.classList.remove("lf-fx-busy")},1630);
 }
 const FIELD_MODS={fieldmyth:[300,-200],fieldgods:[300,-200],fielddragon:[300,-200],fieldmecha:[300,-200]};
 const FIELD_LABEL={fieldmyth:"+300 ATK · -200 DEF",fieldgods:"+300 ATK · -200 DEF",fielddragon:"+300 ATK · -200 DEF",fieldmecha:"+300 ATK · -200 DEF"};
@@ -8602,7 +8602,7 @@ async function aiCoreSpells(phase){
     renderDuel();await summonFx(grave.id,"ai",zi);
     if(zi>=0&&D.ai.monsters[zi])delete D.ai.monsters[zi].summoning;
     await summonFxThenVeil("ai",zi,grave.id);
-    renderDuel();if(checkEnd())return;await sleep(2750)}} /* lf-bos-bot-tunggu-animasi lokal */
+    renderDuel();if(checkEnd())return;await sleep(1950)}} /* lf-bos-bot-tunggu-animasi lokal */
   si=handIdx("tokens");
   const free=D.ai.monsters.map((m,i)=>m?-1:i).filter(i=>i>=0);
   const tributeInHand=D.ai.hand.some(h=>CARDS[h.id].kind==="monster"&&tributeNeeded(CARDS[h.id])>0);
@@ -8614,7 +8614,7 @@ async function aiCoreSpells(phase){
     D.log=foeName()+" Special Summons 2 Ember Tokens! They cannot attack this turn.";
     renderDuel();await summonFx("embertoken","ai",free.slice(0,2));
     free.slice(0,2).forEach(z=>{if(D.ai.monsters[z])delete D.ai.monsters[z].summoning});
-    renderDuel();await sleep(2750)}} /* dua Ember Token + hologram selesai */
+    renderDuel();await sleep(1950)}} /* dua Ember Token + hologram selesai */
  }
  if(phase==="battle"){
   let si=handIdx("facedown");
@@ -8825,7 +8825,7 @@ async function aiTurnInner(){
   D.justSummoned={side:"ai",i:zi};
   D.log=pos==="atk"?`${foeName()} summoned ${x.c.name}!`:foeName()+" set a monster.";
   if(pos==="atk")await summonFxThenVeil("ai",zi,x.h.id);
-  summoned=true;D.aiSummoned=true;D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?2750:1100);break;
+  summoned=true;D.aiSummoned=true;D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?1950:1100);break;
  }
  if(!summoned){D.log=foeName()+" passes the Main Phase.";renderDuel();await sleep(550)}
  _go(11);renderDuel()}
@@ -8847,7 +8847,7 @@ async function aiTurnInner(){
    D.justSummoned={side:"ai",i:zi};
    D.log=`${foeName()} Fusion Summoned ${CARDS[cand.id].name}! It cannot attack this turn.`;
    await summonFxThenVeil("ai",zi,cand.id);renderDuel();summonLanded("ai",zi,"#c9a6ff");
-   if(checkEnd())return;await sleep(2750)}}
+   if(checkEnd())return;await sleep(1950)}}
  _go(12);renderDuel()}
  /* boost spell before battle */
  if(_st()<=12){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
@@ -9641,7 +9641,7 @@ async function pvpApplyView(view,animate){
       ev.zones.forEach(z=>{D.justSummoned={side:_sd,i:z};
        const ze=zoneEl(_sd,z);if(ze)ze.classList.add("justsummoned");
        summonLanded(_sd,z,ev.mine?"#8fe3ff":"#ff9ec0")});
-      if(_botPace&&!ev.mine)await _pace(2750);
+      if(_botPace&&!ev.mine)await _pace(1950);
      }
     }else if((ev.type==="handtrap"||ev.type==="effect")&&ev.cardId&&CARDS[ev.cardId]){
      await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai"});renderDuel();
@@ -9671,10 +9671,10 @@ async function pvpApplyView(view,animate){
      renderDuel()}
     if(_botPace&&!ev.mine&&["summon","spell","trap","handtrap","effect","attack","position"].includes(ev.type))
      /* lf-bos-bot-tunggu-animasi: summon bot menunggu showcase+
-        turun+pause 0,35+hologram fade 2 dtk selesai penuh + jeda
+        turun+pause 0,35+hologram fade 1,2 dtk selesai penuh + jeda
         membaca sebelum aksi berikutnya; spell/trap/attack juga
         diberi napas membaca 900ms sesudah animasi/popup. */
-     await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?2750:900);
+     await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?1950:900);
    }
   }finally{PVP.busy=false;
    if(D&&D.pvpServer&&D.matchId===view.matchId){

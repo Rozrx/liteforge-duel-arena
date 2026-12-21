@@ -12903,3 +12903,31 @@ body:has(#scr-duel.on) .lf-amb .aur{animation-play-state:paused!important}
 /* lf-mat-pred-payout-kecil: teks payout muat tombol kecil 66px pad/laptop */
 @media(min-width:768px){#scr-predict .lm-compact .lm-trade button{padding:2px 1px}
 #scr-predict .lm-compact .lm-trade button small{font-size:6.7px;letter-spacing:-.05em}}
+
+
+/* lf-holo-cepat-12-22des (Bos 22 Des 03:37: "Hologram nya
+   percepat aja"). Fade hologram meja 2 detik -> 1,2 detik;
+   jeda kartu transparan tetap 0,35 detik, plat nama seirama,
+   float idle mulai 1,55 detik. Urutan bot menunggu animasi
+   tetap: JS menunggu 1.950ms sesudah kartu mendarat
+   (0,35 + 1,2 + 0,4 napas membaca). HP/pad/laptop, dua sisi. */
+#scr-duel .zrow .zone.justsummoned .holo,
+#scr-duel .zrow.opp .zone.justsummoned .holo{
+ animation:holoraise 1.2s cubic-bezier(.25,.1,.25,1) both,
+           holofloat 4.4s cubic-bezier(.37,0,.63,1) 1.55s infinite alternate;
+ animation-delay:.35s,1.55s;
+ animation-play-state:running,running}
+body.lf-fx-busy #scr-duel .zone.justsummoned .holo{
+ animation:holoraise 1.2s cubic-bezier(.25,.1,.25,1) both,
+           holofloat 4.4s cubic-bezier(.37,0,.63,1) 1.55s infinite alternate!important;
+ animation-delay:.35s,1.55s!important;
+ animation-play-state:running,running!important}
+#scr-duel .zone.justsummoned .nameplate{
+ animation:lfNameplateFade 1.2s cubic-bezier(.25,.1,.25,1) both;
+ animation-delay:.35s}
+@media(prefers-reduced-motion:reduce){
+ #scr-duel .zone.justsummoned .holo{
+  animation-duration:.01s,4.4s!important;
+  animation-delay:0s,.01s!important}
+ #scr-duel .zone.justsummoned .nameplate{
+  animation-duration:.01s!important;animation-delay:0s!important}}

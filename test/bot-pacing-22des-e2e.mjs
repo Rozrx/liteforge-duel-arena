@@ -13,8 +13,8 @@ const app = fs.readFileSync("assets/app-1.js", "utf8");
 ck("marker lf-bot-pacing-22des", app.includes("lf-bot-pacing-22des"));
 ck("banner OPPONENT TURN 1600ms", app.includes('banner("OPPONENT TURN",true)') && app.includes("await _pace(1600)"));
 ck("jeda set/posisi 1100ms", app.includes("await _pace(1100)"));
-ck("napas membaca sesudah aksi 900ms", app.includes("?2750:900"));
-ck("summon tunggu hologram penuh 2750ms", app.includes("await _pace(2750)"));
+ck("napas membaca sesudah aksi 900ms", app.includes("?1950:900"));
+ck("summon tunggu hologram penuh 1950ms", app.includes("await _pace(1950)"));
 ck("bot membaca target 800ms sebelum attack", app.includes('ev.type==="attack")await _pace(800)'));
 ck("hanya lawan bot", app.includes("view.foe&&view.foe.isBot"));
 ck("config marker", fs.readFileSync("functions/api/[[route]].js", "utf8")

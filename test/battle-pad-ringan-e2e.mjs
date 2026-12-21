@@ -77,7 +77,7 @@ try{
     console.log(label,JSON.stringify(r));
     ck(label+" render jalan",r&&!r.err&&r.boardW>0,JSON.stringify(r));
     ck(label+" tanpa overflow",r&&r.overflow<=0);
-    ck(label+" holoraise 2 detik",/holoraise/.test(r.animName||"")&&/^2s/.test(r.animDur||""),r.animDur);
+    ck(label+" holoraise 1,2 detik",/holoraise/.test(r.animName||"")&&/^1\.2s/.test(r.animDur||""),r.animDur);
     if(label.startsWith("pad")){
       ck(label+" terdeteksi pad ringan",r.pad===true&&r.light===true&&r.phone===false);
       ck(label+" hologram 640px (holo-sm)",/holo-sm\//.test(r.imgSrc||""),r.imgSrc);

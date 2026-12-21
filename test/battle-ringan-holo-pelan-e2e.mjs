@@ -1,5 +1,5 @@
 // Battle diringankan lagi + hologram keluar pelan-pelan
-// (Bos 21 Des 15:04): holoraise slow-mo 2 detik bertahap (Bos 15:30) semua monster,
+// (Bos 21 Des 15:04): holoraise 1,2 detik bertahap (Bos 15:30) semua monster,
 // HP partikel 1/monster + beam dalam mati + float 7 detik,
 // arena tidak berubah, pad hanya hologram pelan.
 // node test/battle-ringan-holo-pelan-e2e.mjs
@@ -94,7 +94,7 @@ try{
     ck(label+" render jalan",r&&!r.err&&r.boardW>0,JSON.stringify(r));
     ck(label+" tanpa overflow",r&&r.overflow<=0);
     ck(label+" holoraise jalan",/holoraise/.test(r.animName||""),r.animName);
-    ck(label+" hologram slow-mo 2 detik",/^2s/.test(r.animDur||""),r.animDur);
+    ck(label+" hologram 1,2 detik",/^1\.2s/.test(r.animDur||""),r.animDur);
     ck(label+" jeda 0,35 detik sebelum hologram (Bos 17:21)",/^0\.35s/.test(r.animDelay||""),r.animDelay);
     ck(label+" selama jeda hologram belum muncul",
       r.jedaOpacity===0&&r.fadeOpacity>0.2&&r.fadeOpacity<0.95,

@@ -94,7 +94,7 @@ try{
     ck(label+" render jalan",r&&!r.err&&r.boardW>0&&r.holoW>0,JSON.stringify(r));
     ck(label+" style ringan terpasang",r.style===true);
     ck(label+" tanpa overflow",r.overflow<=0,String(r.overflow));
-    ck(label+" holoraise tetap 2 detik",/holoraise/.test(r.animName||"")&&/^2s/.test(r.animDur||""),r.animDur);
+    ck(label+" holoraise tetap 1,2 detik",/holoraise/.test(r.animName||"")&&/^1\.2s/.test(r.animDur||""),r.animDur);
     ck(label+" render log-only dilewati (<2ms)",r.renderMs<2,String(r.renderMs));
     ck(label+" perubahan state tetap render (ATK +500)",
       r.atkBefore!==r.atkAfter,r.atkBefore+" -> "+r.atkAfter);

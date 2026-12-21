@@ -112,8 +112,8 @@ try{
       const name=label+" "+id+" ("+side+")";
       ck(name+" SFX tepat sekali: "+expect,
         JSON.stringify(r.sfx)===JSON.stringify([expect]),JSON.stringify(r.sfx));
-      ck(name+" animasi tetap normal, hologram fade 2 detik jeda 0,35 diam",
-        r.done&&r.just&&r.holoDur===2000&&r.holoDelay===350&&!r.special,
+      ck(name+" animasi tetap normal, hologram fade 1,2 detik jeda 0,35 diam",
+        r.done&&r.just&&r.holoDur===1200&&r.holoDelay===350&&!r.special,
         JSON.stringify(r));
       ck(name+" tanpa overflow",r.overflow<=0,String(r.overflow));
     };
