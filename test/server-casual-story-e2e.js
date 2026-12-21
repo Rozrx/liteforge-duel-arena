@@ -127,10 +127,21 @@ async function main() {
     r.status === 200 && cv.mode === "casual" && cv.foe.isBot &&
     ["Veyra","Bram","Seraphine","Theron","Kaida","Nerys","Rook","Vex"].includes(cv.foe.name) &&
     cv.foe.deckCount === 26);
-  r = await A("pvp/action", "POST", { matchId: cv.matchId, version: cv.version,
-    action: { type: "surrender" } });
+  /* Bot jalan duluan menaikkan version sebelum surrender terkirim:
+     server balas 409 + view segar, klien refresh lalu tap lagi.
+     Tes meniru klien itu, bukan menganggap surrender selalu sekali
+     jalan (dulu flaky: myReward null di view aktif hasil 409). */
+  const surrender = async (view) => {
+    let out = await A("pvp/action", "POST", { matchId: view.matchId,
+      version: view.version, action: { type: "surrender" } });
+    for (let i = 0; i < 3 && out.status === 409 && out.data.view; i++)
+      out = await A("pvp/action", "POST", { matchId: view.matchId,
+        version: out.data.view.version, action: { type: "surrender" } });
+    return out;
+  };
+  r = await surrender(cv);
   ck("casual instant surrender reward 0",
-    r.data.view.status === "finished" && r.data.view.myReward.gems === 0);
+    r.data.view.status === "finished" && r.data.view.myReward?.gems === 0);
 
   /* Cooldown: duel berikutnya selesai <30 dtk sesudah reward -> 0. */
   r = await A("pvp/bot", "POST", { mode: "casual" });
@@ -140,10 +151,9 @@ async function main() {
   st2.turnCount = 5; st2.startedAt = Date.now() - 120000;
   sql.prepare("UPDATE pvp_matches SET state=? WHERE id=?")
     .run(JSON.stringify(st2), cv2.matchId);
-  r = await A("pvp/action", "POST", { matchId: cv2.matchId, version: cv2.version,
-    action: { type: "surrender" } });
+  r = await surrender(cv2);
   ck("cooldown 30 dtk: reward 0 + flag cooldown",
-    r.data.view.myReward.gems === 0 && r.data.view.rewardCooldown === true);
+    r.data.view.myReward?.gems === 0 && r.data.view.rewardCooldown === true);
 
   /* Resume/reconnect: match aktif yang sama dikembalikan. */
   r = await A("pvp/bot", "POST", { mode: "story", storyIdx: 1 });
