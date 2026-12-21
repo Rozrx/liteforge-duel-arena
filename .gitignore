@@ -1,0 +1,20 @@
+# Backup database berisi data pemain + password hash. JANGAN pernah commit.
+backups/
+*.sql
+
+node_modules/
+
+# Rahasia: jangan pernah commit
+.env
+.env.*
+*.pem
+*.key
+*keystore*
+*.db
+*.sqlite
+*.sqlite3
+.dev.vars
+
+# Screenshot/preview kerja: jangan commit (bikin repo+deploy bengkak)
+shots-*/
+shots-*.png

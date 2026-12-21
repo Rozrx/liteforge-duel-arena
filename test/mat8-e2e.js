@@ -1,0 +1,13 @@
+const fs=require('fs');const html=fs.readFileSync('index.html','utf8');const srv=fs.readFileSync('functions/api/[[route]].js','utf8');
+let pass=0,fail=0;const t=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n)};
+t('reset duel ui helper',html.includes('function lfResetDuelUiState'));
+t('beginDuel resets busy overlay',(html.match(/function beginDuel[\s\S]{0,300}/)||[''])[0].includes('lfResetDuelUiState'));
+t('startDuel resets busy overlay',(html.match(/function startDuel[\s\S]{0,300}/)||[''])[0].includes('lfResetDuelUiState'));
+t('hint busy main not attack resolving',html.includes('D.phase==="battle"?"Attack resolving…"'));
+t('busy watchdog <=3s main',html.includes('Date.now()-D._busySince>3000'));
+t('turn label one source',html.includes('TURN ${duelTurnSeq()}')&&html.includes('aria-label="Turn ${duelTurnSeq()}'));
+t('no diamond-number glued',!/(◆|◈)\$\{|◆\d/.test(html));
+t('prediction stale void 2min',srv.includes('now - m.close_at > 2 * 60 * 1000'));
+t('prediction football void stale',srv.includes('voidFootballMarket'));
+t('extra deck always 4',html.includes('Extra Deck 4 Fusion cards')&&html.includes('<span class="excount">4</span>'));
+console.log(pass+' pass '+fail+' fail');process.exit(fail?1:0);

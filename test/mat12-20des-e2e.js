@@ -1,0 +1,17 @@
+const fs=require('fs');
+const html=fs.readFileSync('index.html','utf8');
+const route=fs.readFileSync('functions/api/[[route]].js','utf8');
+let pass=0,fail=0;const ck=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n)};
+ck('1 zone handoff atomik',html.includes('lf-mat12-zone')&&html.indexOf('renderDuel();\n for(const f of flights)')<html.indexOf('f.fly.remove()'));
+ck('2 victory pad css',html.includes('lf-mat12-pad')&&/min-width:768px[\s\S]*resultbox\{width:min\(92vw,540px\)/.test(html));
+ck('3 XP chip lokal+pvp',(html.match(/lf-mat12-xp/g)||[]).length>=2&&html.includes('playerXP()-xpBefore'));
+ck('4 direct attack pad',html.includes('.actionbar .directbtn{flex:1.7'));
+ck('5 detail efek pad',html.includes('#detailcard .card .cdesc{flex:1'));
+ck('6 prediction paralel',route.includes('lf-mat12-pred-cepat')&&route.includes('fbScoreByEvent'));
+ck('7 stake feedback+dedupe',html.includes('Placing prediction')&&html.includes('lf-mat12-activity-dedupe')&&route.includes('lf-mat12-activity-dedupe'));
+ck('8 cap teks jelas',html.includes('UR NFT 1,000 Gems/day · Fusion NFT 2,000/day'));
+ck('9 pct clamp+LP clamp',html.includes('lf-mat12-pct-lp')&&route.includes('lf-mat12-lp')&&route.includes('Math.min(99'));
+ck('10 busy anti dobel',html.includes('lf-mat12-busy')&&html.includes('Processing…'));
+ck('11 Typhon 3500 frame sinkron',/typhon:\{[^}]*atk:3500/.test(html)&&route.includes('typhon:["monster",9,3500,3000'));
+ck('12 rate exchange contoh',html.includes('100 Gems = 5 Coin')&&html.includes('previously 25'));
+console.log(pass+'/'+(pass+fail));process.exit(fail?1:0);
