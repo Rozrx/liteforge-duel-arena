@@ -11,10 +11,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const app = fs.readFileSync("assets/app-1.js", "utf8");
 ck("marker lf-bot-pacing-22des", app.includes("lf-bot-pacing-22des"));
-ck("jeda awal bot 800ms", app.includes("Math.max(800,_introLeft)"));
-ck("jeda set/fase/posisi 900ms", app.includes("await _pace(900)"));
-ck("napas sesudah aksi 500ms", app.includes("await _pace(500)"));
-ck("jeda sebelum giliran pemain 700ms", app.includes("await _pace(700)"));
+ck("banner OPPONENT TURN 1600ms", app.includes('banner("OPPONENT TURN",true)') && app.includes("await _pace(1600)"));
+ck("jeda set/posisi 1100ms", app.includes("await _pace(1100)"));
+ck("napas membaca sesudah aksi 900ms", app.includes("?2750:900"));
+ck("summon tunggu hologram penuh 2750ms", app.includes("await _pace(2750)"));
+ck("bot membaca target 800ms sebelum attack", app.includes('ev.type==="attack")await _pace(800)'));
 ck("hanya lawan bot", app.includes("view.foe&&view.foe.isBot"));
 ck("config marker", fs.readFileSync("functions/api/[[route]].js", "utf8")
   .includes('botPacing: "lf-bot-pacing-22des"'));
@@ -23,7 +24,7 @@ ck("replay bot menunggu intro VS selesai", app.includes("_lfIntroWaitUntil=Date.
 ck("monster summon disembunyikan sampai event-nya", app.includes("_hiddenSummon"));
 ck("kartu set bot disembunyikan sampai event set", app.includes("_hiddenSetSt"));
 ck("fase/giliran mengikuti replay", app.includes('D.phase="battle"') && app.includes("D.myTurn=false"));
-ck("tap feedback seketika + busy", app.includes("lfBusy(true)") && app.includes('sfx(action.type==="attack"'));
+ck("tap feedback seketika + busy, slash attack sekali", app.includes("lfBusy(true)") && app.includes("lf-bos-sfx-attack-sekali"));
 ck("tanpa toast wait animation", !app.includes("Wait for the current animation to finish"));
 
 const PORT = 8797;
@@ -91,8 +92,8 @@ try {
       const t0 = performance.now();
       await pvpApplyView(${viewExpr(true, 1)}, true);
       return Math.round(performance.now() - t0); })()`);
-    // 800 awal + 900 set + 900 fase + 700 giliran = 3300ms
-    ck(label + " giliran bot terpacing >=3000ms", typeof botMs === "number" && botMs >= 3000,
+    // 1600 banner + 1100 set + 1600 fase + 1100 giliran = 5400ms
+    ck(label + " giliran bot terpacing >=5000ms", typeof botMs === "number" && botMs >= 5000,
       JSON.stringify(botMs));
     const humanMs = await ev(`(async () => {
       PVP.version = 1; PVP.lastEventSeq = 0;

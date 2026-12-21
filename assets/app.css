@@ -12902,4 +12902,4 @@ body:has(#scr-duel.on) .lf-amb .aur{animation-play-state:paused!important}
 
 /* lf-mat-pred-payout-kecil: teks payout muat tombol kecil 66px pad/laptop */
 @media(min-width:768px){#scr-predict .lm-compact .lm-trade button{padding:2px 1px}
-#scr-predict .lm-compact .lm-trade button small{font-size:8.5px;letter-spacing:-.03em}}
+#scr-predict .lm-compact .lm-trade button small{font-size:6.7px;letter-spacing:-.05em}}
