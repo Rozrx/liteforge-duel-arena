@@ -11,11 +11,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const app = fs.readFileSync("assets/app-1.js", "utf8");
 ck("marker lf-bot-pacing-22des", app.includes("lf-bot-pacing-22des"));
-ck("banner OPPONENT TURN 1600ms", app.includes('banner("OPPONENT TURN",true)') && app.includes("await _pace(1600)"));
-ck("jeda set/posisi 1100ms", app.includes("await _pace(1100)"));
-ck("napas membaca sesudah aksi 900ms", app.includes("?1950:900"));
-ck("summon tunggu hologram penuh 1950ms", app.includes("await _pace(1950)"));
-ck("bot membaca target 800ms sebelum attack", app.includes('ev.type==="attack")await _pace(800)'));
+ck("banner OPPONENT TURN 1900ms", app.includes('banner("OPPONENT TURN",true)') && app.includes("await _pace(1900)"));
+ck("jeda set/posisi 1400ms", app.includes("await _pace(1400)"));
+ck("napas membaca sesudah aksi 1300ms", app.includes("?2300:1300"));
+ck("summon tunggu hologram penuh 2300ms", app.includes("await _pace(2300)"));
+ck("bot membaca target 1300ms sebelum attack", app.includes('ev.type==="attack")await _pace(1300)'));
 ck("hanya lawan bot", app.includes("view.foe&&view.foe.isBot"));
 ck("config marker", fs.readFileSync("functions/api/[[route]].js", "utf8")
   .includes('botPacing: "lf-bot-pacing-22des"'));
@@ -92,8 +92,8 @@ try {
       const t0 = performance.now();
       await pvpApplyView(${viewExpr(true, 1)}, true);
       return Math.round(performance.now() - t0); })()`);
-    // 1600 banner + 1100 set + 1600 fase + 1100 giliran = 5400ms
-    ck(label + " giliran bot terpacing >=5000ms", typeof botMs === "number" && botMs >= 5000,
+    // 1900 banner + 1400 set + 1800 fase + 1300 giliran = 6400ms
+    ck(label + " giliran bot terpacing >=6000ms", typeof botMs === "number" && botMs >= 6000,
       JSON.stringify(botMs));
     const humanMs = await ev(`(async () => {
       PVP.version = 1; PVP.lastEventSeq = 0;

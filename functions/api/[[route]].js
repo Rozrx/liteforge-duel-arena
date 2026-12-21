@@ -598,6 +598,7 @@ function publicConfig() {
     botPacing: "lf-bot-pacing-22des",
     botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
+    resumeNoReplay: "lf-resume-tanpa-replay-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -7649,20 +7650,24 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
         foe.lp -= diff;
         if (pvpBattleProtectReady(state, def)) {
           def.effTurn = state.turnCount;
-          pvpEvent(state, "attack", attackerId, att.id, `${attName} attacks ${defName}! ${diff} damage. ${defName} survives by its effect — it cannot be destroyed by battle this turn!`);
+          pvpEvent(state, "attack", attackerId, att.id, `${attName} attacks ${defName}! ${diff} damage. ${defName} survives by its effect — it cannot be destroyed by battle this turn!`,
+          { defZone: di, defId: def.id, wasFacedown });
         } else {
           const dead = pvpSendMonsterToGrave(foe, di);
-          pvpEvent(state, "attack", attackerId, att.id, `${attName} destroys ${defName}! ${diff} damage.`);
+          pvpEvent(state, "attack", attackerId, att.id, `${attName} destroys ${defName}! ${diff} damage.`,
+          { defZone: di, defId: def.id, wasFacedown });
           pvpQueueWisp(state, foeId, dead);
         }
       } else if (diff < 0) {
         me.lp += diff;
         if (pvpBattleProtectReady(state, att)) {
           att.effTurn = state.turnCount;
-          pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash! ${-diff} damage. ${attName} survives by its effect — it cannot be destroyed by battle this turn!`);
+          pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash! ${-diff} damage. ${attName} survives by its effect — it cannot be destroyed by battle this turn!`,
+          { defZone: di, defId: def.id, wasFacedown });
         } else {
           const dead = pvpSendMonsterToGrave(me, ai2);
-          pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash against ${attName}! ${-diff} damage.`);
+          pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash against ${attName}! ${-diff} damage.`,
+          { defZone: di, defId: def.id, wasFacedown });
           pvpQueueWisp(state, attackerId, dead);
         }
       } else {
@@ -7677,7 +7682,8 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
             ? attSaved && defSaved
               ? `${attName} and ${defName} clash at equal strength! Both survive by their effects — neither can be destroyed by battle this turn!`
               : `${attName} and ${defName} clash at equal strength! ${(attSaved ? attName : defName)} survives by its effect — it cannot be destroyed by battle this turn!`
-            : `${attName} and ${defName} destroy each other!`);
+            : `${attName} and ${defName} destroy each other!`,
+        { defZone: di, defId: def.id, wasFacedown });
         pvpQueueWisp(state, foeId, deadDef);
         pvpQueueWisp(state, attackerId, deadAtt);
       }
@@ -7686,7 +7692,8 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
       if (diff > 0 && pvpBattleProtectReady(state, def)) {
         def.effTurn = state.turnCount;
         pvpEvent(state, "attack", attackerId, att.id,
-          `${attName} attacks ${defName}! ${defName} survives by its effect — it cannot be destroyed by battle this turn!`);
+          `${attName} attacks ${defName}! ${defName} survives by its effect — it cannot be destroyed by battle this turn!`,
+          { defZone: di, defId: def.id, wasFacedown });
       } else if (diff > 0) {
         const dead = pvpSendMonsterToGrave(foe, di);
         const piercing = pvpHasPiercing(state, att);
@@ -7694,13 +7701,16 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
         pvpEvent(state, "attack", attackerId, att.id,
           piercing
             ? `${attName} breaks through ${wasFacedown ? "the face-down " : ""}${defName}'s defense — piercing damage ${diff}!`
-            : `${attName} breaks through ${wasFacedown ? "the face-down " : ""}${defName}'s defense!`);
+            : `${attName} breaks through ${wasFacedown ? "the face-down " : ""}${defName}'s defense!`,
+          { defZone: di, defId: def.id, wasFacedown });
         pvpQueueWisp(state, foeId, dead);
       } else if (diff < 0) {
         me.lp += diff;
-        pvpEvent(state, "attack", attackerId, att.id, `${defName}'s defense holds! ${-diff} damage.`);
+        pvpEvent(state, "attack", attackerId, att.id, `${defName}'s defense holds! ${-diff} damage.`,
+        { defZone: di, defId: def.id, wasFacedown });
       } else {
-        pvpEvent(state, "attack", attackerId, att.id, `${attName}'s attack is blocked — equal strength.`);
+        pvpEvent(state, "attack", attackerId, att.id, `${attName}'s attack is blocked — equal strength.`,
+        { defZone: di, defId: def.id, wasFacedown });
       }
     }
   }
