@@ -7423,7 +7423,11 @@ async function activateSetSpell(z){
  D.log=c.fx==="boost"?`${c.name}: tap YOUR monster — +500 ATK.`:c.fx==="facedown"?`${c.name}: tap a face-up ENEMY monster to flip it face-down.`:c.fx==="destroy"?`${c.name}: tap an ENEMY monster to destroy it.`:c.fx==="banish"?`${c.name}: tap an ENEMY monster to banish it.`:`${c.name}: tap an enemy Set card or the Field Spell to destroy it.`;
  renderDuel();
 }
-function cancelSpell(){if(!D||D.busy||!D.pending)return;if(D.pending&&D.pending.card)D.me.hand.push(D.pending.card);if(D.pending&&D.pending.setZone!==undefined&&D.me.st[D.pending.setZone]===null)D.me.st[D.pending.setZone]={id:D.pending.id,setTurn:D.pending.setTurn};D.pending=null;D.log="Spell cancelled — card returned.";sfx("click");renderDuel();flushEndQueued()}
+function cancelSpell(){if(!D||D.busy||!D.pending)return;const _qp=!!D.pending.qpWindow;if(D.pending&&D.pending.card)D.me.hand.push(D.pending.card);if(D.pending&&D.pending.setZone!==undefined&&D.me.st[D.pending.setZone]===null)D.me.st[D.pending.setZone]={id:D.pending.id,setTurn:D.pending.setTurn};D.pending=null;D.log=_qp?"Set Quick-Play held — Battle Phase begins!":"Spell cancelled — card returned.";sfx("click");renderDuel();
+ /* batal targeting di jendela Quick-Play = SKIP: bot harus lanjut,
+    jangan menggantung sampai deadline habis */
+ if(_qp&&D.pvpServer)pvpAction({type:"trapResponse",activate:false,zone:null});
+ else flushEndQueued()}
 function canSwitchPos(m){
  return !!(D&&!D.over&&D.myTurn&&D.phase==="main"&&!D.pending&&m&&!m.attacked
   &&(m.posTurn===undefined||m.posTurn<D.turn));
@@ -9413,7 +9417,9 @@ function pvpTick(){
  if(D.readingPause){el.textContent="📖 Reading card…";el.classList.remove("low");return}
  el.textContent=D.pendingTrap&&D.pendingTrap.mine&&!D.pendingTrap.acked
   ?"⚡ Trap response incoming…"
-  :(D.pendingTrap?(D.pendingTrap.mine?"⚡ Trap response · ":"⚡ Waiting Trap response · ")
+  :(D.pendingTrap?(D.pendingTrap.stage==="quickplay"&&D.pendingTrap.mine
+     ?"⚡ Set Quick-Play window · "
+     :D.pendingTrap.mine?"⚡ Trap response · ":"⚡ Waiting Trap response · ")
   :(D.myTurn?"⏱ Your turn · ":"⏱ Opponent turn · "))+left+"s";
  el.classList.toggle("low",left<=10);
  if(left<=0&&!PVP.busy)pvpPoll();
@@ -9528,7 +9534,7 @@ async function pvpApplyView(view,animate){
    meSt:D.me.st.map(s=>s?{...s}:null),aiSt:D.ai.st.map(s=>s?{...s}:null),
    meMons:D.me.monsters.map(m=>m?{...m}:null),
    aiMons:D.ai.monsters.map(m=>m?{...m}:null)};
-  const _hiddenSetSt=[],_hiddenSetMon=[],_hiddenSummon=[],_stagedDead=[],_stagedFlip=[],_stagedSt=[];
+  const _hiddenSetSt=[],_hiddenSetMon=[],_hiddenSummon=[],_stagedDead=[],_stagedFlip=[],_stagedSt=[],_hiddenSt=[],_stagedMat=[];
   /* Monster yang baru di-summon (bot/pemain) disembunyikan sampai
      event summon-nya dimainkan — papan final tidak membocorkan
      hasil sebelum animasi showcase+turun+hologram. */
@@ -9538,6 +9544,13 @@ async function pvpApplyView(view,animate){
     const was=sim?sim[sd].monsters[i]:null;
     if(was&&was.id===m.id)return;
     if(fresh.some(e=>e.type==="summon"&&e.cardId===m.id&&
+       (sd==="me"?e.mine:!e.mine))){
+     _hiddenSummon.push({sd,i,m:{...m}});D[sd].monsters[i]=null}
+    /* lf-staging-revive-22des: monster hasil Call of the Ancestors
+       (event spell summonedId+zone) juga disembunyikan sampai popup
+       spell-nya selesai — dulu sudah berdiri di papan final sejak
+       replay mulai, sebelum kartunya dibaca. */
+    if(fresh.some(e=>e.type==="spell"&&e.summonedId===m.id&&e.zone===i&&
        (sd==="me"?e.mine:!e.mine))){
      _hiddenSummon.push({sd,i,m:{...m}});D[sd].monsters[i]=null}
     /* lf-bos-ember-token-animasi: Ember Token disembunyikan sampai
@@ -9584,6 +9597,37 @@ async function pvpApplyView(view,animate){
      if(fresh.some(e=>["spell","trap"].includes(e.type)&&e.cardId===was.id)){
       const staged={...was};D[sd].st[i]=staged;
       _stagedSt.push({sd,i,m:staged,id:was.id})}})});
+   /* lf-staging-equip-material-atkmod-22des: sisa staging replay.
+      (1) Equip/Banner yang baru face-up disembunyikan (atau dikembalikan
+      ke wujud Set-nya) sampai event spell-nya — ATK +400/+300 tidak
+      bocor ke papan sebelum popup aktivasi selesai.
+      (2) Bahan Tribute/Ritual/Fusion dipertahankan di zonanya sampai
+      event summon-nya — dulu bahan hilang duluan dan monster baru
+      muncul di papan kosong.
+      (3) atkMod mulai dari nilai papan lama; boost/weaken diterapkan
+      saat event-nya (di _dropStaged), reset di event turn. Hasil
+      akhir tetap dipulihkan persis dari server di finally. */
+   ["me","ai"].forEach(sd=>{
+    D[sd].st.forEach((fin,i)=>{
+     if(!fin||!fin.id||!(fin.equip||fin.continuous))return;
+     const was=sim[sd].st[i];
+     if(was&&was.id===fin.id&&(was.equip||was.continuous))return;
+     if(!fresh.some(e=>e.type==="spell"&&e.cardId===fin.id&&
+        (sd==="me"?e.mine:!e.mine)))return;
+     _hiddenSt.push({sd,i,m:{...fin},id:fin.id});
+     D[sd].st[i]=was?{...was}:null});
+    D[sd].monsters.forEach((m,i)=>{
+     const was=sim[sd].monsters[i];
+     if(m&&was&&m.id&&was.id===m.id)m.atkMod=was.atkMod||0})});
+   fresh.filter(e=>e.type==="summon"&&Array.isArray(e.materials))
+    .forEach(e=>{
+     const sd=e.mine?"me":"ai";
+     e.materials.forEach(z=>{
+      const was=sim[sd].monsters[z];
+      if(!was||_stagedMat.some(x=>x.sd===sd&&x.i===z))return;
+      const staged={...was};
+      _stagedMat.push({sd,i:z,m:staged,summonId:e.cardId});
+      D[sd].monsters[z]=staged})});
    /* LP/log/field/grave/hand final jangan bocor sebelum replay. */
    D.me.lp=sim.me.lp;D.ai.lp=sim.ai.lp;
    D.log=sim.log||D.log;
@@ -9628,6 +9672,30 @@ async function pvpApplyView(view,animate){
     if(["spell","trap"].includes(ev.type)&&ev.cardId===st.id){
      if(D[st.sd].st[st.i]===st.m)D[st.sd].st[st.i]=null;
      _stagedSt.splice(k,1);renderDuel()}}
+   /* Equip/Banner baru muncul sesudah popup spell-nya selesai,
+      bersamaan bonus ATK-nya (persis urutan lokal lama). */
+   for(let k=_hiddenSt.length-1;k>=0;k--){
+    const st=_hiddenSt[k];
+    if(ev.type==="spell"&&ev.cardId===st.id&&
+       (st.sd==="me"?ev.mine:!ev.mine)){
+     D[st.sd].st[st.i]={...st.m};_hiddenSt.splice(k,1);renderDuel();
+     dmgPop(st.sd,st.m.equip?"+400 ATK":"+300 ATK")}}
+   /* atkMod berubah tepat di event-nya, bukan sejak papan final
+      ter-render: boost +500 / weaken -800, reset akhir giliran. */
+   if(ev.type==="turn"){
+    ["me","ai"].forEach(sd=>D[sd].monsters.forEach(m=>{if(m)m.atkMod=0}));
+    renderDuel()}
+   const _atkDelta=/gains 500 ATK/.test(ev.msg||"")?500
+    :/loses 800 ATK/.test(ev.msg||"")?-800:0;
+   if(_atkDelta&&["spell","trap"].includes(ev.type)){
+    const sd=ev.targetMine===false?(ev.mine?"ai":"me"):(ev.mine?"me":"ai");
+    let mon=Number.isInteger(ev.targetZone)?D[sd].monsters[ev.targetZone]:null;
+    if(!mon){const nm=(ev.msg||"").match(/: (.+?) (?:gains 500|loses 800) ATK/);
+     if(nm)for(const s2 of ["me","ai"]){
+      mon=D[s2].monsters.find(m=>m&&m.id&&CARDS[m.id]&&
+       CARDS[m.id].name===nm[1]);if(mon)break}}
+    if(mon){mon.atkMod=(mon.atkMod||0)+_atkDelta;renderDuel();
+     dmgPop(sd,(_atkDelta>0?"+":"")+_atkDelta+" ATK")}}
    if(!_stagedDead.length)return;
    let changed=false;
    for(let k=_stagedDead.length-1;k>=0;k--){
@@ -9680,6 +9748,16 @@ async function pvpApplyView(view,animate){
      renderDuel()}
     else if(ev.type==="summon"&&ev.cardId&&CARDS[ev.cardId]){
      const sd0=ev.mine?"me":"ai";
+     /* Bahan Tribute/Ritual/Fusion pergi tepat di event summon ini,
+        sesudah terlihat utuh selama replay sebelumnya. */
+     if(Array.isArray(ev.materials)&&ev.materials.length){
+      for(let k=_stagedMat.length-1;k>=0;k--){
+       const st=_stagedMat[k];
+       if(st.sd===sd0&&ev.materials.includes(st.i)){
+        if(D[sd0].monsters[st.i]===st.m)D[sd0].monsters[st.i]=null;
+        _stagedMat.splice(k,1)}}
+      if(sim)ev.materials.forEach(z=>{sim[sd0].monsters[z]=null});
+      renderDuel()}
      let z0=Number.isInteger(ev.zone)?ev.zone:(sim?sim[sd0].monsters.findIndex(m=>!m):-1);
      if(z0<0||z0>2||!D[sd0].monsters[z0]||D[sd0].monsters[z0].id!==ev.cardId)
       z0=D[sd0].monsters.findIndex(m=>m&&m.faceup&&m.id===ev.cardId);
@@ -9693,7 +9771,8 @@ async function pvpApplyView(view,animate){
       if(z>=0){D.justSummoned={side:sd,i:z};const ze=zoneEl(sd,z);
        if(ze)ze.classList.add("justsummoned");
        summonLanded(sd,z,ev.mine?"#8fe3ff":"#ff9ec0")}}
-     if(sim){const sd=ev.mine?"me":"ai",z=sim[sd].monsters.findIndex(m=>!m);
+     if(sim){const sd=ev.mine?"me":"ai",
+       z=Number.isInteger(ev.zone)?ev.zone:sim[sd].monsters.findIndex(m=>!m);
       if(z>=0)sim[sd].monsters[z]={id:ev.cardId,faceup:true,pos:"atk",atkMod:0,attacked:false}}
     }else if(ev.type==="position"&&ev.cardId&&CARDS[ev.cardId]&&/^Flip Summon/.test(ev.msg||"")){
      {const sd=ev.mine?"me":"ai";
@@ -9724,6 +9803,25 @@ async function pvpApplyView(view,animate){
       ev.zones.forEach(z=>{D.justSummoned={side:_sd,i:z};
        const ze=zoneEl(_sd,z);if(ze)ze.classList.add("justsummoned");
        summonLanded(_sd,z,ev.mine?"#8fe3ff":"#ff9ec0")});
+      if(_botPace&&!ev.mine)await _pace(1900);
+     }
+     if(ev.summonedId&&CARDS[ev.summonedId]){
+      /* Revive: monster baru berdiri sesudah popup Call selesai,
+         lalu showcase+turun+hologram seperti summon biasa. */
+      const _sd=ev.mine?"me":"ai";
+      const hi=_hiddenSummon.findIndex(h=>h.sd===_sd&&
+       h.m.id===ev.summonedId&&(ev.zone===undefined||h.i===ev.zone));
+      let z=Number.isInteger(ev.zone)?ev.zone:-1;
+      if(hi>=0){z=_hiddenSummon[hi].i;
+       D[_sd].monsters[z]=_hiddenSummon[hi].m;
+       _hiddenSummon.splice(hi,1);renderDuel()}
+      await summonFx(ev.summonedId,_sd,z>=0?z:undefined);
+      renderDuel();
+      if(z>=0){D.justSummoned={side:_sd,i:z};const ze=zoneEl(_sd,z);
+       if(ze)ze.classList.add("justsummoned");
+       summonLanded(_sd,z,ev.mine?"#8fe3ff":"#ff9ec0")}
+      if(sim&&z>=0)sim[_sd].monsters[z]={id:ev.summonedId,faceup:true,
+       pos:"atk",atkMod:0,attacked:true};
       if(_botPace&&!ev.mine)await _pace(1900);
      }
     }else if((ev.type==="handtrap"||ev.type==="effect")&&ev.cardId&&CARDS[ev.cardId]){
@@ -9942,16 +10040,36 @@ async function pvpPendingPrompt(view){
    ?"Grave Lantern Wisp was destroyed — add 1 Level 4 monster from your Deck to your hand:"
    :pend.stage==="flip"
    ?"<b>Flipwood Trickster</b> flipped face-up — return 1 card your opponent controls to the hand:"
+   :pend.stage==="quickplay"
+   ?"Set Quick-Play window — <b>"+esc(view.foe.name)+"</b> is about to enter the Battle Phase. Activate a Set Quick-Play first?"
    :pend.stage==="allfather"&&pend.cardId&&CARDS[pend.cardId]
    ?"Negate <b>"+esc(CARDS[pend.cardId].name)+"</b> with Allfather Storm King?"
    :(pend.stage==="trapcounter"||pend.stage==="oathcounter"||pend.stage==="countercounter"||pend.stage==="fieldcountercounter")&&pend.cardId&&CARDS[pend.cardId]
    ?"Negate <b>"+esc(CARDS[pend.cardId].name)+"</b>?":null,
   pend.deadline?pend.deadline-(PVP.clockOffset||0):null,
-  pend.stage==="wisp"||pend.stage==="flip"?"CHOOSE A CARD":null,
+  pend.stage==="wisp"||pend.stage==="flip"?"CHOOSE A CARD"
+   :pend.stage==="quickplay"?"⚡ Set Quick-Play window":null,
   pend.stage==="wisp"?"ADD TO HAND":pend.stage==="flip"?"RETURN":null,
   pend.stage==="wisp"||pend.stage==="flip"?"DECLINE":null);
- if(PVP.matchId===view.matchId&&D&&D.pvpServer&&!D.over)
-  pvpAction({type:"trapResponse",activate:!!pick,zone:pick?pick.zone:null});
+ if(PVP.matchId!==view.matchId||!D||!D.pvpServer||D.over)return;
+ if(pend.stage==="quickplay"&&pick){
+  /* lf-quickplay-window-22des: pilih kartu -> mode target seperti
+     lokal lama (activateSetSpell), server diberi tahu pilihan
+     supaya deadline targeting diperpanjang; aktivasi sungguhan
+     terkirim saat target diketuk (zoneTap/stTap -> spell setZone).
+     CANCEL SPELL = skip, bot lanjut Battle Phase. */
+  D.busy=false;await activateSetSpell(pick.zone);
+  if(D&&D.pending&&D.pending.setZone===pick.zone){
+   D.pending.qpWindow=true;
+   try{const ack=await pvpApi("/api/pvp/action","POST",
+     {matchId:view.matchId,version:PVP.version,
+      action:{type:"trapResponse",activate:true,zone:pick.zone}});
+    if(ack.view&&ack.view.version>PVP.version)PVP.version=ack.view.version;
+   }catch(e){/* targeting tetap jalan; deadline prompt asal berlaku */}
+   return}
+  /* targeting gagal dibuka (target hilang): anggap skip */
+  pvpAction({type:"trapResponse",activate:false,zone:null});return}
+ pvpAction({type:"trapResponse",activate:!!pick,zone:pick?pick.zone:null});
 }
 async function pvpAction(action){
  if(!PVP.matchId)return;

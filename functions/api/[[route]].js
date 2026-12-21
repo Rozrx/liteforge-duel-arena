@@ -601,6 +601,7 @@ function publicConfig() {
     resumeNoReplay: "lf-resume-tanpa-replay-22des",
     auditDetail22des: "lf-audit-detail-22des-holo-08",
     botRecovery22des: "lf-pemulihan-bot-22des",
+    quickplayStaging22des: "lf-quickplay-staging-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -6695,6 +6696,32 @@ function pvpResponseOk(state,defender,x,target,attackerId){
   return !!(att&&(att.st.some(Boolean)||pvpFieldOf(state,attackerId)));}
  return false;
 }
+/* lf-quickplay-window-22des: jendela Set Quick-Play pemain sebelum
+   Battle Phase bot, persis duel lokal pra-server (opponentQuickPlay-
+   Window sesudah flip Defense, sebelum banner BATTLE PHASE).
+   Kandidat = Set Quick-Play legal (bukan Set giliran ini) yang
+   targetnya benar-benar ada sekarang. Hanya giliran bot; PvP
+   manusia tidak pernah ditahan jendela ini. */
+function pvpQuickPlayCandidates(state, humanId) {
+  const me = state.players[humanId];
+  const foeId = state.order.find((id) => id !== humanId);
+  const foe = state.players[foeId];
+  if (!me || !foe) return [];
+  return me.st.map((x, z) => x ? { x, z } : null).filter(Boolean)
+    .filter(({ x }) => {
+      if (x.equip || x.continuous) return false;
+      const c = pvpCard(x.id);
+      if (!pvpIsQuick(c) ||
+          !(x.setTurn === undefined || x.setTurn < state.turnCount))
+        return false;
+      return c.fx === "destroy" ? foe.monsters.some(Boolean)
+        : c.fx === "facedown" ? foe.monsters.some((m) => m && m.faceup)
+        : c.fx === "stkill" ? (foe.st.some(Boolean) ||
+            !!pvpFieldOf(state, foeId))
+        : me.monsters.some((m) => m && m.faceup); /* boost */
+    })
+    .map(({ x, z }) => ({ id: x.id, zone: z }));
+}
 function pvpShuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand01() * (i + 1));
@@ -7435,8 +7462,13 @@ function pvpView(match, userId) {
       acked: !!state.pending.ackedAt,
       responseMs: PVP_RESPONSE_MS,
       trapId: state.pending.responderId === userId ? state.pending.trapId : null,
+      qpZone: state.pending.responderId === userId &&
+        state.pending.stage === "quickplay"
+        ? (state.pending.qpZone ?? null) : null,
       options: state.pending.responderId === userId
-        ? (state.pending.stage === "allfather"
+        ? (state.pending.stage === "quickplay"
+            ? pvpQuickPlayCandidates(state, userId)
+            : state.pending.stage === "allfather"
             ? [{ id: "allfather", zone: -2 }]
             : state.pending.stage === "veil"
             ? state.players[userId].hand
@@ -7744,7 +7776,7 @@ function pvpApplyTrapEffect(state, pend) {
       `${trapName} flips ${attName} face-down in Defense Position — the attack is negated!`);
   } else if (fx === "boost" && pend.target !== null && foe.monsters[pend.target]) {
     foe.monsters[pend.target].atkMod = (foe.monsters[pend.target].atkMod || 0) + 500;
-    pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName}: ${pvpCard(foe.monsters[pend.target].id).name} gains 500 ATK!`);
+    pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName}: ${pvpCard(foe.monsters[pend.target].id).name} gains 500 ATK!`, { targetZone: pend.target, targetMine: pend.defenderId !== pend.attackerId });
     pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
   } else if (fx === "mirror") {
     if (pvpOmegaProtect(state, pend.attackerId, pend.attackerZone)) {
@@ -7758,7 +7790,7 @@ function pvpApplyTrapEffect(state, pend) {
   } else if (fx === "weaken") {
     const before = pvpAtk(state, att);
     att.atkMod = (att.atkMod || 0) - 800;
-    pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName}: ${attName} loses 800 ATK (${before} → ${pvpAtk(state, att)})!`);
+    pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName}: ${attName} loses 800 ATK (${before} → ${pvpAtk(state, att)})!`, { targetZone: pend.attackerZone, targetMine: false });
     pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
   } else if (fx === "stkill") {
     // Set Quick-Play Shatter/Banish merespons serangan: hancurkan
@@ -7941,6 +7973,14 @@ function pvpResolvePending(state, activate) {
   pvpNormalizeGrave(state);
   state.pending = null;
   state.deadline = Date.now() + Math.max(5000, pend.turnRemaining || PVP_TURN_MS);
+  if (pend.stage === "quickplay") {
+    /* SKIP / timeout jendela Set Quick-Play: kartu tetap Set,
+       bot lanjut ke Battle Phase (pemanggil menjalankan bot lagi).
+       Aktivasi sungguhan lewat aksi spell setZone, bukan di sini. */
+    pvpEvent(state, "quickplay", pend.responderId, null,
+      `${state.names[pend.responderId]} holds the Set Quick-Play — Battle Phase begins!`);
+    return;
+  }
   if (pend.stage === "allfather") {
     const af = pvpAllfather(state, pend.responderId);
     if (activate && af) {
@@ -8292,7 +8332,22 @@ function pvpResolvePending(state, activate) {
 }
 /* Validate + apply one action. Returns an error string, or null. */
 function pvpApplyAction(state, userId, action) {
+  /* lf-quickplay-window-22des: aktivasi Set Quick-Play dari jendela
+     sebelum Battle Phase bot. Pending jendela dilepas dulu supaya
+     cabang spell berjalan normal (validasi target/setTurn/Allfather
+     tetap server); target ilegal = error sebelum mutasi dan
+     jendela dipulihkan utuh, pemain boleh target ulang/skip.
+     Sesudah spell resolve, pemanggil menjalankan bot lagi — bot
+     menilai ulang Battle Phase dari papan terbaru, seperti lokal. */
+  const qpPend = state.pending && state.pending.stage === "quickplay" &&
+    state.pending.responderId === userId && action.type === "spell" &&
+    Number.isInteger(action.setZone) &&
+    pvpQuickPlayCandidates(state, userId)
+      .some((o) => o.zone === action.setZone)
+    ? state.pending : null;
+  if (qpPend) state.pending = null;
   const err = pvpApplyActionInner(state, userId, action);
+  if (err && qpPend && !state.pending) state.pending = qpPend;
   if (!err) { pvpProcessWispQueue(state); pvpProcessFlipQueue(state);
     /* Misi aksi dihitung server dari aksi yang benar-benar legal,
        bukan laporan klien (summon/set, attack, spell/ritual/field). */
@@ -8325,6 +8380,23 @@ function pvpApplyActionInner(state, userId, action) {
     const pend = state.pending;
     if (!pend) return "No Trap response is pending.";
     if (pend.responderId !== userId) return "Waiting for the other player's Trap response.";
+    if (pend.stage === "quickplay" && action.activate) {
+      /* Pemain memilih Set Quick-Play-nya: jendela tetap terbuka
+         selama ia memilih target (persis lokal lama — prompt 30 dtk
+         hanya untuk memilih kartu, targeting sesudahnya). Deadline
+         diperpanjang 30 dtk terikat batas ack+75 dtk; aktivasi
+         sungguhan datang sebagai aksi spell {setZone,targetZone}.
+         Batal targeting = trapResponse activate:false (skip). */
+      const cand = pvpQuickPlayCandidates(state, userId)
+        .find((o) => o.zone === action.zone);
+      if (!cand) return "That Set Quick-Play is not available.";
+      pend.qpZone = cand.zone; pend.trapId = cand.id;
+      const cap = (pend.ackDeadline || Date.now()) + PVP_RESPONSE_MS + 45000;
+      pend.deadline = Math.min(Date.now() + PVP_RESPONSE_MS, cap);
+      pend.ackedAt = pend.ackedAt || Date.now();
+      state.deadline = pend.deadline;
+      return null;
+    }
     if (action.activate && action.zone === -2 &&
         (pend.stage === "allfather" || pend.stage === "counter" ||
          pend.stage === "trapcounter" || pend.stage === "oathcounter" ||
@@ -8494,7 +8566,8 @@ function pvpApplyActionInner(state, userId, action) {
     if (pos === "atk") {
       const fxMsg = action._veilNegated ? "Its effects are negated this turn."
         : pvpSummonFx(state, userId, h.id);
-      pvpEvent(state, "summon", userId, h.id, `${myName} summoned ${c.name}!${fxMsg ? " " + fxMsg : ""}`, { zone: zr.zone });
+      pvpEvent(state, "summon", userId, h.id, `${myName} summoned ${c.name}!${fxMsg ? " " + fxMsg : ""}`,
+        { zone: zr.zone, materials: [...chosen] }); /* lf-staging-material: bahan Tribute ditahan klien sampai event ini */
     } else {
       pvpEvent(state, "set", userId, null, `${myName} set a monster face-down.`, { zone: zr.zone });
     }
@@ -8573,7 +8646,7 @@ function pvpApplyActionInner(state, userId, action) {
       : pvpSummonFx(state, userId, target.id);
     pvpEvent(state, "summon", userId, target.id,
       `Ritual Summon! ${myName} tributes ${plan.names.join(" + ")} — ${tc.name} descends!${fxMsg ? " " + fxMsg : ""}`,
-      { zone: zr.zone });
+      { zone: zr.zone, materials: plan.sel.filter((m) => m.src === "field").map((m) => m.i) });
     pvpCheckEnd(state, userId);
     return null;
   }
@@ -8719,7 +8792,7 @@ function pvpApplyActionInner(state, userId, action) {
       : pvpSummonFx(state, userId, id);
     pvpEvent(state, "summon", userId, id,
       `Fusion Summon! ${myName} fuses ${matNames.join(" + ")} — ${c.name} descends! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`,
-      { zone: zr.zone });
+      { zone: zr.zone, materials: [...zones] });
     pvpCheckEnd(state, userId);
     return null;
   }
@@ -8850,10 +8923,10 @@ function pvpApplyActionInner(state, userId, action) {
     if (c.fx === "destroy") {
       const dead = foe.monsters[tz];
       if (pvpOmegaProtect(state, foeId, tz)) {
-        pvpEvent(state, "spell", userId, h.id, `${c.name} strikes ${pvpCard(dead.id).name}, but it survives by its effect — it cannot be destroyed by card effects this turn!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+        pvpEvent(state, "spell", userId, h.id, `${c.name} strikes ${pvpCard(dead.id).name}, but it survives by its effect — it cannot be destroyed by card effects this turn!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
       } else {
         const deadMon = pvpSendMonsterToGrave(foe, tz);
-        pvpEvent(state, "spell", userId, h.id, `${c.name} destroys ${pvpCard(dead.id).name}!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+        pvpEvent(state, "spell", userId, h.id, `${c.name} destroys ${pvpCard(dead.id).name}!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
         pvpQueueWisp(state, foeId, deadMon);
       }
     } else if (c.fx === "banish") {
@@ -8861,7 +8934,7 @@ function pvpApplyActionInner(state, userId, action) {
       pvpClearEquips(foe, tz); foe.monsters[tz] = null;
       if (!Array.isArray(foe.banished)) foe.banished = [];
       if (dead.id !== "embertoken") foe.banished.push(dead.id);
-      pvpEvent(state, "spell", userId, h.id, `${c.name} banishes ${pvpCard(dead.id).name}!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+      pvpEvent(state, "spell", userId, h.id, `${c.name} banishes ${pvpCard(dead.id).name}!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
     } else if (c.fx === "stkill" && tz === 3) {
       const dead = pvpClearField(state, foeId);
       pvpSendToGrave(foe, dead.id);
@@ -8876,12 +8949,12 @@ function pvpApplyActionInner(state, userId, action) {
       const targetName = pvpCard(foe.monsters[tz].id).name;
       pvpFlipFaceDown(foe, tz);
       pvpEvent(state, "spell", userId, h.id,
-        `${c.name} flips ${targetName} face-down in Defense Position!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+        `${c.name} flips ${targetName} face-down in Defense Position!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
     } else if (c.fx === "equip") {
       const slot = me.st.findIndex((x) => !x);
       me.st[slot] = { id: h.id, equip: true, equipZone: tz, setTurn: state.turnCount };
       pvpEvent(state, "spell", userId, h.id,
-        `${c.name} equips ${pvpCard(me.monsters[tz].id).name}: +400 ATK and piercing battle damage!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+        `${c.name} equips ${pvpCard(me.monsters[tz].id).name}: +400 ATK and piercing battle damage!`, { fromSet, stZone: slot, targetZone: tz } /* lf-staging-equip: slot+target untuk reveal klien */);
     } else if (c.fx === "revive") {
       me.graveCards.splice(action.graveIndex, 1); pvpSyncGrave(me);
       const zi = pvpPlaceMonster(me, reviveId, "atk", state.turnCount, action.zone);
@@ -8923,10 +8996,10 @@ function pvpApplyActionInner(state, userId, action) {
       me.st[slot] = { id: h.id, continuous: true,
         setTurn: fromSet ? setCard.setTurn : state.turnCount };
       pvpEvent(state, "spell", userId, h.id,
-        `${c.name} activates — monsters ${myName} controls gain 300 ATK while it stays face-up!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+        `${c.name} activates — monsters ${myName} controls gain 300 ATK while it stays face-up!`, { fromSet, stZone: slot });
     } else if (c.fx === "boost") {
       me.monsters[tz].atkMod = (me.monsters[tz].atkMod || 0) + 500;
-      pvpEvent(state, "spell", userId, h.id, `${c.name}: ${pvpCard(me.monsters[tz].id).name} gains 500 ATK!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+      pvpEvent(state, "spell", userId, h.id, `${c.name}: ${pvpCard(me.monsters[tz].id).name} gains 500 ATK!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
     } else if (c.fx === "healspell") {
       me.lp += 700;
       pvpEvent(state, "spell", userId, h.id, `${c.name}: ${myName} gains 700 LP.`, { fromSet, stZone: fromSet ? action.setZone : undefined });
@@ -9318,6 +9391,33 @@ async function pvpRunBotTurn(db, match) {
   const actions = [];
   for (let step = 0; step < 30 && !state.winner && !state.pending && state.turnUser === PVP_BOT_ID; step++) {
     const action = pvpBotAction(state);
+    /* lf-quickplay-window-22des: bot hendak masuk Battle Phase —
+       tahan dulu, beri pemain jendela Set Quick-Play seperti duel
+       lokal pra-server (sesudah semua aksi Main Phase + flip
+       Defense bot, sebelum banner BATTLE PHASE/serangan pertama).
+       Sekali per giliran bot; SKIP/timeout/aktivasi melanjutkan
+       bot dari sini. Tanpa kandidat legal tidak ada jeda sama
+       sekali — ritme bot tidak berubah. */
+    if (action.type === "battle" &&
+        state.qpWindowTurn !== state.turnCount) {
+      const humanId = state.order.find((id) => id !== PVP_BOT_ID);
+      const cand = pvpQuickPlayCandidates(state, humanId);
+      if (cand.length) {
+        state.qpWindowTurn = state.turnCount;
+        state.pending = {
+          id: (state.eventSeq || 0) + 1, stage: "quickplay",
+          activatorId: PVP_BOT_ID, responderId: humanId,
+          defenderId: humanId, attackerId: PVP_BOT_ID,
+          trapId: cand[0].id, qpZone: null,
+          attackerZone: null, target: null,
+          ...pvpPendingFields(state),
+        };
+        pvpEvent(state, "quickplay", PVP_BOT_ID, null,
+          "Set Quick-Play window — you may respond before the Battle Phase!");
+        break;
+      }
+      state.qpWindowTurn = state.turnCount;
+    }
     const err = pvpApplyAction(state, PVP_BOT_ID, action);
     if (!err && action.type === "setTrap") {
       if (state.botSetsTurn !== state.turnCount) {
