@@ -606,6 +606,7 @@ function publicConfig() {
     restorasi22des: "lf-restorasi-22des",
     restorasiPenuh22des: "lf-restorasi-penuh-22des",
     kedipTrapSpell22des: "lf-kedip-trap-spell-22des",
+    grafisIdentitas22des: "lf-grafis-identitas-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -6697,7 +6698,8 @@ function pvpProcessFlipQueue(state) {
     if (got) pvpEvent(state, "effect", q.ownerId, q.cardId, got.token
       ? `Flipwood Trickster returns ${got.name} — the Token disappears!`
       : got.extra ? `Flipwood Trickster returns ${got.name} to the Extra Deck!`
-      : `Flipwood Trickster returns ${got.name} to ${state.names[state.order.find((id) => id !== q.ownerId)]}'s hand!`);
+      : `Flipwood Trickster returns ${got.name} to ${state.names[state.order.find((id) => id !== q.ownerId)]}'s hand!`,
+      pick.zone < 3 ? { targetZone: pick.zone, targetMine: false } : undefined);
     return;
   }
   state.pending = {
@@ -7796,12 +7798,13 @@ function pvpApplyTrapEffect(state, pend) {
       return;
     }
     const dead = pvpSendMonsterToGrave(me, pend.attackerZone);
-    pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName} destroys ${attName}!`);
+    pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName} destroys ${attName}!`, { targetZone: pend.attackerZone, targetMine: false });
     pvpQueueWisp(state, pend.attackerId, dead);
   } else if (fx === "facedown") {
     pvpFlipFaceDown(me, pend.attackerZone);
     pvpEvent(state, "spell", pend.defenderId, pend.trapId,
-      `${trapName} flips ${attName} face-down in Defense Position — the attack is negated!`);
+      `${trapName} flips ${attName} face-down in Defense Position — the attack is negated!`,
+      { targetZone: pend.attackerZone, targetMine: false });
   } else if (fx === "boost" && pend.target !== null && foe.monsters[pend.target]) {
     foe.monsters[pend.target].atkMod = (foe.monsters[pend.target].atkMod || 0) + 500;
     pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName}: ${pvpCard(foe.monsters[pend.target].id).name} gains 500 ATK!`, { targetZone: pend.target, targetMine: pend.defenderId !== pend.attackerId });
@@ -7813,7 +7816,7 @@ function pvpApplyTrapEffect(state, pend) {
       return;
     }
     const dead = pvpSendMonsterToGrave(me, pend.attackerZone);
-    pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName} destroys ${attName}!`);
+    pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName} destroys ${attName}!`, { targetZone: pend.attackerZone, targetMine: false });
     pvpQueueWisp(state, pend.attackerId, dead);
   } else if (fx === "weaken") {
     const before = pvpAtk(state, att);
@@ -7839,7 +7842,8 @@ function pvpApplyTrapEffect(state, pend) {
   } else if (fx === "snare") { // negate + Defense (balance 20 Des: tanpa draw)
     att.pos = "def";
     pvpEvent(state, "trap", pend.defenderId, pend.trapId,
-      `${trapName} negates the attack and switches ${attName} to Defense Position!`);
+      `${trapName} negates the attack and switches ${attName} to Defense Position!`,
+      { targetZone: pend.attackerZone, targetMine: false });
   }
 }
 function pvpConsumeActivation(state, activatorId, action) {
@@ -8075,7 +8079,8 @@ function pvpResolvePending(state, activate) {
       if (got) pvpEvent(state, "effect", pend.responderId, pend.cardId, got.token
         ? `Flipwood Trickster returns ${got.name} — the Token disappears!`
         : got.extra ? `Flipwood Trickster returns ${got.name} to the Extra Deck!`
-        : `Flipwood Trickster returns ${got.name} to ${state.names[state.order.find((id) => id !== pend.responderId)]}'s hand!`);
+        : `Flipwood Trickster returns ${got.name} to ${state.names[state.order.find((id) => id !== pend.responderId)]}'s hand!`,
+        pend.flipZone < 3 ? { targetZone: pend.flipZone, targetMine: false } : undefined);
     } else {
       pvpEvent(state, "effect", pend.responderId, pend.cardId,
         `${state.names[pend.responderId]} declines Flipwood Trickster's effect.`);
@@ -8956,10 +8961,10 @@ function pvpApplyActionInner(state, userId, action) {
     if (c.fx === "destroy") {
       const dead = foe.monsters[tz];
       if (pvpOmegaProtect(state, foeId, tz)) {
-        pvpEvent(state, "spell", userId, h.id, `${c.name} strikes ${pvpCard(dead.id).name}, but it survives by its effect — it cannot be destroyed by card effects this turn!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
+        pvpEvent(state, "spell", userId, h.id, `${c.name} strikes ${pvpCard(dead.id).name}, but it survives by its effect — it cannot be destroyed by card effects this turn!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz, targetMine: false });
       } else {
         const deadMon = pvpSendMonsterToGrave(foe, tz);
-        pvpEvent(state, "spell", userId, h.id, `${c.name} destroys ${pvpCard(dead.id).name}!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
+        pvpEvent(state, "spell", userId, h.id, `${c.name} destroys ${pvpCard(dead.id).name}!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz, targetMine: false });
         pvpQueueWisp(state, foeId, deadMon);
       }
     } else if (c.fx === "banish") {
@@ -8967,7 +8972,7 @@ function pvpApplyActionInner(state, userId, action) {
       pvpClearEquips(foe, tz); foe.monsters[tz] = null;
       if (!Array.isArray(foe.banished)) foe.banished = [];
       if (dead.id !== "embertoken") foe.banished.push(dead.id);
-      pvpEvent(state, "spell", userId, h.id, `${c.name} banishes ${pvpCard(dead.id).name}!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
+      pvpEvent(state, "spell", userId, h.id, `${c.name} banishes ${pvpCard(dead.id).name}!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz, targetMine: false });
     } else if (c.fx === "stkill" && tz === 3) {
       const dead = pvpClearField(state, foeId);
       pvpSendToGrave(foe, dead.id);
@@ -8982,7 +8987,7 @@ function pvpApplyActionInner(state, userId, action) {
       const targetName = pvpCard(foe.monsters[tz].id).name;
       pvpFlipFaceDown(foe, tz);
       pvpEvent(state, "spell", userId, h.id,
-        `${c.name} flips ${targetName} face-down in Defense Position!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
+        `${c.name} flips ${targetName} face-down in Defense Position!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz, targetMine: false });
     } else if (c.fx === "equip") {
       const slot = me.st.findIndex((x) => !x);
       me.st[slot] = { id: h.id, equip: true, equipZone: tz, setTurn: state.turnCount };

@@ -12948,3 +12948,17 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 /* lf-restorasi-penuh-22des: chart berlabel + login guest/restore terlihat */
 .lm-chartmeta{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:11px;opacity:.82;margin:2px 2px 6px}
 @media (max-height:900px){#lfauth .box{padding-top:4px}#lfauth .brand{margin-bottom:2px}#lfauth .brand img.lf-auth-logo{width:min(220px,68vw)}#lfauth .panel{padding:10px 14px 9px}#lfauth .lf-email-note{margin-bottom:6px}#lfauth .err{min-height:12px;margin-top:4px}#lfauth .altrow{margin-top:6px}}
+
+/* lf-grafis-identitas-22des (Bos 22 Des 05:39-05:43): bug ngilang/
+   ganti zona + flip hologram duluan. Anak visual zona tidak boleh
+   menelan tap zona tetangga; overlay attack tidak memblokir tap. */
+#scr-duel .zone .mini,#scr-duel .zone .holo,#scr-duel .zone .nameplate,
+#scr-duel .zone .setcard,#scr-duel .zone .fdplate,#scr-duel .zone .stplate,
+#scr-duel .zone .posbadge,#scr-duel .fieldzone .fzcard{pointer-events:none!important}
+.atkfx{pointer-events:none!important}
+/* Flip Summon: kartu terbuka posisi Attack terlihat dulu, hologram
+   dan plat nama ditahan sampai jeda selesai, baru fade 0,8 detik. */
+#scr-duel .zone.lf-flip-first .holo,
+#scr-duel .zone.lf-flip-first .nameplate,
+#scr-duel .zone.lf-flip-first .posbadge{visibility:hidden!important;opacity:0!important}
+#scr-duel .zone.lf-flip-first .mini{visibility:visible!important;opacity:1!important}

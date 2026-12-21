@@ -677,11 +677,11 @@ function artFxHTML(id){
 function fusionFrameFile(id){return id==="typhon"?"typhon-v2":id} /* lf-typhon-seram (Bos 21 Des 06:19 ok mantap): frame Fusion Typhon pose seram, template sama persis */
 function fusionFrameSrc(id){return A+"fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram"}
 function cardHTML(id,opt){
- const c=CARDS[id],nft=!!(opt&&opt.nft),small=!!(opt&&opt.small);
+ const c=CARDS[id],nft=!!(opt&&opt.nft),small=!!(opt&&opt.small),eager=!!(opt&&opt.eager);
  /* lf-duel-perf2: kartu kecil di arena (mini/tangan/Field) memakai
     thumbnail 192px, bukan art 576px/frame Fusion 800px — decode dan
     tekstur GPU HP jauh lebih ringan, tampilan ukuran arena sama. */
- if(c.fusion)return `<div class="card monster fusion fusionframe${nft?" nft":""}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram":fusionFrameSrc(id)}" alt="${c.name} — Fusion" loading="lazy" decoding="async" data-lf-onerror="h0" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(fusionFrameSrc(id))]))}"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div>'+artFxHTML(id):""}</div>`;
+ if(c.fusion)return `<div class="card monster fusion fusionframe${nft?" nft":""}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram":fusionFrameSrc(id)}" alt="${c.name} — Fusion" loading="${eager?"eager":"lazy"}" decoding="async" data-lf-onerror="h0" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(fusionFrameSrc(id))]))}"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div>'+artFxHTML(id):""}</div>`;
  const stars=c.kind==="monster"?Array.from({length:c.lv},()=>"<i>★</i>").join(""):`<span class="kind">${c.field?"FIELD SPELL":c.fx==="handtrap"?"HAND TRAP":c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":c.ritual?"RITUAL":c.kind==="spell"?"SPELL":(c.fx==="counter"||c.fx==="fieldcounter")?"COUNTER TRAP":"TRAP"}</span>`;
  const stats=c.kind==="monster"?`<div class="cstats"><span>ATK/${c.atk}</span><span>DEF/${c.def}</span></div>`:"";
  const nftSameArt=nft; /* semua NFT gambar sama kartu bukan NFT (Bos 21 Des 09:43) */ /* lf-nft-art-sama-asli */
@@ -690,7 +690,7 @@ function cardHTML(id,opt){
  return `<div class="card ${c.kind} ${c.ritual?"ritual":""} ${c.rar.toLowerCase()}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><div class="foil"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><div class="foilshine"></div><div class="glitter"></div><span class="nftbadge">'+(nftSameArt?"◈ NFT":"◈ NFT · FULL ART")+'</span>':""}<i class="cnr tl"></i><i class="cnr tr"></i><i class="cnr bl"></i><i class="cnr br"></i>
  <div class="cname"><span class="nm ${c.name.length>26?"nlong":""}">${c.name}</span><span class="attr" data-lf-style="background:${c.ac}" title="${c.attr}">${ATTR_ICON[c.attr]}</span></div>
  <div class="stars">${stars}</div>
- <div class="cart"><div class="cartin"><img src="${small?A+"card-sm/"+c.img+".webp":A+c.img+".webp"}" alt="${c.name}" loading="lazy" decoding="async" data-lf-onerror="h1" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(A),String(c.img)]))}">${nft?artFxHTML(id):""}</div><span class="rar">${c.rar}</span></div>
+ <div class="cart"><div class="cartin"><img src="${small?A+"card-sm/"+c.img+".webp":A+c.img+".webp"}" alt="${c.name}" loading="${eager?"eager":"lazy"}" decoding="async" data-lf-onerror="h1" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(A),String(c.img)]))}">${nft?artFxHTML(id):""}</div><span class="rar">${c.rar}</span></div>
  <div class="cbox"><div class="ctype">[${c.type}]</div><div class="cdesc ${c.desc.length>105?"dxl":c.desc.length>82?"dlong":""}">${c.desc}</div>${stats}</div>
  <div class="cserial">${foot}</div></div>`;
 }
@@ -5653,6 +5653,8 @@ function summonLanded(side,i,color){
          Math.abs((a.currentTime||0)-el)>140)a.currentTime=el}}}
    if(el<1150)setTimeout(_sync,250)};setTimeout(_sync,60)}
  setTimeout(()=>{if(D&&D.justSummoned===_jsTok)D.justSummoned=null;
+  if(D&&Array.isArray(D.justSummonedZones))
+   D.justSummonedZones=D.justSummonedZones.filter(z=>!(z.side===side&&z.i===i));
   const e=zoneEl(side,i);
   if(e&&(!D||!D.justSummoned||D.justSummoned===_jsTok||
     D.justSummoned.side!==side||D.justSummoned.i!==i))
@@ -5747,6 +5749,12 @@ function emberVariantOf(side,i,m){
  return before%2?"spear":"hammer"}
 function holoImgOf(side,i,m,c){
  return lfHoloImg(m.id==="embertoken"?"embertoken-"+emberVariantOf(side,i,m)+"-v5":c.img)}
+/* lf-smooth-render-22des: WAAPI yang menempel di node zona dicatat
+   referensinya; render TIDAK memanggil getAnimations() (terukur
+   400ms+ median CPU throttle 4x di HP = jank tiap render zona). */
+function lfTrackWaapi(el,anim){if(el&&anim){(el._lfWaapi=el._lfWaapi||[]).push(anim)}return anim}
+function lfCancelWaapi(el){if(el&&el._lfWaapi){el._lfWaapi.forEach(a=>{try{a.cancel()}catch(e){}});
+ el._lfWaapi=null}}
 function zoneHTML(side,i){
  const p=D[side],m=p.monsters[i];
  const targetable=D.myTurn&&D.phase==="battle"&&D.attacker!==null&&side==="ai"&&m;
@@ -5760,9 +5768,9 @@ function zoneHTML(side,i){
  const c=CARDS[m.id];
  if(!m.faceup){const flipOk=side==="me"&&canSwitchPos(m);
   return `<div class="zone occupied facedown ${side==="ai"?"opp":""} defpos ${flipOk?"posswitch":""} ${pendingTarget?"spelltgt":targetable?"targetable":""}${pickCls}" data-zone="${side}-${i}" data-lf-onclick="h155" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side),String(i)]))}">${backHTML("setcard")}<div class="fdplate">${side==="me"?(flipOk?"⇪ FLIP ATK":"SET · VIEW"):"FACE-DOWN"}</div>${pickLabel}</div>`}
- const _jsHere=D.justSummoned&&D.justSummoned.side===side&&D.justSummoned.i===i;
+ const _jsHere=(D.justSummoned&&D.justSummoned.side===side&&D.justSummoned.i===i)||(Array.isArray(D.justSummonedZones)&&D.justSummonedZones.some(z=>z.side===side&&z.i===i));
  return `<div class="zone occupied${_lfLandingZones.has(lfLandingKey(side,i))?" lf-card-landing":""} ${c.rar==="UR"?"urzone":""} ${side==="ai"?"opp":""} ${m.pos==="def"?"defpos":""} ${pendingTarget?"spelltgt":targetable?"targetable":""} ${side==="me"&&D.attacker===i?"attacker":""} ${_jsHere?"justsummoned":""} ${m.atkMod>0?"boosted":""}${pickCls}" data-zone="${side}-${i}" data-lf-onclick="h155" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side),String(i)]))}">
-  <div class="mini">${cardHTML(m.id,{small:true})}</div>
+  <div class="mini">${cardHTML(m.id,{small:true,eager:true})}</div>
   <div class="holo${m.id==="emberwhelp"?" holo-emberwhelp":m.id==="embertoken"?" holo-embertoken":m.id==="allfather"?" holo-allfather":m.id==="typhon"?" holo-typhon":m.id==="prismara"?" holo-prismara":m.id==="athena"?" holo-athena":m.id==="zeus"?" holo-zeus":m.id==="fenrir"?" holo-fenrir":["emberbot","flipwoodtrickster","gravelanternwisp","mirrorbackgolem"].includes(m.id)?" holo-small":""}"><i class="beam"></i><img src="${A}${LF_BATTLE_LIGHT()?"holo-sm/":"holo/"}${holoImgOf(side,i,m,c)}.webp" alt="" loading="eager" fetchpriority="high" decoding="async" data-lf-onerror="h156" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(c.img)]))}"${holoFit(c.img)}><i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><i class="spark s4"></i></div>
   ${m.pos==="def"?`<div class="posbadge defbadge">${side==="me"&&canSwitchPos(m)?"DEF · ⇪ TO ATK":"DEF"}</div>`:""}
   ${equipAtkOf(m)?`<div class="posbadge" data-lf-style="left:auto;right:2px;background:rgba(120,52,0,.88);border-color:#ffb340;color:#ffe1a8">⚔ +${equipAtkOf(m)} PIERCE</div>`:""}
@@ -6105,8 +6113,13 @@ function renderDuel(){
   const b=h.querySelector(".lp b");if(!b)return;
   _oldLp[h.classList.contains("me")?"me":"ai"]=parseInt(b.textContent,10)});
  /* kumpulkan node lama yang dipakai ulang, terbatas per bagian */
+ const _slotKey=el=>{
+  const z=el.closest("[data-zone],[data-st],[data-field],[data-extra],[data-grave]");
+  if(z)return z.dataset.zone||z.dataset.st||z.dataset.field||z.dataset.extra||z.dataset.grave;
+  const p=el.closest(".pile,.extrazone,.opp-hand,.hud");
+  return p?p.className:"root"};
  const _collect=root=>{
-  const hand={},holo={},mini={},mat={};let seen={};
+  const hand={},holo={},mini={},mat={},leaf={};let seen={};
   root.querySelectorAll(".handcard").forEach(hc=>{
    const img=hc.querySelector("img");if(!img)return;
    const src=img.getAttribute("src");seen[src]=(seen[src]||0)+1;
@@ -6114,12 +6127,23 @@ function renderDuel(){
   root.querySelectorAll(".zone[data-zone] .holo").forEach(h=>{
    const z=h.closest(".zone"),img=h.querySelector("img");
    if(z&&img)holo[z.dataset.zone+"|"+img.getAttribute("src")]=h});
-  root.querySelectorAll(".zone[data-zone] .mini").forEach(mn=>{
+  root.querySelectorAll(".zone[data-zone] .mini,.zone[data-st] .mini").forEach(mn=>{
    const z=mn.closest(".zone"),img=mn.querySelector("img");
-   if(z&&img)mini[z.dataset.zone+"|"+img.getAttribute("src")]=mn});
+   if(z&&img)mini[_slotKey(mn)+"|"+img.getAttribute("src")]=mn});
   root.querySelectorAll(".mat-half").forEach(mh=>{
    mat[mh.className+"|"+mh.style.backgroundImage]=mh});
-  return{hand,holo,mini,mat}};
+  /* lf-grafis-ngilang-22des: daun visual lain (kartu belakang,
+     Set, Field, nameplate, plate) dulu diganti node baru tiap
+     render baris berubah -> gambar decode ulang/kedip/hilang
+     sesaat, terutama duplikat dan zona tetangga yang tidak
+     berubah. Pakai ulang per slot+isi persis. */
+  root.querySelectorAll(".setcard,.fzcard,.cardback,.nameplate,.stplate,.fdplate,.posbadge")
+   .forEach(el=>{
+    const img=el.querySelector("img");
+    const sig=_slotKey(el)+"|"+el.className+"|"+
+     (img?img.getAttribute("src"):el.textContent);
+    if(!leaf[sig])leaf[sig]=el});
+  return{hand,holo,mini,mat,leaf}};
  const _reuse=(root,old)=>{
   root.querySelectorAll(".zone[data-zone] .holo").forEach(h=>{
    const z=h.closest(".zone"),img=h.querySelector("img");
@@ -6138,8 +6162,7 @@ function renderDuel(){
        masih berdiri (termasuk duplikat kartu sama) hilang padahal
        state-nya ada. Batalkan WAAPI saja, animasi CSS float/
        holoraise tidak disentuh. */
-    try{rec.getAnimations&&rec.getAnimations().forEach(a=>{
-     if(!a.animationName)a.cancel()})}catch(e){}
+    lfCancelWaapi(rec)
     rec.style.opacity="";rec.style.visibility="";
     if(z.classList.contains("justsummoned")){
      rec.style.animationDelay=""}
@@ -6147,12 +6170,19 @@ function renderDuel(){
      if(!rec._lfFloatStart)rec._lfFloatStart=performance.now();
      rec.style.animationDelay=(-(((performance.now()-rec._lfFloatStart)/1000)%4.8)).toFixed(3)+"s"}
     h.replaceWith(rec)}});
-  root.querySelectorAll(".zone[data-zone] .mini").forEach(mn=>{
+  root.querySelectorAll(".zone[data-zone] .mini,.zone[data-st] .mini").forEach(mn=>{
    const z=mn.closest(".zone"),img=mn.querySelector("img");
-   const o=z&&img&&old.mini[z.dataset.zone+"|"+img.getAttribute("src")];
-   if(o&&o!==mn){try{o.getAnimations&&o.getAnimations().forEach(a=>{
-     if(!a.animationName)a.cancel()})}catch(e){}
+   const o=z&&img&&old.mini[_slotKey(mn)+"|"+img.getAttribute("src")];
+   if(o&&o!==mn){lfCancelWaapi(o)
     o.style.opacity="";o.style.visibility="";mn.replaceWith(o)}});
+  root.querySelectorAll(".setcard,.fzcard,.cardback,.nameplate,.stplate,.fdplate,.posbadge")
+   .forEach(el=>{
+    const img=el.querySelector("img");
+    const sig=_slotKey(el)+"|"+el.className+"|"+
+     (img?img.getAttribute("src"):el.textContent);
+    const o=old.leaf&&old.leaf[sig];
+    if(o&&o!==el){lfCancelWaapi(o)
+     o.style.opacity="";o.style.visibility="";el.replaceWith(o)}});
   root.querySelectorAll(".mat-half").forEach(mh=>{
    const o=old.mat[mh.className+"|"+mh.style.backgroundImage];
    if(o&&o!==mh)mh.replaceWith(o)});
@@ -6168,14 +6198,36 @@ function renderDuel(){
   $("#scr-duel").innerHTML=_duelHtml;
   _reuse($("#scr-duel"),old);
  }else{
-  const tpl=document.createElement("template");
+  const tpl=document.createElement("template"),tplOld=document.createElement("template");
   _secs.forEach((x,i)=>{
    if(renderDuel._sec[i]===x[1])return;
-   const oldNode=_secNodes[i],old=_collect(oldNode);
-   tpl.innerHTML=x[1];
+   const oldNode=_secNodes[i];
+   tpl.innerHTML=x[1];tplOld.innerHTML=renderDuel._sec[i];
    const newNode=tpl.content.firstElementChild;
-   oldNode.replaceWith(newNode);
-   _reuse(newNode,old);
+   const oldRoot=tplOld.content.firstElementChild;
+   const newKids=[...newNode.children],oldKids=[...oldRoot.children];
+   const domKids=[...oldNode.children];
+   /* lf-grafis-ngilang-22des: dulu satu zona berubah = seluruh
+      baris (5 zona) diganti node baru; zona tetangga ikut kedip/
+      hologram hilang sesaat dan animasi CSS restart. Sekarang
+      hanya anak yang HTML-nya berubah yang diganti; zona lain
+      node-nya tetap persis (identitas zona tidak bergeser). */
+   if(newKids.length&&newKids.length===oldKids.length&&
+      newKids.length===domKids.length){
+    [...newNode.attributes].forEach(a=>{
+     if(a.name==="data-lf-style")oldNode.style.cssText=a.value;
+     else if(oldNode.getAttribute(a.name)!==a.value)
+      oldNode.setAttribute(a.name,a.value)});
+    newKids.forEach((nk,k)=>{
+     if(nk.outerHTML===oldKids[k].outerHTML)return;
+     const old=_collect(domKids[k]);
+     domKids[k].replaceWith(nk);
+     _reuse(nk,old)});
+   }else{
+    const old=_collect(oldNode);
+    oldNode.replaceWith(newNode);
+    _reuse(newNode,old);
+   }
   });
  }
  renderDuel._sec=_secs.map(x=>x[1]);renderDuel._defSig=_defSig;
@@ -6435,6 +6487,15 @@ async function summonFx(id,side,zone){
   const _m0=_z0!==undefined&&D&&D[side]?D[side].monsters[_z0]:null;
   lfPreloadHolo(_m0?holoImgOf(side,_z0,_m0,c):c.img,true,LF_BATTLE_LIGHT())}
  document.body.classList.add("lf-fx-busy");
+ /* lf-flip-kartu-dulu-22des: justSummoned dipasang SEBELUM showcase/
+    render landing, bukan sesudah descend. Dulu hologram tampil penuh
+    satu frame lalu hilang dan fade ulang; mini lazy juga kalah decode
+    dari hologram eager sehingga Bos melihat hologram duluan. */
+ if(D&&c&&c.kind==="monster"){
+  const _zs=(Array.isArray(zone)?zone:[zone]).filter(z=>Number.isInteger(z));
+  if(_zs.length){D.justSummoned={side,i:_zs[0]};
+   D.justSummonedZones=_zs.map(z=>({side,i:z,at:0}))}
+  try{const _im=new Image();_im.src=A+"card-sm/"+c.img+".webp"}catch(e){}}
  (Array.isArray(zone)?zone:[zone]).forEach(z=>{
   if(!Number.isInteger(z))return;
   _lfLandingZones.add(lfLandingKey(side,z));
@@ -6725,13 +6786,20 @@ async function spellCastFx(id,ms,opts){
    /* lf-kedip-trap-spell-22des (Bos): kartu jangan redup/hilang
       sebelum efeknya jalan. Tetap terpasang di meja selama animasi
       efek + destroy monster, cleanup memudarkannya sesudahnya. */
-   window._lfSpellDeferredCleanup=async()=>{
-    window._lfSpellDeferredCleanup=null;
+   const _cleanup=async()=>{
     try{await cardEl.animate([{opacity:1},{opacity:0}],
      {duration:240,easing:"ease-out",fill:"forwards"}).finished}catch(e){}
     if(duel)duel.classList.remove(hideCls);
     if(stage){stage._lfTok=(stage._lfTok||0)+1;stage.innerHTML=""}
     if(fx)fx.classList.remove("on","lf-field-descend","lf-st-descend","lf-activation-popup")};
+   /* antrean, bukan satu global: cleanup kedua tidak menimpa pertama */
+   (window._lfSpellDeferredCleanups=window._lfSpellDeferredCleanups||[]).push(_cleanup);
+   window._lfSpellDeferredCleanup=async()=>{
+    const q=window._lfSpellDeferredCleanups||[];
+    window._lfSpellDeferredCleanups=[];
+    for(const f of q)await f();
+    if(!(window._lfSpellDeferredCleanups||[]).length)
+     window._lfSpellDeferredCleanup=null};
    return closed}
   if(!target.stay&&zone){
    /* Terpasang sesaat, lalu memudar (ke Graveyard) — efek
@@ -7629,7 +7697,8 @@ async function zoneTap(side,i){
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
    if(await allfatherNegateCheck("me",p.id,_targetName)){sendToGrave(D.me,p.id);busyDone();return}
    await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
-   sendToGrave(D.me,p.id);missionTrack("spell");
+   sendToGrave(D.me,p.id);missionTrack("spell");renderDuel();
+   await divineFx(zoneEl("ai",i));
    flipMonsterFaceDown("ai",i);
    D.log=`${CARDS[p.id].name} flips ${_targetName} face-down in Defense Position!`;
    D.busy=false;D._snapHold=false;renderDuel();flushEndQueued();return}
@@ -7818,6 +7887,16 @@ async function flipBounceTrigger(side,mon){
   if(!duelAlive(_gen))return true;
   if(!pick){D.log="You decline Flipwood Trickster's effect.";renderDuel();return true}
  }else pick=flipBounceBest(side,opts);
+ /* lf-target-efek-terlihat-22des: target return tetap terlihat sampai
+    animasi efek/SFX selesai, baru kembali ke tangan. */
+ {const _foe=side==="me"?"ai":"me";
+  const _el=pick.zone<3?zoneEl(_foe,pick.zone)
+   :pick.zone<6?document.querySelector(`[data-st="${_foe}-${pick.zone-3}"]`)
+   :document.querySelector(`[data-field="${_foe}"]`);
+  if(_el){_el.classList.add("dying");fxImpact(_el,"#8fe3ff");
+   const _d=document.createElement("div");_d.className="dmgpop";
+   _d.textContent="RETURNED";_el.appendChild(_d);sfx("spell");
+   await sleep(700)}}
  const got=returnOpponentCard(side,pick.zone);
  if(!got){D.log="Flipwood Trickster's target is already gone.";renderDuel();return true}
  D.log=got.token?`Flipwood Trickster returns ${got.name} — the Token disappears!`
@@ -7882,7 +7961,7 @@ async function banishFx(side,i,msg){
  const el=document.querySelector(`[data-zone="${side}-${i}"]`);
  if(el){el.classList.add("dying");fxImpact(el,"#38c8ff");const d=document.createElement("div");d.className="dmgpop";d.textContent="BANISHED";el.appendChild(d)}
  sfx("spell");if(msg)D.log=msg;await sleep(760);
- banishMonster(D[side],i);renderDuel()}
+ if(D[side].monsters[i]===m)banishMonster(D[side],i);renderDuel()}
 async function destroyMonster(side,i,msg){
  const m=D[side].monsters[i];if(!m)return;
  if(omegaProtect(side,i)){renderDuel();await sleep(650);return}
@@ -7890,7 +7969,7 @@ async function destroyMonster(side,i,msg){
  if(el){el.classList.add("dying");fxDestroyParticles(el,m.id);const d=document.createElement("div");d.className="dmgpop";d.textContent="DESTROYED";el.appendChild(d)}
  fxShake(true);
  sfx("destroy");if(msg)D.log=msg;await sleep(830);
- const _deadMon=m;sendMonsterToGrave(D[side],i);
+ const _deadMon=m;if(D[side].monsters[i]===m)sendMonsterToGrave(D[side],i);
  await wispTrigger(side,_deadMon);
 }
 function dmgPop(side,txt){
@@ -8084,16 +8163,16 @@ async function attackFx(o){
    <div class="posbadge defbadge">DEF</div>
    <div class="nameplate"><span class="npstars">${"★".repeat(c.lv)}</span><span class="npname">${c.name.split(",")[0]}</span><span class="npstats"><span class="a">ATK/${atkOf(m)}</span> <span class="d">DEF/${defOf(m)}</span></span></div>`;
   const mini=tgtEl.querySelector(".mini");
-  if(mini&&mini.animate)mini.animate([
+  if(mini&&mini.animate)lfTrackWaapi(mini,mini.animate([
     {transform:"rotate(90deg) rotateY(85deg) scale(.55)",opacity:.35},
     {transform:"rotate(90deg) rotateY(0deg) scale(.68)",opacity:1}],
-   {duration:320,easing:"cubic-bezier(.22,1,.36,1)",fill:"both"});
+   {duration:320,easing:"cubic-bezier(.22,1,.36,1)",fill:"both"}));
   if(revealDef.destroyed){
    /* kartu terbuka terlihat dulu, baru memudar bersama keping
       destroy saat impact — tanpa hologram sama sekali */
    tgtEl.querySelectorAll(".mini,.nameplate,.defbadge").forEach(el=>{
-    if(el.animate)el.animate([{opacity:1},{opacity:0}],
-     {duration:300,delay:470,easing:"ease-out",fill:"both"})});
+    if(el.animate)lfTrackWaapi(el,el.animate([{opacity:1},{opacity:0}],
+     {duration:300,delay:470,easing:"ease-out",fill:"both"}))});
   }};
  if(revealDef)flipTimer=setTimeout(()=>{if(!skipped)flipReveal()},
   Math.max(0,tImpact-320));
@@ -8161,8 +8240,8 @@ async function attackFx(o){
     {transform:"translate(-50%,-44px) scale(1)",opacity:0}],
    {duration:Math.round(dur*0.40),delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"both"})});
  deadNodes.forEach(({zel,hel,dg,shards})=>{
-  if(hel)hel.animate([{opacity:1},{opacity:0}],
-   {duration:1,delay:tImpact,fill:"both"});
+  if(hel)lfTrackWaapi(hel,hel.animate([{opacity:1},{opacity:0}],
+   {duration:1,delay:tImpact,fill:"both"}));
   if(dg)dg.animate([
     {transform:"translate(0,0) scale(1)",opacity:1},
     {transform:"translate(0,8px) scale(1.04)",opacity:.45,offset:.35},
@@ -8456,8 +8535,9 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
     D.log=`${CARDS[ctr.id].name} is negated — ${CARDS[trap.id].name} resolves!`;renderDuel();await sleep(380);
     if(CARDS[trap.id].fx==="destroy"){
      if(omegaProtect(attSide,attIdx)){D.log=`${CARDS[trap.id].name} strikes ${CARDS[att.id].name}, but it survives by its effect — the attack continues!`;renderDuel();await sleep(520)}
-     else{D.log=`${CARDS[trap.id].name} destroys the attacker ${CARDS[att.id].name}!`;
-     sendMonsterToGrave(A,attIdx);renderDuel();
+     else{D.log=`${CARDS[trap.id].name} destroys the attacker ${CARDS[att.id].name}!`;renderDuel();
+     await trapSmokeFx(zoneEl(attSide,attIdx));
+     sendMonsterToGrave(A,attIdx); /* jangan render zona kosong sebelum ghost */
      await attackFx({attSide,attIdx,attId:att.id,defSide,defIdx,stay:true,fast:true,
       destroyed:[{side:attSide,i:attIdx,id:att.id}],label:"DESTROYED",noFlash:true});
      await wispTrigger(attSide,att);busyDone();checkEnd();return}}
@@ -8467,8 +8547,9 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
      fxParticles(zoneEl(defSide,defIdx),"#7dffce",12,54);await sleep(460)}
     else if(CARDS[trap.id].fx==="mirror"){
      if(omegaProtect(attSide,attIdx)){D.log=`${CARDS[trap.id].name} strikes ${CARDS[att.id].name}, but it survives by its effect — the attack continues!`;renderDuel();await sleep(520)}
-     else{D.log=`${CARDS[trap.id].name} destroys the attacker ${CARDS[att.id].name}!`;
-     sendMonsterToGrave(A,attIdx);renderDuel();
+     else{D.log=`${CARDS[trap.id].name} destroys the attacker ${CARDS[att.id].name}!`;renderDuel();
+     await trapSmokeFx(zoneEl(attSide,attIdx));
+     sendMonsterToGrave(A,attIdx); /* jangan render zona kosong sebelum ghost */
      await attackFx({attSide,attIdx,attId:att.id,defSide,defIdx,stay:true,fast:true,
       destroyed:[{side:attSide,i:attIdx,id:att.id}],label:"DESTROYED",noFlash:true});
      await wispTrigger(attSide,att);busyDone();checkEnd();return}}
@@ -8478,19 +8559,23 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
      else{const zi=A.st.findIndex(Boolean);if(zi>=0)sendStToGrave(A,zi);
       D.log=`${CARDS[trap.id].name} destroys a Set card! The attack continues!`}
      renderDuel();fxShake(false);sfx("destroy");await sleep(520)}
-    else if(CARDS[trap.id].fx==="facedown"){flipMonsterFaceDown(attSide,attIdx);
+    else if(CARDS[trap.id].fx==="facedown"){
      D.log=`${CARDS[trap.id].name} flips ${CARDS[att.id].name} face-down in Defense Position — the attack is negated!`;renderDuel();
+     await trapSmokeFx(zoneEl(attSide,attIdx));
      await attackFx({attSide,attIdx,attId:att.id,defSide,defIdx,stay:true,fast:true,label:"NEGATED",noFlash:true});
+     flipMonsterFaceDown(attSide,attIdx);renderDuel();
      busyDone();checkEnd();return}
-    else if(CARDS[trap.id].fx==="weaken"){const _before=atkOf(att);att.atkMod=(att.atkMod||0)-800;D.log=`${CARDS[trap.id].name}: ${CARDS[att.id].name} loses 800 ATK (${_before} → ${atkOf(att)})!`;renderDuel();fxParticles(zoneEl(attSide,attIdx),"#d9a6ff",12,54);await sleep(460)}
-    else if(CARDS[trap.id].fx==="snare"){await trapSmokeFx(zoneEl(attSide,attIdx));att.pos="def";D.log=`${CARDS[trap.id].name} negates the attack and switches ${CARDS[att.id].name} to Defense Position!`;renderDuel();
+    else if(CARDS[trap.id].fx==="weaken"){const _before=atkOf(att);await trapSmokeFx(zoneEl(attSide,attIdx));fxParticles(zoneEl(attSide,attIdx),"#d9a6ff",12,54);att.atkMod=(att.atkMod||0)-800;D.log=`${CARDS[trap.id].name}: ${CARDS[att.id].name} loses 800 ATK (${_before} → ${atkOf(att)})!`;renderDuel();dmgPop(attSide,"-800 ATK");await sleep(460)}
+    else if(CARDS[trap.id].fx==="snare"){D.log=`${CARDS[trap.id].name} negates the attack and switches ${CARDS[att.id].name} to Defense Position!`;renderDuel();await trapSmokeFx(zoneEl(attSide,attIdx));
      await attackFx({attSide,attIdx,attId:att.id,defSide,defIdx,stay:true,fast:true,label:"NEGATED",noFlash:true});
+     att.pos="def";renderDuel();
      busyDone();checkEnd();return}
    }
   }  else if(CARDS[trap.id].fx==="destroy"){
    if(omegaProtect(attSide,attIdx)){D.log=`${CARDS[trap.id].name} strikes ${CARDS[att.id].name}, but it survives by its effect — the attack continues!`;renderDuel();await sleep(520)}
-   else{D.log=`${CARDS[trap.id].name} destroys the attacker ${CARDS[att.id].name}!`;
-   sendMonsterToGrave(A,attIdx);renderDuel();
+   else{D.log=`${CARDS[trap.id].name} destroys the attacker ${CARDS[att.id].name}!`;renderDuel();
+   await trapSmokeFx(zoneEl(attSide,attIdx));
+   sendMonsterToGrave(A,attIdx); /* jangan render zona kosong sebelum ghost */
    await attackFx({attSide,attIdx,attId:att.id,defSide,defIdx,stay:true,fast:true,
     destroyed:[{side:attSide,i:attIdx,id:att.id}],label:"DESTROYED",noFlash:true});
    await wispTrigger(attSide,att);busyDone();checkEnd();return}}
@@ -8500,8 +8585,9 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
    fxParticles(zoneEl(defSide,defIdx),"#7dffce",12,54);await sleep(460)}
   else if(CARDS[trap.id].fx==="mirror"){
    if(omegaProtect(attSide,attIdx)){D.log=`${CARDS[trap.id].name} strikes ${CARDS[att.id].name}, but it survives by its effect — the attack continues!`;renderDuel();await sleep(520)}
-   else{D.log=`${CARDS[trap.id].name} destroys the attacker ${CARDS[att.id].name}!`;
-   sendMonsterToGrave(A,attIdx);renderDuel();
+   else{D.log=`${CARDS[trap.id].name} destroys the attacker ${CARDS[att.id].name}!`;renderDuel();
+   await trapSmokeFx(zoneEl(attSide,attIdx));
+   sendMonsterToGrave(A,attIdx); /* jangan render zona kosong sebelum ghost */
    await attackFx({attSide,attIdx,attId:att.id,defSide,defIdx,stay:true,fast:true,
     destroyed:[{side:attSide,i:attIdx,id:att.id}],label:"DESTROYED",noFlash:true});
    await wispTrigger(attSide,att);busyDone();checkEnd();return}}
@@ -8511,13 +8597,16 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
    else{const zi=A.st.findIndex(Boolean);if(zi>=0)sendStToGrave(A,zi);
     D.log=`${CARDS[trap.id].name} destroys a Set card! The attack continues!`}
    renderDuel();fxShake(false);sfx("destroy");await sleep(520)}
-  else if(CARDS[trap.id].fx==="facedown"){flipMonsterFaceDown(attSide,attIdx);
+  else if(CARDS[trap.id].fx==="facedown"){
    D.log=`${CARDS[trap.id].name} flips ${CARDS[att.id].name} face-down in Defense Position — the attack is negated!`;renderDuel();
+   await trapSmokeFx(zoneEl(attSide,attIdx));
    await attackFx({attSide,attIdx,attId:att.id,defSide,defIdx,stay:true,fast:true,label:"NEGATED",noFlash:true});
+   flipMonsterFaceDown(attSide,attIdx);renderDuel();
    busyDone();checkEnd();return}
-  else if(CARDS[trap.id].fx==="weaken"){const _before=atkOf(att);att.atkMod=(att.atkMod||0)-800;D.log=`${CARDS[trap.id].name}: ${CARDS[att.id].name} loses 800 ATK (${_before} → ${atkOf(att)})!`;renderDuel();fxParticles(zoneEl(attSide,attIdx),"#d9a6ff",12,54);await sleep(460)}
-  else if(CARDS[trap.id].fx==="snare"){await trapSmokeFx(zoneEl(attSide,attIdx));att.pos="def";D.log=`${CARDS[trap.id].name} negates the attack and switches ${CARDS[att.id].name} to Defense Position!`;renderDuel();
+  else if(CARDS[trap.id].fx==="weaken"){const _before=atkOf(att);await trapSmokeFx(zoneEl(attSide,attIdx));fxParticles(zoneEl(attSide,attIdx),"#d9a6ff",12,54);att.atkMod=(att.atkMod||0)-800;D.log=`${CARDS[trap.id].name}: ${CARDS[att.id].name} loses 800 ATK (${_before} → ${atkOf(att)})!`;renderDuel();dmgPop(attSide,"-800 ATK");await sleep(460)}
+  else if(CARDS[trap.id].fx==="snare"){D.log=`${CARDS[trap.id].name} negates the attack and switches ${CARDS[att.id].name} to Defense Position!`;renderDuel();await trapSmokeFx(zoneEl(attSide,attIdx));
    await attackFx({attSide,attIdx,attId:att.id,defSide,defIdx,stay:true,fast:true,label:"NEGATED",noFlash:true});
+   att.pos="def";renderDuel();
    busyDone();checkEnd();return}
  }
  if(A.monsters[attIdx]!==att||!att.faceup||att.pos!=="atk"){
@@ -9003,7 +9092,7 @@ async function aiTurnInner(){
   if(!m||m.pos!=="def")continue;
   const foeBest=Math.max(0,...D.me.monsters.filter(t=>t&&t.faceup).map(atkOf));
   if((CARDS[m.id].fx==="flipbounce"&&!m.faceup&&flipBounceTargets("ai").length&&(m.moonlitDown||m.posTurn===undefined||m.posTurn<D.turn))||(atkOf(m)>=1200&&(atkOf(m)>=1500||atkOf(m)>=foeBest-600)&&(m.posTurn===undefined||m.posTurn<D.turn))){const _wasDown=!m.faceup;m.pos="atk";m.faceup=true;m.posTurn=D.turn;m.moonlitDown=false;
-   D.log=`${foeName()} flips ${CARDS[m.id].name} to Attack Position!`;if(_wasDown){await summonFxThenVeil("ai",_fi,m.id);await flipBounceTrigger("ai",m)}
+   D.log=`${foeName()} flips ${CARDS[m.id].name} to Attack Position!`;if(_wasDown){D.justSummoned={side:"ai",i:_fi};renderDuel();await summonFx(m.id,"ai",_fi);summonLanded("ai",_fi,"#ff9ec0");await summonFxThenVeil("ai",_fi,m.id);await flipBounceTrigger("ai",m)}
    D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();if(checkEnd())return;await sleep(480);D.aiSafe=false}}
  _go(14);renderDuel()}
  const _genAi=_genAiTurn;
@@ -9522,7 +9611,15 @@ async function pvpApplyView(view,animate){
  PVP.version=view.version;PVP.foeName=view.foe.name;PVP.mode=view.mode||"ranked";
  PVP.clockOffset=(view.serverNow||Date.now())-Date.now();
  const _same=D&&D.pvpServer&&D.matchId===view.matchId;
- const prevAttacker=_same&&view.status==="active"&&view.myTurn&&view.phase==="battle"?D.attacker:null;
+ let prevAttacker=_same&&view.status==="active"&&view.myTurn&&view.phase==="battle"?D.attacker:null;
+ /* lf-identitas-zona-22des: pilihan attacker hanya dipertahankan bila
+    instans di zona itu masih kartu sama, face-up Attack, belum attack.
+    Dulu indeks lama dipertahankan membabi buta: monster kanan diganti
+    monster lain selama poll, tap target menyerang penggantinya. */
+ if(prevAttacker!==null){
+  const _pm=view.me.monsters[prevAttacker],_om=D.me.monsters[prevAttacker];
+  if(!_pm||!_om||_pm.id!==_om.id||!_pm.faceup||_pm.pos!=="atk"||_pm.attacked)
+   prevAttacker=null}
  /* Pending target dipertahankan juga di Battle Phase / giliran lawan
     (Set Quick-Play): update state lawan tidak menghapus mode target
     selama kartu sumbernya masih ada dan giliran belum berganti. */
@@ -9673,7 +9770,7 @@ async function pvpApplyView(view,animate){
      satu frame sebelum serangan terlihat. */
   if(sim){
    const _killEv=fresh.filter(e=>["attack","trap","spell","handtrap","effect"].includes(e.type)&&
-    /destroy|banish|wins the clash|breaks through/i.test(e.msg||"")&&
+    /destroy|banish|wins the clash|breaks through|returns .+ to .*hand|returns .+ to the Extra Deck|Token disappears/i.test(e.msg||"")&&
     !/survives by its effect/i.test(e.msg||""));
    ["me","ai"].forEach(sd=>{
     sim[sd].monsters.forEach((was,i)=>{
@@ -9764,6 +9861,25 @@ async function pvpApplyView(view,animate){
     if(m&&!m.faceup&&!was&&fresh.some(e=>!e.mine&&e.type==="set"&&e.zone===i)){
      _hiddenSetMon.push(i);D.ai.monsters[i]=null}})}
   renderDuel();pvpTick();
+  /* lf-identitas-zona-22des: monster staged-dead dipilih per
+     SIDE+ZONA event, bukan nama. Duplikat kartu sama: event
+     destroy satu salinan dulu menghilangkannya dua-duanya
+     (hilang sebelum hancur / monster ganti zona). */
+  const _stagedForEvent=(ev,pool)=>{
+   if(ev.type==="attack"){
+    const attSd=ev.mine?"me":"ai",defSd=ev.mine?"ai":"me";
+    return pool.filter(st=>
+     (Number.isInteger(ev.attZone)&&st.sd===attSd&&st.i===ev.attZone)||
+     (Number.isInteger(ev.defZone)&&st.sd===defSd&&st.i===ev.defZone))}
+   if(Number.isInteger(ev.targetZone)&&
+      ["spell","trap","handtrap","effect"].includes(ev.type)){
+    const sd=ev.targetMine===false?(ev.mine?"ai":"me")
+     :ev.targetMine===true?(ev.mine?"me":"ai")
+     :(ev.mine?"ai":"me"); /* spell destroy lama: target lawan */
+    return pool.filter(st=>st.sd===sd&&st.i===ev.targetZone)}
+   const named=pool.filter(st=>st.label&&
+    (ev.msg||"").includes(st.label.split("!")[0]));
+   return named.slice(0,1)}; /* satu event = satu monster */
   const _dropStaged=ev=>{
    if(/Field Spell/i.test(ev.msg||"")&&/destroy|negat/i.test(ev.msg||"")){
     D.fields={me:_fin.fields.me?{..._fin.fields.me}:null,
@@ -9804,13 +9920,11 @@ async function pvpApplyView(view,animate){
      dmgPop(sd,(_atkDelta>0?"+":"")+_atkDelta+" ATK")}}
    if(!_stagedDead.length)return;
    let changed=false;
-   for(let k=_stagedDead.length-1;k>=0;k--){
-    const st=_stagedDead[k];
-    const simGone=sim&&!sim[st.sd].monsters[st.i];
-    const named=st.label&&(ev.msg||"").includes(st.label.split("!")[0]);
-    if(simGone||named){
-     if(D[st.sd].monsters[st.i]===st.m)D[st.sd].monsters[st.i]=null;
-     _stagedDead.splice(k,1);changed=true}}
+   const _drop=_stagedForEvent(ev,_stagedDead);
+   for(const st of _drop){
+    const k=_stagedDead.indexOf(st);if(k<0)continue;
+    if(D[st.sd].monsters[st.i]===st.m)D[st.sd].monsters[st.i]=null;
+    _stagedDead.splice(k,1);changed=true}
    if(changed)renderDuel()};
   try{
    for(let ei=0;ei<fresh.length;ei++){
@@ -9819,8 +9933,8 @@ async function pvpApplyView(view,animate){
        Spell/Trap ini — kartu efek ditahan di meja (deferFade),
        animasi efek+destroy dimainkan, baru cleanup tanpa kedip. */
     const _killHere=["spell","trap","handtrap","effect"].includes(ev.type)&&
-     /destroy|banish/i.test(ev.msg||"")&&!/survives by its effect/i.test(ev.msg||"")
-     ?_stagedDead.filter(st=>st.label&&(ev.msg||"").includes(st.label.split("!")[0])):[];
+     /destroy|banish|returns .+ to .*hand|returns .+ to the Extra Deck|Token disappears/i.test(ev.msg||"")&&!/survives by its effect/i.test(ev.msg||"")
+     ?_stagedForEvent(ev,_stagedDead):[];
     if(_botTurnStart&&!ev.mine&&!_botPaced){_botPaced=true;
      const _introLeft=(window._lfIntroWaitUntil||0)-Date.now();
      window._lfIntroWaitUntil=0;
@@ -9976,7 +10090,7 @@ async function pvpApplyView(view,animate){
        if(el){el.classList.add("dying");
         fxDestroyParticles(el,st.m.id);
         const d=document.createElement("div");d.className="dmgpop";
-        d.textContent=/banish/i.test(ev.msg||"")?"BANISHED":"DESTROYED";
+        d.textContent=/banish/i.test(ev.msg||"")?"BANISHED":/returns/i.test(ev.msg||"")?"RETURNED":"DESTROYED";
         el.appendChild(d)}
        if(ev.type==="trap")await trapSmokeFx(el);
        else await divineFx(el);
@@ -9987,6 +10101,17 @@ async function pvpApplyView(view,animate){
       renderDuel()}
      if(window._lfSpellDeferredCleanup)
       await window._lfSpellDeferredCleanup()}
+    /* lf-target-efek-terlihat-22des: weaken — target tetap terlihat,
+       animasi asap/efek + SFX selesai dulu, baru atkMod -800 diterapkan
+       di _dropStaged. Dulu angka ATK berubah tanpa animasi efek. */
+    if(/loses 800 ATK/.test(ev.msg||"")&&Number.isInteger(ev.targetZone)){
+     const _wsd=ev.targetMine===false?(ev.mine?"ai":"me"):(ev.mine?"me":"ai");
+     const _wel=zoneEl(_wsd,ev.targetZone);
+     if(_wel){if(ev.type==="trap")await trapSmokeFx(_wel);
+      else await divineFx(_wel);
+      const _wd=document.createElement("div");_wd.className="dmgpop";
+      _wd.textContent="-800 ATK";_wel.appendChild(_wd);
+      setTimeout(()=>_wd.remove(),1100);await sleep(420)}}
     _dropStaged(ev);
     if(["spell","handtrap","effect"].includes(ev.type)&&/gains 700 LP|damage/i.test(ev.msg||"")){
      D.me.lp=_fin.meLp;D.ai.lp=_fin.aiLp;renderDuel()}
@@ -10035,8 +10160,12 @@ async function pvpApplyView(view,animate){
    lalu ghost attackFx dimainkan di atas papan final. Snapshot `sim`
    dimajukan tiap event supaya antrean aksi bot/lawan tetap urut. */
 function pvpFindAtt(sim,side,cardId,zone){
- if(Number.isInteger(zone)&&zone>=0&&zone<=2&&sim[side].monsters[zone]&&
-    sim[side].monsters[zone].id===cardId)return zone;
+ /* lf-identitas-zona-22des (Bos: mau menyerang kanan malah kiri
+    menyerang, monster ganti): zona event server adalah identitas
+    instansnya. JANGAN fallback findIndex(cardId) — duplikat kartu
+    sama selalu menemukan salinan kiri, apalagi sim lokal bisa
+    basi (flip/token/material belum termutasi di sim). */
+ if(Number.isInteger(zone)&&zone>=0&&zone<=2)return zone;
  let i=sim[side].monsters.findIndex(m=>m&&m.id===cardId&&!m.attacked);
  if(i<0)i=sim[side].monsters.findIndex(m=>m&&m.id===cardId);
  return i<0?1:i;
