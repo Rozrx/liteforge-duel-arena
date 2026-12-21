@@ -253,13 +253,25 @@ function hex(buf) {
 async function sha256(text) {
   return hex(await crypto.subtle.digest("SHA-256", enc.encode(text)));
 }
-const PBKDF2_ITERATIONS = 210000; /* naik bertahap dari 100 ribu (audit) */
+/* Cloudflare Workers membatasi PBKDF2 deriveBits maks 100.000 iterasi;
+   210.000 membuat login/register 500 (21 Des 22:38 WIB). Jangan naikkan
+   di atas batas runtime. */
+const PBKDF2_ITERATIONS = 100000;
+const COMMON_PASSWORDS = new Set(["password1234", "qwerty1234",
+  "1234567890", "letmein123", "admin12345", "liteforge123",
+  "duelarena123", "iloveyou123"]);
+function validNewPassword(p) {
+  return typeof p === "string" && p.length >= 10 && p.length <= 128 &&
+    !COMMON_PASSWORDS.has(p.toLowerCase());
+}
 async function hashPassword(password, saltHex, iterations) {
   const salt = Uint8Array.from(saltHex.match(/../g).map((h) => parseInt(h, 16)));
   const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const safeIterations = Math.max(1, Math.min(PBKDF2_ITERATIONS,
+    Math.floor(Number(iterations) || PBKDF2_ITERATIONS)));
   const bits = await crypto.subtle.deriveBits(
     { name: "PBKDF2", hash: "SHA-256", salt,
-      iterations: iterations || PBKDF2_ITERATIONS }, key, 256);
+      iterations: safeIterations }, key, 256);
   return hex(bits);
 }
 function randomHex(bytes) {
@@ -9528,8 +9540,8 @@ export async function onRequest(context) {
         return json({ error: "Username must be 3-16 letters, numbers or _." }, 400);
       if (!email)
         return json({ error: "Enter a valid email address. One email can be used for one account." }, 400);
-      if (typeof password !== "string" || password.length < 6 || password.length > 128)
-        return json({ error: "Password must be 6-128 characters." }, 400);
+      if (!validNewPassword(password))
+        return json({ error: "Password must be 10-128 characters and not a common password." }, 400);
       const salt = randomHex(16);
       const state = emptyState(name);
       let info;
@@ -9686,9 +9698,8 @@ export async function onRequest(context) {
       if (await rateLimited(db, rateKey))
         return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
-      if (typeof body.newPassword !== "string" ||
-          body.newPassword.length < 6 || body.newPassword.length > 128)
-        return json({ error: "New password must be 6-128 characters." }, 400);
+      if (!validNewPassword(body.newPassword))
+        return json({ error: "New password must be 10-128 characters and not a common password." }, 400);
       if (!(await verifyAccountPassword(db, user.id, body.currentPassword))) {
         await recordFail(db, rateKey);
         return json({ error: "Current password is wrong." }, 401);
@@ -9769,9 +9780,8 @@ export async function onRequest(context) {
 
     if (route === "password-reset/confirm" && method === "POST") {
       const body = await request.json().catch(() => ({}));
-      if (typeof body.newPassword !== "string" ||
-          body.newPassword.length < 6 || body.newPassword.length > 128)
-        return json({ error: "New password must be 6-128 characters." }, 400);
+      if (!validNewPassword(body.newPassword))
+        return json({ error: "New password must be 10-128 characters and not a common password." }, 400);
       const rateKey = `pwresetconfirm|${ip}`;
       if (await rateLimited(db, rateKey))
         return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
@@ -10060,6 +10070,7 @@ export async function onRequest(context) {
       cfg.predFeeds = predFeedStatus(); /* boolean saja, secret tidak pernah keluar */
       cfg.emailProviderConfigured = emailProviderConfigured();
       cfg.securityFix = "lf-security-fix-21des-round2";
+      cfg.securityAuditFile = "lf-security-audit-file-21des";
       // Ecosystem pool transparency: issued vs cap (burn payouts and
       // holder grants draw from here; it can never go negative).
       const pool = await db.prepare(
