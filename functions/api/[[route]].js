@@ -253,11 +253,13 @@ function hex(buf) {
 async function sha256(text) {
   return hex(await crypto.subtle.digest("SHA-256", enc.encode(text)));
 }
-async function hashPassword(password, saltHex) {
+const PBKDF2_ITERATIONS = 210000; /* naik bertahap dari 100 ribu (audit) */
+async function hashPassword(password, saltHex, iterations) {
   const salt = Uint8Array.from(saltHex.match(/../g).map((h) => parseInt(h, 16)));
   const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 100000 }, key, 256);
+    { name: "PBKDF2", hash: "SHA-256", salt,
+      iterations: iterations || PBKDF2_ITERATIONS }, key, 256);
   return hex(bits);
 }
 function randomHex(bytes) {
@@ -1847,6 +1849,23 @@ const MIGRATIONS = [
     `CREATE INDEX IF NOT EXISTS idx_nft_rentals_card_expiry
      ON nft_rentals (card_id, expires_at)`,
   ]},
+  { version: 28, statements: [
+    // Audit keamanan 21 Des malam (Bos: perbaiki malam ini).
+    // Token duel lokal sekali pakai: reward Casual/Story/BOT dan
+    // progress misi hanya cair dengan token terbitan server.
+    `CREATE TABLE IF NOT EXISTS duel_tokens (
+      token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
+      created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+      used_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_duel_tokens_user
+     ON duel_tokens (user_id, created_at)`,
+    // Satu match PvP aktif per user, klaim atomik.
+    `CREATE TABLE IF NOT EXISTS pvp_active_claims (
+      user_id INTEGER PRIMARY KEY, match_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL)`,
+    // Iterasi PBKDF2 per akun untuk kenaikan bertahap + rehash.
+    `ALTER TABLE users ADD COLUMN pass_iter INTEGER NOT NULL DEFAULT 100000`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -2509,10 +2528,15 @@ function normalizeEmail(value) {
   }
   return local + "@" + domain;
 }
+function accountAgeMs(row) {
+  return row && row.created_at ? Date.now() - row.created_at : Infinity;
+}
 function accountPrivate(row) {
   const email = row && row.email ? String(row.email) : null;
   return { email, emailSet: !!email,
-    mainnetRewardEligible: !!email,
+    /* Sybil mitigation: eligibility hanya akun >=24 jam + email.
+       Verifikasi email penuh = sisa pekerjaan (butuh layanan kirim). */
+    mainnetRewardEligible: !!email && accountAgeMs(row) >= 86400000,
     lastActiveAt: row && row.last_active_at ? row.last_active_at : null };
 }
 async function currentUser(db, request) {
@@ -2850,9 +2874,15 @@ function spendSplitStmts(db, tenths, refKey, gateSql = "1=1") {
 }
 let _econReqSeq = 0;
 async function econRequestBegin(db, userId, requestId, kind, payload) {
-  let id = String(requestId || "").trim();
-  if (id.length < 8 || id.length > 100)
-    id = "srv-" + kind + "-" + Date.now() + "-" + (++_econReqSeq) + "-" + randomHex(8);
+  const id = String(requestId || "").trim();
+  /* lf-security-21des-night: requestId client WAJIB whitelist.
+     ID berkutip dulu membuat econGate tidak pernah cocok: debit/
+     burn terlewat tapi voucher Combine tetap keluar (NFT gratis).
+     ID invalid ditolak 400, TIDAK diganti ID server diam-diam
+     (double-submit tidak boleh jadi transaksi baru). Client resmi
+     selalu kirim rq+base36 alfanumerik. */
+  if (!/^[A-Za-z0-9_-]{8,100}$/.test(id))
+    return { error: "Invalid request id.", status: 400 };
   const payloadHash = bytesToHex(keccak256(new TextEncoder().encode(
     kind + ":" + JSON.stringify(payload || {}))));
   const token = randomHex(12);
@@ -2896,8 +2926,15 @@ async function econRequestAbort(db, userId, req) {
     .bind(userId, req.id, req.token).run().catch(() => null);
 }
 function econGate(userId, req) {
+  /* Gate hanya boleh dibangun dari ID whitelist + token hex server.
+     Di luar itu lempar error (fail closed), jangan pernah
+     menginterpolasi string client mentah ke SQL. */
+  if (!/^[A-Za-z0-9_-]{8,100}$/.test(String(req && req.id || "")) ||
+      !/^[0-9a-f]{16,64}$/.test(String(req && req.token || "")) ||
+      !Number.isInteger(Number(userId)))
+    throw new Error("invalid econ gate");
   return { sql: `EXISTS (SELECT 1 FROM econ_requests
-    WHERE user_id = ${Number(userId)} AND request_id = '${req.id.replace(/'/g, "")}'
+    WHERE user_id = ${Number(userId)} AND request_id = '${req.id}'
       AND claim_token = '${req.token}' AND status = 'done')` };
 }
 function gatedBalanceStmt(db, userId, req, field, delta, extraWhere = "1=1") {
@@ -4431,6 +4468,19 @@ async function voidPriceMarket(db, m) {
   await refundVoidPositions(db, m, "pred_live_void_refund");
 }
 const voidFootballMarket = voidPriceMarket;
+/* Kunci bet sebelum close (audit 21 Des): hasil market pendek
+   sudah praktis pasti di detik terakhir; bet mepet close =
+   odds pari-mutuel ~2x untuk risiko nyaris nol. */
+function predLockMs(m) {
+  let meta = {}; try { meta = JSON.parse(m.meta || "{}"); } catch (e) {}
+  if (m.kind === "football") return 60000;
+  if (meta.windowMs) return meta.windowMs <= 5 * 60 * 1000 ? 60000 : 5 * 60000;
+  return 3600000; /* saham/RWA daily-close: kunci 1 jam sebelum close */
+}
+function predIsDaily(m) {
+  let meta = {}; try { meta = JSON.parse(m.meta || "{}"); } catch (e) {}
+  return m.kind === "price" && !meta.windowMs;
+}
 async function resolveExpiredMarkets(db) {
   const now = Date.now();
   if (now - _resolveSweepAt < 3000) return; /* hemat D1: sapu maks 3 dtk/isolate */
@@ -4467,7 +4517,14 @@ async function resolveExpiredMarkets(db) {
            (atau dekat close) tetap boleh walau sweep terlambat,
            selama feed belum pindah ke sesi berikutnya. */
         const priceTs = lp.marketTime || lp.fetchedAt || now;
-        if (priceTs > m.close_at + 10 * 60 * 1000) {
+        /* Audit 21 Des: harga >60 dtk sesudah close BUKAN harga
+           close — posisi kalah di jam tutup tidak boleh berbalik
+           menang karena sweep terlambat. Void+refund. Pengecualian
+           saham daily: marketTime harga penutupan <= close tetap sah
+           walau sweep-nya terlambat. */
+        const dailyCloseOk = predIsDaily(m) && lp.marketTime &&
+          lp.marketTime <= m.close_at;
+        if (!dailyCloseOk && priceTs > m.close_at + 60000) {
           await voidPriceMarket(db, m);
           return;
         }
@@ -4791,6 +4848,15 @@ function gachaOrderPublic(o) {
     fusionCardId: (o.result_cards ? JSON.parse(o.result_cards) : [])
       .find((id) => FUSION_CARDS.includes(id)) || null };
 }
+/* Nonce voucher deterministik per order (audit 21 Des): dua request
+   paralel untuk order yang sama menghasilkan nonce SAMA, jadi
+   voucher pecundang race tidak bisa mint kedua kali — kontrak
+   menolak nonce yang sudah dipakai, dan mint_vouchers.nonce UNIQUE
+   membuat hanya satu baris yang pernah ada. */
+function deterministicVoucherNonce(kind, orderId) {
+  return BigInt("0x" + bytesToHex(keccak256(
+    enc.encode("liteforge-voucher:" + kind + ":" + orderId)))).toString(10);
+}
 async function gachaVoucher(db, user, order) {
   // Reuse the voucher already issued for this order (idempotent retry).
   if (order.voucher_id) {
@@ -4804,36 +4870,28 @@ async function gachaVoucher(db, user, order) {
   const signerKey = await signerKeyValidated();
       const signerRow = signerKey ? { value: signerKey } : null;
   if (!signerRow) return null;
-  const nonce = BigInt("0x" + randomHex(16)).toString(10);
+  const nonce = deterministicVoucherNonce("gacha", order.id);
   const expiry = Math.floor(Date.now() / 1000) + 7 * 86400; // paid: 7 days to mint
   const contractAddress = contractForCard(order.result_card_id);
   const digest = voucherDigest(contractAddress, CHAIN_ID, order.wallet,
     order.result_card_id, nonce, expiry);
   const signature = signDigest(signerRow.value, eip191Hash(digest));
-  const ins = await db.prepare(`INSERT INTO mint_vouchers
+  await db.prepare(`INSERT OR IGNORE INTO mint_vouchers
     (user_id, wallet, card_id, nonce, expiry, signature, status, created_at, contract_address)
     VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
     .bind(user.id, order.wallet, order.result_card_id, nonce, expiry, signature,
       Date.now(), contractAddress).run();
-  const cas = await db.prepare(
+  const vrow = await db.prepare("SELECT * FROM mint_vouchers WHERE nonce = ?")
+    .bind(nonce).first();
+  if (!vrow) return null;
+  await db.prepare(
     "UPDATE nft_gacha_orders SET voucher_id = ? WHERE id = ? AND voucher_id IS NULL")
-    .bind(ins.meta.last_row_id, order.id).run();
-  if (!cas.meta || cas.meta.changes !== 1) {
-    /* Lost the race: void our voucher, return the winner's. */
-    await db.prepare("UPDATE mint_vouchers SET status = 'void' WHERE id = ?")
-      .bind(ins.meta.last_row_id).run();
-    const freshOrder = await db.prepare(
-      "SELECT * FROM nft_gacha_orders WHERE id = ?").bind(order.id).first();
-    if (freshOrder && freshOrder.voucher_id) {
-      order.voucher_id = freshOrder.voucher_id;
-      return gachaVoucher(db, user, order);
-    }
-    return null;
-  }
-  order.voucher_id = ins.meta.last_row_id;
-  return { id: ins.meta.last_row_id, contractAddress, chainId: CHAIN_ID,
-    to: order.wallet, cardId: order.result_card_id, nonce, expiry, signature,
-    status: "pending", tokenId: null };
+    .bind(vrow.id, order.id).run();
+  order.voucher_id = vrow.id;
+  return { id: vrow.id, contractAddress: vrow.contract_address || contractAddress,
+    chainId: CHAIN_ID, to: vrow.wallet, cardId: vrow.card_id,
+    nonce: vrow.nonce, expiry: vrow.expiry, signature: vrow.signature,
+    status: vrow.status, tokenId: vrow.token_id };
 }
 
 /* ---------- FUSION NFT COMBINE (Bos 19 Des) ----------
@@ -4923,39 +4981,34 @@ async function fusionVoucherFor(db, user, order) {
   const signerKey = await signerKeyValidated();
       const signerRow = signerKey ? { value: signerKey } : null;
   if (!signerRow) return null;
-  const nonce = BigInt("0x" + randomHex(16)).toString(10);
+  const nonce = deterministicVoucherNonce("fusion", order.id);
   const expiry = Math.floor(Date.now() / 1000) + 7 * 86400; // materials burned: 7 days
   const digest = voucherDigest(FUSION_CONTRACT_ADDRESS, CHAIN_ID,
     order.wallet, order.fusion_card_id, nonce, expiry);
   const signature = signDigest(signerRow.value, eip191Hash(digest));
-  const ins = await db.prepare(`INSERT INTO mint_vouchers
+  await db.prepare(`INSERT OR IGNORE INTO mint_vouchers
     (user_id, wallet, card_id, nonce, expiry, signature, status, created_at, contract_address)
     VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
     .bind(user.id, order.wallet, order.fusion_card_id, nonce, expiry,
       signature, Date.now(), FUSION_CONTRACT_ADDRESS).run();
+  const vrow = await db.prepare("SELECT * FROM mint_vouchers WHERE nonce = ?")
+    .bind(nonce).first();
+  if (!vrow) return null;
   const upd = await db.prepare(`UPDATE fusion_combine_orders
     SET voucher_id = ?, status = 'voucher_issued', updated_at = ?
     WHERE id = ? AND voucher_id IS NULL
       AND status IN ('awaiting_burns','voucher_issued')`)
-    .bind(ins.meta.last_row_id, Date.now(), order.id).run();
-  if (!upd.meta || upd.meta.changes !== 1) {
-    // Lost a race: kill our voucher, return the winner's.
-    await db.prepare("UPDATE mint_vouchers SET status = 'expired' WHERE id = ?")
-      .bind(ins.meta.last_row_id).run();
-    const fresh = await db.prepare(
-      "SELECT * FROM fusion_combine_orders WHERE id = ?").bind(order.id).first();
-    return fresh && fresh.voucher_id !== order.voucher_id
-      ? fusionVoucherFor(db, user, fresh) : null;
-  }
-  order.voucher_id = ins.meta.last_row_id;
+    .bind(vrow.id, Date.now(), order.id).run();
+  if (upd.meta && upd.meta.changes === 1)
+    await ledger(db, user.id, "fusion_voucher_issued",
+      { orderId: order.id, fusionCardId: order.fusion_card_id,
+        voucherId: vrow.id, contract: FUSION_CONTRACT_ADDRESS });
+  order.voucher_id = vrow.id;
   order.status = "voucher_issued";
-  await ledger(db, user.id, "fusion_voucher_issued",
-    { orderId: order.id, fusionCardId: order.fusion_card_id,
-      voucherId: ins.meta.last_row_id, contract: FUSION_CONTRACT_ADDRESS });
-  return { id: ins.meta.last_row_id,
-    contractAddress: FUSION_CONTRACT_ADDRESS, chainId: CHAIN_ID,
-    to: order.wallet, cardId: order.fusion_card_id, nonce, expiry,
-    signature, status: "pending", tokenId: null };
+  return { id: vrow.id, contractAddress: FUSION_CONTRACT_ADDRESS,
+    chainId: CHAIN_ID, to: vrow.wallet, cardId: vrow.card_id,
+    nonce: vrow.nonce, expiry: vrow.expiry, signature: vrow.signature,
+    status: vrow.status, tokenId: vrow.token_id };
 }
 /* Verify one material burn tx on-chain. Returns {ok} or {error,status}.
    Same fail-closed checks as the ordinary NFT burn claim. */
@@ -6159,12 +6212,36 @@ async function pvpCreateMatch(db, a, b, mode) {
             [b.userId]: await playmatEquipped(db, b.userId) },
   };
   const id = "pvp_" + randomHex(10);
+  /* Satu match aktif per user, klaim atomik (audit 21 Des): bersihkan
+     klaim basi (match selesai/hilang), lalu klaim kedua pemain.
+     Kalah klaim = match ini dibatalkan, kembalikan match aktif
+     yang sudah ada — dua jalur paralel tidak bisa membuat 2 duel. */
+  for (const uid of [a.userId, b.userId]) if (uid > 0)
+    await db.prepare(`DELETE FROM pvp_active_claims WHERE user_id = ?
+      AND match_id NOT IN (SELECT id FROM pvp_matches WHERE status = 'active')`)
+      .bind(uid).run().catch(() => null);
   await db.prepare(`INSERT INTO pvp_matches
     (id, p1, p2, state, version, status, turn_user, turn_deadline, winner,
      created_at, updated_at, finished_at, rewarded)
     VALUES (?, ?, ?, ?, 1, 'active', ?, ?, NULL, ?, ?, NULL, 0)`)
     .bind(id, a.userId, b.userId, JSON.stringify(state), first.userId,
       state.deadline, now, now).run();
+  let claimedAll = true;
+  for (const uid of [a.userId, b.userId]) {
+    if (uid <= 0) continue;
+    const cl = await db.prepare(`INSERT OR IGNORE INTO pvp_active_claims
+      (user_id, match_id, created_at) VALUES (?, ?, ?)`)
+      .bind(uid, id, now).run().catch(() => null);
+    if (!cl || !cl.meta || cl.meta.changes !== 1) claimedAll = false;
+  }
+  if (!claimedAll) {
+    await db.prepare("DELETE FROM pvp_active_claims WHERE match_id = ?")
+      .bind(id).run().catch(() => null);
+    await db.prepare("DELETE FROM pvp_matches WHERE id = ?")
+      .bind(id).run().catch(() => null);
+    return (await pvpActiveMatch(db, a.userId)) ||
+      (await pvpActiveMatch(db, b.userId));
+  }
   await Promise.all([
     a.userId > 0 ? ledger(db, a.userId, "pvp_match_start", { matchId: id, opponent: b.username, mode: state.mode }) : null,
     b.userId > 0 ? ledger(db, b.userId, "pvp_match_start", { matchId: id, opponent: a.username, mode: state.mode }) : null,
@@ -8646,6 +8723,9 @@ async function pvpRoute(db, request, route, method) {
   if (method === "POST" &&
       !(await claimRateSlot(db, `pvp|${user.id}`, 300, RATE_WINDOW_MS)))
     return json({ error: "Too many requests. Try again in a few minutes." }, 429);
+  if (method === "GET" &&
+      !(await claimRateSlot(db, `pvpget|${user.id}`, 1200, RATE_WINDOW_MS)))
+    return json({ error: "Too many requests. Try again in a few minutes." }, 429);
 
   if (route === "pvp/queue/join" && method === "POST") {
     let match = await pvpActiveMatch(db, user.id);
@@ -9146,20 +9226,16 @@ export async function onRequest(context) {
         const now = Date.now();
         info = await db.prepare(
           `INSERT INTO users
-             (username, email, email_set_at, last_active_at, salt, pass_hash, state, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+             (username, email, email_set_at, last_active_at, salt, pass_hash, pass_iter, state, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .bind(name, email, now, now, salt,
-            await hashPassword(password, salt), JSON.stringify(state), now).run();
+            await hashPassword(password, salt), PBKDF2_ITERATIONS,
+            JSON.stringify(state), now).run();
       } catch (e) {
-        if (String(e).includes("UNIQUE")) {
-          const clash = await db.prepare(
-            `SELECT username, email FROM users
-             WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE LIMIT 1`)
-            .bind(name, email).first().catch(() => null);
-          if (clash && String(clash.email || "").toLowerCase() === email)
-            return json({ error: "That email is already used by another account." }, 409);
-          return json({ error: "That username is already taken." }, 409);
-        }
+        if (String(e).includes("UNIQUE"))
+          /* Generik anti-enumerasi: tidak membocorkan email/username
+             mana yang sudah terdaftar. */
+          return json({ error: "That username or email cannot be used. Try a different username, or log in if this is your account." }, 409);
         throw e;
       }
       // Slot register sudah diklaim atomik di atas (akun spam berhenti).
@@ -9177,7 +9253,8 @@ export async function onRequest(context) {
         { gems: WELCOME_GEMS, coin: WELCOME_COIN, starterCards: STARTER_DECK.length });
       const cookie = await startSession(db, info.meta.last_row_id);
       return json({ username: name, state,
-        account: accountPrivate({ email, last_active_at: Date.now() }) },
+        account: accountPrivate({ email, created_at: Date.now(),
+          last_active_at: Date.now() }) },
         201, { "set-cookie": cookie });
     }
 
@@ -9228,15 +9305,25 @@ export async function onRequest(context) {
         ? userRow.fails : 0;
       if (!knownIp && userFails >= 10)
         await new Promise((r) => setTimeout(r, userFails >= 20 ? 5000 : 2000));
-      const row = await db.prepare("SELECT id, username, salt, pass_hash, state FROM users WHERE username = ?")
+      const row = await db.prepare("SELECT id, username, salt, pass_hash, pass_iter, state FROM users WHERE username = ?")
         .bind(String(username || "").trim()).first();
       /* Hash dummy untuk username tak terdaftar: waktu jawab sama, penyerang
          tidak bisa membedakan username ada/tidak dari kecepatan respons. */
       const given = typeof password === "string" ? password : "";
-      const digest = await hashPassword(given, row ? row.salt : "00000000000000000000000000000000");
+      const digest = await hashPassword(given, row ? row.salt : "00000000000000000000000000000000",
+        row ? (row.pass_iter || 100000) : PBKDF2_ITERATIONS);
       if (!row || !timingSafeEqual(digest, row.pass_hash)) {
         // Slot yang diklaim = catatan gagalnya; tidak dihitung ganda.
         return json({ error: "Wrong username or password." }, 401);
+      }
+      /* Rehash bertahap: akun lama naik iterasi saat login sukses,
+         pemain lama tidak pernah terkunci. */
+      if ((row.pass_iter || 100000) < PBKDF2_ITERATIONS) {
+        const newSalt = randomHex(16);
+        await db.prepare(`UPDATE users SET salt = ?, pass_hash = ?, pass_iter = ?
+          WHERE id = ?`).bind(newSalt,
+          await hashPassword(given, newSalt), PBKDF2_ITERATIONS, row.id)
+          .run().catch(() => {});
       }
       await Promise.all([clearFails(db, ipUserKey),
         knownIp ? Promise.resolve() : clearFails(db, userKey),
@@ -9270,6 +9357,8 @@ export async function onRequest(context) {
     if (route === "me" && method === "GET") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
+      if (!(await claimRateSlot(db, `me|${user.id}`, 600, RATE_WINDOW_MS)))
+        return json({ error: "Too many requests. Try again in a few minutes." }, 429);
       return json({ username: user.username, state: await syncMirror(db, user),
         account: accountPrivate(user) });
     }
@@ -9298,7 +9387,7 @@ export async function onRequest(context) {
            WHERE id = ? AND email IS NULL`).bind(email, now, now, user.id).run();
         if (!upd.meta || upd.meta.changes !== 1) {
           const fresh = await db.prepare(
-            "SELECT email, last_active_at FROM users WHERE id = ?")
+            "SELECT email, last_active_at, created_at FROM users WHERE id = ?")
             .bind(user.id).first();
           if (fresh && String(fresh.email || "").toLowerCase() === email)
             return json({ ok: true, account: accountPrivate(fresh) });
@@ -9306,11 +9395,12 @@ export async function onRequest(context) {
         }
         await clearFails(db, rateKey);
         return json({ ok: true,
-          account: accountPrivate({ email, last_active_at: now }) });
+          account: accountPrivate({ email, created_at: user.created_at,
+            last_active_at: now }) });
       } catch (e) {
         await recordFail(db, rateKey);
         if (String(e).includes("UNIQUE"))
-          return json({ error: "That email is already used by another account." }, 409);
+          return json({ error: "That email cannot be used for this account." }, 409);
         throw e;
       }
     }
@@ -9318,6 +9408,8 @@ export async function onRequest(context) {
     if (route === "state" && method === "PUT") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
+      if (!(await claimRateSlot(db, `stateput|${user.id}`, 240, RATE_WINDOW_MS)))
+        return json({ error: "Too many requests. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => null);
       if (!body || typeof body.state !== "object" || body.state === null)
         return json({ error: "Missing state." }, 400);
@@ -9336,8 +9428,11 @@ export async function onRequest(context) {
                        "profTab", "predTab", "pack"])
         if (typeof client[f] === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(client[f]))
           next[f] = client[f];
-      if (typeof client.name === "string" && client.name.trim())
-        next.name = client.name.slice(0, 16);
+      /* Nama display seketat username (anti stored-XSS bom waktu):
+         di luar pola = nama lama dipertahankan, save tetap jalan. */
+      if (typeof client.name === "string" &&
+          /^[A-Za-z0-9_]{3,16}$/.test(client.name.trim()))
+        next.name = client.name.trim();
       if (typeof client.avatar === "string" && client.avatar.length <= 220000 &&
           (/^assets\/[A-Za-z0-9._/-]+$/.test(client.avatar) ||
            /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(client.avatar)))
@@ -9438,32 +9533,48 @@ export async function onRequest(context) {
       const tokenDelta = target.token_tenths - econ.token_tenths;
       if (tokenDelta > 0 && !(await aegisIssue(db, tokenDelta)))
         return json({ error: "AEGIS treasury pool cannot cover this import." }, 409);
-      const upd = await db.prepare(`UPDATE users SET legacy_claimed_at = ?
-        WHERE id = ? AND legacy_claimed_at IS NULL`).bind(Date.now(), user.id).run();
-      if (!upd.meta || upd.meta.changes !== 1) {
+      /* Atomik satu batch (audit 21 Des): stempel klaim jadi gate
+         semua langkah, MAX() di SQL tidak pernah menimpa turun
+         saldo yang berubah bersamaan, kartu+ledger ikut batch. */
+      const claimAt = Date.now();
+      const gate = `EXISTS (SELECT 1 FROM users WHERE id = ${user.id}
+        AND legacy_claimed_at = ${claimAt})`;
+      const ownedBefore = await loadOwned(db, user.id);
+      const stmts = [
+        db.prepare(`UPDATE users SET legacy_claimed_at = ?
+          WHERE id = ? AND legacy_claimed_at IS NULL`)
+          .bind(claimAt, user.id),
+        db.prepare(`UPDATE economy SET gems = MAX(gems, ?),
+            coin = MAX(coin, ?), token_tenths = MAX(token_tenths, ?),
+            wins = MAX(wins, ?), losses = MAX(losses, ?),
+            rp = MAX(rp, ?), story = MAX(story, ?), updated_at = ?
+          WHERE user_id = ? AND ${gate}`)
+          .bind(target.gems, target.coin, target.token_tenths, target.wins,
+            target.losses, target.rp, target.story, claimAt, user.id),
+      ];
+      let ownedDelta = 0;
+      for (const [cardId, qty] of Object.entries(legacy.owned || {})) {
+        if (!CARD_INFO[cardId]) continue;
+        const q = clampInt(qty, 0, 999);
+        if (q > (ownedBefore[cardId] || 0)) ownedDelta += q - (ownedBefore[cardId] || 0);
+        if (q > 0) stmts.push(db.prepare(
+          `INSERT INTO cards_owned (user_id, card_id, qty)
+           SELECT ?, ?, ? WHERE ${gate}
+           ON CONFLICT(user_id, card_id)
+           DO UPDATE SET qty = MAX(qty, excluded.qty)`)
+          .bind(user.id, cardId, q));
+      }
+      stmts.push(db.prepare(`INSERT INTO transactions
+          (user_id, kind, detail, created_at)
+        SELECT ?, 'legacy_claim', ?, ? WHERE ${gate}`)
+        .bind(user.id, JSON.stringify({
+          gems: target.gems - econ.gems, coin: target.coin - econ.coin,
+          token: tokenDelta / 10, ownedTotal: ownedDelta }), claimAt));
+      const res = await db.batch(stmts);
+      if (!res[0].meta || res[0].meta.changes !== 1) {
         if (tokenDelta > 0) await aegisReturn(db, tokenDelta);
         return json({ error: "Legacy data was already claimed for this account." }, 409);
       }
-      await db.prepare(`UPDATE economy SET gems = ?, coin = ?, token_tenths = ?,
-        wins = ?, losses = ?, rp = ?, story = ?, updated_at = ? WHERE user_id = ?`)
-        .bind(target.gems, target.coin, target.token_tenths, target.wins,
-          target.losses, target.rp, target.story, Date.now(), user.id).run();
-      const ownedBefore = await loadOwned(db, user.id);
-      const ownedAfter = { ...ownedBefore };
-      for (const [cardId, qty] of Object.entries(legacy.owned || {})) {
-        if (!CARD_INFO[cardId]) continue;
-        const q = Math.max(ownedBefore[cardId] || 0, clampInt(qty, 0, 999));
-        if (q > (ownedBefore[cardId] || 0)) {
-          ownedAfter[cardId] = q;
-          await adjustCards(db, user.id, cardId, q - (ownedBefore[cardId] || 0));
-        }
-      }
-      await ledger(db, user.id, "legacy_claim", {
-        gems: target.gems - econ.gems, coin: target.coin - econ.coin,
-        token: tokenDelta / 10,
-        ownedTotal: Object.values(ownedAfter).reduce((a, b) => a + b, 0) -
-                    Object.values(ownedBefore).reduce((a, b) => a + b, 0),
-      });
       const fresh = await db.prepare(
         "SELECT id, username, state, legacy_claimed_at, created_at FROM users WHERE id = ?")
         .bind(user.id).first();
@@ -9751,9 +9862,9 @@ export async function onRequest(context) {
       await db.prepare(`INSERT INTO wallets (user_id, address, chain_id, linked_at)
         VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET address = ?, chain_id = ?, linked_at = ?`)
         .bind(user.id, address, CHAIN_ID, Date.now(), address, CHAIN_ID, Date.now()).run();
-      if (prevWallet && prevWallet.address.toLowerCase() !== address) {
-        // Relink: withdraw ditahan 24 jam (sesi bocor tidak bisa
-        // langsung membelokkan tujuan withdraw).
+      if (!prevWallet || prevWallet.address.toLowerCase() !== address) {
+        // Link pertama DAN relink: withdraw ditahan 24 jam (akun
+        // kompromi/sybil tidak bisa langsung membelokkan withdraw).
         await db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
           VALUES (?, 'wallet_relink_at', ?)
           ON CONFLICT(user_id, claim_key) DO UPDATE SET created_at = ?`)
@@ -9782,6 +9893,8 @@ export async function onRequest(context) {
     if (route === "wallet/withdraw" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
+      if (accountAgeMs(user) < 86400000)
+        return json({ error: "New accounts can withdraw AEGIS after 24 hours. Keep playing — your balance is safe." }, 403);
       const relink = await db.prepare(`SELECT created_at FROM claims
         WHERE user_id = ? AND claim_key = 'wallet_relink_at'`)
         .bind(user.id).first().catch(() => null);
@@ -9928,7 +10041,9 @@ export async function onRequest(context) {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
       const rateKey = `combine|${ip}|${user.id}`;
-      if (await rateLimited(db, rateKey))
+      /* Klaim slot atomik: rateLimited saja hanya membaca, tidak
+         pernah mencatat (audit) — combine dulu tanpa batas. */
+      if (!(await claimRateSlot(db, rateKey, 30, RATE_WINDOW_MS)))
         return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
       const cardId = String(body.cardId || "");
@@ -9947,8 +10062,11 @@ export async function onRequest(context) {
         let voucher = req.replay.voucher || null;
         if (voucher && voucher.nonce) {
           const vrow = await db.prepare(
-            "SELECT id FROM mint_vouchers WHERE nonce = ?").bind(voucher.nonce).first();
-          if (vrow) voucher = { ...voucher, id: vrow.id };
+            "SELECT id FROM mint_vouchers WHERE nonce = ? AND user_id = ?")
+            .bind(voucher.nonce, user.id).first();
+          /* Voucher replay hanya sah bila tercatat di mint_vouchers;
+             voucher tanpa baris DB (celah lama) tidak dikeluarkan lagi. */
+          voucher = vrow ? { ...voucher, id: vrow.id } : null;
         }
         return json({ ...req.replay, voucher, duplicate: true,
           state: await syncMirror(db, user) });
@@ -9972,7 +10090,7 @@ export async function onRequest(context) {
       const gate = econGate(user.id, req).sql;
       const split = spendSplitStmts(db, COMBINE_AEGIS_COST_TENTHS,
         "shop-combine:" + user.id + ":" + req.id, gate);
-      const result = { success: plan.success, voucher,
+      const result = { success: plan.success, voucher: null,
         combineRequired: COMBINE_REQUIRED, combineCost: COMBINE_COST,
         combineAegisCost: COMBINE_AEGIS_COST, combineOdds: COMBINE_ODDS,
         aegisBurned: split.burnedTenths / 10,
@@ -10009,15 +10127,37 @@ export async function onRequest(context) {
           aegisHolderPool: split.holderTenths / 10,
           holderPoolSeason: HOLDER_POOL_SEASON, odds: COMBINE_ODDS,
           contract: contractAddress }));
+      const voucherStmtIdx = plan.success ? stmts.length - 2 : -1;
+      const ledgerStmtIdx = stmts.length - 1;
       const res = await db.batch(stmts);
-      if (!res[0].meta || res[0].meta.changes !== 1) {
+      const ch = (i) => !!(res[i] && res[i].meta && res[i].meta.changes === 1);
+      if (!ch(0)) {
         await econRequestAbort(db, user.id, req);
         return json({ error: `Need ${COMBINE_REQUIRED} copies + ${COMBINE_COST} Coin + ${COMBINE_AEGIS_COST} AEGIS to combine.` }, 400);
       }
+      /* Voucher HANYA keluar bila burn kartu (1), debit (2),
+         insert mint_vouchers, dan ledger benar-benar terjadi.
+         Gagal satu saja = tanpa voucher, baris request dibersihkan
+         supaya replay tidak bisa mengeluarkan voucher yatim. */
+      if (!ch(1) || !ch(2) || !ch(ledgerStmtIdx) ||
+          (plan.success && !ch(voucherStmtIdx))) {
+        await db.prepare(`DELETE FROM econ_requests
+          WHERE user_id = ? AND request_id = ?`).bind(user.id, req.id)
+          .run().catch(() => null);
+        return json({ error: "Combine could not be settled safely. Nothing was charged — try again." }, 409);
+      }
       if (voucher) {
         const vrow = await db.prepare(
-          "SELECT id FROM mint_vouchers WHERE nonce = ?").bind(plan.nonce).first();
-        if (vrow) voucher = { ...voucher, id: vrow.id };
+          "SELECT id FROM mint_vouchers WHERE nonce = ? AND user_id = ?")
+          .bind(plan.nonce, user.id).first();
+        if (!vrow)
+          return json({ error: "Combine voucher was not recorded. Contact support with your username." }, 409);
+        voucher = { ...voucher, id: vrow.id };
+        /* Baru sekarang voucher masuk result replay. */
+        await db.prepare(`UPDATE econ_requests SET result_json = ?
+          WHERE user_id = ? AND request_id = ? AND status = 'done'`)
+          .bind(JSON.stringify({ ...result, voucher }), user.id, req.id)
+          .run().catch(() => null);
       }
       return json({ ...result, voucher, state: await syncMirror(db, user) });
     }
@@ -11528,7 +11668,8 @@ export async function onRequest(context) {
         out.push({
           id: m.id, kind: m.kind, asset: m.asset, question: m.question,
           strike: m.strike, openPrice: m.open_price, openAt: m.open_at,
-          closeAt: m.close_at, status: m.status, closePrice: m.close_price,
+          closeAt: m.close_at, lockAt: m.close_at - predLockMs(m),
+          status: m.status, closePrice: m.close_price,
           source: m.source, result: m.result, resolvedAt: m.resolved_at,
           meta: await (async () => {
             const meta = JSON.parse(m.meta || "{}");
@@ -11590,7 +11731,8 @@ export async function onRequest(context) {
          dipakai peserta membet duelnya sendiri (audit 20 Des). */
       if (market.kind === "pvp_duel")
         return json({ error: "Use the player-duel market to bet on duels." }, 400);
-      if (market.status !== "open" || Date.now() >= market.close_at - 20000)
+      if (market.status !== "open" ||
+          Date.now() >= market.close_at - predLockMs(market))
         return json({ error: "This market is locked." }, 409);
       /* lf-mat-final-pred-lock: data basi / football LIVE tidak bisa
          dipasang walau close_at belum lewat */
@@ -11633,7 +11775,7 @@ export async function onRequest(context) {
         currency, stake, pick };
       const prereq = `EXISTS (SELECT 1 FROM pred_markets
           WHERE id = '${marketId.replace(/'/g, "")}' AND kind != 'pvp_duel'
-            AND status = 'open' AND close_at > ${Date.now() + 20000})
+            AND status = 'open' AND close_at > ${Date.now() + predLockMs(market)})
         AND NOT EXISTS (SELECT 1 FROM pred_positions
           WHERE user_id = ${user.id} AND market_id = '${marketId.replace(/'/g, "")}')
         AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
@@ -11897,6 +12039,8 @@ export async function onRequest(context) {
       }
 
       if (route === "nft-market/list-intent" && method === "POST") {
+        if (accountAgeMs(user) < 86400000)
+          return json({ error: "New accounts can sell on the marketplace after 24 hours. Buying is open right away." }, 403);
         if (await rateLimited(db, rateKey))
           return json({ error: "Too many failed attempts. Try again in a few minutes." }, 429);
         if (!esc) return json({ error: "Marketplace escrow is not configured yet." }, 503);
@@ -12868,6 +13012,23 @@ export async function onRequest(context) {
         return json({ ...result, state: await syncMirror(db, user) });
       }
 
+      if (route === "econ/duel-token" && method === "POST") {
+        /* Token duel lokal sekali pakai (audit 21 Des): diterbitkan
+           server saat duel Casual/Story/BOT dimulai. Reward dan
+           progress misi hanya cair dengan token ini + durasi duel
+           minimum, jadi laporan menang palsu dari console tanpa
+           duel sungguhan tidak lagi langsung cair. */
+        if (await econRate("duel-token", 60))
+          return json({ error: "Too many duel starts. Try again in a few minutes." }, 429);
+        const token = randomHex(24);
+        const now = Date.now();
+        await db.prepare(`INSERT INTO duel_tokens
+          (token_hash, user_id, created_at, expires_at, used_at)
+          VALUES (?, ?, ?, ?, NULL)`)
+          .bind(await sha256(token), user.id, now, now + 2 * 3600000).run();
+        return json({ ok: true, duelToken: token, minSeconds: 20 });
+      }
+
       if (route === "econ/duel-result" && method === "POST") {
         /* Rate limit wajar: cooldown reward 30 dtk = maks ~20
            ber-reward/10 menit; 30 klaim/10 menit memberi ruang
@@ -12883,6 +13044,29 @@ export async function onRequest(context) {
           state: await syncMirror(db, user) });
         let plan = req.plan;
         if (!plan) {
+          /* Wajib token duel server: terikat user, belum dipakai,
+             umur >=20 detik (duel sungguhan), belum kedaluwarsa.
+             Konsumsi atomik sekali pakai. Tanpa token: duel tetap
+             tercatat selesai di client, reward saja tidak cair. */
+          const dtok = typeof body.duelToken === "string" ? body.duelToken : "";
+          const tokenHash = await sha256(dtok);
+          const consumed = /^[0-9a-f]{48}$/.test(dtok) ? await db.prepare(
+            `UPDATE duel_tokens SET used_at = ?
+             WHERE token_hash = ? AND user_id = ? AND used_at IS NULL
+               AND created_at <= ? AND expires_at > ?`)
+            .bind(Date.now(), tokenHash, user.id,
+              Date.now() - 20000, Date.now()).run() : null;
+          if (!consumed || !consumed.meta || consumed.meta.changes !== 1) {
+            await econRequestAbort(db, user.id, req);
+            return json({ ok: true, noToken: true,
+              capNote: "Reward needs a server duel token — start the duel while online and play at least 20 seconds.",
+              reward: { gems: 0, coin: 0, rp: 0 }, storyBonus: 0,
+              storyCard: null, firstClear: false,
+              state: await syncMirror(db, user) });
+          }
+          const refundToken = () => db.prepare(
+            "UPDATE duel_tokens SET used_at = NULL WHERE token_hash = ? AND user_id = ?")
+            .bind(tokenHash, user.id).run().catch(() => null);
           const storyRow = await db.prepare(
             "SELECT story FROM economy WHERE user_id = ?").bind(user.id).first();
           const storyNow = Number(storyRow && storyRow.story || 0);
@@ -12910,6 +13094,7 @@ export async function onRequest(context) {
               .bind(nowMs, user.id, lastKey,
                 nowMs - DUEL_REWARD_MIN_INTERVAL_MS).run();
             if (!(slot.meta && slot.meta.changes === 1)) {
+              await refundToken();
               await econRequestAbort(db, user.id, req);
               return json({ ok: true, cooldown: true,
                 capNote: "Reward cooldown — wait a few seconds between duels.",
@@ -12920,6 +13105,7 @@ export async function onRequest(context) {
             const reserved = await claimCounterReserve(db, user.id,
               `duel_count|${day}`, 1, DUEL_REWARD_DAILY_CAP);
             if (reserved === -2) {
+              await refundToken();
               await econRequestAbort(db, user.id, req);
               return json({ ok: true, cooldown: true,
                 capNote: "Reward counter busy — try again in a few seconds.",
@@ -12930,6 +13116,7 @@ export async function onRequest(context) {
             if (reserved < 0) { capped = true; todayCount = DUEL_REWARD_DAILY_CAP; }
             else todayCount = reserved - 1;
             if (capped && isFirstClear) {
+              await refundToken();
               await econRequestAbort(db, user.id, req);
               return json({ ok: true, capped: true,
                 capNote: `Daily duel reward cap reached (${DUEL_REWARD_DAILY_CAP}/${DUEL_REWARD_DAILY_CAP}) — chapter bonus is kept for tomorrow, story not advanced.`,
@@ -13018,6 +13205,15 @@ export async function onRequest(context) {
           return json({ error: "Invalid mission." }, 400);
         if (await econRate("mission-progress", 120))
           return json({ error: "Too many mission updates." }, 429);
+        /* Progress misi hanya selama duel lokal bertoken aktif. */
+        const mtok = typeof body.duelToken === "string" ? body.duelToken : "";
+        const active = /^[0-9a-f]{48}$/.test(mtok) ? await db.prepare(
+          `SELECT token_hash FROM duel_tokens
+           WHERE token_hash = ? AND user_id = ? AND used_at IS NULL
+             AND expires_at > ?`)
+          .bind(await sha256(mtok), user.id, Date.now()).first() : null;
+        if (!active)
+          return json({ ok: true, missions: await missionsMirror(db, user.id) });
         await missionProgress(db, user.id, id, clampInt(body.n, 1, 3));
         return json({ ok: true, missions: await missionsMirror(db, user.id) });
       }
@@ -13413,6 +13609,8 @@ export async function onRequest(context) {
           buyer: r.buyer, createdAt: r.created_at, soldAt: r.sold_at })) });
       }
       if (route === "market/list" && method === "POST") {
+        if (accountAgeMs(user) < 86400000)
+          return json({ error: "New accounts can sell cards after 24 hours. Buying is open right away." }, 403);
         if (await econRate("market", 60))
           return json({ error: "Too many market actions." }, 429);
         const cardId = String(body.cardId || "");

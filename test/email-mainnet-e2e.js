@@ -48,13 +48,13 @@ async function main() {
   r = await A("register", "POST", { username: "email_a", email: "bukan-email", password: "testpass123" });
   ck("register email invalid ditolak", r.status === 400);
   r = await A("register", "POST", { username: "email_a", email: "A@Test.Local", password: "testpass123" });
-  ck("register email valid + eligible", r.status === 201 &&
-    r.data.account.email === "a@test.local" && r.data.account.mainnetRewardEligible === true,
+  ck("register email valid, eligible sesudah 24 jam (anti-sybil)", r.status === 201 &&
+    r.data.account.email === "a@test.local" && r.data.account.mainnetRewardEligible === false,
     JSON.stringify(r.data.account));
   const aRow = sq.prepare("SELECT email,email_set_at,last_active_at FROM users WHERE username='email_a'").get();
   ck("DB email lowercase + last_active", aRow.email === "a@test.local" && aRow.email_set_at > 0 && aRow.last_active_at > 0);
   r = await B("register", "POST", { username: "email_b", email: "a@test.local", password: "testpass123" });
-  ck("satu email satu akun", r.status === 409 && /email is already used/i.test(r.data.error || ""));
+  ck("satu email satu akun (pesan generik)", r.status === 409 && /cannot be used/i.test(r.data.error || ""));
   // Akun lama: buat via register lalu kosongkan email seperti data pra-v23.
   r = await B("register", "POST", { username: "email_b", email: "b@test.local", password: "testpass123" });
   ck("register B", r.status === 201);
@@ -71,7 +71,7 @@ async function main() {
   ck("Profile email bentrok ditolak", r.status === 409);
   r = await B("account/email", "POST", { email: "B2@Test.Local" });
   ck("Profile akun lama isi email", r.status === 200 && r.data.account.email === "b2@test.local" &&
-    r.data.account.mainnetRewardEligible === true);
+    r.data.account.mainnetRewardEligible === false); // <24 jam anti-sybil
   r = await B("account/email", "POST", { email: "lain@test.local" });
   ck("email tersimpan tidak diganti diam-diam", r.status === 409);
   r = await G("profile?u=email_a", "GET");

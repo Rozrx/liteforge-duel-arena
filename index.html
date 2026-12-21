@@ -7203,7 +7203,7 @@ function missionTrack(id,n){
  const before=m.prog[id]||0;
  m.prog[id]=Math.min(def.goal,before+(n||1));
  if(["summon","attack","spell"].includes(id)&&typeof lfAuthed!=="undefined"&&lfAuthed)
-  lfEcon("/api/econ/mission-progress",{id,n:n||1},{silent:true})
+  lfEcon("/api/econ/mission-progress",{id,n:n||1,duelToken:window._lfDuelToken||null},{silent:true})
    .then(d=>{if(d.missions){const cur=initMissions();
      for(const k in (d.missions.prog||{}))
       d.missions.prog[k]=Math.max(d.missions.prog[k]||0,cur.prog[k]||0);
@@ -11498,7 +11498,18 @@ function startDuel(){
 }
 function cancelMatch(){if(typeof PVP!=="undefined"&&PVP.searching){pvpLeave();return}
  matchTimers.forEach(clearTimeout);matchTimers=[];$("#matchfx").classList.remove("on");sfx("click");toast("Matchmaking cancelled")}
-function beginDuel(cfg){lfResetDuelUiState();lfClearHeavyGrids();toastClear();quitArmed=false;if(typeof _duelGen!=="undefined")_duelGen++;if(typeof clearDuelPrompts==="function")clearDuelPrompts();
+function beginDuel(cfg){
+ /* Token duel server untuk reward/misi (anti laporan palsu).
+    Gagal ambil (offline) = duel tetap jalan, reward tidak cair. */
+ window._lfDuelToken=null;
+ if(typeof lfAuthed!=="undefined"&&lfAuthed){
+  window._lfDuelTokenP=fetch("/api/econ/duel-token",{method:"POST",
+   headers:{"content-type":"application/json"},body:"{}"})
+   .then(r=>r.ok?r.json():null)
+   .then(d=>{window._lfDuelToken=d&&d.duelToken||null;return window._lfDuelToken})
+   .catch(()=>null);
+ }else window._lfDuelTokenP=Promise.resolve(null);
+ lfResetDuelUiState();lfClearHeavyGrids();toastClear();quitArmed=false;if(typeof _duelGen!=="undefined")_duelGen++;if(typeof clearDuelPrompts==="function")clearDuelPrompts();
  cfg=cfg||{};
  /* Deck lokal disanitasi: maks limit kartu, hanya kartu dimiliki,
     Fusion tidak masuk deck utama — deck basi/manipulasi tidak
@@ -15135,7 +15146,11 @@ function checkEnd(){
     storyBonus=CHAPTERS[storyIdx].reward;storyCard=CHAPTERS[storyIdx].card;
     S.story++;S.owned[storyCard]=(S.owned[storyCard]||0)+1}
   }else{
-   try{const d=await lfEcon("/api/econ/duel-result",{win,storyIdx});
+   try{const _dt=window._lfDuelToken||await Promise.race([
+     window._lfDuelTokenP||Promise.resolve(null),
+     new Promise(r=>setTimeout(()=>r(null),3000))]);
+    const d=await lfEcon("/api/econ/duel-result",{win,storyIdx,duelToken:_dt});
+    if(d.noToken)capNote=d.capNote;
     reward=d.reward.gems;coinReward=d.reward.coin;rpGain=d.reward.rp;
     storyBonus=d.storyBonus||0;storyCard=d.storyCard||null;firstClear=!!d.firstClear;
     if(d.storyCompleteReplay)capNote=d.capNote||"Story complete — replay duels pay no Gems or Coin.";
@@ -16141,11 +16156,12 @@ function predPaint(){
  /* countdown semua kartu market + posisi terbuka selalu jalan */
  document.querySelectorAll("[data-countdown]").forEach(el=>{
   const left=+el.dataset.countdown-predServerNow();
-  const txt=left>20000?fmtCountdown(left)
+  const lockLeft=el.dataset.lockat?+el.dataset.lockat-predServerNow():left-20000;
+  const txt=lockLeft>0?fmtCountdown(left)
    :el.dataset.cdShort?(left>0?"Locked":"Closed")
    :left>0?"Betting locked · resolving soon":"Closed · resolving…";
   if(el.textContent!==txt)el.textContent=txt;
-  if(left<=20000){ /* Mat pad: Yes 100%/market tutup tombol stake tidak boleh tetap aktif */
+  if(lockLeft<=0){ /* kunci bet server (60 dtk/1 jam sebelum close): tombol stake mati */
    const card=el.closest(".lm-card");
    if(card){card.classList.add("closed");
     card.querySelectorAll("[data-pred-buy]").forEach(b=>{b.disabled=true;b.textContent="Betting closed"});
@@ -16584,7 +16600,7 @@ function lmFeaturedHTML(m,nowSrv,open,banner){
  return `<div class="lm-card lm-featured ${banner?"lm-price-banner":""} ${open?"":"closed"}" data-banner-cat="${banner?lmCat(m):""}">
   <div class="lm-fhead">${lmLogo(m)}
    <div class="lm-ftitle"><b>${esc(lmTitle(m))}</b><small>${esc(lmSub(m))}</small></div>
-   <div class="lm-fclose"><b ${open?`data-countdown="${m.closeAt}"`:""}>${open?fmtCountdown(left):"Locked"}</b>
+   <div class="lm-fclose"><b ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}"`:""}>${open?fmtCountdown(left):"Locked"}</b>
     <small>${open?"CLOSES IN":"BETTING LOCKED"}</small></div></div>
   <div class="lm-fprice"><span>${lmUsd(m.livePrice!=null?m.livePrice:m.closePrice)}</span>${lmChangeHTML(m)}
    <span class="lm-target"><small>TARGET</small><b>${lmUsd(m.strike)}</b></span></div>
@@ -16640,7 +16656,7 @@ function lmFootballCompactHTML(m,nowSrv,open){
  const status=m.status==="resolved"?"FT":live?"● LIVE":open?fmtCountdown(m.closeAt-nowSrv):"Locked";
  return `<div class="lm-card lm-football-compact ${expanded?"sel":""} ${open?"":"closed"}"
   ${open?`role="button" tabindex="0" onclick="lmSel('${esc(m.id)}')"`:'aria-disabled="true"'}>
-  <div class="lm-fbcompact-head"><span>${esc(meta.label||"Football")}</span><span class="${live?"lm-live":""}" ${open?`data-countdown="${m.closeAt}" data-cd-short="1"`:""}>${status}</span></div>
+  <div class="lm-fbcompact-head"><span>${esc(meta.label||"Football")}</span><span class="${live?"lm-live":""}" ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1"`:""}>${status}</span></div>
   <div class="lm-fbcompact-teams">
    <div class="lm-fbcompact-team">${lmBadge(meta.homeBadge||meta.leagueBadge||"assets/pred-logos/football.svg?v=20261220logo",home)}<b>${esc(home)}</b></div>
    <div class="lm-fbcompact-score">${hs!=null&&as!=null?hs+"–"+as:"VS"}</div>
@@ -16661,7 +16677,7 @@ function lmCompactHTML(m,nowSrv,open){
    ${open?`role="button" tabindex="0" onclick="lmSel('${esc(m.id)}')"`:'aria-disabled="true"'}>
   <div class="lm-chead">${lmLogo(m)}
    <div class="lm-ctitle"><b>${esc(lmTitle(m))}</b><small>${esc(lmSub(m))}</small></div>
-   <span class="lm-cleft" ${open?`data-countdown="${m.closeAt}" data-cd-short="1"`:""}>${open?fmtCountdown(left):m.status==="resolved"?"FT":"Locked"}</span></div>
+   <span class="lm-cleft" ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1"`:""}>${open?fmtCountdown(left):m.status==="resolved"?"FT":"Locked"}</span></div>
   <div class="lm-cprice"><span>${lmUsd(m.livePrice!=null?m.livePrice:m.closePrice)}</span>${lmChangeHTML(m)}</div>
   <div class="lm-ctarget">Target ${lmUsd(m.strike)}</div>
   <div class="lm-chips">
