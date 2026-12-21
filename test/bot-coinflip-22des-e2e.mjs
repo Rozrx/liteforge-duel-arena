@@ -47,7 +47,10 @@ try {
     await ev(`document.querySelector("#lf-guest")?.click()`);
     await sleep(1200);
     // Pemain duluan (Math.random kecil)
-    let r = await ev(`(() => { Math.random = () => 0.1; window.__t0 = performance.now();
+    await ev(`window.__sfx=[];if(!window.__sfxOrig){window.__sfxOrig=sfx;
+      window.sfx=(k,...a)=>{window.__sfx.push([k,Math.round(performance.now()-(window.__t0||performance.now()))]);
+        return window.__sfxOrig(k,...a)}};true`);
+    let r = await ev(`(() => { Math.random = () => 0.1; window.__sfx=[]; window.__t0 = performance.now();
       beginDuel({ foe: { name: "Bram", title: "BOT", img: "hades" } });
       const c = document.querySelector(".lf-cf-coin");
       return { coin: !!c, landsFoe: c?.classList.contains("lands-foe"),
@@ -80,11 +83,16 @@ try {
       battleBtn: !!document.querySelector(".phasebtn.battle"),
       endBtn: !!document.querySelector(".phasebtn.endturn") }))()`);
     ck(label + " banner YOUR TURN sesudah coin", r.banner === "YOUR TURN", JSON.stringify(r));
+    const sfxYou = await ev(`window.__sfx`);
+    ck(label + " SFX koin berhenti + nada pemain terpilih di 3,5 dtk",
+      (sfxYou||[]).some(([k,t])=>k==="coin"&&t>3300&&t<3900)&&
+      (sfxYou||[]).some(([k,t])=>k==="coinYou"&&t>3300&&t<3900)&&
+      !(sfxYou||[]).some(([k])=>k==="coinFoe"), JSON.stringify(sfxYou));
     ck(label + " giliran pertama tidak bisa Battle", r.battleBtn === false && r.endBtn === true, JSON.stringify(r));
     ck(label + " HUD lawan LitVM navy-putih", /22, 38, 63/.test(r.foeBg) && r.foeName === "rgb(255, 255, 255)", JSON.stringify(r));
     ck(label + " HUD pemain AEGIS hitam-emas", /10, 10, 10/.test(r.meBg) && r.meName === "rgb(242, 216, 148)", JSON.stringify(r));
     // Bot duluan (Math.random besar)
-    r = await ev(`(() => { Math.random = () => 0.9;
+    r = await ev(`(() => { Math.random = () => 0.9; window.__sfx=[]; window.__t0 = performance.now();
       beginDuel({ foe: { name: "Bram", title: "BOT", img: "hades" } });
       const c = document.querySelector(".lf-cf-coin");
       return { landsFoe: c?.classList.contains("lands-foe"),
@@ -98,6 +106,11 @@ try {
       log: D.log, phase: D.phase, turnSeq: D.turnSeq }))()`);
     ck(label + " banner OPPONENT TURN + bot jalan tanpa Battle giliran 1",
       (r.banner === "OPPONENT TURN" || /Bram/.test(r.log || "")) && r.phase !== "battle", JSON.stringify(r));
+    r = await ev(`window.__sfx`);
+    ck(label + " SFX koin berhenti + nada bot terpilih di 3,5 dtk",
+      (r||[]).some(([k,t])=>k==="coin"&&t>3300&&t<3900)&&
+      (r||[]).some(([k,t])=>k==="coinFoe"&&t>3300&&t<3900)&&
+      !(r||[]).some(([k])=>k==="coinYou"), JSON.stringify(r));
   }
 } finally {
   chrome.kill(); server.kill();

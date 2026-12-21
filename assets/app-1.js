@@ -442,6 +442,12 @@ function sfxPremium(kind,big){
    pBrass([293.7,440],1.7,.026,.92);
    [587,880].forEach((f,i)=>pTone(f,1.6,"sine",.030,1.0+i*.18));
    pNoise(1.5,.028,.1,"bandpass",1600,4800,.55);
+  }else if(kind==="coinYou"){ /* lf-coinflip-sfx-22des: pemain terpilih, nada naik cerah halus */
+   [784,1046,1318].forEach((f,i)=>pTone(f,.65,"sine",.038,i*.13));
+   pTone(1568,.8,"sine",.022,.4);
+  }else if(kind==="coinFoe"){ /* bot terpilih, nada turun rendah halus */
+   [392,330,262].forEach((f,i)=>pTone(f,.7,"triangle",.045,i*.15));
+   pTone(196,.9,"sine",.035,.45);
   }else if(kind==="win"){
    pDrum(.29,0,72);pDrum(.22,.5,88);pDrum(.33,1.0,64);
    [261.6,329.6,392,523.3].forEach((f,i)=>pBrass([f,f*1.5],1.15,.05,i*.24));
@@ -483,7 +489,7 @@ function sfx(kind,big,activatedPopup){
     matchmaking) tidak berubah. */
  if((kind==="spell"||kind==="trap")&&!activatedPopup&&document.querySelector("#scr-duel.on"))return;
  if(!S.sound)return;
- if(["damage","win","lose","battle"].includes(kind)){sfxPremium(kind,big);return}
+ if(["damage","win","lose","battle","coinYou","coinFoe"].includes(kind)){sfxPremium(kind,big);return}
  if(["lightning","fireball","bong"].includes(kind))sfxPremium(kind,big); /* summon+spell+trap+shield+flip/draw+heal+smoke: file saja, pendek bersih */
  const f=SFX_FILES[kind];if(!f){sfxSynth(kind);return}
  try{
@@ -5392,6 +5398,11 @@ function lfDuelIntro(txt,enemy,onDone,coin){
   </div>`
   :`<div class="lf-intro-vs"><b>VS</b>${foeName?`<span>${esc(foeName)}</span>`:""}</div>`;
  document.body.appendChild(o);renderDuel();
+ if(coin)setTimeout(()=>{ /* lf-coinflip-sfx-22des (Bos tanya SFX
+    koin berhenti + terpilih): koin mendarat 3,5 dtk (delay .6 +
+    flip 2,9), bunyi koin berhenti + nada terpilih pemain/bot. */
+   if(window._lfIntroTok!==tok||!o.isConnected)return;
+   sfx("coin");sfx(coin.meFirst?"coinYou":"coinFoe")},3500);
  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
  const blockKey=e=>{if(window._lfIntroTok===tok){e.preventDefault();e.stopPropagation()}};
  document.addEventListener("keydown",blockKey,true);
