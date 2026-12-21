@@ -84,6 +84,10 @@ try {
       endBtn: !!document.querySelector(".phasebtn.endturn") }))()`);
     ck(label + " banner YOUR TURN sesudah coin", r.banner === "YOUR TURN", JSON.stringify(r));
     const sfxYou = await ev(`window.__sfx`);
+    ck(label + " SFX lempar koin sebelum berputar, tidak keduluan",
+      (sfxYou||[]).some(([k,t])=>k==="coinThrow"&&t>400&&t<900)&&
+      (sfxYou||[]).findIndex(([k])=>k==="coinThrow")<
+        (sfxYou||[]).findIndex(([k])=>k==="coin"), JSON.stringify(sfxYou));
     ck(label + " SFX koin berhenti + nada pemain terpilih di 3,5 dtk",
       (sfxYou||[]).some(([k,t])=>k==="coin"&&t>3300&&t<3900)&&
       (sfxYou||[]).some(([k,t])=>k==="coinYou"&&t>3300&&t<3900)&&
@@ -107,6 +111,10 @@ try {
     ck(label + " banner OPPONENT TURN + bot jalan tanpa Battle giliran 1",
       (r.banner === "OPPONENT TURN" || /Bram/.test(r.log || "")) && r.phase !== "battle", JSON.stringify(r));
     r = await ev(`window.__sfx`);
+    ck(label + " SFX lempar koin bot sebelum berputar",
+      (r||[]).some(([k,t])=>k==="coinThrow"&&t>400&&t<900)&&
+      (r||[]).findIndex(([k])=>k==="coinThrow")<
+        (r||[]).findIndex(([k])=>k==="coin"), JSON.stringify(r));
     ck(label + " SFX koin berhenti + nada bot terpilih di 3,5 dtk",
       (r||[]).some(([k,t])=>k==="coin"&&t>3300&&t<3900)&&
       (r||[]).some(([k,t])=>k==="coinFoe"&&t>3300&&t<3900)&&

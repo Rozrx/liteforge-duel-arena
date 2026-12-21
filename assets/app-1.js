@@ -442,6 +442,9 @@ function sfxPremium(kind,big){
    pBrass([293.7,440],1.7,.026,.92);
    [587,880].forEach((f,i)=>pTone(f,1.6,"sine",.030,1.0+i*.18));
    pNoise(1.5,.028,.1,"bandpass",1600,4800,.55);
+  }else if(kind==="coinThrow"){ /* lf-coinflip-sfx-urutan-22des: lempar koin, whoosh naik + ting metal halus */
+   pNoise(.55,.10,0,"bandpass",900,3600,1.2);
+   pTone(2093,.35,"sine",.026,.12);pTone(2637,.4,"sine",.020,.24);
   }else if(kind==="coinYou"){ /* lf-coinflip-sfx-22des: pemain terpilih, nada naik cerah halus */
    [784,1046,1318].forEach((f,i)=>pTone(f,.65,"sine",.038,i*.13));
    pTone(1568,.8,"sine",.022,.4);
@@ -489,7 +492,7 @@ function sfx(kind,big,activatedPopup){
     matchmaking) tidak berubah. */
  if((kind==="spell"||kind==="trap")&&!activatedPopup&&document.querySelector("#scr-duel.on"))return;
  if(!S.sound)return;
- if(["damage","win","lose","battle","coinYou","coinFoe"].includes(kind)){sfxPremium(kind,big);return}
+ if(["damage","win","lose","battle","coinThrow","coinYou","coinFoe"].includes(kind)){sfxPremium(kind,big);return}
  if(["lightning","fireball","bong"].includes(kind))sfxPremium(kind,big); /* summon+spell+trap+shield+flip/draw+heal+smoke: file saja, pendek bersih */
  const f=SFX_FILES[kind];if(!f){sfxSynth(kind);return}
  try{
@@ -5398,11 +5401,16 @@ function lfDuelIntro(txt,enemy,onDone,coin){
   </div>`
   :`<div class="lf-intro-vs"><b>VS</b>${foeName?`<span>${esc(foeName)}</span>`:""}</div>`;
  document.body.appendChild(o);renderDuel();
- if(coin)setTimeout(()=>{ /* lf-coinflip-sfx-22des (Bos tanya SFX
-    koin berhenti + terpilih): koin mendarat 3,5 dtk (delay .6 +
-    flip 2,9), bunyi koin berhenti + nada terpilih pemain/bot. */
+ if(coin){ /* lf-coinflip-sfx-urutan-22des (urutan Bos): masuk
+    arena -> bunyi melempar koin -> koin berputar -> berhenti
+    bunyi tepat mendarat. Lempar di 0,55 dtk, persis sebelum koin
+    muncul/naik (delay animasi .6 dtk), tidak keduluan dari arena;
+    berhenti di 3,5 dtk = .6 + flip 2,9, tepat koin mendarat. */
+  setTimeout(()=>{if(window._lfIntroTok!==tok||!o.isConnected)return;
+   sfx("coinThrow")},550);
+  setTimeout(()=>{
    if(window._lfIntroTok!==tok||!o.isConnected)return;
-   sfx("coin");sfx(coin.meFirst?"coinYou":"coinFoe")},3500);
+   sfx("coin");sfx(coin.meFirst?"coinYou":"coinFoe")},3500)}
  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
  const blockKey=e=>{if(window._lfIntroTok===tok){e.preventDefault();e.stopPropagation()}};
  document.addEventListener("keydown",blockKey,true);
