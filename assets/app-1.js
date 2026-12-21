@@ -464,8 +464,14 @@ const SFX_FILES={click:["click-soft",.5],confirm:["confirm-soft",.6],bong:["bong
  gacha:["gacha-soft",.8],fireball:["fireball-soft",.72],tear:["tear-soft",.85],draw:["flip-soft",.85],flip:["flip-soft",.85],
  win:["gacha-soft",.8]};
 const sfxCache={};
+const _sfxLast={};
 function sfx(kind,big,activatedPopup){
- if(kind==="destroy")return; /* Bos: tanpa suara ledakan; visual hancur tetap jalan */
+ if(kind==="destroy")return;
+ /* lf-bos-sfx-tidak-dobel: bunyi sama dalam 450ms hanya sekali
+    (attack tap + animasi, summon/spell/damage replay dobel). */
+ const _now=Date.now();
+ if(kind!=="click"&&_sfxLast[kind]&&_now-_sfxLast[kind]<450)return;
+ _sfxLast[kind]=_now; /* Bos: tanpa suara ledakan; visual hancur tetap jalan */
  /* lf-tanpa-sfx-spell-trap + lf-sfx-activated-kembali: Bos 21 Des
     17:35 tidak suka sound effect notifikasi Spell dan Trap di
     arena duel, TAPI 17:40 Bos minta sound itu diberikan lagi
@@ -700,13 +706,20 @@ function topbar(back){
 }
 
 function toggleSound(el){S.sound=!S.sound;if(S.sound)bgmStarted=true;syncSoundBtns();bgmApply();if(S.sound)sfx("click");toast(S.sound?"Sound on":"Sound off")}
-function syncGems(){document.querySelectorAll(".lvlnum").forEach(e=>e.textContent="Lv. "+playerLevel());document.querySelectorAll(".coinnum").forEach(e=>e.textContent=S.coin.toLocaleString("en-US"));
+function syncGems(){document.querySelectorAll(".lvlnum").forEach(e=>e.textContent="Lv. "+lfLvlText());document.querySelectorAll(".coinnum").forEach(e=>e.textContent=S.coin.toLocaleString("en-US"));
  document.querySelectorAll(".tokennum").forEach(e=>e.textContent=fmtLedgerAegis(S.token));
  document.querySelectorAll(".gemnum").forEach(e=>{const v=S.gems.toLocaleString("en-US");
  if(e.textContent!==v){e.textContent=v;const p=e.closest(".pill,.currencypill");
   if(p&&p.classList.contains("pill")){p.classList.remove("pop");void p.offsetWidth;p.classList.add("pop")}}});
  try{updateHomeBadges()}catch(e){}}
 /* level & XP nyata dari progres, bukan angka mati */
+/* lf-sam-b14: Level/RP satu sumber server. Sebelum sync server
+   (akun lokal lama di vault), tampil placeholder netral — bukan
+   angka cache lama yang bisa beda dari server (Level 12/3025 vs
+   Lv.8/410). Guest eksplisit tidak terpengaruh. */
+function lfStatsPending(){return !!(typeof AUTH!=="undefined"&&AUTH.user&&!window.lfStatsSynced)}
+function lfLvlText(){return lfStatsPending()?"—":String(playerLevel())}
+function lfRpText(){return lfStatsPending()?"—":S.rp.toLocaleString("en-US")}
 function playerXP(){return S.wins*200+S.losses*80+S.rp+S.story*150}
 function playerLevel(){return 1+Math.floor(playerXP()/1000)}
 function playerXPInLevel(){return playerXP()%1000}
@@ -1164,7 +1177,7 @@ function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch
  if(b){b.style.display=ready?"grid":"none";b.textContent=ready||""}
  const t=tierOf(S.rp);
  const sr=document.getElementById("sub-rank");if(sr)sr.innerHTML=tierLogo(t,17)+" "+t.name+" · #"+myRankPos();
- set("homelevel","Level "+playerLevel());
+ set("homelevel","Level "+lfLvlText());
  const _capEl=document.getElementById("home-duel-cap");
  if(_capEl){const _dr=S.duelRewardToday;
   _capEl.textContent=(typeof lfAuthed!=="undefined"&&lfAuthed&&_dr)
@@ -1388,7 +1401,7 @@ function buildScreens(){
    </div></div></section>
  <section class="screen" id="scr-predict">
    ${topbar(true)}<h2 class="screentitle">PREDICTION</h2>
-   <p class="sub">Crypto · Football · Stocks · RWA &nbsp;<span data-lf-style="color:#7dffb8;font-weight:800">● LIVE · 3s</span></p>
+   <p class="sub">Crypto · Football · Stocks · Forex · RWA &nbsp;<span id="pred-live-hdr" data-lf-style="color:#7dffb8;font-weight:800">● LIVE · 3s</span></p>
    <div class="scroll"><div class="predwrap" id="predwrap"></div></div></section>
  <section class="screen" id="scr-duel"></section>
  <div class="overlay" id="storydlg"><div class="storybox" id="storybox"></div></div>
@@ -2272,7 +2285,7 @@ function walletInGameHTML(){
    <div class="wx-b"><img src="assets/coin-logo.webp" alt="Coin"><small>COIN</small><b class="coinnum">${S.coin.toLocaleString("en-US")}</b></div>
    <div class="wx-b"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"><small>AEGIS</small><b class="tokennum">${fmtLedgerAegis(S.token)}</b></div>
   </div>
-  <p class="wx-meta">Collection <b>${copies.toLocaleString("en-US")}</b> cards · ${kinds} kinds <i>·</i> NFTs <b>${S.nfts.length}</b> <i>·</i> ${esc(S.name)} Lv. ${playerLevel()} · ${S.rp.toLocaleString("en-US")} RP</p>`;
+  <p class="wx-meta">Collection <b>${copies.toLocaleString("en-US")}</b> cards · ${kinds} kinds <i>·</i> NFTs <b>${S.nfts.length}</b> <i>·</i> ${esc(S.name)} Lv. ${lfLvlText()} · ${lfRpText()} RP</p>`;
 }
 /* lf-wallet-exchange (Bos 21 Des): Exchange pindah Shop -> Wallet,
    gaya preview revisi disetujui Bos: saldo strip menyatu, tab
@@ -2282,7 +2295,7 @@ function walletInGameHTML(){
 let lfExchTab="gems";
 function lfExchTabSet(t){lfExchTab=t;sfx("click");
  const el=document.getElementById("wallet-exchange");
- if(el)el.innerHTML=walletExchangeHTML();}
+ if(el)el.innerHTML=walletExchangeHTML();try{lfExchPreview()}catch(e){}}
 function walletExchangeHTML(){
  const cap=lfExchangeTierCaps(),t=lfExchTab;
  const seg=[["gems","Gems → Coin"],["buy","Buy AEGIS"],["sell","Sell AEGIS"]]
@@ -2294,23 +2307,24 @@ function walletExchangeHTML(){
    <p class="wx-limit">${cap.label} tier · max ${cap.gems.toLocaleString("en-US")}/day${cap.gemsLeft!=null?" · "+cap.gemsLeft.toLocaleString("en-US")+" left today":""}</p>
    <div class="wx-labrow"><label for="exch-gems-amount">AMOUNT (GEMS)</label><span class="wx-out" id="exch-gems-out">= ${def/20} Coin</span></div>
    <div class="wx-inrow"><input id="exch-gems-amount" type="number" inputmode="numeric" min="20" max="${cap.gemsLeft!=null?cap.gemsLeft:cap.gems}" step="20" value="${def}" aria-label="Custom Gems amount" data-lf-oninput="h62">
-    <button type="button" class="wx-max" data-lf-onclick="h63" aria-label="Use maximum Gems exchange amount">MAX</button></div>
-   <button class="wx-primary" ${S.gems<20||(cap.gemsLeft!=null&&cap.gemsLeft<20)?"disabled":""} data-lf-onclick="h64">EXCHANGE GEMS → COIN</button>`;
+    <button type="button" class="wx-max" data-lf-onclick="h63" aria-label="Fill the largest Gems exchange amount your balance and daily cap allow" title="Fills the largest amount your balance and daily cap allow">MAX</button></div>
+   <button class="wx-primary" id="exch-gems-btn" ${S.gems<20||(cap.gemsLeft!=null&&cap.gemsLeft<20)?"disabled":""} data-lf-onclick="h64">EXCHANGE GEMS → COIN</button><p class="wx-err" id="exch-err" role="alert"></p>`;
  }else if(t==="buy"){
   const def=cap.buyLeft!=null?Math.min(8,cap.buyLeft):8;
   act=`<div class="wx-rate"><b>50 Coin = 8 AEGIS</b><span>Premium &amp; Combine</span></div>
    <p class="wx-limit">${cap.label} tier · max ${cap.buyAegis}/day${cap.buyLeft!=null?" · "+cap.buyLeft+" left today":""}</p>
    <div class="wx-labrow"><label for="exch-buy-amount">AMOUNT (AEGIS)</label><span class="wx-out" id="exch-buy-out">= ${Math.ceil(def*50/8)} Coin</span></div>
    <div class="wx-inrow"><input id="exch-buy-amount" type="number" inputmode="numeric" min="1" max="${cap.buyLeft!=null?cap.buyLeft:cap.buyAegis}" step="1" value="${def}" aria-label="Custom AEGIS buy amount" data-lf-oninput="h62">
-    <button type="button" class="wx-max" data-lf-onclick="h65" aria-label="Use maximum AEGIS buy amount">MAX</button></div>
-   <button class="wx-primary" ${S.coin<50?"disabled":""} data-lf-onclick="h66">BUY AEGIS WITH COIN</button>`;
+    <button type="button" class="wx-max" data-lf-onclick="h65" aria-label="Fill the largest AEGIS buy amount your balance and daily cap allow" title="Fills the largest amount your balance and daily cap allow">MAX</button></div>
+   <button class="wx-primary" id="exch-buy-btn" ${S.coin<50?"disabled":""} data-lf-onclick="h66">BUY AEGIS WITH COIN</button><p class="wx-err" id="exch-err" role="alert"></p>`;
  }else{
+  const sdef=Math.min(10,Math.floor(Number(S.token)||0));
   act=`<div class="wx-rate"><b>1 AEGIS = 5 Coin</b><span>Instant · no daily cap</span></div>
    <p class="wx-limit">Sell up to 100,000 AEGIS at once · balance ${fmtLedgerAegis(S.token)} AEGIS</p>
-   <div class="wx-labrow"><label for="exch-sell-amount">AMOUNT (AEGIS)</label><span class="wx-out" id="exch-sell-out">= 50 Coin</span></div>
-   <div class="wx-inrow"><input id="exch-sell-amount" type="number" inputmode="numeric" min="1" max="100000" step="1" value="10" aria-label="Custom AEGIS sell amount" data-lf-oninput="h62">
-    <button type="button" class="wx-max" data-lf-onclick="h67" aria-label="Use maximum AEGIS sell amount">MAX</button></div>
-   <button class="wx-primary" ${S.token<1?"disabled":""} data-lf-onclick="h68">SELL AEGIS → COIN</button>`;
+   <div class="wx-labrow"><label for="exch-sell-amount">AMOUNT (AEGIS)</label><span class="wx-out" id="exch-sell-out">= ${sdef*5} Coin</span></div>
+   <div class="wx-inrow"><input id="exch-sell-amount" type="number" inputmode="numeric" min="1" max="100000" step="1" value="${sdef||""}" placeholder="Amount" aria-label="Custom AEGIS sell amount" data-lf-oninput="h62">
+    <button type="button" class="wx-max" data-lf-onclick="h67" aria-label="Fill the largest AEGIS sell amount your balance and daily cap allow" title="Fills the largest amount your balance and daily cap allow">MAX</button></div>
+   <button class="wx-primary" id="exch-sell-btn" ${S.token<1?"disabled":""} data-lf-onclick="h68">SELL AEGIS → COIN</button><p class="wx-err" id="exch-err" role="alert"></p>`;
  }
  return `<div class="wx-sec">EXCHANGE</div>
   <div class="wx-card">
@@ -2320,9 +2334,9 @@ function walletExchangeHTML(){
    <button class="wx-zk" data-lf-onclick="h69"><span>Buy 100 AEGIS with zkLTC</span><b>0.001 zkLTC</b></button>
    <div class="wx-dw">
     <div class="wx-dwbox"><h4>DEPOSIT<small>Min 10 · Max 100,000 AEGIS</small></h4>
-     <p class="wx-dwnote">From your linked wallet</p>
-     <input id="deposit-aegis-amount" type="number" inputmode="decimal" min="10" max="100000" step="0.1" placeholder="Amount" aria-label="Deposit amount in AEGIS">
-     <button class="wx-dep" data-lf-onclick="h70">DEPOSIT</button></div>
+     <p class="wx-dwnote">${S.wallet&&S.wallet.linked?"From your linked wallet":"Connect a wallet first to deposit"}</p>
+     <input id="deposit-aegis-amount" type="number" inputmode="decimal" min="10" max="100000" step="0.1" placeholder="Amount" aria-label="Deposit amount in AEGIS" ${S.wallet&&S.wallet.linked?"":"disabled"}>
+     <button class="wx-dep" ${S.wallet&&S.wallet.linked?`data-lf-onclick="h70"`:"disabled"}>DEPOSIT</button></div>
     <div class="wx-dwbox" id="exchange-withdraw">${withdrawHTML()}</div>
    </div>
    ${(typeof lfAuthed==="undefined"||!lfAuthed)?`<p class="wx-guest">🔒 Guests cannot deposit, withdraw, or buy with zkLTC — register or login first.</p>`:""}
@@ -2392,7 +2406,7 @@ function nftDirectHTML(){
  return Object.entries(PACKS).map(([k,pk])=>{
   return `
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg>${pk.name} — Direct · ${NFT_DIRECT_ODDS}%</div>
-  <div class="nftdirect">${nftPool(k).map(id=>`<div class="cell">
+  <div class="nftdirect">${nftPool(k).filter(id=>id!=="zeus").map(id=> /* lf-sam-b13: Zeus featured di atas, tidak dobel di grid Direct */`<div class="cell">
     <div role="button" aria-label="View NFT detail" data-lf-onclick="h76" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${slabHTML(id,0)}</div>
     <button class="directbtn" data-lf-onclick="h77" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">
       BUY DIRECT · ${NFT_DIRECT_PRICE} zkLTC<small>${NFT_DIRECT_ODDS}% · no refund</small></button>
@@ -2413,8 +2427,9 @@ function nftShopHTML(){
   <div class="products">${Object.entries(PACKS).map(nftPackProd).join("")}</div>
   <div class="nftshowcase">
    <div class="showwrap" role="button" aria-label="View NFT detail" data-lf-onclick="h79">${slabHTML("zeus",0)}</div>
-   <div><h3>UR-only foil NFT</h3><p>Full-art rainbow foil. Box always drops one.</p>
-    <span class="foilhint">◈ Gyro slab + foil — tilt your phone, the whole case moves</span></div>
+   <div><h3>Zeus, King of Olympus — featured</h3><p>UR-only foil NFT · Pantheon series. Full-art rainbow foil. Box always drops one.</p>
+    <span class="foilhint">◈ Gyro slab + foil — tilt your phone, the whole case moves</span>
+    <button class="directbtn" data-lf-onclick="h77" data-lf-args-click="${encodeURIComponent(JSON.stringify(["zeus"]))}">BUY DIRECT · ${NFT_DIRECT_PRICE} zkLTC<small>${NFT_DIRECT_ODDS}% · no refund</small></button></div>
   </div>
   ${nftDirectHTML()}
   <div id="gacha-history"></div>
@@ -2752,12 +2767,32 @@ function lfExchMax(kind){
  const el=document.getElementById(id);if(!el)return;
  el.value=amt>0?amt:"";lfExchPreview();el.focus();}
 function lfExchPreview(){
+ /* lf-sam-b6: input invalid = tombol mati + alasan jelas, bukan
+    preview "— Coin" dengan tombol tetap aktif. */
  const g=lfExchAmt("exch-gems-amount",100),b=lfExchAmt("exch-buy-amount",8),
-  sl=lfExchAmt("exch-sell-amount",10);
+  sl=lfExchAmt("exch-sell-amount",10),cap=lfExchangeTierCaps();
  const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};
- set("exch-gems-out","= "+(g%20===0&&g>=20?g/20:"—")+" Coin");
- set("exch-buy-out","= "+(Number.isInteger(b)&&b>=1?Math.ceil(b*50/8):"—")+" Coin");
- set("exch-sell-out","= "+(Number.isInteger(sl)&&sl>=1?sl*5:"—")+" Coin");}
+ const gate=(btnId,err)=>{const btn=document.getElementById(btnId);
+  if(btn)btn.disabled=!!err;set("exch-err",err||"")};
+ if(document.getElementById("exch-gems-amount")){
+  const ok=Number.isInteger(g)&&g>=20&&g%20===0;
+  set("exch-gems-out","= "+(ok?g/20:"—")+" Coin");
+  gate("exch-gems-btn",!ok?"Enter a multiple of 20 Gems (20 Gems = 1 Coin)."
+   :g>S.gems?"Not enough Gems — balance "+S.gems.toLocaleString("en-US")+"."
+   :(cap.gemsLeft!=null&&g>cap.gemsLeft)?"Daily cap: only "+cap.gemsLeft.toLocaleString("en-US")+" Gems left today."
+   :g>cap.gems?"Daily cap is "+cap.gems.toLocaleString("en-US")+" Gems ("+cap.label+" tier).":"");}
+ if(document.getElementById("exch-buy-amount")){
+  const ok=Number.isInteger(b)&&b>=1,cost=ok?Math.ceil(b*50/8):0;
+  set("exch-buy-out","= "+(ok?cost:"—")+" Coin");
+  gate("exch-buy-btn",!ok?"Enter at least 1 AEGIS."
+   :(cap.buyLeft!=null&&b>cap.buyLeft)?"Daily cap: only "+cap.buyLeft+" AEGIS left today."
+   :b>cap.buyAegis?"Daily cap is "+cap.buyAegis+" AEGIS ("+cap.label+" tier)."
+   :cost>S.coin?"Not enough Coin — need "+cost+", balance "+S.coin+".":"");}
+ if(document.getElementById("exch-sell-amount")){
+  const ok=Number.isInteger(sl)&&sl>=1&&sl<=100000;
+  set("exch-sell-out","= "+(ok?sl*5:"—")+" Coin");
+  gate("exch-sell-btn",!ok?"Enter a whole AEGIS amount (1–100,000)."
+   :sl>S.token?"Not enough AEGIS — balance "+fmtLedgerAegis(S.token)+".":"");}}
 async function exchangeGemsCoin(){lfMarkBusy();
  if(lfGuestBlock("exchange currency"))return;
  const amt=lfExchAmt("exch-gems-amount",100),cap=lfExchangeTierCaps();
@@ -3683,11 +3718,11 @@ function lfBusy(on){
      padahal giliran sudah jalan). Timer yang ter-throttle di tab
      latar ditangkap lfBusyAgeCheck saat render/tick berikutnya. */
   clearTimeout(_lfBusyW);
-  _lfBusyW=setTimeout(lfBusyReset,Math.max(0,21000-(Date.now()-_lfBusySince)))}
+  _lfBusyW=setTimeout(lfBusyReset,Math.max(0,6000-(Date.now()-_lfBusySince)))}
  else lfBusyReset();
 }
 function lfBusyAgeCheck(){
- if(_lfBusyN>0&&_lfBusySince&&Date.now()-_lfBusySince>21000)lfBusyReset()}
+ if(_lfBusyN>0&&_lfBusySince&&Date.now()-_lfBusySince>6000)lfBusyReset()}
 /* Mat pad 20 Des: Processing/Attack resolving basi terbawa duel
    berikutnya. Duel baru = reset total UI duel lama. */
 function lfResetDuelUiState(){
@@ -3734,6 +3769,7 @@ function normMissions(m){
  m.bonus=!!m.bonus;return m}
 function applyServerState(state){
  if(!state)return;
+ window.lfStatsSynced=true; /* lf-sam-b14 */
  const keep={wallet:S.wallet,minting:S.minting,profTab:S.profTab,shopTab:S.shopTab,
   colTab:S.colTab,marketTab:S.marketTab,predTab:S.predTab,deckFilter:S.deckFilter,
   filter:S.filter,banner:S.banner,
@@ -3772,6 +3808,7 @@ function applyServerState(state){
    for(const k in localMis.claimed)if(localMis.claimed[k])S.missions.claimed[k]=true;
    S.missions.bonus=S.missions.bonus||localMis.bonus}}
  try{const c={...S};delete c.minting;lfLastSaved=JSON.stringify(c)}catch(e){}
+ try{syncGems()}catch(e){} /* lf-mat-burn-header: saldo header ikut state server saat itu juga */
 }
 function encodeMintCalldata(v){
  const pad32=h=>h.padStart(64,"0");
@@ -3845,7 +3882,7 @@ async function combineNft(id){
   const conf=await confirmMint(v.id,txHash);
   applyServerState(conf.state);
   try{localStorage.removeItem("lf_pending_mint")}catch(e){}
-  sfx("gacha");renderCollection();updateHomeBadges();
+  sfx("gacha");syncGems();renderCollection();updateHomeBadges();
   toast("◈ "+CARDS[id].name+" NFT #"+conf.tokenId+" minted on LiteForge testnet!");
   showNftDetail(conf.tokenId,conf.contractAddress);
  }catch(e){
@@ -4524,7 +4561,7 @@ function renderMarket(){
   <div class="mktgrid">${ids.map(id=>`
    <div class="cell"><span class="ownbadge">×${S.owned[id]}</span>
     <div data-lf-onclick="h138" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${cardHTML(id,{small:true})}</div>
-    <div class="mktseller">${S.deck[id]?"In deck ×"+S.deck[id]:"Not in deck"}${(S.nftRentals||[]).some(r=>r.cardId===id&&r.expiresAt>Date.now())?" · your copy — rented NFT not sellable":""}</div>
+    <div class="mktseller">${S.deck[id]?"In deck ×"+S.deck[id]:"Not in deck"}${S.deck[id]&&S.owned[id]<=(S.deck[id]||0)?' <b data-lf-style="color:#ffd28a">⚠ only deck copy</b>':""}${(S.nftRentals||[]).some(r=>r.cardId===id&&r.expiresAt>Date.now())?" · your copy — rented NFT not sellable":""}</div>
     <button class="mktbtn sell" data-lf-onclick="h139" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">SELL <span class="dia">◆</span> ${sellPrice(id)}</button>
    </div>`).join("")}</div>`);
  }
@@ -4624,6 +4661,10 @@ async function marketSell(id){
  try{
  if(lfGuestBlock("sell on the Marketplace"))return;
  if(!S.owned[id])return;
+ /* lf-sam-b8: kopi satu-satunya di deck = konfirmasi eksplisit */
+ const _inDeck=S.deck[id]||0;
+ if(_inDeck>0&&S.owned[id]<=_inDeck){
+  if(!(await lfConfirm("⚠ "+CARDS[id].name+" — this is your only copy and it is in your deck (×"+_inDeck+").\n\nListing it removes it from your deck: your deck will be short this card ("+deckTotal()+" → "+(deckTotal()-1)+" cards) until you add another.\n\nList it for ◆ "+sellPrice(id)+" anyway?","LIST · DECK LOSES THIS CARD")))return}
  let d;try{d=await lfEcon("/api/market/list",{cardId:id})}
  catch(e){toast(e.message);sfx("error");return}
  MKT.listings[d.listingId]={lid:d.listingId,card:id,seller:S.name,price:d.price,mine:true};
@@ -4823,8 +4864,8 @@ async function renderNftRent(){
    <div class="mktseller rentname">${esc(CARDS[id].name.split(",")[0])}</div>
    <div class="rentbenefit">${fusion?"4x Gems · Fusion unlock":"2x Gems · NFT tier"}</div>
    ${exp?`<div class="rentactive">✓ RENTED · ${rentLeftLabel(exp)}<br>until ${new Date(exp).toLocaleString()}</div>`:""}
-   <button class="mktbtn rentbtn ${can?"sell":"cant"}" ${NFTRENT.busy?"disabled":""}
-    data-lf-onclick="h150" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${exp?"EXTEND":"RENT"} ${days}D · ${AEGIS_IC} ${price} AEGIS</button>
+   <button class="mktbtn rentbtn ${can?"sell":"cant"}" ${NFTRENT.busy||!can?"disabled":""}
+    ${can?`data-lf-onclick="h150" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}"`:`aria-label="Not enough AEGIS to rent ${esc(CARDS[id].name)}"`}>${can?(exp?"EXTEND":"RENT")+" "+days+"D · "+price+" AEGIS":"NEED "+Math.ceil(price-Number(S.token||0))+" MORE AEGIS"}</button>
   </div>`};
  /* lf-marketplace-termurah: sewa termurah paling depan (UR sebelum
     Fusion), bukan Fusion duluan; urut mengikuti durasi terpilih. */
@@ -5648,7 +5689,7 @@ function hasPiercing(m){if(!D||!m||!m.faceup)return false;
   const zi=p.monsters.indexOf(m);if(zi<0)continue;
   if(p.st.some(st=>st&&st.equip&&st.equipZone===zi&&CARDS[st.id].fx==="equip"))return true}
  return false}
-function effectsNegated(m){return !!(m&&D&&m.negatedTurn===D.turnSeq)}
+function effectsNegated(m){return !!(m&&D&&m.negatedTurn!=null&&m.negatedTurn===D.turnSeq)}
 function atkOf(m){const c=CARDS[m.id];return Math.max(0,c.atk+(m.atkMod||0)+fieldMod(m)[0]+equipAtkOf(m)+bannerAtkOf(m))}
 function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
 /* Normalisasi gambar hologram: [skala, geserX%, geserY%] per monster,
@@ -5760,7 +5801,7 @@ function hudHTML(side){
   :`<span class="opp-hand" aria-label="Opponent hand: ${D.ai.hand.length} cards">${D.ai.hand.map(()=>backHTML()).join("")}</span>`;
  return `<div class="hud ${me?"me":""}" ${!me?'data-lf-onclick="h163"':""}>
   <img class="hava" data-lf-av="${me?"me":"ai"}" alt="" decoding="async">
-  <div class="hid"><div class="hname" ${!me&&D.pvpServer?`role="button" tabindex="0" title="View profile" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(D.foe.name)]))}"`:""}>${me?esc(S.name.toUpperCase()):esc(D.foe.name.toUpperCase())}</div><div class="hsub">${me?`TURN ${duelTurnSeq()} · DUELIST<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`:esc(D.foe.title.toUpperCase())+(D.foe.style?`<span class="lf-pad-only"> · ${esc(D.foe.style.toUpperCase())}</span>`:"")+`<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`}</div></div>
+  <div class="hid"><div class="hname" ${!me&&D.pvpServer?`role="button" tabindex="0" title="View profile" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(D.foe.name)]))}"`:""}>${me?esc(S.name.toUpperCase()):esc(D.foe.name.toUpperCase())}</div><div class="hsub">${me?`TURN ${duelTurnSeq()} · DUELIST<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`:esc(D.foe.title.toUpperCase())+(D.foe.style?`<span class="lf-pad-only"> · ${esc(D.foe.style.toUpperCase())}</span>`:"")}</div></div>
   ${mid}
   <div class="lp"><small>LIFE POINTS</small><b>${Math.max(0,p.lp)}</b>
   <div class="lpbar"><i data-lf-style="width:${Math.max(0,Math.min(100,p.lp/(p.maxLp||START_LP)*100))}%"></i></div></div></div>`;
@@ -5840,10 +5881,10 @@ function duelHint(){
   if(c.fx==="boost")return mine.some(m=>m.faceup)||stFree;
   if(c.fx==="stkill")return D.ai.st.some(Boolean)||fieldOf("ai")||stFree;
   return true});
- if(playable)return D.summonUsed?`Summon used — play a Spell/Trap, ${next}.`:"Tap a Spell/Trap in hand, or "+next+".";
+ if(playable)return D.summonUsed?`Normal/Tribute Summon used — play a Spell/Trap, ${next}.`:"Tap a Spell/Trap in hand, or "+next+".";
  if(mine.some(m=>m.pos==="def"&&canSwitchPos(m)))
   return "Tap your Defense monster — switch it to Attack Position.";
- if(D.summonUsed)return `Normal Summon used — ${next}.`;
+ if(D.summonUsed)return `Normal/Tribute Summon used this turn — ${next}.`;
  if(!D.me.hand.length)return `Hand is empty — ${next}.`;
  if(!free)return `Monster Zones are full — ${next}.`;
  if(D.me.hand.some(h=>{const c=CARDS[h.id];return c&&c.kind==="monster"&&!c.ritual}))
@@ -6414,6 +6455,7 @@ function activationPopup(id,opts){
  _activationQueue=p.catch(()=>{});
  return p}
 function activationPopupInner(id,opts){
+ if(typeof D!=="undefined"&&D&&D.over)return Promise.resolve(false); /* lf-sam-dialog-over */
  opts=opts||{};
  const c=CARDS[id];if(!c)return Promise.resolve(false);
  const stage=$("#spellstage"),fx=$("#spellfx");
@@ -8108,7 +8150,7 @@ function trapPrompt(cardId,attackerName,counter,options,fieldName,promptText,goL
  const _deadline=(typeof goLabel==="number"&&goLabel>1e11)?goLabel:null;
  if(_deadline)goLabel=null;
  return new Promise(resolve=>{
-  if(!document.querySelector("#scr-duel.on")){resolve(null);return}
+  if((typeof D!=="undefined"&&D&&D.over)||!document.querySelector("#scr-duel.on")){resolve(null);return} /* lf-sam-dialog-over: prompt tidak muncul sesudah DUEL FINISHED */
   const opts=(options&&options.length)?options:[{id:cardId,zone:null}];
   const el=document.createElement("div");el.className="trapprompt";
   el.innerHTML=`<h3>${headLabel||(counter?"⚡ Negate?":"⚡ Activate a response?")}</h3><p>${promptText||(fieldName?"Negate the Field Spell <b>"+esc(fieldName)+"</b>?":counter?"Negate <b>"+esc(attackerName)+"</b>?":"<b>"+esc(attackerName)+"</b> is attacking")}</p>`
@@ -8421,7 +8463,13 @@ async function endMyTurn(){
  if(!D||D.over||!D.myTurn)return;
  if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
  if(D.busy){toast("Wait — the current attack/activation is still resolving.");return} /* lf-mat-final-endturn */
- if(D.pvpServer){if(typeof PVP!=="undefined"&&PVP.busy){window._pvpQueuedEnd=PVP.matchId;toast("Ending turn as soon as the animation finishes…");return}D.attacker=null;D.pending=null;pvpAction({type:"endTurn"});return}
+ if(document.querySelector(".trapprompt,#spellfx.on")){toast("Resolve the open prompt first — End Turn is locked.");return} /* lf-sam-endturn-prompt */
+ if(D.pvpServer){if(typeof PVP!=="undefined"&&PVP.busy){
+   /* lf-mat-endturn-antre: klik END TURN kedua saat antre = batal,
+      antrean tidak boleh terbawa ke giliran berikutnya. */
+   if(window._pvpQueuedEnd===PVP.matchId){window._pvpQueuedEnd=null;toast("End Turn cancelled — your turn continues.");return}
+   window._pvpQueuedEnd=PVP.matchId;toast("Ending turn as soon as the animation finishes… Tap END TURN again to cancel.");return}
+  window._pvpQueuedEnd=null;D.attacker=null;D.pending=null;pvpAction({type:"endTurn"});return}
  D.endQueued=false;closeDetail();D.attacker=null;
  if(D.pending&&D.pending.card)D.me.hand.push(D.pending.card);
  if(D.pending&&D.pending.setZone!==undefined&&D.me.st[D.pending.setZone]===null)
@@ -9289,7 +9337,7 @@ function pvpTick(){
  const el=$("#pvptimer");
  if(!el||!D||!D.pvpServer)return;
  if(D.over){el.textContent="Duel finished";el.classList.remove("low");return}
- const left=Math.max(0,Math.round((D.deadline-(Date.now()+PVP.clockOffset))/1000));
+ const left=Math.min(90,Math.max(0,Math.round((D.deadline-(Date.now()+PVP.clockOffset))/1000))); /* lf-mat-timer-90: grace server tidak tampil 92 */
  if(D.readingPause){el.textContent="📖 Reading card…";el.classList.remove("low");return}
  el.textContent=D.pendingTrap&&D.pendingTrap.mine&&!D.pendingTrap.acked
   ?"⚡ Trap response incoming…"
@@ -9393,6 +9441,13 @@ async function pvpApplyView(view,animate){
     if(was&&was.id===m.id)return;
     if(fresh.some(e=>e.type==="summon"&&e.cardId===m.id&&
        (sd==="me"?e.mine:!e.mine))){
+     _hiddenSummon.push({sd,i,m:{...m}});D[sd].monsters[i]=null}
+    /* lf-bos-ember-token-animasi: Ember Token disembunyikan sampai
+       event Twin Ember Servants dimainkan, lalu showcase+turun+
+       hologram dua token seperti sebelumnya. */
+    if(m.id==="embertoken"&&fresh.some(e=>e.type==="spell"&&
+       e.cardId==="twinemberservants"&&(sd==="me"?e.mine:!e.mine)&&
+       Array.isArray(e.zones)&&e.zones.includes(i))){
      _hiddenSummon.push({sd,i,m:{...m}});D[sd].monsters[i]=null}})});
   if(_hiddenSummon.length)renderDuel();
   if(_botPace&&fresh.some(e=>!e.mine)){
@@ -9472,6 +9527,18 @@ async function pvpApplyView(view,animate){
      await pvpTrapFx(ev,fresh[ei+1],sim,view);renderDuel();
     }else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]){
      await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet});renderDuel();
+     if(ev.cardId==="twinemberservants"&&Array.isArray(ev.zones)&&ev.zones.length){
+      const _sd=ev.mine?"me":"ai";
+      ev.zones.forEach(z=>{const hi=_hiddenSummon.findIndex(h=>h.sd===_sd&&h.i===z);
+       if(hi>=0){D[_sd].monsters[z]=_hiddenSummon[hi].m;_hiddenSummon.splice(hi,1)}});
+      renderDuel();
+      await summonFx("embertoken",_sd,ev.zones.slice());
+      renderDuel();
+      ev.zones.forEach(z=>{D.justSummoned={side:_sd,i:z};
+       const ze=zoneEl(_sd,z);if(ze)ze.classList.add("justsummoned");
+       summonLanded(_sd,z,ev.mine?"#8fe3ff":"#ff9ec0")});
+      if(_botPace&&!ev.mine)await _pace(2400);
+     }
     }else if((ev.type==="handtrap"||ev.type==="effect")&&ev.cardId&&CARDS[ev.cardId]){
      await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai"});renderDuel();
     }else if(ev.type==="trap"&&ev.cardId&&CARDS[ev.cardId]){
@@ -9488,7 +9555,10 @@ async function pvpApplyView(view,animate){
      else D.me.lp=_fin.meLp;
      renderDuel()}
     if(_botPace&&!ev.mine&&["summon","spell","trap","handtrap","effect","attack","position"].includes(ev.type))
-     await _pace(500);
+     /* lf-bos-bot-tunggu-animasi: summon bot menunggu showcase+
+        turun+pause 0,35+hologram fade 2 dtk selesai penuh sebelum
+        aksi berikutnya; aksi lain napas 500ms. */
+     await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?2400:500);
    }
   }finally{PVP.busy=false;
    if(D&&D.pvpServer&&D.matchId===view.matchId&&_hiddenSummon.length){
@@ -9687,11 +9757,17 @@ async function pvpAction(action){
        D.pendingTrap.stage===_v.pending.stage)
      pvpPendingPrompt(_v);
     return}
-  }else return} /* lf-gameplay-feel-22des: tap di tengah animasi
-   diam saja seperti duel lokal, tanpa toast mengganggu */
+  }else{
+   /* lf-mat-aksi-antre-animasi: aksi saat animasi (mis. ACTIVATE
+      FIELD SPELL) diantre menunggu animasi selesai, tidak dibuang
+      diam-diam sampai kartu tetap di tangan. */
+   for(let i=0;i<60&&PVP.busy;i++)await sleep(250);
+   if(PVP.busy){toast("Still animating — tap again in a moment.");sfx("error");return}
+   if(!PVP.matchId||!D||D.over)return;
+  }}
  PVP.busy=true;closeDetail();
  /* Umpan balik tap seketika: dulu tap terasa mati menunggu server. */
- sfx(action.type==="attack"?"attack":action.type==="endTurn"||action.type==="phase"?"bong":"click");
+ sfx(action.type==="endTurn"||action.type==="phase"?"bong":"click"); /* lf-bos-sfx-attack-sekali: slash hanya dari attackFx animasi */
  lfBusy(true);
  try{
   const d=await pvpApi("/api/pvp/action","POST",
@@ -9961,7 +10037,7 @@ function predWinText(stake,mult){
  const p=predProfit(stake,mult);
  return predCur()==="aegis"?"WIN "+curAmt("aegis",stake+p)+" + "+curAmt("gems",predBonusPreview(stake,p))+" ("+predBonusMult()+"x)":"WIN +"+curAmt("gems",p);
 }
-function predTab(k){S.predTab=["market","duel","player","activity"].includes(k)?k:"market";sfx("click");if(S.predTab==="player")pdFetch(true);if(S.predTab==="market")lmFetch(true);if(S.predTab==="activity"){lfStateRefreshAt=0;refreshServerState()}renderPredict(); /* lf-mat12-activity-fetch */
+function predTab(k){try{lfBusyReset()}catch(e){} /* lf-mat-processing-tab: tidak terbawa antar-tab */ S.predTab=["market","duel","player","activity"].includes(k)?k:"market";sfx("click");if(S.predTab==="player")pdFetch(true);if(S.predTab==="market")lmFetch(true);if(S.predTab==="activity"){lfStateRefreshAt=0;refreshServerState()}renderPredict(); /* lf-mat12-activity-fetch */
  const w=$("#scr-predict .scroll");if(w)w.scrollTop=0}
 function predFilter(k){PRED.filter=k;sfx("click");renderPredict()}
 function predPickEvent(i){
@@ -10014,14 +10090,17 @@ function predChartPoints(){
  return h.map((p,i)=>((i/Math.max(1,h.length-1))*300).toFixed(1)+","+(100-((p-min)/rg)*88).toFixed(1)).join(" ");
 }
 function predAreaPoints(){return "0,110 "+predChartPoints()+" 300,110"}
+function lmAgeFmt(ageS){if(ageS<90)return ageS+"s ago";
+ if(ageS<5400)return Math.round(ageS/60)+"m ago";
+ return (ageS/3600).toFixed(1)+"h ago"}
 function lmPriceAgeText(ageS){
  if(ageS===null||ageS===undefined)return "";
- return ageS>15?" · "+ageS+"s ago · stale — refreshing":" · "+ageS+"s ago"}
+ return " · "+lmAgeFmt(ageS)+(ageS>120?" · STALE":"")} /* lf-sam-b2: >120dtk = STALE, bukan Live */
 function predPaint(){
  /* umur harga BTC/ETH bergerak tiap detik, jujur bila basi (Mat) */
  document.querySelectorAll("[data-price-at]").forEach(el=>{
   const ageS=Math.max(0,Math.round((predServerNow()-(+el.dataset.priceAt))/1000));
-  el.textContent="live · "+(el.dataset.priceSrc||"")+lmPriceAgeText(ageS)});
+  el.textContent=(ageS>120?"delayed · ":"live · ")+(el.dataset.priceSrc||"")+lmPriceAgeText(ageS)});
  /* countdown semua kartu market + posisi terbuka selalu jalan */
  document.querySelectorAll("[data-countdown]").forEach(el=>{
   const left=+el.dataset.countdown-predServerNow();
@@ -10320,9 +10399,11 @@ function lmLogo(m){
   return `<span class="lm-logo real ${wide?"wide":""} ${String(m.asset).toLowerCase()}" aria-label="${hit[1]} logo"><img src="assets/pred-logos/${hit[0]}.svg?v=20261220logo" alt="${hit[1]} logo" loading="eager" decoding="async"></span>`}
  if(m.kind==="football")return lmBadge((m.meta&&(m.meta.homeBadge||m.meta.leagueBadge))||"assets/pred-logos/football.svg?v=20261220logo",(m.meta&&m.meta.home)||"Football","lm-logo-badge");
  return `<span class="lm-logo aegis" aria-label="AEGIS logo"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span>`}
+const LM_FOREX=["EURUSD","GBPUSD","USDJPY","AUDUSD"];
 function lmCat(m){
  if(m.kind==="football"||m.asset==="EPL")return "Football";
  if(m.asset==="BTC"||m.asset==="ETH"||m.asset==="LTC")return "Crypto";
+ if(LM_FOREX.includes(m.asset))return "Forex"; /* lf-sam-b3 */
  if(["XAU","XAG","WTI","BZ","NG","HG"].includes(m.asset))return "RWA";
  return "Stocks"}
 function lmCatSet(k){PRED.live.cat=k;sfx("click");lmRenderKeepScroll()}
@@ -10347,6 +10428,10 @@ function lmTitle(m){
  if(m.asset==="BZ")return "Brent Oil · BZ";
  if(m.asset==="NG")return "Natural Gas · NG";
  if(m.asset==="HG")return "Copper · HG";
+ if(m.asset==="EURUSD")return "EUR / USD";
+ if(m.asset==="GBPUSD")return "GBP / USD";
+ if(m.asset==="USDJPY")return "USD / JPY";
+ if(m.asset==="AUDUSD")return "AUD / USD";
  return m.question}
 function lmSub(m){
  if(m.asset==="BTC")return "Crypto · BTC / USD · closes above target?";
@@ -10354,6 +10439,7 @@ function lmSub(m){
  if(m.asset==="LTC")return "Crypto · LTC / USD · closes above target?";
  if(["SPX","NDX","DJI","AAPL","MSFT","NVDA","TSLA","AMZN","META","GOOGL"].includes(m.asset))return "Stocks · daily close";
  if(["XAU","XAG","WTI","BZ","NG","HG"].includes(m.asset))return "RWA · daily close";
+ if(LM_FOREX.includes(m.asset))return "Forex · daily close";
  return (m.meta&&m.meta.label)||m.asset}
 function lmChange(m){
  const px=m.livePrice!=null?m.livePrice:m.closePrice;
@@ -10456,7 +10542,11 @@ function lmPoolBarHTML(m,yesLabel,noLabel){
 function lmMetaLine(m,nowSrv,open){
  const ageS=m.priceAt?Math.max(0,Math.round((nowSrv-m.priceAt)/1000)):null;
  const src=m.liveSource||m.source||"";
- return `<div class="lm-metaline"><span>${m._staleLock?"○ Stale price — betting locked":open?"● Live":"○ Closed"}${m.priceAt?` · <span data-price-at="${m.priceAt}" data-price-src="${esc(src)}">live · ${esc(src)}${lmPriceAgeText(ageS)}</span>`:(src?" · "+esc(src):"")}</span>
+ const _staleLbl=m._staleLock?"○ Stale price — betting locked"
+  :m._mktClosed?"○ Market closed · daily close"
+  :ageS!=null&&ageS>120?"○ Delayed price"
+  :open?"● Live":"○ Closed";
+ return `<div class="lm-metaline"><span>${_staleLbl}${m.priceAt?` · <span data-price-at="${m.priceAt}" data-price-src="${esc(src)}">${ageS>120?"delayed":"live"} · ${esc(src)}${lmPriceAgeText(ageS)}</span>`:(src?" · "+esc(src):"")}</span>
   <span>${GEMS_IC} ${((m.pool.gemsYes||0)+(m.pool.gemsNo||0)).toLocaleString("en-US")} · ${AEGIS_IC} ${((m.pool.aegisYes||0)+(m.pool.aegisNo||0)).toLocaleString("en-US")} pool</span></div>`}
 function lmResolvedHTML(m){
  if(m.status!=="resolved")return "";
@@ -10548,7 +10638,7 @@ function lmCompactHTML(m,nowSrv,open){
    <div class="lm-ctitle"><b>${esc(lmTitle(m))}</b><small>${esc(lmSub(m))}</small></div>
    <span class="lm-cleft" ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1"`:""}>${open?fmtCountdown(left):m.status==="resolved"?"FT":"Locked"}</span></div>
   <div class="lm-cprice"><span>${lmUsd(m.livePrice!=null?m.livePrice:m.closePrice)}</span>${lmChangeHTML(m)}</div>
-  <div class="lm-ctarget">Target ${lmUsd(m.strike)}</div>
+  <div class="lm-ctarget">Target ${lmUsd(m.strike)}${m.priceAt?` · <span data-price-at="${m.priceAt}" data-price-src="${esc(m.liveSource||m.source||"")}">${(nowSrv-m.priceAt>120000)?"delayed":"live"}${lmPriceAgeText(Math.max(0,Math.round((nowSrv-m.priceAt)/1000)))}</span>`:""}${m._staleLock?" · ○ stale — locked":m._mktClosed?" · ○ market closed · daily close":""}</div>
   <div class="lm-chips">
    <span class="y" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>▲ ${lmYesPct(m)}%</span>
    <span class="n" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>▼ ${100-lmYesPct(m)}%</span>
@@ -10561,10 +10651,20 @@ function lmCardHTML(m,featured,compactFootball){
  const nowSrv=predServerNow();
  /* lf-mat-final-pred-lock: harga basi (>15 mnt, mis. 42 jam) dan
     football yang sudah LIVE terkunci, tombol tidak tampil aktif */
- const _stale=m.kind==="price"&&m.priceAt&&(nowSrv-m.priceAt>15*60*1000);
+ /* lf-sam-b2: kripto basi >10 mnt / harga kosong / saham-forex-RWA
+    di luar jam pasar (server marketOpen=false) tidak bisa stake. */
+ const _age=m.priceAt?nowSrv-m.priceAt:null;
+ const _crypto=["BTC","ETH","LTC"].includes(m.asset);
+ const _stale=m.kind==="price"&&(m.priceStale===true
+   ||(_crypto&&(_age==null||_age>10*60*1000||m.livePrice==null))
+   ||(!_crypto&&m.marketOpen===true&&_age!=null&&_age>10*60*1000));
+ /* Daily-close (saham/forex/RWA) memang di-bet saat pasar tutup
+    dengan strike close terakhir — label jujur "Market closed",
+    bukan dikunci; yang dikunci hanya basi memblokir dari server. */
+ const _mktClosed=m.kind==="price"&&m.marketOpen===false;
  const _fbLive=m.kind==="football"&&m.meta&&m.meta.score&&(m.meta.score.home!=null||/live|1st|2nd|half/i.test(String(m.meta.score.status||m.meta.score.progress||"")));
  const open=m.status==="open"&&nowSrv<m.closeAt-20000&&!_stale&&!_fbLive;
- if(_stale)m._staleLock=true;
+ m._staleLock=!!_stale;m._mktClosed=!!_mktClosed;
  if(m.kind==="football")return compactFootball?lmFootballCompactHTML(m,nowSrv,open):lmFootballHTML(m,nowSrv,open,featured);
  if(featured)return lmFeaturedHTML(m,nowSrv,open,m.asset!=="BTC");
  return lmCompactHTML(m,nowSrv,open)}
@@ -10572,7 +10672,7 @@ function lmMainHTML(){
  lmFetch(false);
  const ms=lmMergeFootballScores(PRED.live.markets);
  const cat=PRED.live.cat||"all";
- const filters=`<div class="lm-filters">${["all","Crypto","Football","Stocks","RWA"].map(k=>
+ const filters=`<div class="lm-filters">${["all","Crypto","Football","Stocks","Forex","RWA"].map(k=>
   `<button class="${cat===k?"on":""}" data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}">${k==="all"?"All":k}</button>`).join("")}</div>`;
  if(!ms.length)return `${filters}<div class="pm-card"><h3>Live markets loading…</h3>
   <p>${PRED.live.err?esc(PRED.live.err):"Fetching real prices from Coinbase, Yahoo Finance and TheSportsDB."}</p></div>`;
@@ -10594,7 +10694,7 @@ function lmMainHTML(){
     Gold, Silver, Oil WTI, Brent, Natural Gas, Copper. */
  const popRank={NVDA:0,TSLA:1,AAPL:2,MSFT:3,AMZN:4,META:5,GOOGL:6,SPX:7,NDX:8,DJI:9,XAU:0,XAG:1,WTI:2,BZ:3,NG:4,HG:5};
  const grid=active.filter(m=>inCat(m)&&m!==featured&&m.kind!=="football")
-   .sort((a,b)=>{const ord={Crypto:0,Stocks:1,RWA:2,Football:3};
+   .sort((a,b)=>{const ord={Crypto:0,Stocks:1,Forex:2,RWA:3,Football:4};
      return ord[lmCat(a)]-ord[lmCat(b)]||
        ((popRank[a.asset]??50)-(popRank[b.asset]??50))||a.closeAt-b.closeAt});
  const resolving=active.filter(m=>!isOpen(m)&&m.kind!=="football"&&inCat(m));
@@ -10610,6 +10710,9 @@ function lmMainHTML(){
    .sort((a,b)=>((popRank[a.asset]??50)-(popRank[b.asset]??50))||a.closeAt-b.closeAt)[0]||null;
  const stocksBanner=pickBanner("Stocks"),rwaBanner=pickBanner("RWA");
  const stocksRest=gridOpen.filter(m=>lmCat(m)==="Stocks"&&m!==stocksBanner);
+ const forexBanner=pickBanner("Forex");
+ const forexRest=gridOpen.filter(m=>lmCat(m)==="Forex"&&m!==forexBanner);
+ const forexCount=forexRest.length+(forexBanner?1:0);
  const rwaRest=gridOpen.filter(m=>lmCat(m)==="RWA"&&m!==rwaBanner);
  const stocksCount=stocksRest.length+(stocksBanner?1:0);
  const rwaCount=rwaRest.length+(rwaBanner?1:0);
@@ -10625,6 +10728,8 @@ function lmMainHTML(){
   ${lower.length?`<div class="lm-grid2 lm-grid-lower">${lower.map(m=>lmCardHTML(m,false,true)).join("")}</div>`:""}
   ${stocksBanner?`<div class="lm-sec"><h4>Stocks</h4><span>${stocksCount} markets · popular first · daily close</span></div>${lmCardHTML(stocksBanner,true)}`:""}
   ${stocksRest.length?`<div class="lm-grid2 lm-grid-stocks">${stocksRest.map(m=>lmCardHTML(m)).join("")}</div>`:""}
+  ${forexBanner?`<div class="lm-sec"><h4>Forex</h4><span>${forexCount} markets · major pairs · daily close</span></div>${lmCardHTML(forexBanner,true)}`:""}
+  ${forexRest.length?`<div class="lm-grid2 lm-grid-forex">${forexRest.map(m=>lmCardHTML(m)).join("")}</div>`:""}
   ${rwaBanner?`<div class="lm-sec"><h4>RWA</h4><span>${rwaCount} markets · popular first · metals &amp; energy</span></div>${lmCardHTML(rwaBanner,true)}`:""}
   ${rwaRest.length?`<div class="lm-grid2 lm-grid-rwa">${rwaRest.map(m=>lmCardHTML(m)).join("")}</div>`:""}
   ${!featured&&!footballList.length&&!gridOpen.length?`<div class="pm-card"><p>No market open for betting in this category right now — new rounds open shortly.</p></div>`:""}
@@ -10634,7 +10739,9 @@ function lmMainHTML(){
     <div class="lm-grid2">${doneCat.map(m=>lmCardHTML(m,false,true)).join("")}</div>`:""}
   <p class="lm-footer">Locks 20s before close · one-sided pool (no opposing bets) = stake refunded win or lose · 5% fee on profit (AEGIS fee 20% burn · 60% treasury · 20% Holder Pool)</p>
  </div>`}
-function lmUsd(n){return n==null?"—":"$"+Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function lmUsd(n){if(n==null)return "—";const v=Number(n);
+ const dp=v>0&&v<10?4:2; /* lf-sam-b3: pasangan forex butuh 4 desimal */
+ return "$"+v.toLocaleString("en-US",{minimumFractionDigits:dp,maximumFractionDigits:dp})}
 async function lmFetch(force){
  if(PRED.live.loading){if(force)PRED.live.needForce=true;return}
  if(!force&&Date.now()-PRED.live.at<3000)return; /* lf-pred-harga-realtime: polling 3 dtk hanya saat Prediction terbuka; cache crypto server 3 dtk, D1 hemat */
@@ -10644,7 +10751,13 @@ async function lmFetch(force){
   const r=await fetch("/api/pred/markets",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(d.error||"Live markets unavailable");
-  PRED.live.markets=lmMergeFootballScores(d.markets||[]);PRED.live.holder=!!d.holder;PRED.live.fusion=!!d.holderFusion;PRED.live.bonusMult=d.bonusMult||2;PRED.live.at=_t0;PRED.live.err="";
+  PRED.live.markets=lmMergeFootballScores(d.markets||[]);
+  try{const _hdr=document.getElementById("pred-live-hdr");
+   if(_hdr){const _ages=PRED.live.markets.filter(m=>m.kind==="price"&&m.priceAt)
+     .map(m=>Date.now()-m.priceAt);const _fresh=_ages.length?Math.min(..._ages):null;
+    const _live=_fresh!=null&&_fresh<=120000;
+    _hdr.textContent=_live?"● LIVE · 3s":"○ DELAYED — prices updating";
+    _hdr.style.color=_live?"#7dffb8":"#ffd28a"}}catch(e){}PRED.live.holder=!!d.holder;PRED.live.fusion=!!d.holderFusion;PRED.live.bonusMult=d.bonusMult||2;PRED.live.at=_t0;PRED.live.err="";
   PRED.live.footballLast=d.footballLast||null;
   /* lf-pred-v7: riwayat harga teramati untuk sparkline ringan */
   PRED.live.hist=PRED.live.hist||{};
@@ -10810,7 +10923,7 @@ function pdCardHTML(d){
  const _y=finished?d.yesPct:(_py+_pn>0?Math.max(1,Math.min(99,Math.round(_py/(_py+_pn)*100))):50);
  d={...d,yesPct:_y,noPct:100-_y,lp1:Math.max(0,d.lp1),lp2:Math.max(0,d.lp2)}; /* lf-mat12-pct-lp + lf-rent-pred-gems */
  const side=(key,name,lp,pct,poolGems,poolAegis)=>`<div class="pm-outcome ${key==="p2"?"foe":""}">
-    <div class="on2"><b>${esc(name)}</b><small>Real player · ${lp.toLocaleString("en-US")} LP · pool ${GEMS_IC} ${poolGems.toLocaleString("en-US")} Gems · ${AEGIS_IC} ${poolAegis.toLocaleString("en-US")} $AEGIS</small>
+    <div class="on2"><b>${esc(name)}</b><small>Real player · ${Math.max(0,lp).toLocaleString("en-US")} LP · pool ${GEMS_IC} ${poolGems.toLocaleString("en-US")} Gems · ${AEGIS_IC} ${poolAegis.toLocaleString("en-US")} $AEGIS</small>
      <div class="hpmini"><i data-lf-style="width:${Math.max(0,Math.min(100,lp/50))}%"></i></div></div>
     <span class="pct">${pct}%</span>
     <button class="pm-yesbtn ${sel===key?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""}
@@ -10882,8 +10995,16 @@ function lfMorphHTML(el,html){
   if(i>=nc.length)oc[i].remove();
   else if(i>=oc.length)el.appendChild(nc[i].cloneNode(true));
   else lfMorphSync(oc[i],nc[i])}
+ /* lf-csp-morph-bind-22des: ikat handler/style morph sinkron,
+    klik langsung sesudah render tidak menunggu MutationObserver. */
+ if(window.__lfCspProcess)window.__lfCspProcess(el);
 }
 function renderPredict(){
+ /* lf-mat-filter-stake50: angka stake terisi (50) jangan jadi tombol
+    mati sesudah ganti filter/mata uang/holder — adopsi raw valid. */
+ try{const _n=Number(PRED._raw),_lim=predLimits(false);
+  if(PRED._raw!==""&&Number.isInteger(_n)&&_n>=_lim.min&&_n<=_lim.max){
+   if(_lim.cur==="aegis")S.predTokenStake=_n;else S.predStake=_n}}catch(e){}
  if(typeof lfAuthed==="undefined"||!lfAuthed){
   lfMorphHTML($("#predwrap"),`<div class="pm-wrap">${lfGuestLockedHTML("Prediction")}</div>`);return}
  predStart();
@@ -11034,8 +11155,11 @@ function renderPredict(){
    const noOpp=(st==="won"||st==="refunded")&&(h.noOpposingPool||(h.unit==="aegis"&&(h.payoutToken||0)>0&&(h.payoutToken||0)<=(h.stake||0))||(h.unit==="gems"&&(h.payoutGems||0)>0&&(h.payoutGems||0)<=(h.stake||0)));
    const pay=(st==="won"||st==="refunded")&&((h.payoutToken||0)>0||(h.payoutGems||0)>0)
      ?` · +${predPayPlain(h)}${noOpp?" (no opposing pool — stake refunded)":h.bonusCapped?" (daily bonus cap)":""}`:""; /* lf-pred-activity-no-opposing-pool lf-pred-bonus-cap-note lf-pred-bonus-cap-1000-2000 */
+   const _lbl=String(h.label||h.pick||'').replace(/(\$[\d,]+\.\d{2})([^$]*)\1/g,'$1$2'); /* lf-mat-activity-strike: strike tidak tampil dua kali */
+   const _at=h.settledAt||h.at||h.createdAt||null;
+   const _when=_at?new Date(_at).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})+" WIB":"";
    return `<div class="pm-actrow">
-   <span><b>${esc(h.kind||'Prediction')}</b> · ${esc(h.label||h.pick||'')} · Pick ${esc(h.pick||'')} · ${curAmt(h.unit,h.stake)}${esc(pay)}</span>
+   <span><b>${esc(h.kind||'Prediction')}</b> · ${esc(_lbl)} · Pick ${esc(h.pick||'')} · ${curAmt(h.unit,h.stake)}${esc(pay)}${_when?` <small data-lf-style="opacity:.75">· ${_when}</small>`:""}</span>
    <span class="res ${st==="won"?"win":"lose"}">${res}</span></div>`}).join("")
   :`<div class="pm-actrow"><span>No recent Gems or $AEGIS prediction activity yet.</span></div>`}
  </div></div>`;
@@ -11108,9 +11232,9 @@ function renderProfile(){
    <div class="profava${activeProfileBorder()?" hasborder":""}"><img src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</div>
    <div class="profinfo"><div class="pn">${esc(S.name)}</div>
     <span class="proftitle">${tierLogo(t,19)} ${t.name.toUpperCase()} DUELIST</span>
-    <div class="profmeta">Rank <b>#${myRankPos()}</b> · <b>${S.rp.toLocaleString("en-US")} RP</b> · Lv. ${playerLevel()}</div></div>
+    <div class="profmeta">Rank <b>${lfStatsPending()?"—":"#"+myRankPos()}</b> · <b>${lfRpText()} RP</b> · Lv. ${lfLvlText()}</div></div>
   </div>
-  <div class="profxp"><div class="xprow"><span>LEVEL ${playerLevel()}</span><span>${playerXPInLevel()} / 1000 XP</span></div>
+  <div class="profxp"><div class="xprow"><span>LEVEL ${lfLvlText()}</span><span>${lfStatsPending()?"syncing…":playerXPInLevel()+" / 1000 XP"}</span></div>
    <div class="xpbar"><i data-lf-style="width:${Math.round(playerXPInLevel()/10)}%"></i></div></div>
  </div></div>`;
  const tabs=`<div class="proftabs" role="tablist" aria-label="Profile tabs">${[
@@ -11122,7 +11246,8 @@ function renderProfile(){
   <div><b>${wr}</b><small>WIN RATE</small></div>
   <div><b>${ownedCount}/${BASE_CARD_IDS.length}</b><small>CARDS</small></div>
   <div class="nftstat"><b>◈ ${S.nfts.length}</b><small>NFT UR</small></div>
- </div>`;
+ </div>
+ <p class="profrecnote" data-lf-style="margin:4px 2px 0;font-size:12px;opacity:.75">Record covers all modes (Casual, Story, Duel Bot, Ranked) · RP comes from Ranked only.</p>`;
  const nftCase=feat?`<div class="nftcase lfshow"><div class="af-in">
   <div class="lfshow-head"><span>THE MYTHIC SHOWCASE \u00b7 HALL OF LEGENDS</span></div>
   <div class="lfshow-main">
@@ -11575,6 +11700,8 @@ function markSaveOk(rev){
  if(rev!=null)AUTH.baseRev=rev;
  refreshSaveStatusUI()}
 function saveGame(force){
+ if(typeof AUTH!=="undefined"&&AUTH.user&&!window.lfStatsSynced&&
+   !(typeof lfAuthed!=="undefined"&&lfAuthed))return false; /* lf-sam-b14: state netral pra-sync jangan menimpa vault */
  if(typeof lfAuthed!=="undefined"&&lfAuthed){
   /* Login server: D1 adalah sumber kebenaran (lfSave). Vault lokal
      hanya cache cadangan — kegagalannya tidak boleh jadi peringatan. */
@@ -12112,7 +12239,11 @@ function initAccount(){
   const found=findAccountRecord(vault.accounts,ses.user,null);
   if(found){AUTH.user=found.account.name;AUTH.guest=false;
    AUTH.hash=found.account.hash;AUTH.provider=found.account.provider||null;AUTH.email=found.account.email||null;AUTH.baseRev=+found.account.rev||0;
-   applySave(cloneJSON(found.account.save),found.account.name);
+   /* lf-sam-b14: JANGAN tampilkan save vault lokal (cache lama bisa
+      Level/RP beda dari server). Boot netral nama saja; angka asli
+      datang dari /api/me (lfApply). Vault tetap utuh untuk import
+      legacy — saveGame diguard selama belum sync. */
+   applySave(null,found.account.name);
    requestPersistentStorage()}
   else{AUTH.pendingUser=String(ses.user);
    AUTH.notice="We could not find account \""+AUTH.pendingUser+

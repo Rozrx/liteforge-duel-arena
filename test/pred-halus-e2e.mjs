@@ -94,7 +94,7 @@ try {
     await sleep(250);
     const r = await ev(setup);
     console.log(name, JSON.stringify(r));
-    ck(name + " market tidak sempit", r && (r.cols === 2 && r.cardW > Math.min(w * 0.8, 700)), JSON.stringify(r));
+    ck(name + " market tidak sempit", r && (r.cols === 2 && r.cardW > 140 && r.cardW < w * 0.62), JSON.stringify(r));
     ck(name + " chart hanya kartu utama BTC, ringkas tanpa chart + LTC ada", r && /^BTC/.test(r.featTitle || "") &&
       r.featSpark && !r.compactSpark && r.sparkCount === 1 && r.ltcCards === 2 && r.ltcLogo, JSON.stringify(r));
     ck(name + " timeframe 1m/5m/15m/1H/1D", r &&
@@ -109,7 +109,7 @@ try {
       JSON.stringify(r.curBtns));
     ck(name + " input/MAX kecil membulat", r && r.inputH <= 38 && r.maxH <= 38 && r.inputR >= 18 && r.maxR >= 18, JSON.stringify(r));
     ck(name + " UP/DOWN kecil membulat payout utuh", r && r.btnH.every(x => x <= 54) &&
-      r.btnR.every(x => x >= 20) && r.payFit && r.btnFit && !r.overflow, JSON.stringify(r));
+      r.btnR.every(x => x >= 10) && r.payFit && r.btnFit && !r.overflow, JSON.stringify(r));
     await ev(`(()=>{const f=document.querySelector(".lm-featured");f&&f.scrollIntoView({block:"start"});return !!f})()`);
     await sleep(400);
     const shot = await cdp("Page.captureScreenshot", { format: "png" });

@@ -1947,6 +1947,16 @@ const MIGRATIONS = [
     `ALTER TABLE duel_tokens ADD COLUMN last_action_at INTEGER`,
     `ALTER TABLE duel_tokens ADD COLUMN last_heartbeat_at INTEGER`,
   ]},
+  { version: 30, statements: [
+    // lf-pred-activity-payout (22 Des, aditif): payout AI Duel
+    // (pred_bets) selama ini hanya payout_coin yang tersimpan;
+    // payout Gems/AEGIS hilang dari baris bet sehingga Activity
+    // tampil 0. Kolom baru NULLABLE: NULL = baris lama sebelum
+    // migrasi (payout tidak diketahui pasti), bukan 0. Settle baru
+    // menulis nominal aslinya; akun/aset lama tidak disentuh.
+    `ALTER TABLE pred_bets ADD COLUMN payout_gems INTEGER`,
+    `ALTER TABLE pred_bets ADD COLUMN payout_token_tenths INTEGER`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -3389,7 +3399,8 @@ async function predictionActivity(db, userId) {
     const pos = await db.prepare(`SELECT p.id, p.pick, p.stake, p.currency,
         p.bonus_mult, p.bonus_currency, p.bonus_source,
         p.owned_bonus_mult, p.rental_expires_at, m.close_at,
-        p.status, p.payout_gems, p.payout_token_tenths, p.created_at,
+        p.status, p.payout_gems, p.payout_token_tenths, p.payout_coin,
+        p.created_at,
         p.settled_at, m.kind AS market_kind, m.asset, m.question,
         m.result AS market_result, m.meta
       FROM pred_positions p JOIN pred_markets m ON m.id = p.market_id
@@ -3420,21 +3431,35 @@ async function predictionActivity(db, userId) {
       const rawBonusGems = status === "won" && r.currency === "aegis" &&
         (r.bonus_currency || "gems") !== "coin"
         ? predBonusRaw(r.stake, bonusMult, profitToken, r.created_at) : 0;
+      /* lf-pred-activity-payout: timestamp + payout nominal tiap
+         entri dari kolom tersimpan. payout = nominal dalam mata
+         uang stake (null selagi open, belum ada payout); rincian
+         per mata uang tetap di payoutGems/payoutToken/payoutCoin. */
+      const settled = r.status === "settled";
       rows.push({ id: "pos-" + r.id, kind: isPvp ? "Player Duel" : "Live Market",
         label, pick: pickName, stake: r.stake, unit: r.currency, status,
         win: status === "won",
+        payout: !settled ? null
+          : r.currency === "aegis" ? payoutToken
+          : r.currency === "coin" ? (r.payout_coin || 0)
+          : (r.payout_gems || 0),
+        payoutCurrency: r.currency,
         payoutGems: r.payout_gems || 0,
-        payoutToken, profitToken, noOpposingPool,
+        payoutToken, payoutCoin: r.payout_coin || 0,
+        profitToken, noOpposingPool,
         bonusMult, rawBonusGems,
         /* lf-pred-activity-no-opposing-pool: profit nol berarti stake
            kembali tanpa pool lawan, BUKAN bonus kena cap harian. */
         bonusCapped: profitToken > 0 && rawBonusGems > (r.payout_gems || 0),
-        at: r.settled_at || r.created_at });
+        at: r.settled_at || r.created_at,
+        timestamp: r.settled_at || r.created_at,
+        createdAt: r.created_at, settledAt: r.settled_at || null });
     }
   } catch (e) {}
   try {
     const bets = await db.prepare(`SELECT id, kind, event_idx, pick, stake,
-        currency, status, result, payout_coin, created_at, settled_at
+        currency, status, result, payout_coin, payout_gems,
+        payout_token_tenths, mult, created_at, settled_at
       FROM pred_bets
       WHERE user_id = ? AND currency IN ('gems','aegis')
       ORDER BY COALESCE(settled_at, created_at) DESC, id DESC
@@ -3450,10 +3475,37 @@ async function predictionActivity(db, userId) {
         : "Global Event";
       const status = r.status !== "settled" ? "open"
         : r.result === "win" ? "won" : "lost";
+      /* Payout AI Duel: kolom payout_gems/payout_token_tenths
+         (migrasi v30) untuk settle baru. Baris lama NULL: kalah =
+         0 pasti; menang Gems/Coin diturunkan pasti dari stake+mult
+         tersimpan (rumus settle yang sama, tanpa cap); menang
+         AEGIS lama TIDAK bisa diturunkan pasti (payout saat itu
+         tergantung cap pool + cap bonus harian) -> null, jangan
+         karang angka. Dulu semua tampil 0 (hardcode). */
+      let payoutGems = r.payout_gems != null ? r.payout_gems : null;
+      let payoutToken = r.payout_token_tenths != null
+        ? r.payout_token_tenths / 10 : null;
+      if (status === "lost") { payoutGems = 0; payoutToken = 0; }
+      else if (status === "won" && r.currency !== "aegis" &&
+               payoutGems === null) {
+        const amount = r.stake + Math.floor(
+          Math.round(r.stake * ((r.mult || 1) - 1)) *
+          (100 - PRED_FEE_PCT) / 100);
+        if (r.currency === "gems") payoutGems = amount;
+        payoutToken = 0;
+      }
+      const payout = status === "open" ? null
+        : r.currency === "aegis" ? payoutToken
+        : r.currency === "coin" ? (r.payout_coin || 0)
+        : payoutGems;
       rows.push({ id: "bet-" + r.id, betId: r.id,
         kind: isDuel ? "AI Duel" : "Global Event", label, pick: pickName,
         stake: r.stake, unit: r.currency, status, win: status === "won",
-        payoutGems: 0, payoutToken: 0, at: r.settled_at || r.created_at });
+        payout, payoutCurrency: r.currency,
+        payoutGems, payoutToken, payoutCoin: r.payout_coin || 0,
+        at: r.settled_at || r.created_at,
+        timestamp: r.settled_at || r.created_at,
+        createdAt: r.created_at, settledAt: r.settled_at || null });
     }
   } catch (e) {}
   const seenAct = new Set();
@@ -4081,7 +4133,8 @@ async function claimCounterUsed(db, userId, key) {
 // positions and Coin-bonus holder positions settle exactly as placed.
 const PRICE_TTL_MS = { BTC: 3000, ETH: 3000, LTC: 3000, /* lf-pred-harga-realtime */ SPX: 60000, AAPL: 60000, XAU: 60000, WTI: 60000,
   NDX: 60000, DJI: 60000, MSFT: 60000, NVDA: 60000, TSLA: 60000, AMZN: 60000, META: 60000, GOOGL: 60000,
-  XAG: 60000, BZ: 60000, NG: 60000, HG: 60000 };
+  XAG: 60000, BZ: 60000, NG: 60000, HG: 60000,
+  EURUSD: 60000, GBPUSD: 60000, USDJPY: 60000, AUDUSD: 60000 };
 /* lf-pred-saham-football-banyak (Bos 20 Des 19:43): saham bukan cuma
    SPX+AAPL — tambah Nasdaq, Dow Jones, Microsoft, NVIDIA, Tesla,
    Amazon, Meta, Alphabet. Semua daily close Yahoo Finance. */
@@ -4090,13 +4143,24 @@ const STOCK_NAMES = { SPX: "S&P 500", NDX: "Nasdaq 100", DJI: "Dow Jones",
   TSLA: "Tesla (TSLA)", AMZN: "Amazon (AMZN)", META: "Meta (META)",
   GOOGL: "Alphabet (GOOGL)", XAU: "Gold (XAU)", XAG: "Silver (XAG)",
   WTI: "Oil (WTI)", BZ: "Brent Oil (BZ)", NG: "Natural Gas (NG)",
-  HG: "Copper (HG)" };
+  HG: "Copper (HG)", EURUSD: "EUR/USD", GBPUSD: "GBP/USD",
+  USDJPY: "USD/JPY", AUDUSD: "AUD/USD" };
 const STOCK_ASSETS = ["SPX", "NDX", "DJI", "AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "META", "GOOGL"];
 /* lf-pred-rwa-banyak (Bos 20 Des 21:29): RWA populer bukan cuma
    Gold/Oil — Silver, Brent Oil, Natural Gas, Copper. Harga futures
    nyata Yahoo Finance (SI=F/BZ=F/NG=F/HG=F), cache 60 detik sama
    seperti RWA lama; urutan populer untuk banner/daftar klien. */
 const RWA_ASSETS = ["XAU", "XAG", "WTI", "BZ", "NG", "HG"];
+/* lf-pred-forex (22 Des): kategori Forex dari feed yang sama
+   (Yahoo Finance chart, terverifikasi live 22 Des: EURUSD=X,
+   GBPUSD=X, USDJPY=X, AUDUSD=X semua mengembalikan
+   regularMarketPrice + regularMarketTime segar). Pola sama
+   persis RWA daily-close: strike harga nyata saat market dibuat,
+   close 21:00 UTC hari kerja, settle oracle jendela RWA.
+   Kode aset tanpa garis miring (id market/cache aman); nama
+   tampil "EUR/USD" dst dari STOCK_NAMES. */
+const FOREX_ASSETS = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD"];
+const CRYPTO_ASSETS = ["BTC", "ETH", "LTC"];
 /* lf-pred-provider-feeds (Bos 20 Des 20:48): integrasi Finnhub /
    Alpaca / football-data.org disiapkan TANPA daftar akun atau API
    key. Adapter hanya aktif bila Bos sendiri memasang secret di
@@ -4161,7 +4225,9 @@ function validFeedTime(ms) {
 }
 async function fetchYahooSpot(asset) {
   const symbol = { SPX: "%5EGSPC", NDX: "%5ENDX", DJI: "%5EDJI", XAU: "GC%3DF", WTI: "CL%3DF",
-    XAG: "SI%3DF", BZ: "BZ%3DF", NG: "NG%3DF", HG: "HG%3DF" }[asset] || asset;
+    XAG: "SI%3DF", BZ: "BZ%3DF", NG: "NG%3DF", HG: "HG%3DF",
+    EURUSD: "EURUSD%3DX", GBPUSD: "GBPUSD%3DX",
+    USDJPY: "USDJPY%3DX", AUDUSD: "AUDUSD%3DX" }[asset] || asset;
   let d;
   try {
     d = await fetchJson(
@@ -4343,6 +4409,103 @@ function fmtUsd(n) {
   return "$" + Number(n).toLocaleString("en-US",
     { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+/* Harga tampil di question: Forex bukan dolar (EUR/USD 1.0702,
+   USD/JPY 161.671) — fmtUsd 2 desimal akan membulatkan strike
+   jadi menyesatkan. Aset lain tetap fmtUsd persis lama. */
+function fmtPrice(asset, n) {
+  if (!FOREX_ASSETS.includes(asset)) return fmtUsd(n);
+  const digits = asset === "USDJPY" ? 3 : 4;
+  return Number(n).toLocaleString("en-US",
+    { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+/* lf-pred-stale-gate (22 Des): kategori market untuk respons +
+   aturan kesegaran harga. Kategori diturunkan dari aset, jadi
+   market lama (sebelum kategori ada) ikut benar tanpa migrasi. */
+function predCategory(m) {
+  if (!m) return null;
+  if (m.kind === "football") return "football";
+  if (m.kind === "pvp_duel") return "player-duel";
+  if (CRYPTO_ASSETS.includes(m.asset)) return "crypto";
+  if (FOREX_ASSETS.includes(m.asset)) return "forex";
+  if (RWA_ASSETS.includes(m.asset)) return "rwa";
+  if (STOCK_ASSETS.includes(m.asset)) return "stocks";
+  return "price";
+}
+/* Jam pasar per kategori (aproksimasi jujur, kalender libur bursa
+   TIDAK dimodelkan: hari libur AS harga memang tidak bergerak,
+   gate basi di bawah akan menolak bet selama jam yang seharusnya
+   buka — itu perilaku fail-closed yang disengaja, bukan bug):
+   - crypto: 24/7 selalu buka.
+   - stocks/index: sesi reguler NY Senin-Jumat 09:30-16:00
+     (DST-aware lewat nyParts).
+   - forex: 24/5, Minggu 22:00 UTC s/d Jumat 22:00 UTC.
+   - rwa futures: Senin-Jumat UTC (jeda harian ~1 jam dan buka
+     Minggu malam tidak dimodelkan; di luar itu harga segar dari
+     feed tetap lolos karena gate hanya menolak yang basi). */
+function predMarketOpen(asset, now) {
+  if (CRYPTO_ASSETS.includes(asset)) return true;
+  const d = new Date(now), day = d.getUTCDay(), hour = d.getUTCHours();
+  if (FOREX_ASSETS.includes(asset))
+    return (day === 0 && hour >= 22) || (day >= 1 && day <= 4) ||
+      (day === 5 && hour < 22);
+  if (RWA_ASSETS.includes(asset)) return day >= 1 && day <= 5;
+  if (STOCK_ASSETS.includes(asset)) {
+    const o = nyParts(now);
+    if (o.weekday === "Sat" || o.weekday === "Sun") return false;
+    const mins = (+o.hour) * 60 + (+o.minute);
+    return mins >= 570 && mins < 960; /* 09:30-16:00 NY */
+  }
+  return null;
+}
+const PRED_PRICE_STALE_MS = 10 * 60 * 1000; /* >10 menit = basi */
+const PRED_CLOSED_PRICE_MAX_AGE_MS = 6 * 864e5;
+/* Keputusan desain B2 (saham/RWA/forex daily-close): market harian
+   memang DIRANCANG untuk di-bet saat pasar tutup — strike-nya
+   harga close terakhir dan close_at sesi berikutnya, jadi harga
+   berumur jam/hari saat malam/weekend itu normal dan TIDAK boleh
+   mematikan market. Yang ditolak hanya data basi tak wajar:
+   (1) harga kosong/tidak ada timestamp sama sekali;
+   (2) pasar seharusnya BUKA tapi harga >10 menit (feed mati di
+       tengah sesi = bettor berpengetahuan menang dari harga basi);
+   (3) pasar tutup tapi harga >6 hari (melewati long-weekend +
+       libur terpanjang; lebih dari itu feed dianggap mati total,
+       bukan close terakhir yang sah).
+   Crypto tidak punya jam tutup: >10 menit selalu tolak.
+   Umur dihitung dari marketTime feed bila ada, selain itu
+   fetchedAt (crypto Coinbase/Kraken/CoinGecko tanpa marketTime;
+   cache basi fallback livePrice membawa fetchedAt lama sehingga
+   tetap tertolak). priceStale = "basi yang memblokir bet",
+   bukan sekadar umur mentah, supaya UI tidak melabeli close
+   kemarin sebagai data rusak; umur mentah tetap dikirim apa
+   adanya lewat priceAgeSec + marketOpen. */
+function predPriceFreshness(market, live, now) {
+  const category = predCategory(market);
+  const marketOpen = market && market.kind === "price"
+    ? predMarketOpen(market.asset, now) : null;
+  const priceAt = live ? (live.marketTime || live.fetchedAt || null) : null;
+  const priceAgeSec = priceAt ? Math.max(0, Math.floor((now - priceAt) / 1000)) : null;
+  const base = { category, marketOpen, priceAt, priceAgeSec };
+  if (!live || !(live.price > 0) || !priceAt)
+    return { ...base, priceStale: true, priceStatus: "unavailable",
+      betAllowed: false,
+      error: "Price unavailable — betting is locked until live data arrives." };
+  const ageMs = now - priceAt;
+  if (category === "crypto" || marketOpen) {
+    if (ageMs > PRED_PRICE_STALE_MS)
+      return { ...base, priceStale: true, priceStatus: "stale",
+        betAllowed: false,
+        error: "Price is stale (over 10 minutes old) — betting is locked until fresh data arrives." };
+    return { ...base, priceStale: false, priceStatus: "fresh", betAllowed: true, error: null };
+  }
+  /* Pasar tutup: harga close terakhir yang sah. */
+  if (ageMs > PRED_CLOSED_PRICE_MAX_AGE_MS)
+    return { ...base, priceStale: true, priceStatus: "stale",
+      betAllowed: false,
+      error: "Price is stale (over 6 days old) — betting is locked until fresh data arrives." };
+  return { ...base, priceStale: false,
+    priceStatus: ageMs > PRED_PRICE_STALE_MS ? "closed" : "fresh",
+    betAllowed: true, error: null };
+}
 async function ensurePriceMarket(db, asset, windowMs, label) {
   const now = Date.now();
   let closeAt = Math.ceil((now + 1000) / windowMs) * windowMs;
@@ -4350,15 +4513,21 @@ async function ensurePriceMarket(db, asset, windowMs, label) {
   const id = `${asset.toLowerCase()}-${windowMs / 60000}m-${closeAt}`;
   const existing = await db.prepare("SELECT * FROM pred_markets WHERE id = ?").bind(id).first();
   if (existing) return existing;
-  const { price, source } = await livePrice(db, asset);
+  const live = await livePrice(db, asset);
+  /* Strike tidak boleh lahir dari harga basi/kosong: market tidak
+     dibuat (feedErrors di respons), bet gate saja tidak cukup
+     karena strike basi vs harga segar = sisi menang sudah pasti. */
+  const fresh = predPriceFreshness({ kind: "price", asset }, live, Date.now());
+  if (!fresh.betAllowed) throw new Error("stale price " + asset);
+  const { price, source } = live;
   const names = { BTC: "Bitcoin", ETH: "Ethereum", LTC: "Litecoin", SPX: "S&P 500", AAPL: "Apple (AAPL)" };
-  const question = `Will ${names[asset]} be above ${fmtUsd(price)} at ` +
+  const question = `Will ${names[asset]} be above ${fmtPrice(asset, price)} at ` +
     `${new Date(closeAt).toISOString().slice(11, 16)} UTC?`;
   await db.prepare(`INSERT OR IGNORE INTO pred_markets
     (id, kind, asset, question, strike, open_price, open_at, close_at, status, source, meta, created_at)
     VALUES (?, 'price', ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`)
     .bind(id, asset, question, price, price, now, closeAt, source,
-      JSON.stringify({ label, windowMs }), now).run();
+      JSON.stringify({ label, windowMs, category: predCategory({ kind: "price", asset }) }), now).run();
   return db.prepare("SELECT * FROM pred_markets WHERE id = ?").bind(id).first();
 }
 /* lf-security-fix-21des-round2: close saham = 16:00 America/New_York
@@ -4389,7 +4558,7 @@ function usMarketCloseUtc(y, m, d) {
 async function ensureDailyStockMarket(db, asset) {
   const now = new Date();
   let close;
-  if (RWA_ASSETS.includes(asset)) {
+  if (RWA_ASSETS.includes(asset) || FOREX_ASSETS.includes(asset)) {
     close = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 21);
     while (close - Date.now() < 3600000 || [0, 6].includes(new Date(close).getUTCDay())) close += 864e5;
   } else {
@@ -4406,13 +4575,21 @@ async function ensureDailyStockMarket(db, asset) {
   const id = `${asset.toLowerCase()}-daily-${close}`;
   const existing = await db.prepare("SELECT * FROM pred_markets WHERE id = ?").bind(id).first();
   if (existing) return existing;
-  const { price, source } = await livePrice(db, asset);
-  const question = `Will ${STOCK_NAMES[asset] || asset} close above ${fmtUsd(price)} at the daily close (${new Date(close).toISOString().slice(0, 16).replace("T", " ")} UTC)?`;
+  const live = await livePrice(db, asset);
+  /* Sama seperti market window: strike daily dari close terakhir
+     saat pasar tutup itu sah (lihat predPriceFreshness), tapi
+     harga kosong/basi tak wajar tidak boleh jadi strike. */
+  const fresh = predPriceFreshness({ kind: "price", asset }, live, Date.now());
+  if (!fresh.betAllowed) throw new Error("stale price " + asset);
+  const { price, source } = live;
+  const question = `Will ${STOCK_NAMES[asset] || asset} close above ${fmtPrice(asset, price)} at the daily close (${new Date(close).toISOString().slice(0, 16).replace("T", " ")} UTC)?`;
   await db.prepare(`INSERT OR IGNORE INTO pred_markets
     (id, kind, asset, question, strike, open_price, open_at, close_at, status, source, meta, created_at)
     VALUES (?, 'price', ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`)
     .bind(id, asset, question, price, price, Date.now(), close, source,
-      JSON.stringify({ label: RWA_ASSETS.includes(asset) ? "RWA · daily close" : "Daily close" }), Date.now()).run();
+      JSON.stringify({ label: FOREX_ASSETS.includes(asset) ? "Forex · daily close"
+        : RWA_ASSETS.includes(asset) ? "RWA · daily close" : "Daily close",
+        category: predCategory({ kind: "price", asset }) }), Date.now()).run();
   return db.prepare("SELECT * FROM pred_markets WHERE id = ?").bind(id).first();
 }
 /* lf-pred-saham-football-banyak (Bos 20 Des 19:43): football bukan
@@ -4871,7 +5048,7 @@ function predOracleVerdict(m, lp, now) {
   }
   if (!lp.marketTime)
     return now - m.close_at > 2 * 3600000 ? "void" : "hold";
-  if (RWA_ASSETS.includes(m.asset)) {
+  if (RWA_ASSETS.includes(m.asset) || FOREX_ASSETS.includes(m.asset)) {
     if (lp.marketTime >= m.close_at - 12 * 3600000 &&
         lp.marketTime <= m.close_at + 30 * 60000) return "ok";
   } else if (nyDateStr(lp.marketTime) === nyDateStr(m.close_at) &&
@@ -6853,8 +7030,14 @@ function pvpRewardStatements(db, match, state) {
         story = story + ?, updated_at = ?
       WHERE user_id = ? AND ${gate}`)
       .bind(reward.gems + (reward.storyBonus || 0), reward.coin,
-        (mode === "bot" || mode === "private") ? 0 : isWin ? 1 : 0,
-        (mode === "bot" || mode === "private") ? 0 : isWin ? 0 : 1,
+        /* lf-duel-bot-record (22 Des): Duel Bot selesai tercatat di
+           record wins/losses seperti Casual-vs-BOT/Story (dulu mode
+           "bot" dikecualikan bareng private sehingga record tidak
+           bergerak walau duel selesai + masuk history). Private
+           tetap tidak dihitung (anti farming record berpasangan).
+           Angka reward/cap/RP tidak berubah: bot tetap RP 0. */
+        mode === "private" ? 0 : isWin ? 1 : 0,
+        mode === "private" ? 0 : isWin ? 0 : 1,
         reward.rp, reward.firstClear ? 1 : 0, now, uid, match.id, uid, token));
     if (reward.storyCard)
       stmts.push(db.prepare(`INSERT INTO cards_owned (user_id, card_id, qty)
@@ -6877,8 +7060,15 @@ function pvpRewardStatements(db, match, state) {
         WHERE user_id = ? AND claim_key = ? AND ${gate}`)
         .bind(now, uid, `duel_last|${day}`, match.id, uid, token));
     }
-    const missionIds = (state.rewards && (state.rewards.capped ||
-      state.rewards.instantSurrender || state.rewards.storyCompleteReplay))
+    /* Misi "Arena Regular" = selesaikan 3 duel mode apa pun:
+       Duel Bot yang reward-nya kena cap harian tetap duel yang
+       SELESAI, jadi progres misi tetap jalan (cap hanya memotong
+       reward, bukan menghapus duelnya). Instant-surrender tetap
+       tidak dihitung (bukan duel sungguhan, anti-farm). Mode lain
+       perilaku lama persis. */
+    const missionIds = (state.rewards &&
+      (state.rewards.instantSurrender || state.rewards.storyCompleteReplay ||
+       (state.rewards.capped && mode !== "bot")))
       ? [] : (isWin ? ["duel", "win"] : ["duel"]);
     for (const missionId of missionIds) {
       const def = MISSIONS_DEF.find((m) => m.id === missionId);
@@ -7276,7 +7466,8 @@ function pvpView(match, userId) {
     instantSurrender: state.rewards ? !!state.rewards.instantSurrender : false,
     me: {
       mat: (state.mats || {})[userId] || null,
-      lp: me.lp, hand: me.hand, deckCount: me.deck.length, grave: me.grave,
+      lp: Math.max(0, me.lp || 0), /* lf-pred-lp-clamp: LP finished tidak negatif di respons */
+      hand: me.hand, deckCount: me.deck.length, grave: me.grave,
       graveCards: [...me.graveCards], banished: [...(me.banished||[])],
       monsters: me.monsters.map((m) => monsterView(m, true)),
       extra: [...(me.extra || [])],
@@ -7299,7 +7490,7 @@ function pvpView(match, userId) {
       title: (state.foeMeta || {}).title || null,
       img: (state.foeMeta || {}).img || null,
       style: (state.foeMeta || {}).style || null,
-      lp: foe.lp, handCount: foe.hand.length,
+      lp: Math.max(0, foe.lp || 0), handCount: foe.hand.length,
       deckCount: foe.deck.length, grave: foe.grave,
       graveCards: [...foe.graveCards], banished: [...(foe.banished||[])],
       monsters: foe.monsters.map((m) => monsterView(m, false)),
@@ -12341,6 +12532,7 @@ export async function onRequest(context) {
         () => ensurePriceMarket(db, "LTC", 60 * 60 * 1000, "1 hour"),
         ...STOCK_ASSETS.map((a) => () => ensureDailyStockMarket(db, a)),
         ...RWA_ASSETS.map((a) => () => ensureDailyStockMarket(db, a)),
+        ...FOREX_ASSETS.map((a) => () => ensureDailyStockMarket(db, a)),
         () => ensureFootballMarkets(db),
       ];
       const feedErrors = [];
@@ -12414,8 +12606,17 @@ export async function onRequest(context) {
           ? Math.max(1, Math.min(99, Math.round(yesPool / (yesPool + noPool) * 100))) : 50;
         if (m.status === "resolved")
           yesPct = m.result === "yes" ? 100 : m.result === "no" ? 0 : 50;
+        /* Umur/status data jujur untuk UI (lf-pred-stale-gate):
+           priceAgeSec umur mentah, marketOpen jam pasar kategori,
+           priceStale hanya basi yang memblokir bet (close kemarin
+           saat pasar tutup = priceStatus "closed", bukan stale). */
+        const freshness = m.kind === "price" && m.status === "open"
+          ? predPriceFreshness(m, live, Date.now())
+          : { category: predCategory(m), marketOpen: null,
+              priceAgeSec: null, priceStale: false, priceStatus: null };
         out.push({
           id: m.id, kind: m.kind, asset: m.asset, question: m.question,
+          category: freshness.category,
           strike: m.strike, openPrice: m.open_price, openAt: m.open_at,
           closeAt: m.close_at, lockAt: m.close_at - predLockMs(m),
           status: m.status, closePrice: m.close_price,
@@ -12429,8 +12630,10 @@ export async function onRequest(context) {
           livePrice: live ? live.price : null,
           liveSource: live ? live.source : m.source,
           priceAt: live ? (live.marketTime || live.fetchedAt) : null,
-          priceStale: !!(live && (live.stale ||
-            (live.marketTime && Date.now() - live.marketTime > 15 * 60 * 1000))),
+          priceAgeSec: freshness.priceAgeSec,
+          priceStale: freshness.priceStale,
+          priceStatus: freshness.priceStatus,
+          marketOpen: freshness.marketOpen,
           pool, yesPct, noPct: 100 - yesPct,
           myPosition: myPos[m.id] ? {
             id: myPos[m.id].id, pick: myPos[m.id].pick, stake: myPos[m.id].stake,
@@ -12483,13 +12686,22 @@ export async function onRequest(context) {
       if (market.status !== "open" ||
           Date.now() >= market.close_at - predLockMs(market))
         return json({ error: "This market is locked." }, 409);
-      /* lf-mat-final-pred-lock: data basi / football LIVE tidak bisa
-         dipasang walau close_at belum lewat */
+      /* lf-mat-final-pred-lock + lf-pred-stale-gate: data basi /
+         football LIVE tidak bisa dipasang walau close_at belum
+         lewat. Aturan per kategori di predPriceFreshness: crypto
+         >10 menit tolak; saham/RWA/forex >10 menit saat pasar
+         seharusnya buka tolak; daily-close saat pasar tutup
+         tetap boleh di-bet dengan strike close terakhir (memang
+         desainnya), hanya basi >6 hari / harga kosong yang tolak.
+         Gate lama 15 menit seragam mematikan saham tiap malam. */
       if (market.kind === "price") {
         const live = await livePrice(db, market.asset).catch(() => null);
-        const priceAt = live ? (live.marketTime || live.fetchedAt) : null;
-        if (!live || !priceAt || Date.now() - priceAt > 15 * 60 * 1000)
-          return json({ error: "Price is stale — betting is locked until fresh data arrives." }, 409);
+        const freshness = predPriceFreshness(market, live, Date.now());
+        if (!freshness.betAllowed)
+          return json({ error: freshness.error, priceStale: true,
+            priceAgeSec: freshness.priceAgeSec,
+            marketOpen: freshness.marketOpen,
+            category: freshness.category }, 409);
       } else if (market.kind === "football") {
         const meta = (() => { try { return JSON.parse(market.meta || "{}"); } catch (e) { return {}; } })();
         const score = meta.eventId ? await footballScore(db, meta.eventId).catch(() => null) : null;
@@ -14308,7 +14520,9 @@ export async function onRequest(context) {
           .bind(betId, user.id).first();
         if (!bet) return json({ error: "Prediction not found." }, 404);
         if (bet.status !== "open") {
-          let payout = { gems: 0, coin: bet.payout_coin || 0, token: 0 };
+          let payout = { gems: bet.payout_gems || 0,
+            coin: bet.payout_coin || 0,
+            token: (bet.payout_token_tenths || 0) / 10 };
           try {
             const tx = await db.prepare(
               `SELECT detail FROM transactions WHERE user_id = ?
@@ -14386,9 +14600,11 @@ export async function onRequest(context) {
             `EXISTS (SELECT 1 FROM pred_bets WHERE id = ${betId}
               AND user_id = ${user.id} AND status = 'open')`),
           db.prepare(`UPDATE pred_bets SET status = 'settled',
-              settled_at = ?, result = ?, payout_coin = ?
+              settled_at = ?, result = ?, payout_coin = ?,
+              payout_gems = ?, payout_token_tenths = ?
             WHERE id = ? AND user_id = ? AND status = 'open' AND ${gate}`)
             .bind(Date.now(), plan.won ? "win" : "lose", payout.coin,
+              payout.gems, Math.round(payout.token * 10),
               betId, user.id),
         ];
         if (plan.won && (bet.currency || "gems") === "aegis" && payout.token > 0) {

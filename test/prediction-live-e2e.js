@@ -91,7 +91,10 @@ async function main() {
       const req = new Request("https://game.test/api/" + route, { method,
         headers: { "content-type": "application/json",
           ...(cookie ? { cookie } : {}), "cf-connecting-ip": "1.2.3.4" },
-        body: body === undefined ? undefined : JSON.stringify(body) });
+        body: body === undefined ? undefined : JSON.stringify(
+          body && typeof body === "object" && !body.requestId
+            ? { ...body, requestId: "rq" + Math.random().toString(36).slice(2, 12) }
+            : body) });
       const res = await onRequest({ request: req, env: { DB: db },
         params: { route: route.split("?")[0].split("/") } });
       const sc = res.headers.get("set-cookie");

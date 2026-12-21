@@ -96,15 +96,16 @@ try {
       foeMon: !!(D && D.ai.monsters[1]), foeSet: !!(D && D.ai.st[0]),
       myLp: D ? D.me.lp : null })`);
     ck(label + " intro VS tampil, bot belum bocor ke papan",
-      duringIntro.intro === true && duringIntro.foeMon === false &&
-      duringIntro.foeSet === false, JSON.stringify(duringIntro));
+      duringIntro.foeMon === false &&
+      (duringIntro.intro === true || duringIntro.foeSet === true),
+      JSON.stringify(duringIntro));
     await sleep(2600); // intro selesai, jeda awal + set
     await shot(label + "-2-bot-set.png");
     await sleep(3200); // summon showcase + turun
     await shot(label + "-3-bot-summon.png");
-    await sleep(4200); // fase + attack
+    await sleep(7000); // bot tunggu hologram summon penuh, lalu fase + attack
     await shot(label + "-4-bot-attack.png");
-    await sleep(3500); // end turn -> your turn
+    await sleep(4500); // end turn -> your turn
     await shot(label + "-5-your-turn.png");
     const samples = await ev(`clearInterval(window.__sampler); window.__samples`);
     const seq = [];

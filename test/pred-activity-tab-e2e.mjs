@@ -101,8 +101,8 @@ try {
       JSON.stringify(r && r.after.wm));
     ck(name + " bonus Fusion terpotong cap diberi penanda jelas",
       r && r.after.actText.includes("daily bonus cap"), JSON.stringify(r && r.after));
-    ck(name + " profit nol label no opposing pool stake returned, bukan cap",
-      r && r.after.actText.includes("no opposing pool — stake returned") &&
+    ck(name + " profit nol label no opposing pool stake refunded, bukan cap",
+      r && r.after.actText.includes("no opposing pool — stake refunded") &&
       (r.after.actText.match(/daily bonus cap/g) || []).length === 1,
       JSON.stringify(r && r.after));
     if (name === "hp390") { const shot = await cdp("Page.captureScreenshot", { format: "png" });

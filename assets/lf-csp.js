@@ -323,9 +323,16 @@ if(odesc&&odesc.set){
 /* Jaring pengaman jalur DOM lain (cloneNode, appendChild, dsb). */
 new MutationObserver(function(muts){
   muts.forEach(function(m){
+    if(m.type==="attributes"){bind(m.target);return;}
     m.addedNodes.forEach(function(n){process(n);});
   });
-}).observe(document.documentElement,{childList:true,subtree:true});
+}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,
+  attributeFilter:["data-lf-style","data-lf-onclick","data-lf-oninput",
+    "data-lf-onchange","data-lf-onkeydown","data-lf-onerror",
+    "data-lf-onpointermove","data-lf-onpointerleave","data-lf-onpointerup"]});
+/* lf-csp-morph-bind-22des: handler/style yang muncul lewat morph render
+   (atribut ditambah ke node lama, mis. MAX Prediction aktif sesudah saldo
+   cukup) wajib terikat, bukan hanya node baru. */
 window.__lfCspProcess=process;
 if(document.body)process(document.body);
 })();

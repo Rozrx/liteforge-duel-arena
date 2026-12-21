@@ -33,6 +33,7 @@ function lfApply(data){
  S.homeBgmVolume=homeBgmPct();
  if(!["market","duel","player","activity"].includes(S.predTab))S.predTab="market";
  if(!S.name)S.name=data.username;
+ window.lfStatsSynced=true; /* lf-sam-b14: angka server = sumber tunggal */
  lfAuthed=true;lfUsername=data.username;lfLastSaved=JSON.stringify(S);
  document.body.classList.remove("lf-boot");
  AUTH.user=data.username;AUTH.guest=false;AUTH.provider=null;

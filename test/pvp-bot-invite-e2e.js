@@ -58,7 +58,10 @@ async function main() {
         method,
         headers: { "content-type": "application/json",
           ...(cookie ? { cookie } : {}), "cf-connecting-ip": "1.2.3.4" },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : JSON.stringify(
+          body && typeof body === "object" && !body.requestId
+            ? { ...body, requestId: "rq" + Math.random().toString(36).slice(2, 12) }
+            : body),
       });
       const res = await onRequest({ request: req, env: { DB: db },
         params: { route: route.split("?")[0].split("/") } });
@@ -179,6 +182,18 @@ async function main() {
   const rpRow = db._sqlite.prepare(
     "SELECT rp FROM economy WHERE user_id = (SELECT id FROM users WHERE username='solo_bos')").get();
   ck("ranked RP untouched by BOT duel", rpRow.rp === 0);
+  /* lf-duel-bot-record: Duel Bot selesai masuk record wins/losses +
+     misi Arena Regular (duel), bukan hanya history. */
+  const recRow = db._sqlite.prepare(
+    "SELECT wins, losses FROM economy WHERE user_id = (SELECT id FROM users WHERE username='solo_bos')").get();
+  ck("BOT duel tercatat di record wins+losses = 1",
+    recRow.wins + recRow.losses === 1, JSON.stringify(recRow));
+  const missionRow = db._sqlite.prepare(
+    `SELECT prog FROM mission_progress WHERE mission_id = 'duel'
+     AND user_id = (SELECT id FROM users WHERE username='solo_bos')
+     ORDER BY day DESC LIMIT 1`).get();
+  ck("BOT duel progres misi Arena Regular >= 1",
+    !!missionRow && missionRow.prog >= 1, JSON.stringify(missionRow));
 
   /* --- daily bot cap: 5 finished bot matches today -> reward 0 --- */
   const aId = db._sqlite.prepare("SELECT id FROM users WHERE username='solo_bos'").get().id;
@@ -187,7 +202,9 @@ async function main() {
     db._sqlite.prepare(`INSERT INTO pvp_matches
       (id,p1,p2,state,version,status,created_at,updated_at,finished_at,rewarded,winner)
       VALUES (?,?,?,?,1,'finished',?,?,?,1,?)`)
-      .run("cap_" + i, aId, -1, JSON.stringify({ mode: "bot" }), now, now, now, aId);
+      .run("cap_" + i, aId, -1, JSON.stringify({ mode: "bot",
+        rewards: { capped: false, instantSurrender: false } }),
+        now, now, now, aId); /* cap hanya menghitung duel bot ber-reward */
   r = await A("pvp/bot", "POST", {});
   view = r.data.view;
   // Client polls first (bot first turn runs + version advances).
@@ -203,6 +220,17 @@ async function main() {
     action: { type: "surrender" } });
   ck("bot daily cap zeroes reward", r.data.view.myReward.gems === 0 &&
      r.data.view.myReward.rp === 0 && r.data.view.rewardCapped === true);
+  /* Cap hanya memotong reward: duel bot capped yang selesai tetap
+     progres misi + record (kalah surrender ini = losses naik). */
+  const rec2 = db._sqlite.prepare(
+    "SELECT wins, losses FROM economy WHERE user_id = ?").get(aId);
+  ck("BOT capped tetap tercatat record (total 2 duel)",
+    rec2.wins + rec2.losses === 2, JSON.stringify(rec2));
+  const mission2 = db._sqlite.prepare(
+    `SELECT prog FROM mission_progress WHERE mission_id = 'duel'
+     AND user_id = ? ORDER BY day DESC LIMIT 1`).get(aId);
+  ck("BOT capped tetap progres misi Arena Regular = 2",
+    !!mission2 && mission2.prog === 2, JSON.stringify(mission2));
 
   /* --- private invite: create, self-join rejected, friend joins --- */
   r = await A("pvp/invite/create", "POST", {});
