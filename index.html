@@ -17950,6 +17950,7 @@ function authError(m){const e=document.getElementById("auth-err");
  if(e){e.textContent=m;e.style.display=m?"block":"none";
   if(m&&e.scrollIntoView)e.scrollIntoView({block:"center"})}}
 async function authSubmit(){
+ authError("Local accounts are retired. Use server Login or Register.");return;
  if(AUTH.busy)return;
  const userEl=document.getElementById("auth-user"),
        passEl=document.getElementById("auth-pass");
