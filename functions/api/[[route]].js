@@ -602,6 +602,8 @@ function publicConfig() {
     holoGhostKotak22des: "lf-holo-ghost-kotak-22des",
     coinFlipSfx22des: "lf-coinflip-sfx-22des",
     coinFlipSfxUrutan22des: "lf-coinflip-sfx-urutan-22des",
+    coinFlip3s22des: "lf-coinflip-3s-22des",
+    coinFlipTahanBot22des: "lf-coinflip-tahan-bot-22des",
     botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
     resumeNoReplay: "lf-resume-tanpa-replay-22des",

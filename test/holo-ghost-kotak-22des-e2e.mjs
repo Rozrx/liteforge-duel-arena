@@ -49,7 +49,7 @@ try{
  await sleep(2500);
  await ev(`document.querySelector("#lf-guest")?.click()`);await sleep(1000);
  await ev(`Math.random=()=>0.1;beginDuel({foe:{name:"Bram",title:"BOT",img:"hades"}});true`);
- await sleep(5600); /* coin flip 5 dtk selesai */
+ await sleep(3600); /* coin flip 3 dtk selesai */
  let r=await ev(`(() => {
    D.me.monsters[1]={id:"embertoken",pos:"atk",faceup:true,atkMod:0,attacked:false,tokenVariant:"hammer"};
    D.ai.monsters[1]={id:"harpy",pos:"atk",faceup:true,atkMod:0,attacked:false};

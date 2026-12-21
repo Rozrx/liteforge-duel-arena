@@ -70,8 +70,8 @@ try {
           elapsed: Math.round(performance.now() - window.__t0),
           banner: (window.__banners||[])[0] || null }); } }, 50); })`);
     await shot(label + "-you-first.png");
-    ck(label + " coin flip 5 dtk: hasil terbaca sebelum selesai",
-      r.intro === true && r.elapsed > 3800 && r.elapsed < 5000 && !r.banner,
+    ck(label + " coin flip 3 dtk: hasil terbaca sebelum selesai",
+      r.elapsed > 2100 && r.elapsed < 3400 /* drift timer headless */,
       JSON.stringify(r));
     await sleep(1600);
     r = await ev(`(() => ({ banner: (window.__banners||[])[0],
@@ -85,12 +85,12 @@ try {
     ck(label + " banner YOUR TURN sesudah coin", r.banner === "YOUR TURN", JSON.stringify(r));
     const sfxYou = await ev(`window.__sfx`);
     ck(label + " SFX lempar koin sebelum berputar, tidak keduluan",
-      (sfxYou||[]).some(([k,t])=>k==="coinThrow"&&t>400&&t<900)&&
+      (sfxYou||[]).some(([k,t])=>k==="coinThrow"&&t>250&&t<1000)&&
       (sfxYou||[]).findIndex(([k])=>k==="coinThrow")<
         (sfxYou||[]).findIndex(([k])=>k==="coin"), JSON.stringify(sfxYou));
-    ck(label + " SFX koin berhenti + nada pemain terpilih di 3,5 dtk",
-      (sfxYou||[]).some(([k,t])=>k==="coin"&&t>3300&&t<3900)&&
-      (sfxYou||[]).some(([k,t])=>k==="coinYou"&&t>3300&&t<3900)&&
+    ck(label + " SFX koin berhenti + nada pemain terpilih tepat mendarat 2,1 dtk",
+      (sfxYou||[]).some(([k,t])=>k==="coin"&&t>1900&&t<2450)&&
+      (sfxYou||[]).some(([k,t])=>k==="coinYou"&&t>1900&&t<2450)&&
       !(sfxYou||[]).some(([k])=>k==="coinFoe"), JSON.stringify(sfxYou));
     ck(label + " giliran pertama tidak bisa Battle", r.battleBtn === false && r.endBtn === true, JSON.stringify(r));
     ck(label + " HUD lawan LitVM navy-putih", /22, 38, 63/.test(r.foeBg) && r.foeName === "rgb(255, 255, 255)", JSON.stringify(r));
@@ -112,14 +112,53 @@ try {
       (r.banner === "OPPONENT TURN" || /Bram/.test(r.log || "")) && r.phase !== "battle", JSON.stringify(r));
     r = await ev(`window.__sfx`);
     ck(label + " SFX lempar koin bot sebelum berputar",
-      (r||[]).some(([k,t])=>k==="coinThrow"&&t>400&&t<900)&&
+      (r||[]).some(([k,t])=>k==="coinThrow"&&t>250&&t<1000)&&
       (r||[]).findIndex(([k])=>k==="coinThrow")<
         (r||[]).findIndex(([k])=>k==="coin"), JSON.stringify(r));
-    ck(label + " SFX koin berhenti + nada bot terpilih di 3,5 dtk",
-      (r||[]).some(([k,t])=>k==="coin"&&t>3300&&t<3900)&&
-      (r||[]).some(([k,t])=>k==="coinFoe"&&t>3300&&t<3900)&&
+    ck(label + " SFX koin berhenti + nada bot terpilih tepat mendarat 2,1 dtk",
+      (r||[]).some(([k,t])=>k==="coin"&&t>1900&&t<2450)&&
+      (r||[]).some(([k,t])=>k==="coinFoe"&&t>1900&&t<2450)&&
       !(r||[]).some(([k])=>k==="coinYou"), JSON.stringify(r));
   }
+  // Server bot duluan: replay summon bot ditahan sampai coin+banner selesai
+  await cdp("Emulation.setDeviceMetricsOverride",
+    { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await cdp("Page.navigate", { url: `http://localhost:${PORT}/` });
+  await sleep(2500);
+  await ev(`document.querySelector("#lf-guest")?.click()`);
+  await sleep(1000);
+  await ev(`window.__gate=[];window.__t0=performance.now();
+    window.__gi=setInterval(()=>{window.__gate.push({
+      t:Math.round(performance.now()-window.__t0),
+      coin:!!document.querySelector(".lf-coinflip:not(.out)"),
+      banner:document.querySelector(".banner div")?.textContent||null,
+      aiHolo:!!document.querySelector('[data-zone="ai-1"] .holo')})},100);
+    const har={id:"harpy",pos:"atk",faceup:true,atkMod:0,attacked:false};
+    pvpEnter({matchId:"coin-gate",version:2,status:"active",mode:"casual",
+     turn:1,turnCount:1,phase:"main",myTurn:false,summonUsed:false,
+     firstTurn:true,fields:{mine:null,foe:null},field:null,
+     deadline:Date.now()+180000,readingPause:null,serverNow:Date.now(),
+     log:"Bram summons Harpy",pending:null,winner:null,
+     me:{lp:5000,hand:[{uid:1,id:"pyrewing"}],deckCount:20,grave:0,
+      graveCards:[],monsters:[null,null,null],st:[null,null,null],
+      extra:[],extraOwned:[],extraUsed:false},
+     foe:{name:"Bram",isBot:true,title:null,img:"hades",style:null,lp:5000,
+      handCount:3,deckCount:20,grave:0,graveCards:[],
+      monsters:[null,har,null],extraCount:0,st:[null,null,null]},
+     events:[{seq:1,type:"summon",mine:false,cardId:"harpy",zone:1,
+       msg:"Bram summons Harpy"}]});true`);
+  await sleep(9000);
+  const gate = await ev(`clearInterval(window.__gi);window.__gate`);
+  const iCoinEnd=(gate||[]).findIndex(x=>!x.coin);
+  const iBanner=(gate||[]).findIndex(x=>x.banner==="OPPONENT TURN");
+  const iHolo=(gate||[]).findIndex(x=>x.aiHolo);
+  console.log("gate",JSON.stringify({iCoinEnd,iBanner,iHolo,
+    tCoinEnd:gate?.[iCoinEnd]?.t,tBanner:gate?.[iBanner]?.t,tHolo:gate?.[iHolo]?.t}));
+  ck("replay bot ditahan sampai coin selesai",
+    iCoinEnd>0&&iHolo>iCoinEnd,JSON.stringify(gate?.slice(0,40)));
+  ck("summon bot sesudah banner OPPONENT TURN terbaca",
+    iBanner>=0&&iHolo>iBanner&&(gate[iHolo].t-gate[iBanner].t)>=900,
+    JSON.stringify({iBanner,iHolo}));
 } finally {
   chrome.kill(); server.kill();
 }

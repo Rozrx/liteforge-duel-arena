@@ -5401,16 +5401,22 @@ function lfDuelIntro(txt,enemy,onDone,coin){
   </div>`
   :`<div class="lf-intro-vs"><b>VS</b>${foeName?`<span>${esc(foeName)}</span>`:""}</div>`;
  document.body.appendChild(o);renderDuel();
- if(coin){ /* lf-coinflip-sfx-urutan-22des (urutan Bos): masuk
-    arena -> bunyi melempar koin -> koin berputar -> berhenti
-    bunyi tepat mendarat. Lempar di 0,55 dtk, persis sebelum koin
-    muncul/naik (delay animasi .6 dtk), tidak keduluan dari arena;
-    berhenti di 3,5 dtk = .6 + flip 2,9, tepat koin mendarat. */
+ if(coin){ /* lf-coinflip-tahan-bot-22des (Bos: giliran musuh
+    coin flip belum selesai malah mulai duluan): gerbang global
+    sampai coin 3 dtk + fade + banner giliran terbaca. Replay/
+    aksi bot menunggu gerbang ini, dari jalur mana pun. */
+  window._lfCoinBannerUntil=Date.now()+4200}
+ if(coin){ /* lf-coinflip-sfx-urutan-22des + lf-coinflip-3s-22des
+    (urutan Bos, total 3 dtk): masuk arena -> bunyi melempar koin
+    -> koin berputar -> berhenti bunyi tepat mendarat. Lempar di
+    0,4 dtk, persis sebelum koin muncul/naik (delay animasi .45
+    dtk), tidak keduluan dari arena; berhenti di 2,1 dtk =
+    .45 + flip 1,65, tepat koin mendarat. */
   setTimeout(()=>{if(window._lfIntroTok!==tok||!o.isConnected)return;
-   sfx("coinThrow")},550);
+   sfx("coinThrow")},400);
   setTimeout(()=>{
    if(window._lfIntroTok!==tok||!o.isConnected)return;
-   sfx("coin");sfx(coin.meFirst?"coinYou":"coinFoe")},3500)}
+   sfx("coin");sfx(coin.meFirst?"coinYou":"coinFoe")},2100)}
  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
  const blockKey=e=>{if(window._lfIntroTok===tok){e.preventDefault();e.stopPropagation()}};
  document.addEventListener("keydown",blockKey,true);
@@ -5425,7 +5431,7 @@ function lfDuelIntro(txt,enemy,onDone,coin){
   if(!document.querySelector("#scr-duel.on"))return;
   renderDuel();banner(txt,enemy);sfx("bong");
   if(onDone)setTimeout(onDone,650); /* banner terbaca sebelum bot jalan */
- },coin?5000:2000); /* lf-coinflip-5s-22des: total coin flip 5 dtk */
+ },coin?3000:2000); /* lf-coinflip-3s-22des: total coin flip 3 dtk */
 }
 /* fade-out overlay FX: konten ditahan selama fade supaya tidak hilang
    mendadak; token menjaga clear lama tidak menghapus FX berikutnya */
@@ -9671,7 +9677,8 @@ function pvpEnter(view,opts){lfClearHeavyGrids();D=null;closeDetail();toastClear
  /* Bos 22 Des 02:50: match belum mulai bot sudah jalan, animasi
     ketutup intro VS. Replay bot menunggu intro selesai (2 dtk +
     fade) baru aksi pertama dimainkan. */
- if(_botFirst)window._lfIntroWaitUntil=Date.now()+5350; /* coin flip 5 dtk + fade */
+ if(_botFirst){window._lfIntroWaitUntil=Date.now()+3350; /* coin flip 3 dtk + fade */
+  window._lfCoinBannerUntil=Date.now()+4200} /* + banner terbaca */
  pvpApplyView(view,_botFirst);
  if(_resume){/* langsung posisi terakhir, tanpa intro/banner */}
  else if(view.status==="active"&&(view.turnCount||1)<=1)lfDuelIntro(_botFirst?"OPPONENT TURN":view.myTurn?"YOUR TURN":"OPPONENT TURN",_botFirst||!view.myTurn,null,
@@ -10100,6 +10107,15 @@ async function pvpApplyView(view,animate){
     _stagedDead.splice(k,1);changed=true}
    if(changed)renderDuel()};
   try{
+   /* lf-coinflip-tahan-bot-22des: tahan SEMUA replay (bukan hanya
+      awal giliran bot) sampai coin flip + hasil + banner selesai.
+      Dulu jalur non-botTurnStart/poll bisa menganimasi aksi bot
+      di bawah coin yang masih berputar. */
+   let _coinGateWaited=false;
+   if((window._lfCoinBannerUntil||0)>Date.now()){
+    _coinGateWaited=true;
+    await sleep(window._lfCoinBannerUntil-Date.now());
+    window._lfCoinBannerUntil=0}
    for(let ei=0;ei<fresh.length;ei++){
     const ev=fresh[ei];
     /* lf-kedip-trap-spell-22des: monster yang hancur oleh event
@@ -10111,13 +10127,16 @@ async function pvpApplyView(view,animate){
     if(_botTurnStart&&!ev.mine&&!_botPaced){_botPaced=true;
      const _introLeft=(window._lfIntroWaitUntil||0)-Date.now();
      window._lfIntroWaitUntil=0;
-     if(_introLeft>0)await _pace(_introLeft);
+     if(_introLeft>0&&!_coinGateWaited)await _pace(_introLeft);
      /* lf-bos-urutan-banner: teks OPPONENT TURN wajib tampil dan
-        terbaca penuh sebelum aksi/serangan bot pertama. */
+        terbaca penuh sebelum aksi/serangan bot pertama. Sesudah
+        gerbang coin, banner intro sudah tampil+terbaca — jangan
+        banner dobel, bot langsung membaca lalu beraksi. */
      D.myTurn=false;D.phase="main";
      D.log=(view.foe.name||"Opponent")+" is reading the field…";
-     renderDuel();banner("OPPONENT TURN",true);sfx("bong");
-     await _pace(1900)} /* lf-bot-lebih-lambat-22des: banner + membaca papan */
+     renderDuel();
+     if(!_coinGateWaited){banner("OPPONENT TURN",true);sfx("bong");
+      await _pace(1900)}} /* lf-bot-lebih-lambat-22des: banner + membaca papan */
     if(ev.msg){D.log=ev.msg;renderDuel()}
     /* Bot membaca kartu/target dulu, tidak langsung menyerang. */
     if(_botPace&&!ev.mine&&ev.type==="attack")await _pace(1300); /* membaca target */
