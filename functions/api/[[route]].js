@@ -607,6 +607,7 @@ function publicConfig() {
     restorasiPenuh22des: "lf-restorasi-penuh-22des",
     kedipTrapSpell22des: "lf-kedip-trap-spell-22des",
     grafisIdentitas22des: "lf-grafis-identitas-22des",
+    ekonomiAudit22des: "lf-ekonomi-audit-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -11116,8 +11117,17 @@ export async function onRequest(context) {
         `SELECT * FROM aegis_withdrawals WHERE user_id = ?
          ORDER BY created_at DESC LIMIT 20`).bind(user.id).all();
       const list = rows.results || [];
-      for (const r of list)
+      for (const r of list) {
+        /* lf-ekonomi-audit-22des: pending terdebit WAJIB di-resume,
+           bukan hanya sent — dulu saldo tertahan permanen dari UI. */
         if (r.status === "sent") await wdResume(db, r, 2);
+        else if (r.status === "pending" && r.debited) await wdProcess(db, r);
+        else if (r.status === "pending" && !r.debited)
+          await db.prepare(`UPDATE aegis_withdrawals
+            SET status = 'failed', error = 'interrupted before debit',
+            updated_at = ? WHERE id = ? AND status = 'pending' AND debited = 0`)
+            .bind(Date.now(), r.id).run();
+      }
       return json({ withdrawals: list.map(wdPublic),
                     info: await wdInfo(db, user.id) });
     }
@@ -11185,8 +11195,13 @@ export async function onRequest(context) {
           return json({ error: "Withdrawal request id already used for a different amount." }, 409);
         if (row.status === "sent") row = await wdResume(db, row, 4);
         else if (row.status === "pending" && row.debited) row = await wdProcess(db, row);
-        else if (row.status === "pending" && !row.debited)
-          return json({ error: "Previous withdrawal was interrupted before debit. Use a new request.", withdrawal: wdPublic(row) }, 409);
+        else if (row.status === "pending" && !row.debited) {
+          await db.prepare(`UPDATE aegis_withdrawals
+            SET status = 'failed', error = 'interrupted before debit',
+            updated_at = ? WHERE id = ? AND status = 'pending' AND debited = 0`)
+            .bind(Date.now(), row.id).run();
+          return json({ error: "Previous withdrawal was interrupted before debit. Use a new request.", withdrawal: wdPublic({ ...row, status: "failed" }) }, 409);
+        }
         return finish(row, row.status === "sent" || row.status === "pending" ? 202 : 200);
       }
       /* One withdrawal in flight per account. */
@@ -11195,8 +11210,16 @@ export async function onRequest(context) {
          AND status IN ('pending','sent') ORDER BY created_at DESC LIMIT 1`)
         .bind(user.id).first();
       if (inFlight) {
-        const resumed = inFlight.status === "sent"
-          ? await wdResume(db, inFlight, 4) : inFlight;
+        let resumed = inFlight.status === "sent"
+          ? await wdResume(db, inFlight, 4)
+          : inFlight.debited ? await wdProcess(db, inFlight) : inFlight;
+        if (resumed.status === "pending" && !resumed.debited) {
+          await db.prepare(`UPDATE aegis_withdrawals
+            SET status = 'failed', error = 'interrupted before debit',
+            updated_at = ? WHERE id = ? AND status = 'pending' AND debited = 0`)
+            .bind(Date.now(), resumed.id).run();
+          resumed = { ...resumed, status: "failed" };
+        }
         if (resumed.status === "pending" || resumed.status === "sent")
           return json({ error: "Your previous withdrawal is still processing. " +
             "Wait for it to finish before starting another.",
@@ -13229,7 +13252,12 @@ export async function onRequest(context) {
       const prereq = `EXISTS (SELECT 1 FROM pred_markets
           WHERE id = '${String(market.id).replace(/'/g, "")}' AND status = 'open')
         AND EXISTS (SELECT 1 FROM pvp_matches
-          WHERE id = '${String(match.id).replace(/'/g, "")}' AND status = 'active')
+          WHERE id = '${String(match.id).replace(/'/g, "")}' AND status = 'active'
+            AND winner IS NULL AND created_at > ${Date.now() - PRED_PVP_BET_WINDOW_MS}
+            AND CAST(COALESCE(json_extract(state, '$.turnCount'), 1) AS INTEGER) <= ${PRED_PVP_MAX_TURNCOUNT}
+            AND json_extract(state, '$.winner') IS NULL
+            AND CAST(json_extract(state, '$.players."${match.p1}".lp') AS INTEGER) > ${PRED_PVP_MIN_LP}
+            AND CAST(json_extract(state, '$.players."${match.p2}".lp') AS INTEGER) > ${PRED_PVP_MIN_LP})
         AND NOT EXISTS (SELECT 1 FROM pred_positions
           WHERE user_id = ${user.id}
             AND market_id = '${String(market.id).replace(/'/g, "")}')
@@ -13963,6 +13991,17 @@ export async function onRequest(context) {
           state: await syncMirror(db, user) });
         let plan = req.plan;
         if (!plan) {
+          /* lf-ekonomi-audit-22des: cek saldo SEBELUM planPackOpening
+             mengklaim pity due — saldo kurang tidak boleh menghanguskan
+             guaranteed UR pemain. */
+          const bal = await db.prepare(
+            "SELECT coin, token_tenths FROM economy WHERE user_id = ?")
+            .bind(user.id).first();
+          if (!bal || bal.coin < cost || bal.token_tenths < aegisTenths) {
+            await econRequestAbort(db, user.id, req);
+            return json({ error: aegisTenths > 0
+              ? "Not enough Coin + AEGIS on the server." : "Not enough Coin." }, 400);
+          }
           plan = await planPackOpening(db, user, pack, n, premium);
           plan.pityAfter = plan.gotUR ? 0
             : Math.min(PITY_LIMIT, plan.pityBefore + n);
@@ -14900,10 +14939,17 @@ export async function onRequest(context) {
         const payout = plan.payout;
         const gate = econGate(user.id, req).sql;
         const result = { ok: true, won: plan.won, payout };
+        const _feeDue = plan.won && (bet.currency || "gems") === "aegis" &&
+          payout.token > bet.stake ? (plan.feeTenths || 0) : 0;
+        const _poolNeed = plan.won && (bet.currency || "gems") === "aegis"
+          ? Math.round(payout.token * 10) + _feeDue : 0;
         const stmts = [
           econRequestDoneStmt(db, user.id, req, result,
             `EXISTS (SELECT 1 FROM pred_bets WHERE id = ${betId}
-              AND user_id = ${user.id} AND status = 'open')`),
+              AND user_id = ${user.id} AND status = 'open')
+             ${_poolNeed > 0 ? `AND EXISTS (SELECT 1 FROM aegis_pools
+              WHERE pool = 'prediction'
+                AND issued_tenths + ${_poolNeed} <= cap_tenths)` : ""}`),
           db.prepare(`UPDATE pred_bets SET status = 'settled',
               settled_at = ?, result = ?, payout_coin = ?,
               payout_gems = ?, payout_token_tenths = ?
@@ -14920,7 +14966,7 @@ export async function onRequest(context) {
           stmts.push(gatedBalanceStmt(db, user.id, req, "token_tenths",
             payout.token * 10));
         }
-        if (plan.won && (bet.currency || "gems") === "aegis" && plan.feeTenths > 0) {
+        if (_feeDue > 0) {
           const fee = feeSplitStmts(db, plan.feeTenths,
             "prediction", "prediction-bet:" + betId, gate);
           stmts.push(db.prepare(`UPDATE aegis_pools
@@ -14935,7 +14981,7 @@ export async function onRequest(context) {
           { betId, kind: bet.kind, won: plan.won, stake: bet.stake,
             holder: !!bet.holder,
             bonusMult: bet.bonus_mult || PRED_BONUS_MULT, payout,
-            feeSplit: plan.won && (bet.currency || "gems") === "aegis" && plan.feeTenths > 0
+            feeSplit: _feeDue > 0
               ? (() => { const f = feeSplitAmounts(plan.feeTenths); return {
                   burned: f.burnedTenths / 10, treasury: f.treasuryTenths / 10,
                   holderPool: f.holderTenths / 10,

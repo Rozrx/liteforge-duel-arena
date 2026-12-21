@@ -2281,7 +2281,10 @@ async function doWithdraw(){
    body:JSON.stringify({amount,idempotencyKey:key})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(d.error||"Withdrawal failed — tap Withdraw to try again");
-  lfClearReqId("withdraw:"+amount);
+  /* lf-ekonomi-audit-22des: key resume jangan dibuang pada 202
+     pending/sent; hanya status final yang membersihkannya. */
+  if(d.withdrawal&&["confirmed","refunded","failed"].includes(d.withdrawal.status))
+   lfClearReqId("withdraw:"+amount);
   if(typeof d.token==="number"){S.token=d.token;syncGems()}
   if(d.withdrawal&&d.withdrawal.status==="confirmed"){
    sfx("gacha");toast("✓ "+fmtLedgerAegis(d.withdrawal.amount)+

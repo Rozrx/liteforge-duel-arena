@@ -61,6 +61,7 @@ async function main() {
     };
   }
   const A = client(), B = client();
+  let _rq=0; const rq=()=>"rqtest"+(++_rq)+"xxxxxxxx";
   const uid = (name) => db._sqlite.prepare(
     "SELECT id FROM users WHERE username = ?").get(name).id;
   const setCoin = (name, coin) => db._sqlite.prepare(
@@ -97,7 +98,14 @@ async function main() {
   r = await A("me", "GET");
   ck("counter 30 shows due", r.data.state.gachaPity.counter === 30 &&
     r.data.state.gachaPity.due === true && r.data.state.gachaPity.remaining === 0);
-  r = await A("econ/pack", "POST", { pack: "myth", n: 1, premium: false });
+  setCoin("pity_a", 0);
+  r = await A("econ/pack", "POST", { pack: "myth", n: 1, premium: false, requestId: rq() });
+  ck("pity due + saldo kurang ditolak", r.status === 400);
+  r = await A("me", "GET");
+  ck("pity due tidak hangus saat saldo kurang",
+    r.data.state.gachaPity.counter === 30 && r.data.state.gachaPity.due === true);
+  setCoin("pity_a", 10000);
+  r = await A("econ/pack", "POST", { pack: "myth", n: 1, premium: false, requestId: rq() });
   ck("pity triggered on next pack", r.status === 200 && r.data.pity.triggered === true);
   ck("pity pack contains UR", r.data.cards.some((id) => UR.has(id)));
   ck("counter resets to 0 after pity UR",
@@ -105,9 +113,9 @@ async function main() {
 
   // No-UR increments by 1 (single) / resets on natural UR.
   let sawIncrement = false, sawReset = false;
-  for (let i = 0; i < 40 && !(sawIncrement && sawReset); i++) {
+  for (let i = 0; i < 300 && !(sawIncrement && sawReset); i++) {
     setPity("pity_a", 5);
-    r = await A("econ/pack", "POST", { pack: "gods", n: 1, premium: false });
+    r = await A("econ/pack", "POST", { pack: "gods", n: 1, premium: false, requestId: rq() });
     const gotUR = r.data.cards.some((id) => UR.has(id));
     if (gotUR) { sawReset = r.data.pity.counter === 0; }
     else { sawIncrement = r.data.pity.counter === 6; }
@@ -120,7 +128,7 @@ async function main() {
   let boxOk = false;
   for (let i = 0; i < 20 && !boxOk; i++) {
     setPity("pity_a", 25);
-    r = await A("econ/pack", "POST", { pack: "dragon", n: 10, premium: false });
+    r = await A("econ/pack", "POST", { pack: "dragon", n: 10, premium: false, requestId: rq() });
     const gotUR = r.data.cards.some((id) => UR.has(id));
     boxOk = gotUR ? r.data.pity.counter === 0
                   : (r.data.pity.counter === 30 && r.data.pity.due === true);
