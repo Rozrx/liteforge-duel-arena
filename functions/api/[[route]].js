@@ -605,6 +605,7 @@ function publicConfig() {
     duplicateSummonZone22des: "lf-duplikat-summon-zona-22des",
     restorasi22des: "lf-restorasi-22des",
     restorasiPenuh22des: "lf-restorasi-penuh-22des",
+    kedipTrapSpell22des: "lf-kedip-trap-spell-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
