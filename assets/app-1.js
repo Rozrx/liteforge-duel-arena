@@ -934,7 +934,12 @@ function missionTrack(id,n){
  }
  updateHomeBadges();
 }
-function claimableMissions(){const m=initMissions();return MISSIONS.filter(x=>(m.prog[x.id]||0)>=x.goal&&!m.claimed[x.id])}
+function claimableMissions(){const m=initMissions();
+ /* lf-restorasi-22des: progres aksi duel server baru terkredit
+    saat duel selesai — CLAIM hanya bila server sudah punya
+    progresnya, bukan angka lokal pending. */
+ return MISSIONS.filter(x=>((typeof lfAuthed!=="undefined"&&lfAuthed&&m.serverProg)
+  ?(m.serverProg[x.id]||0):(m.prog[x.id]||0))>=x.goal&&!m.claimed[x.id])}
 /* lf-mat12-busy: feedback seketika + anti klik dobel visual */
 function lfMarkBusy(){const b=document.activeElement;
  if(b&&b.tagName==="BUTTON"&&!b.disabled){b.disabled=true;b.dataset.lfBusy="1";
@@ -962,6 +967,7 @@ function renderMissions(){
    if(d&&d.state&&d.state.missions){
     const _b=JSON.stringify(S.missions),_l=S.missions;
     S.missions=d.state.missions;
+    S.missions.serverProg={...(d.state.missions.prog||{})};
     if(typeof normMissions==="function")normMissions(S.missions);
     if(_l&&_l.date===S.missions.date){
      for(const k in (_l.prog||{}))S.missions.prog[k]=Math.max(S.missions.prog[k]||0,_l.prog[k]||0);
@@ -983,7 +989,9 @@ function renderMissions(){
   <p>Claim each of the ${MISSIONS.length} missions today to open the chest: <span class="mreward"><span class="dia">◆</span> ${MISSION_BONUS} Gems + <span class="coinic">C</span> ${MISSION_BONUS_COIN} Coin</span> · ${claimed}/${MISSIONS.length} claimed</p>
   <div class="mbar"><i data-lf-style="width:${claimed/MISSIONS.length*100}%"></i></div></div>`
  +MISSIONS.map((x,i)=>{
-   const prog=m.prog[x.id]||0,done=!!m.claimed[x.id],can=prog>=x.goal&&!done;
+   const prog=m.prog[x.id]||0,done=!!m.claimed[x.id];
+   const _srv=(typeof lfAuthed!=="undefined"&&lfAuthed&&m.serverProg)?(m.serverProg[x.id]||0):prog;
+   const can=_srv>=x.goal&&!done,pending=prog>=x.goal&&!can&&!done;
    return `<div class="mrow ${can?"ready":""} ${done?"done":""}" data-lf-style="${window._misAnimDone?"animation:none;":"animation-delay:"+(i*.06).toFixed(2)+"s"}">
     <div class="mic">${done?"✓":x.ic}</div>
     <div class="mbody"><b>${x.name}</b><small>${x.desc} · <span class="mreward"><span class="dia">◆</span> ${x.reward} Gems</span></small>
@@ -991,6 +999,7 @@ function renderMissions(){
     <div class="mside"><span class="mprog">${prog}/${x.goal}</span>
      ${done?`<button class="claimbtn" disabled>DONE ✓</button>`
       :can?`<button class="claimbtn" data-lf-onclick="h8" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.id)]))}">CLAIM</button>`
+      :pending?`<button class="claimbtn" disabled title="Progress is credited when the duel finishes">FINISH DUEL</button>`
       :`<button class="claimbtn" disabled><span class="dia">◆</span> ${x.reward}</button>`}</div></div>`;
   }).join("");
  window._misAnimDone=true;
@@ -1068,7 +1077,7 @@ function renderRank(){
      <span class="tierchip" data-lf-style="--tc:${xt.color}">${tierLogo(xt,15)}${xt.name.toUpperCase()}</span></div>
     <div class="lrp"><b>${x.rp.toLocaleString("en-US")}</b><small>RP</small></div></div>`;
   }).join("")
- +`<button class="bigbtn" data-lf-onclick="h10">DUEL NOW · CLIMB THE LADDER</button>`;
+ +`<button class="bigbtn" data-lf-onclick="h41">DUEL NOW · CLIMB THE LADDER</button>`;
 }
 /* ---- story mode ---- */
 const CHAPTERS=[
@@ -1159,8 +1168,23 @@ function startStoryDuel(){
 async function serverBotDuel(body){
  sfx("spell");pvpMatchSearchUi(false);
  try{
+  /* lf-restorasi-22des: deck yang baru diedit (<350ms) wajib
+     tersimpan dulu — duel memakai deck persis Deck Builder. */
+  if(typeof lfSave==="function")await lfSave(true);
   const d=await pvpApi("/api/pvp/bot","POST",body||{});
-  pvpQueueUi(false);pvpEnter(d.view);
+  pvpQueueUi(false);
+  if(d.resumeMismatch){
+   const m=d.resumeMismatch;
+   const modeName=x=>x==="story"?"Story":x==="casual"?"Casual":x==="bot"?"Duel Bot":x==="private"?"Private Duel":"Ranked";
+   const resume=await lfConfirm("You already have an active "+modeName(m.activeMode)+
+    " duel vs "+(m.opponent||"your opponent")+".\n\nResume that duel, or surrender it and start the "+modeName(m.wantMode)+" duel you tapped?","RESUME ACTIVE DUEL");
+   if(resume){pvpEnter(d.view);return}
+   PVP.matchId=d.view.matchId;PVP.version=d.view.version;
+   await pvpApi("/api/pvp/action","POST",{matchId:d.view.matchId,version:d.view.version,action:{type:"surrender"}}).catch(()=>null);
+   PVP.matchId=null;PVP.version=0;PVP.resultShown=false;
+   return serverBotDuel(body);
+  }
+  pvpEnter(d.view);
  }catch(e){pvpQueueUi(false);toast(e.message);sfx("error")}
 }
 function foeName(){return D&&D.foe?D.foe.name:"Veyra"}
@@ -1176,13 +1200,13 @@ function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch
  const b=document.getElementById("badge-missions");
  if(b){b.style.display=ready?"grid":"none";b.textContent=ready||""}
  const t=tierOf(S.rp);
- const sr=document.getElementById("sub-rank");if(sr)sr.innerHTML=tierLogo(t,17)+" "+t.name+" · #"+myRankPos();
+ const sr=document.getElementById("sub-rank");if(sr)sr.innerHTML=(typeof lfStatsPending==="function"&&lfStatsPending())?"…":tierLogo(t,17)+" "+t.name+" · #"+myRankPos();
  set("homelevel","Level "+lfLvlText());
  const _capEl=document.getElementById("home-duel-cap");
  if(_capEl){const _dr=S.duelRewardToday;
   _capEl.textContent=(typeof lfAuthed!=="undefined"&&lfAuthed&&_dr)
-   ?(_dr.used>=_dr.cap?"Daily duel reward cap reached ("+_dr.used+"/"+_dr.cap+") — Gems/Coin resume tomorrow 00:00 WIB. Duels still playable."
-     :"Duel rewards today: "+_dr.used+"/"+_dr.cap+" rewarded duels · win +100 Gems +3 Coin · lose +30 Gems +1 Coin")
+   ?(_dr.used>=_dr.cap?"Casual/Story daily reward cap reached ("+_dr.used+"/"+_dr.cap+") — Gems/Coin resume tomorrow 00:00 WIB. Duels still playable."
+     :"Casual/Story rewards today: "+_dr.used+"/"+_dr.cap+" rewarded duels · win +100 Gems +3 Coin · lose +30 Gems +1 Coin")
    :""}
  const xp=document.getElementById("homexp");
  if(xp)xp.style.width=Math.round(playerXPInLevel()/10)+"%";set("homexptext","XP "+playerXPInLevel()+" / 1000");
@@ -2358,6 +2382,7 @@ function renderWallet(){
   <div id="wallet-exchange">${walletExchangeHTML()}</div>
   <div class="wx-sec">ON-CHAIN WALLET</div>
   <div id="wallet-chain">${walletChainHTML()}</div>`;
+ try{lfExchPreview()}catch(e){} /* lf-restorasi-22des: validasi Exchange sejak render awal */
  loadHolderPool();
  if(S.wallet&&S.wallet.linked){loadWalletChain(false);loadWithdrawals();}
 }
@@ -5948,6 +5973,19 @@ function renderDuel(){
      z.classList.remove("dying","occupied");_dirty=true}});
   }
   if(_dirty){renderDuel._last=null;renderDuel._sec=null;renderDuel._sig=null}
+  /* lf-duplikat-fenrir-22des: zona terisi face-up yang hologram/
+     mini-nya hilang dari DOM (node reuse/staging) dipaksa render
+     ulang sekali — state server adalah kebenaran, bukan sisa DOM. */
+  if(!document.body.classList.contains("lf-fx-busy")&&!renderDuel._repairing){
+   let _missing=false;
+   for(const _side of["me","ai"])D[_side].monsters.forEach((m,i)=>{
+    if(!m||!m.faceup||m.summoning)return;
+    const z=document.querySelector(`[data-zone="${_side}-${i}"]`);
+    if(z&&z.classList.contains("occupied")&&
+       (!z.querySelector(".holo")||!z.querySelector(".mini")))_missing=true});
+   if(_missing){renderDuel._repairing=true;
+    renderDuel._last=null;renderDuel._sec=null;renderDuel._sig=null;
+    requestAnimationFrame(()=>{renderDuel._repairing=false;renderDuel()})}}
  }catch(e){}
  if(D.log&&(D._logSeen!==D.log||D._logForce)){D._logSeen=D.log;D._logForce=false;D.logHist=D.logHist||[];
   /* lf-mat-final-log: efek summon menempel ke log summon yang sama;
@@ -6091,6 +6129,15 @@ function renderDuel(){
        delay inline — itu menimpa jeda hologram 0,35 detik
        (lf-holo-jeda-035) jadi 0 dan hologram muncul menumpuk
        kartu mendarat. Bersihkan sisa delay inline lama juga. */
+    /* lf-duplikat-fenrir-22des: node hologram dipakai ulang per
+       zona+src; animasi WAAPI opacity fill-both dari destroy/
+       attack sebelumnya tidak boleh ikut — hologram monster yang
+       masih berdiri (termasuk duplikat kartu sama) hilang padahal
+       state-nya ada. Batalkan WAAPI saja, animasi CSS float/
+       holoraise tidak disentuh. */
+    try{rec.getAnimations&&rec.getAnimations().forEach(a=>{
+     if(!a.animationName)a.cancel()})}catch(e){}
+    rec.style.opacity="";rec.style.visibility="";
     if(z.classList.contains("justsummoned")){
      rec.style.animationDelay=""}
     else{
@@ -6100,7 +6147,9 @@ function renderDuel(){
   root.querySelectorAll(".zone[data-zone] .mini").forEach(mn=>{
    const z=mn.closest(".zone"),img=mn.querySelector("img");
    const o=z&&img&&old.mini[z.dataset.zone+"|"+img.getAttribute("src")];
-   if(o&&o!==mn)mn.replaceWith(o)});
+   if(o&&o!==mn){try{o.getAnimations&&o.getAnimations().forEach(a=>{
+     if(!a.animationName)a.cancel()})}catch(e){}
+    o.style.opacity="";o.style.visibility="";mn.replaceWith(o)}});
   root.querySelectorAll(".mat-half").forEach(mh=>{
    const o=old.mat[mh.className+"|"+mh.style.backgroundImage];
    if(o&&o!==mh)mh.replaceWith(o)});
@@ -6186,6 +6235,7 @@ function tributeMonstersNeeded(c,side){const need=tributeNeeded(c);
  return need===2&&oathActive(side||"me")?1:need}
 function handTap(i){
  if(!D||D.busy||D.over)return;
+ if(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)return; /* lf-restorasi-22des: input terkunci selama replay animasi */
  if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
  if(D.pending){toast("Choose a spell target or cancel the spell first");return}
  if(!D.myTurn)return;
@@ -6674,8 +6724,25 @@ async function spellCastFx(id,ms,opts){
    await sleep(180);
    try{await cardEl.animate([{opacity:1},{opacity:0}],
     {duration:240,easing:"ease-out",fill:"forwards"}).finished}catch(e){}}
-  /* Mendarat: kartu zona tampil + kartu terbang hilang frame sama. */
-  if(duel)duel.classList.remove(hideCls);
+  /* Mendarat: kartu zona tampil + kartu terbang hilang frame sama.
+     lf-ghost-spelltrap-22des (Bos): Spell/Trap non-stay sudah
+     redup hilang, tetapi state zona (staging PvP / caller lokal)
+     baru dibersihkan sesudah fungsi ini kembali — melepas kelas
+     sembunyi sekarang membuat kartu belakang timbul lagi
+     nyangkut sebentar. Tahan sembunyi sampai zona benar-benar
+     kosong/berubah (maks 2 dtk), baru lepas. */
+  if(target.stay||!duel||!duel.classList.contains(hideCls)){
+   if(duel)duel.classList.remove(hideCls);
+  }else{
+   const _hideT0=Date.now();
+   const _unhide=()=>{
+    const cur=D&&D[target.side]&&D[target.side].st[target.zone];
+    const consumed=!cur||cur.id!==id||cur.continuous||cur.equip;
+    if(consumed||Date.now()-_hideT0>2000||!duel.isConnected){
+     duel.classList.remove(hideCls);return}
+    setTimeout(_unhide,90)};
+   setTimeout(_unhide,90);
+  }
   if(stage){stage._lfTok=(stage._lfTok||0)+1;stage.innerHTML=""}
   if(fx)fx.classList.remove("on","lf-field-descend","lf-st-descend","lf-activation-popup");
   return closed;
@@ -7504,6 +7571,7 @@ async function activateFieldCounter(z){
 }
 async function zoneTap(side,i){
  if(!D||D.busy||D.over)return;
+ if(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy&&!_zonePick&&!D.pending)return;
  if(_zonePick){
   if(side==="me"&&_zonePick.legal.includes(i)){sfx("click");_zonePick.finish(i)}
   else toast(side!=="me"?"Choose one of YOUR glowing Monster Zones."
@@ -7592,6 +7660,7 @@ async function zoneTap(side,i){
  }
 }
 async function stTap(i){
+ if(D&&D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy&&!D.pending)return;
  if(!D||D.busy||D.over||!D.pending||D.pending.fx!=="stkill"||(i===3?!fieldOf("ai"):!D.ai.st[i]))return;
  if(D.pvpServer){const p=D.pending;D.pending=null;
   pvpAction(p.setZone!==undefined?{type:"spell",setZone:p.setZone,cardId:p.id,targetZone:i}:{type:"spell",handUid:p.handUid,cardId:p.id,targetZone:i});return}
@@ -7616,6 +7685,7 @@ function directAttackPick(){
 }
 async function directTap(){
  if(!D||D.over)return;
+ if(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)return;
  if(!D.myTurn){toast("Wait for your turn");return}
  if(D.phase!=="battle"){toast("Enter Battle Phase first, then DIRECT ATTACK");return}
  if(D.ai.monsters.some(Boolean)){toast("Enemy monsters block direct attacks — attack a monster first");return}
@@ -8497,7 +8567,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
  D.busy=false;renderDuel._sec=null;renderDuel._last=null;renderDuel();checkEnd();
  busyDone(true) /* render sudah sekali di atas, jangan dobel */
 }
-function toBattle(){if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
+function toBattle(){if(D&&D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)return;if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
  if(D&&!D.pvpServer&&(D.pending||D.busy)){toast("Finish the current card activation first.");return}
  if(D.pvpServer){if(D.firstTurn){toast("No attacks on the first turn");return}pvpAction({type:"battle"});return}
  if(D.turn===1){toast("No attacks on the first turn");return}D.phase="battle";D.log="Battle Phase!";banner("BATTLE PHASE");sfx("bong");renderDuel()}
@@ -9160,10 +9230,15 @@ async function pvpFindMatch(modeArg){
  if(PVP.searching)return;
  PVP.queueMode=mode;PVP.casualFallback=false;
  sfx("spell");pvpQueueUi(true,mode);
+ if(typeof lfSave==="function")await lfSave(true);
  pvpStatus(mode==="casual"?"Searching for a real duelist first…":"Entering the ranked queue…","wait");
  try{
   const d=await pvpApi("/api/pvp/queue/join","POST",{mode});
-  if(d.status==="matched"){pvpQueueUi(false);pvpEnter(d.view);return}
+  if(d.status==="matched"){pvpQueueUi(false);
+   if(d.view&&d.view.mode&&d.view.mode!==mode&&!(mode==="casual"&&d.view.mode==="bot")){
+    const resume=await lfConfirm("You already have an active "+d.view.mode+" duel vs "+((d.view.foe||{}).name||"your opponent")+". Resume it instead of starting "+mode+"?","RESUME ACTIVE DUEL");
+    if(!resume){pvpStatus("Active duel kept — finish or surrender it first.","err");return}}
+   pvpEnter(d.view);return}
   PVP.searchingSince=Date.now();PVP.botOffered=false;PVP.searching=true;
   pvpStatus(mode==="casual"
    ?"Searching for a real duelist first… 0s · BOT fallback in 10s"
@@ -9413,6 +9488,7 @@ function pvpTick(){
  const el=$("#pvptimer");
  if(!el||!D||!D.pvpServer)return;
  if(D.over){el.textContent="Duel finished";el.classList.remove("low");return}
+ if(!D.deadline){el.textContent=D.pendingTrap&&D.pendingTrap.mine?"⚡ Trap response incoming…":D.myTurn?"Your turn":"Opponent turn";el.classList.remove("low");return} /* lf-restorasi-22des: Casual/Story tanpa timer */
  const left=Math.min(90,Math.max(0,Math.round((D.deadline-(Date.now()+PVP.clockOffset))/1000))); /* lf-mat-timer-90: grace server tidak tampil 92 */
  if(D.readingPause){el.textContent="📖 Reading card…";el.classList.remove("low");return}
  el.textContent=D.pendingTrap&&D.pendingTrap.mine&&!D.pendingTrap.acked
@@ -9471,7 +9547,7 @@ async function pvpApplyView(view,animate){
      oathUsedTurn:view.foe.oathUsedTurn??null,oathActiveTurn:view.foe.oathActiveTurn??null},
     turn:view.turnCount||view.turn,phase:view.phase,myTurn:view.myTurn,summonUsed:view.summonUsed,
     attacker:view.myTurn?prevAttacker:null,pending:prevPending,
-    busy:false,over:view.status==="finished",justSet:null,trapFx:null,
+    busy:false,over:view.status==="finished"&&!(animate&&(view.events||[]).some(e=>e.seq>PVP.lastEventSeq)),justSet:null,trapFx:null,
     log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
     deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).filter(e=>e.seq<=(PVP.lastEventSeq||0)).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
     foe:{mat:view.foe.mat||null,name:view.foe.name,
@@ -9899,7 +9975,8 @@ async function pvpApplyView(view,animate){
     D.ai.monsters=_fin.aiMons.map(m=>m?{...m}:null);
     D.me.st=_fin.meSt.map(x=>x?{...x}:null);
     D.ai.st=_fin.aiSt.map(x=>x?{...x}:null);
-    renderDuel();pvpTick()}
+    if(view.status==="finished")D.over=true;
+   renderDuel();pvpTick()}
    /* End Turn antrean menunggu jendela response selesai: menembak
       saat pending membuat server menolak dan antrean hilang. */
    if(window._pvpQueuedEnd===view.matchId&&view.status==="active"&&view.myTurn&&!view.pending){window._pvpQueuedEnd=null;pvpAction({type:"endTurn"})}}
@@ -9924,6 +10001,10 @@ function pvpFindAtt(sim,side,cardId,zone){
  return i<0?1:i;
 }
 async function pvpAttackFx(ev,sim){
+ if(/attack is cancelled|cancelled/i.test(ev.msg||"")){
+  const el=zoneEl(ev.mine?"me":"ai",Number.isInteger(ev.attZone)?ev.attZone:1);
+  if(el){const d=document.createElement("div");d.className="dmgpop";d.textContent="CANCELLED";el.appendChild(d);setTimeout(()=>d.remove(),1200)}
+  await sleep(650);return} /* lf-restorasi-22des: serangan batal tidak meluncur ke zona kosong */
  const attSide=ev.mine?"me":"ai",defSide=ev.mine?"ai":"me";
  if(!sim||!CARDS[ev.cardId]){fxShake(true);await sleep(300);return}
  const msg=ev.msg||"";
@@ -10135,7 +10216,7 @@ async function pvpAction(action){
    {matchId:PVP.matchId,version:PVP.version,action});
   lfBusy(false);
   PVP.busy=false;
-  if(action.type==="spell"||action.type==="ritual"||action.type==="field")missionTrack("spell");
+  if(action.type==="ritual"){missionTrack("summon");missionTrack("spell")}else if(action.type==="spell"||action.type==="field")missionTrack("spell");
   if(action.type==="summon"||action.type==="set")missionTrack("summon");
   if(action.type==="attack")missionTrack("attack");
   await pvpApplyView(d.view,true);
@@ -10179,7 +10260,7 @@ async function pvpShowResult(view){
    {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',val:"+"+(r.coin||0),label:"Coin",cls:"coin"},
    (r.storyBonus||0)>0?{icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',val:"+"+r.storyBonus,label:"Chapter bonus",cls:"gem"}:null,
    (r.rp||0)>0?{icon:"★",val:"+"+r.rp,label:"Ranked RP",cls:"rp"}:null,
-   {icon:"★",val:"+"+((win?200:80)+(r.rp||0)),label:"XP",cls:"rp"}], /* lf-mat12-xp */
+   {icon:"★",val:"+"+((win?200:80)+(r.rp||0)+(r.firstClear?150:0)),label:"XP",cls:"rp"}], /* lf-mat12-xp */
   rankUp:tierNow!==tierWas?tierNow:null,
   rankLine:tierLogo(tierNow,16)+" "+tierNow.name+" · "+S.rp.toLocaleString("en-US")+" RP · Rank #"+myRankPos(),
   note:view.storyCompleteReplay?"Story complete — replay duels pay no Gems or Coin."
@@ -10201,6 +10282,9 @@ async function pvpShowResult(view){
      :`<button class="actbtn" data-lf-onclick="h186" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.storyIdx)]))}">RETRY CHAPTER</button>
        <button class="actbtn blue" data-lf-onclick="h184">STORY MAP</button>
        <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`)
+   :view.mode==="private"
+   ?`<button class="actbtn blue" data-lf-onclick="h187">RANKED LOBBY</button>
+     <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`
    :view.mode==="casual"
    ?`<button class="actbtn" data-lf-onclick="h189">REMATCH CASUAL</button>
      <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`

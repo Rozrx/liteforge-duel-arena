@@ -12872,8 +12872,12 @@ body:has(#scr-duel.on) .lf-amb .aur{animation-play-state:paused!important}
 #scr-market .rentbenefit{font-size:12px;white-space:normal}
 
 /* lf-sam-22des: perbaikan laporan Sam 20-22 Des.
-   B9 banner giliran tidak menutupi kartu tengah meja. */
-.banner{place-items:start center;padding-top:15vh}
+   lf-banner-tengah-22des (screenshot Bos): B9 memindah TEKS ke
+   atas (15vh) tetapi kolom banner merah ::before tetap di tengah
+   layar — teks OPPONENT TURN tidak di kolomnya dan bar merah
+   menutup zona pemain. Kembalikan persis pra-migrasi: teks +
+   kolom banner sama-sama di tengah arena. */
+.banner{place-items:center;padding-top:0}
 .banner div{font-size:clamp(26px,7vw,42px)}
 /* B9/B10 teks tidak terpotong: subtitle + settings boleh wrap. */
 .sub{white-space:normal;overflow:visible;text-overflow:clip}

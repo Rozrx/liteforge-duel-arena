@@ -603,6 +603,7 @@ function publicConfig() {
     botRecovery22des: "lf-pemulihan-bot-22des",
     quickplayStaging22des: "lf-quickplay-staging-22des",
     duplicateSummonZone22des: "lf-duplikat-summon-zona-22des",
+    restorasi22des: "lf-restorasi-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -1974,6 +1975,12 @@ const MIGRATIONS = [
     // menulis nominal aslinya; akun/aset lama tidak disentuh.
     `ALTER TABLE pred_bets ADD COLUMN payout_gems INTEGER`,
     `ALTER TABLE pred_bets ADD COLUMN payout_token_tenths INTEGER`,
+  ]},
+  { version: 31, statements: [
+    // lf-restorasi-22des: kantong acak lawan Casual persisten
+    // (8 lawan muncul semua sebelum kantong diisi ulang, persis
+    // pickCasualAI lokal pra-server). Aditif, nullable.
+    `ALTER TABLE economy ADD COLUMN casual_bag TEXT`,
   ]},
 ];
 
@@ -6223,6 +6230,17 @@ async function fulfillZkShopOrder(db, user, order) {
      only +10 RP for
      the winner remains. Wins/losses/RP/missions update server-side. */
 const PVP_TURN_MS = 90000;
+/* lf-restorasi-22des: Casual/Story lokal pra-server TANPA timer
+   giliran — pemain boleh berpikir/berhenti tanpa batas, tidak ada
+   auto-pass/forfeit timeout. Timer 90 dtk hanya Ranked/private/
+   Duel Bot. Deadline jauh di masa depan supaya kolom DB tetap
+   integer; view mengirim deadline null untuk mode ini. */
+const PVP_NO_TIMER_MODES = new Set(["casual", "story"]);
+function pvpTurnDeadline(mode, extraMs) {
+  return PVP_NO_TIMER_MODES.has(mode)
+    ? Date.now() + 365 * 24 * 3600 * 1000
+    : Date.now() + PVP_TURN_MS + (extraMs || 0);
+}
 const PVP_QUEUE_FRESH_MS = 25000;
 const PVP_MAX_TIMEOUTS = 3;
 const PVP_PAIR_DAILY_FULL = 3;
@@ -6836,7 +6854,7 @@ async function pvpCreateMatch(db, a, b, mode, opts) {
     summonUsed: false, firstTurn: true, fields: {},
     /* lf-duel-intro-2s: jeda arena 2 dtk di awal tidak memakan
        waktu berpikir giliran pertama. */
-    deadline: now + PVP_TURN_MS + 2000,
+    deadline: pvpTurnDeadline(mode || "ranked", 2000),
     uidSeq: uidSeq.v, eventSeq: 0, events: [],
     log: `${first.username} goes first.`,
     winner: null, endReason: null, rewards: null, startedAt: now,
@@ -6960,7 +6978,7 @@ function pvpEndTurn(state) {
   nxt.extraUsed = false;
   nxt.monsters.forEach((m) => { if (m) m.attacked = false; });
   const drew = pvpDraw(state, nxt, nextId);
-  state.deadline = Date.now() + PVP_TURN_MS;
+  state.deadline = pvpTurnDeadline(state.mode);
   if (drew) pvpEvent(state, "turn", nextId, null, `${state.names[nextId]}'s turn — draw!`);
   else pvpEvent(state, "end", state.winner, null,
     `${state.names[nextId]} cannot draw — deck is empty. ${state.names[state.winner]} wins!`);
@@ -7399,6 +7417,7 @@ async function pvpApplyTimeout(db, match) {
     return match;
   }
   if (state.turnUser === PVP_BOT_ID) return pvpRunBotTurn(db, match);
+  if (PVP_NO_TIMER_MODES.has(state.mode)) return match;
   if (Date.now() <= state.deadline) return match;
   const idle = state.players[state.turnUser];
   idle.timeouts = (idle.timeouts || 0) + 1;
@@ -7443,8 +7462,9 @@ function pvpView(match, userId) {
       ? { id: pvpFieldOf(state, foeId).id, mine: false }
       : pvpFieldOf(state, userId)
         ? { id: pvpFieldOf(state, userId).id, mine: true } : null,
-    deadline: state.deadline +
-      (match.status === "active" ? pvpReadingPauseShift(state) : 0),
+    deadline: PVP_NO_TIMER_MODES.has(state.mode) ? null
+      : state.deadline +
+        (match.status === "active" ? pvpReadingPauseShift(state) : 0),
     readingPause: match.status === "active" &&
       pvpReadingPauseActive(state) ? {
         mine: !!pvpReadingPauses(state)[userId],
@@ -8355,14 +8375,17 @@ function pvpApplyAction(state, userId, action) {
     /* Misi aksi dihitung server dari aksi yang benar-benar legal,
        bukan laporan klien (summon/set, attack, spell/ritual/field). */
     if (userId > 0) {
-      const mid = ["summon", "set"].includes(action.type) ? "summon"
-        : action.type === "attack" ? "attack"
-        : ["spell", "ritual", "field"].includes(action.type) ? "spell" : null;
-      if (mid) {
+      /* lf-restorasi-22des: Ritual Summon lokal lama menghitung
+         summon + spell; server disamakan. */
+      const mids = ["summon", "set"].includes(action.type) ? ["summon"]
+        : action.type === "attack" ? ["attack"]
+        : action.type === "ritual" ? ["summon", "spell"]
+        : ["spell", "field"].includes(action.type) ? ["spell"] : [];
+      if (mids.length) {
         state.missionCounts = state.missionCounts || {};
         const c = state.missionCounts[userId] =
           state.missionCounts[userId] || {};
-        c[mid] = (c[mid] || 0) + 1;
+        for (const mid of mids) c[mid] = (c[mid] || 0) + 1;
       }
     } }
   return err;
@@ -9009,12 +9032,24 @@ function pvpApplyActionInner(state, userId, action) {
       me.lp += 700;
       pvpEvent(state, "spell", userId, h.id, `${c.name}: ${myName} gains 700 LP.`, { fromSet, stZone: fromSet ? action.setZone : undefined });
     } else if (c.fx === "ritualsearch") {
+      /* lf-restorasi-22des: cari pasangan yang COCOK (pack sama):
+         pegang monster Ritual -> Rite pasangannya; pegang Rite ->
+         monster pasangannya; belum pegang apa pun -> pasangan
+         lengkap pertama yang separuhnya ada di deck. */
+      const pairMon = Object.keys(RITUAL_PAIRS).find((mon) =>
+        me.hand.some((x) => x.id === mon) && me.deck.includes(RITUAL_PAIRS[mon]));
+      const pairRite = Object.keys(RITUAL_PAIRS).find((mon) =>
+        me.hand.some((x) => x.id === RITUAL_PAIRS[mon]) && me.deck.includes(mon));
       const hasRite = me.hand.some((x) => pvpCard(x.id).fx === "ritual");
       const hasMon = me.hand.some((x) => pvpCard(x.id).ritual && pvpCard(x.id).kind === "monster");
       let idx = action.ritualChoice === "monster"
-        ? me.deck.findIndex((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster")
+        ? (pairRite ? me.deck.indexOf(pairRite)
+           : me.deck.findIndex((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster"))
         : action.ritualChoice === "spell"
-        ? me.deck.findIndex((id) => pvpCard(id).fx === "ritual")
+        ? (pairMon ? me.deck.indexOf(RITUAL_PAIRS[pairMon])
+           : me.deck.findIndex((id) => pvpCard(id).fx === "ritual"))
+        : pairMon ? me.deck.indexOf(RITUAL_PAIRS[pairMon])
+        : pairRite ? me.deck.indexOf(pairRite)
         : hasRite && !hasMon
         ? me.deck.findIndex((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster")
         : me.deck.findIndex((id) => pvpCard(id).fx === "ritual");
@@ -9058,6 +9093,10 @@ function pvpApplyActionInner(state, userId, action) {
       : ["snare","facedown"].includes(pvpCard(id).fx) ? 1 : 2;
     const respWorth = (i) => {
       if (foeId !== PVP_BOT_ID) return true;
+      /* lf-restorasi-22des: bot lokal lama menahan Trap 8% —
+         tidak selalu 100% dapat diprediksi (lethal tetap dijawab). */
+      if (!(direct && pvpAtk(state, att) >= foe.lp) && rand01() >= 0.92)
+        return false;
       const fx = pvpCard(foe.st[i].id).fx;
       const lethal = direct && pvpAtk(state, att) >= foe.lp;
       if (fx === "facedown") return pvpAtk(state, att) >= 1600 || lethal;
@@ -9164,6 +9203,11 @@ async function pvpTryMatch(db, user, myRp, mode) {
    or direct battles (face-downs only with a strong attacker). */
 function pvpBotAction(state) {
   const me = state.players[PVP_BOT_ID];
+  /* lf-restorasi-22des: bot lokal lama tiap jenis spell maksimal
+     1x per giliran (2x Divine Thunderbolt/Blessing dalam satu
+     giliran tidak pernah terjadi). Penanda di state, kunci turn. */
+  const fxUsed = (fx) => state.botFxTurn === state.turnCount &&
+    Array.isArray(state.botFxUsed) && state.botFxUsed.includes(fx);
   const foeId = state.order.find((id) => id !== PVP_BOT_ID);
   const foe = state.players[foeId];
   const hand = me.hand.map((h) => ({ ...h, c: pvpCard(h.id) }));
@@ -9173,6 +9217,15 @@ function pvpBotAction(state) {
   const myBestAtk = myMons.reduce((a, x) => Math.max(a, x.m.faceup ? pvpAtk(state, x.m) : 0), 0);
 
   if (state.phase === "main") {
+    /* lf-restorasi-22des: sesudah jendela Quick-Play bot langsung
+       Battle Phase / endTurn seperti lokal lama — tidak ada aksi
+       Main susulan yang kondisinya berubah karena aktivasi pemain. */
+    if (state.qpForceEndTurn === state.turnCount) return { type: "endTurn" };
+    if (state.qpForceBattleTurn === state.turnCount) {
+      const canSwing = !state.firstTurn && me.monsters.some((m) =>
+        m && m.faceup && m.pos === "atk" && !m.attacked);
+      return { type: canSwing ? "battle" : "endTurn" };
+    }
     // 0a) Field Counter: hancurkan Field Spell lawan yang aktif.
     const fcIdx = me.st.findIndex((x) => x && pvpCard(x.id).fx === "fieldcounter" &&
       (x.setTurn === undefined || x.setTurn < state.turnCount));
@@ -9198,7 +9251,7 @@ function pvpBotAction(state) {
       return { type: "ritual", spellUid: rite.uid, targetUid: ritMon.uid };
     // 1b) Core spells: Tome dig, Call revive, Twin Tokens, Moonlit,
     // Warhorn — only when the payoff is real, never wasted.
-    const tome = hand.find((h) => h.c.fx === "discarddraw");
+    const tome = (!fxUsed("discarddraw") && hand.find((h) => h.c.fx === "discarddraw"));
     const summonable = hand.some((h) => h.c.kind === "monster" && !h.c.ritual &&
       pvpTributeMonstersNeeded(state, me, h.c) <= myMons.length);
     if (tome && me.deck.length >= 2 && me.hand.length >= 3 && !summonable) {
@@ -9207,7 +9260,7 @@ function pvpBotAction(state) {
       if (discard) return { type: "spell", handUid: tome.uid, cardId: tome.id,
         discardUid: discard.uid };
     }
-    const call = hand.find((h) => h.c.fx === "revive");
+    const call = (!fxUsed("revive") && hand.find((h) => h.c.fx === "revive"));
     const graveBest = (me.graveCards || []).map((id, gi) => ({ id, gi }))
       .filter((x) => pvpCard(x.id).kind === "monster" &&
         !FUSION_IDS.includes(x.id) && x.id !== "embertoken")
@@ -9220,20 +9273,20 @@ function pvpBotAction(state) {
          (pvpCard(graveBest.id).lv === 4 && namedUr)))
       return { type: "spell", handUid: call.uid, cardId: call.id,
         graveIndex: graveBest.gi, zone: freeZone };
-    const twin = hand.find((h) => h.c.fx === "tokens");
+    const twin = (!fxUsed("tokens") && hand.find((h) => h.c.fx === "tokens"));
     const freeZones = me.monsters.map((m, i) => m ? -1 : i).filter((i) => i >= 0);
     const tributeInHand = hand.some((h) => h.c.kind === "monster" && h.c.lv >= 5);
     if (twin && freeZones.length >= 2 &&
         (namedUr || (myMons.length <= 1 && tributeInHand) || !myMons.length))
       return { type: "spell", handUid: twin.uid, cardId: twin.id,
         zones: freeZones.slice(0, 2) };
-    const moonlit = hand.find((h) => h.c.fx === "facedown");
+    const moonlit = (!fxUsed("facedown") && hand.find((h) => h.c.fx === "facedown"));
     const strongFoe = foeFace.sort((a, b) => pvpAtk(state, b.m) - pvpAtk(state, a.m))[0];
     if (moonlit && strongFoe && (pvpAtk(state, strongFoe.m) >= 2000 ||
         FUSION_IDS.includes(strongFoe.m.id)))
       return { type: "spell", handUid: moonlit.uid, cardId: moonlit.id,
         targetZone: strongFoe.i };
-    const warhorn = hand.find((h) => h.c.fx === "equip");
+    const warhorn = (!fxUsed("equip") && hand.find((h) => h.c.fx === "equip"));
     const equipTarget = myMons.filter((x) => x.m.faceup && x.m.pos === "atk" && !x.m.attacked)
       .sort((a, b) => pvpAtk(state, b.m) - pvpAtk(state, a.m))[0];
     if (warhorn && equipTarget && me.st.some((x) => !x) &&
@@ -9241,25 +9294,25 @@ function pvpBotAction(state) {
          pvpAtk(state, equipTarget.m) + 400 >= foe.lp))
       return { type: "spell", handUid: warhorn.uid, cardId: warhorn.id,
         targetZone: equipTarget.i };
-    const banner = hand.find((h) => h.c.fx === "banner");
+    const banner = (!fxUsed("banner") && hand.find((h) => h.c.fx === "banner"));
     if (banner && me.st.some((x) => !x) &&
         (myMons.length || hand.some((h) => h.c.kind === "monster" && !h.c.ritual &&
           pvpTributeMonstersNeeded(state, me, h.c) <= myMons.length)))
       return { type: "spell", handUid: banner.uid, cardId: banner.id };
     // 2) Destroy the biggest face-up threat we cannot beat by battle.
-    const destroy = hand.find((h) => h.c.fx === "destroy");
+    const destroy = (!fxUsed("destroy") && hand.find((h) => h.c.fx === "destroy"));
     const threat = [...foeFace]
       .sort((a, b) => Math.max(pvpAtk(state, b.m), pvpDef(state, b.m)) -
         Math.max(pvpAtk(state, a.m), pvpDef(state, a.m)))[0];
     const threatVal = threat ? Math.max(pvpAtk(state, threat.m), pvpDef(state, threat.m)) : 0;
     if (destroy && threat && threatVal >= 1900)
       return { type: "spell", handUid: destroy.uid, cardId: destroy.id, targetZone: threat.i };
-    const banish = hand.find((h) => h.c.fx === "banish");
+    const banish = (!fxUsed("banish") && hand.find((h) => h.c.fx === "banish"));
     if (banish && threat && threatVal >= 1700)
       return { type: "spell", handUid: banish.uid, cardId: banish.id, targetZone: threat.i };
     // 2b) Oath: only when it opens/saves a real Lv.7+ Tribute
     // Summon (1 monster out, or 2 with one worth keeping).
-    const oath = hand.find((h) => h.c.fx === "oath");
+    const oath = (!fxUsed("oath") && hand.find((h) => h.c.fx === "oath"));
     const bigOath = hand.filter((h) => h.c.kind === "monster" &&
         !h.c.ritual && h.c.lv >= 7)
       .sort((a, b) => b.c.atk - a.c.atk)[0];
@@ -9276,10 +9329,12 @@ function pvpBotAction(state) {
           (me.monsters.some((m) => !m) || x.need > 0))
         .filter((x) => {
           if (!x.need) return true;
-          const weakest = [...myMons].sort((a, b) => pvpAtk(state, a.m) - pvpAtk(state, b.m))
-            .slice(0, x.need).reduce((a, y) => a + pvpAtk(state, y.m), 0);
-          const noAlt = !hand.some((h) => h.c.kind === "monster" && !h.c.ritual && h.c.lv <= 4);
-          return x.h.c.atk > weakest + 100 || me.hand.length > 6 || noAlt;
+          /* lf-restorasi-22des: aturan Tribute lokal lama — lewati
+             hanya bila ATK <= monster sendiri terkuat DAN ada
+             alternatif Lv<=4 di tangan. */
+          const hasAlt = hand.some((h) => h.c.kind === "monster" &&
+            !h.c.ritual && h.c.lv <= 4);
+          return !(x.h.c.atk <= myBestAtk && hasAlt);
         })
         .sort((a, b) => b.h.c.atk - a.h.c.atk);
       if (cands.length) {
@@ -9305,7 +9360,7 @@ function pvpBotAction(state) {
         (state.botSetsTurn !== state.turnCount || (state.botSetsCount || 0) < 2))
       return { type: "setTrap", handUid: trap.uid };
     // 5) Clear a Set card before attacking into it.
-    const stkill = hand.find((h) => h.c.fx === "stkill");
+    const stkill = (!fxUsed("stkill") && hand.find((h) => h.c.fx === "stkill"));
     if (stkill && pvpFieldOf(state, foeId))
       return { type: "spell", handUid: stkill.uid, cardId: stkill.id, targetZone: 3 };
     if (stkill && foe.st.some(Boolean))
@@ -9315,7 +9370,7 @@ function pvpBotAction(state) {
                   target Set pertama yang terlihat saja. */
                targetZone: foe.st.findIndex(Boolean) };
     // 6) Boost when it turns a clash into a kill (or lethal direct).
-    const boost = hand.find((h) => h.c.fx === "boost");
+    const boost = (!fxUsed("boost") && hand.find((h) => h.c.fx === "boost"));
     if (boost) {
       const attacker = myMons.filter((x) => x.m.faceup && x.m.pos === "atk")
         .sort((a, b) => pvpAtk(state, b.m) - pvpAtk(state, a.m))[0];
@@ -9335,13 +9390,13 @@ function pvpBotAction(state) {
       }
     }
     // 7) Heal when low; search ritual pieces when holding one half.
-    const heal = hand.find((h) => h.c.fx === "healspell");
+    const heal = (!fxUsed("healspell") && hand.find((h) => h.c.fx === "healspell"));
     if (heal && (me.lp <= 3250 || me.hand.length > 6))
       return { type: "spell", handUid: heal.uid, cardId: heal.id };
-    const search = hand.find((h) => h.c.fx === "ritualsearch");
+    const search = (!fxUsed("ritualsearch") && hand.find((h) => h.c.fx === "ritualsearch"));
     const ritualIncomplete = Object.entries(RITUAL_PAIRS).some(([mon, rite]) =>
-      (hand.some((h) => h.id === mon) !== hand.some((h) => h.id === rite)) &&
-      me.deck.some((id) => id === mon || id === rite));
+      me.deck.some((id) => id === mon || id === rite) &&
+      !(hand.some((h) => h.id === mon) && hand.some((h) => h.id === rite)));
     if (search && ritualIncomplete)
       return { type: "spell", handUid: search.uid, cardId: search.id };
     // 7b) Flip Defense monsters that can fight into Attack Position.
@@ -9365,8 +9420,9 @@ function pvpBotAction(state) {
     return { type: "endTurn" };
   }
   // Battle Phase: one favourable attack at a time.
-  const attackers = myMons.filter((x) => x.m.faceup && x.m.pos === "atk" && !x.m.attacked)
-    .sort((a, b) => pvpAtk(state, b.m) - pvpAtk(state, a.m));
+  /* lf-restorasi-22des: penyerang urutan zona 0->2 seperti lokal
+     lama, bukan terkuat dulu memakan Trap pemain. */
+  const attackers = myMons.filter((x) => x.m.faceup && x.m.pos === "atk" && !x.m.attacked);
   for (const a of attackers) {
     if (!foe.monsters.some(Boolean))
       return { type: "attack", attacker: a.i, target: null };
@@ -9403,12 +9459,17 @@ async function pvpRunBotTurn(db, match) {
        Sekali per giliran bot; SKIP/timeout/aktivasi melanjutkan
        bot dari sini. Tanpa kandidat legal tidak ada jeda sama
        sekali — ritme bot tidak berubah. */
-    if (action.type === "battle" &&
+    if ((action.type === "battle" ||
+         (action.type === "endTurn" && state.phase === "main" &&
+          !state.firstTurn)) &&
         state.qpWindowTurn !== state.turnCount) {
       const humanId = state.order.find((id) => id !== PVP_BOT_ID);
       const cand = pvpQuickPlayCandidates(state, humanId);
       if (cand.length) {
         state.qpWindowTurn = state.turnCount;
+        if (action.type === "battle")
+          state.qpForceBattleTurn = state.turnCount;
+        else state.qpForceEndTurn = state.turnCount;
         state.pending = {
           id: (state.eventSeq || 0) + 1, stage: "quickplay",
           activatorId: PVP_BOT_ID, responderId: humanId,
@@ -9423,7 +9484,18 @@ async function pvpRunBotTurn(db, match) {
       }
       state.qpWindowTurn = state.turnCount;
     }
-    const err = pvpApplyAction(state, PVP_BOT_ID, action);
+    let err;
+    try { err = pvpApplyAction(state, PVP_BOT_ID, action); }
+    catch (e) { err = "bot exception"; }
+    if (!err && action.type === "spell" && action.cardId) {
+      const fx = (pvpCard(action.cardId) || {}).fx;
+      if (fx) {
+        if (state.botFxTurn !== state.turnCount) {
+          state.botFxTurn = state.turnCount; state.botFxUsed = [];
+        }
+        if (!state.botFxUsed.includes(fx)) state.botFxUsed.push(fx);
+      }
+    }
     if (!err && action.type === "setTrap") {
       if (state.botSetsTurn !== state.turnCount) {
         state.botSetsTurn = state.turnCount; state.botSetsCount = 0;
@@ -9442,7 +9514,8 @@ async function pvpRunBotTurn(db, match) {
     pvpApplyAction(state, PVP_BOT_ID, { type: "endTurn" });
     actions.push({ type: "endTurn" });
   }
-  if (!state.winner && !state.pending && state.turnUser !== PVP_BOT_ID)
+  if (!state.winner && !state.pending && state.turnUser !== PVP_BOT_ID &&
+      !PVP_NO_TIMER_MODES.has(state.mode))
     state.deadline = Math.max(state.deadline || 0,
       Date.now() + PVP_TURN_MS + Math.min(30000, actions.length * 1800));
   if (!(await pvpPersist(db, match, state)))
@@ -9890,22 +9963,58 @@ async function pvpRoute(db, request, route, method) {
   if (route === "pvp/bot" && method === "POST") {
     // Instant duel vs the labelled server BOT (no queue wait, no RP).
     let match = await pvpActiveMatch(db, user.id);
+    const wantMode = ["casual", "story"].includes(body.mode) ? body.mode : "bot";
     if (match) {
       match = await pvpApplyTimeout(db, match);
-      if (match.status === "active")
-        return json({ ok: true, status: "matched", view: pvpView(match, user.id) });
+      if (match.status === "active") {
+        const view = pvpView(match, user.id);
+        /* lf-restorasi-22des: match aktif mode lain tidak lagi
+           membajak diam-diam — klien menawarkan Resume vs
+           Surrender & mulai baru. */
+        const mismatch = view.mode !== wantMode ||
+          (wantMode === "story" &&
+           Number(view.storyIdx) !== Number(body.storyIdx));
+        return json({ ok: true, status: "matched", view,
+          resumeMismatch: mismatch ? { wantMode,
+            wantStoryIdx: wantMode === "story" ? Number(body.storyIdx) : null,
+            activeMode: view.mode, activeStoryIdx: view.storyIdx,
+            opponent: view.foe && view.foe.name } : null });
+      }
     }
     const built = await pvpBuildDeck(db, user);
     if (built.error) return json({ error: built.error }, 400);
     await db.prepare("DELETE FROM pvp_queue WHERE user_id = ?").bind(user.id).run();
     /* lf-server-casual-story: Casual BOT fallback + Story memakai
        engine server yang sama; server memilih lawan/deck/LP. */
-    const wantMode = ["casual", "story"].includes(body.mode) ? body.mode : "bot";
     let foe = { userId: PVP_BOT_ID, username: PVP_BOT_NAME,
       deck: [...PVP_BOT_DECK], extra: [...PVP_BOT_EXTRA] };
     let opts = {};
     if (wantMode === "casual") {
-      const bot = CASUAL_BOTS[Math.floor(rand01() * CASUAL_BOTS.length)];
+      /* lf-restorasi-22des: kantong acak persisten pickCasualAI —
+         8 lawan muncul semua sebelum kantong diisi ulang, tidak
+         pernah lawan sama dua kali berturut-turut. */
+      let bag = [];
+      try {
+        const br = await db.prepare(
+          "SELECT casual_bag FROM economy WHERE user_id = ?")
+          .bind(user.id).first();
+        bag = JSON.parse((br && br.casual_bag) || "[]");
+        if (!Array.isArray(bag)) bag = [];
+      } catch (e) { bag = []; }
+      bag = bag.filter((n) => CASUAL_BOTS.some((b) => b.name === n));
+      if (!bag.length) {
+        bag = CASUAL_BOTS.map((b) => b.name);
+        for (let i = bag.length - 1; i > 0; i--) {
+          const j = Math.floor(rand01() * (i + 1));
+          [bag[i], bag[j]] = [bag[j], bag[i]];
+        }
+      }
+      const pickName = bag.pop();
+      await db.prepare(
+        "UPDATE economy SET casual_bag = ? WHERE user_id = ?")
+        .bind(JSON.stringify(bag), user.id).run().catch(() => null);
+      const bot = CASUAL_BOTS.find((b) => b.name === pickName) ||
+        CASUAL_BOTS[Math.floor(rand01() * CASUAL_BOTS.length)];
       foe = { userId: PVP_BOT_ID, username: bot.name, deck: [...bot.deck],
         extra: pvpBotExtra(bot.deck), lp: bot.lp, antiBrick: true };
       opts = { foeMeta: { title: bot.title, img: bot.img, mat: bot.mat, style: bot.style } };
@@ -9919,11 +10028,14 @@ async function pvpRoute(db, request, route, method) {
         return json({ error: "Clear the previous chapter first." }, 403);
       foe = { userId: PVP_BOT_ID, username: bot.name, deck: [...bot.deck],
         extra: pvpBotExtra(bot.deck), lp: bot.lp, antiBrick: true };
-      opts = { storyIdx, foeMeta: { title: bot.title, img: bot.img } };
+      opts = { storyIdx, foeMeta: { title: bot.title, img: bot.img, mat: bot.mat, style: bot.style } };
     }
     match = await pvpCreateMatch(db,
       { userId: user.id, username: user.username, deck: built.deck, extra: built.extra },
-      foe, wantMode, { ...opts, firstUserId: user.id });
+      foe, wantMode,
+      /* lf-restorasi-22des: pemain duluan hanya Casual/Story;
+         Duel Bot kembali coin-flip seperti sebelum migrasi. */
+      wantMode === "bot" ? opts : { ...opts, firstUserId: user.id });
     /* Giliran pertama bot TIDAK dijalankan sinkron: view pertama papan
        bersih, poll klien memicu bot + animasinya (rematch Mat). */
     return json({ ok: true, status: "matched", view: pvpView(match, user.id) });

@@ -207,6 +207,7 @@ function lfSave(force){
  return _lfSaveChain}
 async function lfSaveInner(force,retry){
  if(!lfAuthed)return;
+ const _deckSnap=JSON.stringify(S.deck||{}); /* lf-restorasi-22des */
  const clean={...S};delete clean.minting;
  const text=JSON.stringify(clean);
  if(!force&&text===lfLastSaved)return;
@@ -236,7 +237,10 @@ async function lfSaveInner(force,retry){
       sesekali gagal -> peringatan palsu sesudah listing Market) */
    const now={...S};delete now.minting;
    lfLastSaved=JSON.stringify(now);
-   if(deckDirty)deckTouched()}
+   /* lf-restorasi-22des: loop simpan deck tanpa henti ditutup —
+      deckDirty hanya menyala lagi bila deck berubah SELAMA PUT. */
+   if(JSON.stringify(S.deck||{})===_deckSnap)deckDirty=false;
+   else deckTouched()}
   else if(!retry){await sleep(900);return lfSaveInner(true,true)}
   else markSaveError();
  }catch(e){if(!retry){await sleep(900);return lfSaveInner(true,true)}markSaveError()}}

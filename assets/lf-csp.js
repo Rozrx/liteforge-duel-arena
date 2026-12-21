@@ -336,3 +336,12 @@ new MutationObserver(function(muts){
 window.__lfCspProcess=process;
 if(document.body)process(document.body);
 })();
+
+/* lf-restorasi-keyboard-22des: elemen role=button (panel/baris/
+   kartu) bisa diaktifkan Enter/Space seperti tombol asli. */
+document.addEventListener("keydown",function(e){
+ if(e.key!=="Enter"&&e.key!==" ")return;
+ var el=e.target&&e.target.closest?e.target.closest('[role="button"][data-lf-onclick]'):null;
+ if(!el||el.tagName==="BUTTON")return;
+ e.preventDefault();el.click();
+});
