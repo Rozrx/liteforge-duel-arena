@@ -59,7 +59,7 @@ async function main() {
         method,
         headers: { "content-type": "application/json",
           ...(cookie ? { cookie } : {}), "cf-connecting-ip": "1.2.3.4" },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : JSON.stringify(body && typeof body === "object" && !body.requestId ? { ...body, requestId: "rqauto" + Math.random().toString(36).slice(2, 12) } : body),
       });
       const res = await onRequest({ request: req, env: { DB: db },
         params: { route: route.split("?")[0].split("/") } });

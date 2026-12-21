@@ -604,6 +604,7 @@ function publicConfig() {
     quickplayStaging22des: "lf-quickplay-staging-22des",
     duplicateSummonZone22des: "lf-duplikat-summon-zona-22des",
     restorasi22des: "lf-restorasi-22des",
+    restorasiPenuh22des: "lf-restorasi-penuh-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -3483,7 +3484,7 @@ async function predictionActivity(db, userId) {
   } catch (e) {}
   try {
     const bets = await db.prepare(`SELECT id, kind, event_idx, pick, stake,
-        currency, status, result, payout_coin, payout_gems,
+        currency, status, result, payout_coin, payout_gems, bonus_mult,
         payout_token_tenths, mult, created_at, settled_at
       FROM pred_bets
       WHERE user_id = ? AND currency IN ('gems','aegis')
@@ -3528,6 +3529,9 @@ async function predictionActivity(db, userId) {
         stake: r.stake, unit: r.currency, status, win: status === "won",
         payout, payoutCurrency: r.currency,
         payoutGems, payoutToken, payoutCoin: r.payout_coin || 0,
+        bonusMult: r.bonus_mult || null,
+        bonusCapped: status === "won" && r.currency === "aegis" &&
+          payoutGems !== null && payoutGems <= 0,
         at: r.settled_at || r.created_at,
         timestamp: r.settled_at || r.created_at,
         createdAt: r.created_at, settledAt: r.settled_at || null });
@@ -12851,7 +12855,7 @@ export async function onRequest(context) {
       }
       const liveFootball = await db.prepare(`SELECT * FROM pred_markets
         WHERE kind = 'football' AND status IN ('open','locked')
-        ORDER BY close_at ASC LIMIT 8`).all();
+        ORDER BY close_at ASC LIMIT 24`).all();
       const all = [...new Map([...markets, ...(liveFootball.results || []),
         ...(resolved.results || []), ...mineMarkets]
         .map((m) => [m.id, m])).values()];

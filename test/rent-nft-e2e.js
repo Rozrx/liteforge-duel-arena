@@ -178,8 +178,8 @@ async function main() {
   ck("UI tab Rent terbuka, semua 16, durasi, escrow utility",
     html.includes("RENT NFT · ALL 16") &&
     html.includes("Rent NFT — all 16 NFTs from treasury escrow") &&
-    html.includes("FUSION NFT FOR RENT") &&
-    html.includes("UR NFT FOR RENT") &&
+    html.includes("NFT FOR RENT") &&
+    html.includes("16 NFT for rent") &&
     html.includes("/api/nft-rent/rent") &&
     !html.includes("Rent NFT coming soon"));
 

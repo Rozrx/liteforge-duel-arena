@@ -12945,3 +12945,6 @@ body.lf-fx-busy #scr-duel .zone.justsummoned .holo{
 @media(min-width:768px){#colgrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media(min-width:1180px){#colgrid{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
 button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!important;cursor:not-allowed!important}
+/* lf-restorasi-penuh-22des: chart berlabel + login guest/restore terlihat */
+.lm-chartmeta{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:11px;opacity:.82;margin:2px 2px 6px}
+@media (max-height:900px){#lfauth .box{padding-top:4px}#lfauth .brand{margin-bottom:2px}#lfauth .brand img.lf-auth-logo{width:min(220px,68vw)}#lfauth .panel{padding:10px 14px 9px}#lfauth .lf-email-note{margin-bottom:6px}#lfauth .err{min-height:12px;margin-top:4px}#lfauth .altrow{margin-top:6px}}

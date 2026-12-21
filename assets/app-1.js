@@ -3146,7 +3146,7 @@ function lfRewardsCapsHTML(){
  const cap=lfExchangeTierCaps(), r=S.rewardsToday||null;
  const fmt=(n)=>Number(n||0).toLocaleString("en-US");
  const used=(v,c)=>r?fmt(v)+"/"+fmt(c):"max "+fmt(c);
- const bonusCap=cap.tier==="fusion"?2000:1000;
+ const bonusCap=cap.tier==="fusion"?2000:cap.tier==="nft"?1000:0;
  const freeCoinCap=cap.tier==="fusion"?200:cap.tier==="nft"?100:50;
  const row=(label,value,note)=>`<div class="rc-row"><span>${label}</span><b>${value}</b><small>${note}</small></div>`;
  return `<div class="lf-rewardscaps" id="lf-rewardscaps">
@@ -3156,7 +3156,7 @@ function lfRewardsCapsHTML(){
   ${row("Ranked / Casual PvP","max 15/day · pair max 3","Win 100 + 3 Coin + 40 RP ranked · lose 30 + 1 + 10 RP ranked")}
   ${row("Server BOT duel","max 5 rewarded/day","Win 50 Gems + 2 Coin · lose 15 + 0 · no RP")}
   ${row("Daily missions",used(r&&r.missionGemsClaimed,300)+" Gems claimed","6 missions 200 Gems + chest 100 Gems / 10 Coin")}
-  ${row("Prediction holder bonus",used(r&&r.predBonusUsed,bonusCap)+" Gems","UR NFT 2x · Fusion 4x · bonus from real profit (smaller of stake/profit); no opposing pool = no bonus")}
+  ${row("Prediction holder bonus",bonusCap?used(r&&r.predBonusUsed,bonusCap)+" Gems":"NFT/rental only","UR NFT 2x cap 1,000/day · Fusion 4x cap 2,000/day · bonus from real profit (smaller of stake/profit); no opposing pool = no bonus")}
   ${row("Free Coin",used(r&&r.freeCoinUsed,freeCoinCap)+" Coin","Duel + mission chest + legacy Prediction bonus; Exchange &amp; AEGIS sell do not use this cap")}
   ${row("Exchange Gems",used(r&&r.exchangeGemsUsed,cap.gems)+" Gems","20 Gems = 1 Coin · 10% fee included, no extra charge")}
   ${row("Buy AEGIS",used(r&&r.buyAegisUsed,cap.buyAegis)+" AEGIS","50 Coin = 8 AEGIS · smaller amounts round Coin up")}
@@ -3337,11 +3337,11 @@ function renderShop(){
      <div class="pitysub">${pt.due?"<b>Next pack/box: UR GUARANTEED!</b>":`${lim-c} more packs without a UR, then the next one guarantees a UR.`} Box counts as 10 · any UR resets · NFT Gacha not included.</div>
     </div>`})()}
   <div class="shopsec2" id="boxsec"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 7v10l-8 4-8-4V7Z"/><path d="M4 7l8 4 8-4M12 11v10"/><path d="m12 6.2.7 1.5 1.6.2-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.2Z" fill="currentColor" stroke="none"/></svg></span>
-    <div><div class="secname">Booster Box</div><div class="secsub">15 cards · SR+ guaranteed</div></div>
-    <span class="ribbon">BEST VALUE!</span></div>
+    <div><div class="secname">Booster Box</div><div class="secsub">15 cards · SR+ guaranteed · Qty 10 packs = this Box price</div></div>
+    <span class="ribbon">SR+ GUARANTEED</span></div>
   <div class="products">${Object.entries(PACKS).map(boxProd).join("")}</div>
   <div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 7.5h12M9.5 17.5h5"/><path d="m12 9.2.9 1.9 2.1.3-1.5 1.5.35 2.1L12 14l-1.85 1 .35-2.1L9 11.4l2.1-.3Z" fill="currentColor" stroke="none"/></svg></span>
-    <div><div class="secname">Single Pack</div><div class="secsub">3 cards · UR 2% · SR 25%</div></div>
+    <div><div class="secname">Single Pack</div><div class="secsub">3 cards · UR 2% · SR 25% · Qty 10 = Box (150 Coin, 15 cards)</div></div>
     <span class="urchance">★ UR CARD<br>CHANCE!</span></div>
   <div class="products">${Object.entries(PACKS).map(packProd).join("")}</div>
   <div class="shopsec2 premsec"><span class="secic"><img class="cursecic" src="assets/coin-logo.webp" alt="Coin"></span>
@@ -3952,18 +3952,20 @@ function dupeExcess(){
 }
 function burnMenuHTML(){
  const d=dupeExcess();
+ const burnUsedToday=Math.max(0,Number((S.rewardsToday&&S.rewardsToday.dupeBurnUsed)||0));
+ const burnLeftToday=d?Math.max(0,d.dailyCap-burnUsedToday):0;
  const dupePanel=!d?`<div class="burnpanel"><h3>🔥 Burn Duplicates → Gems</h3><p>Loading burn rules from the server…</p></div>`
  :`<div class="burnpanel"><h3>🔥 Burn Duplicates → Gems</h3>
   <p>You keep your first <b>${d.keep} copies</b> of every main-deck card and <b>1 copy</b> of each ordinary Fusion card. Excess copies burn for <b>Gems only</b>:
   R <b><span class="dia">◆</span> +${d.rates.R}</b> · SR <b><span class="dia">◆</span> +${d.rates.SR}</b> · UR <b><span class="dia">◆</span> +${d.rates.UR}</b> · Fusion <b><span class="dia">◆</span> +${d.fusionRate}</b> Gems each.
   UR copies also feed Combine (${LF_CFG.combineRequired??10} copies → NFT chance) — burn them only if you are sure.
-  Daily cap: <b><span class="dia">◆</span> ${d.dailyCap.toLocaleString("en-US")} Gems/day</b> — excess beyond today's cap stays in your collection for tomorrow.</p>
-  ${d.rows.length?`<button class="burnallbtn" data-lf-onclick="h118">🔥 BURN EXCESS → UP TO +<span class="dia">◆</span> ${Math.min(d.totalGems,d.dailyCap).toLocaleString("en-US")} GEMS TODAY</button>`
+  Daily cap: <b><span class="dia">◆</span> ${d.dailyCap.toLocaleString("en-US")} Gems/day</b> · used today <b>${burnUsedToday.toLocaleString("en-US")}</b> · left today <b>${burnLeftToday.toLocaleString("en-US")} Gems</b> — excess beyond today's remaining cap stays in your collection for tomorrow.</p>
+  ${d.rows.length?`<button class="burnallbtn" data-lf-onclick="h118">🔥 BURN EXCESS → UP TO +<span class="dia">◆</span> ${Math.min(d.totalGems,burnLeftToday).toLocaleString("en-US")} GEMS TODAY</button>`
    +'<div class="cbgrid">'+d.rows.map(r=>`<div class="burnrow"><img src="${A}${CARDS[r.id].img}.webp" alt="">
      <div class="cbinfo"><b>${CARDS[r.id].name}</b>
      <small>${r.rar} · ×${r.have} owned · ${r.excess} excess</small></div>
      <label class="burnqty">Qty<input id="burnqty-${r.id}" type="number" inputmode="numeric" min="1" max="${r.excess}" step="1" value="${r.excess}" aria-label="Quantity to burn of ${CARDS[r.id].name}"></label>
-     <button class="burndupebtn" data-lf-onclick="h119" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(r.id)]))}">BURN<br>up to +<span class="dia">◆</span> ${Math.min(r.gems,d.dailyCap).toLocaleString("en-US")} Gems</button></div>`).join("")+'</div>' 
+     <button class="burndupebtn" data-lf-onclick="h119" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(r.id)]))}">BURN<br>up to +<span class="dia">◆</span> ${Math.min(r.gems,burnLeftToday).toLocaleString("en-US")} Gems</button></div>`).join("")+'</div>' 
   :`<p class="burnempty">No excess duplicate copies right now. Open packs and excess copies will appear here.</p>`}
  </div>`;
  const nftPanel=`<div class="burnpanel"><h3>◈ Burn NFT Cards</h3>
@@ -3986,10 +3988,11 @@ async function burnDupes(cardId){
   burnQty=inp?Number(inp.value):row.excess;
   if(!Number.isInteger(burnQty)||burnQty<1||burnQty>row.excess){
    toast("Burn quantity must be 1-"+row.excess);sfx("error");return}}
- const capNote="\n\nDaily burn cap: "+d.dailyCap.toLocaleString("en-US")+" Gems/day — only copies that fit today's remaining cap burn, the rest stay for tomorrow.";
- const what=cardId?("Burn "+burnQty+" excess "+CARDS[cardId].name+" ("+row.rar+")?\n\nYou keep "+row.keep+" cop"+(row.keep===1?"y":"ies")+". Payout: up to +"+Math.min(burnQty*(row.gems/row.excess),d.dailyCap).toLocaleString("en-US")+" Gems."+capNote)
-  :("Burn "+d.totalCards+" excess duplicate cards?\n\nYou keep up to "+d.keep+" copies of every main-deck card and 1 copy of each Fusion card. Payout: up to +"+Math.min(d.totalGems,d.dailyCap).toLocaleString("en-US")+" Gems today."+capNote);
- if(!(await lfConfirm(what,cardId?"BURN +"+Math.min(row.gems,d.dailyCap).toLocaleString("en-US")+" GEMS":"BURN +"+Math.min(d.totalGems,d.dailyCap).toLocaleString("en-US")+" GEMS")))return;
+ const burnLeft=Math.max(0,d.dailyCap-Math.max(0,Number((S.rewardsToday&&S.rewardsToday.dupeBurnUsed)||0)));
+ const capNote="\n\nDaily burn cap: "+d.dailyCap.toLocaleString("en-US")+" Gems/day · left today: "+burnLeft.toLocaleString("en-US")+" Gems — only copies that fit today's remaining cap burn, the rest stay for tomorrow.";
+ const what=cardId?("Burn "+burnQty+" excess "+CARDS[cardId].name+" ("+row.rar+")?\n\nYou keep "+row.keep+" cop"+(row.keep===1?"y":"ies")+". Payout: up to +"+Math.min(burnQty*(row.gems/row.excess),burnLeft).toLocaleString("en-US")+" Gems."+capNote)
+  :("Burn "+d.totalCards+" excess duplicate cards?\n\nYou keep up to "+d.keep+" copies of every main-deck card and 1 copy of each Fusion card. Payout: up to +"+Math.min(d.totalGems,burnLeftToday).toLocaleString("en-US")+" Gems today."+capNote);
+ if(!(await lfConfirm(what,cardId?"BURN +"+Math.min(row.gems,burnLeft).toLocaleString("en-US")+" GEMS":"BURN +"+Math.min(d.totalGems,burnLeftToday).toLocaleString("en-US")+" GEMS")))return;
  _burnBusy=true;
  try{
   const r=await lfEcon("/api/econ/burn-duplicates",cardId?{cardId,qty:burnQty,currency:"gems"}:{currency:"gems"});
@@ -10778,7 +10781,7 @@ function predSelD(s){PRED.selD=s;sfx("click");renderPredict()}
    BTC/ETH/LTC: Coinbase/Kraken · Stocks: Yahoo Finance · Football:
    TheSportsDB. Pari-mutuel pools, 5% fee (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool). */
 PRED.live={markets:[],sel:null,pick:"yes",holder:false,at:0,loading:false,err:"",cat:"all",hist:{},footballLast:null,
- chart:{tf:"5m",points:{},at:{},loading:false},footballScores:{}}; /* lf-pred-btc-chart-tf */
+ chart:{tf:"5m",points:{},at:{},source:{},stale:{},loading:false},footballScores:{}}; /* lf-pred-btc-chart-tf */
 /* lf-pred-football-score-monotonic (Bos 20 Des 20:34): skor live
    tidak boleh mundur/hilang di layar (1-0 -> 0-0/VS). Klien menyimpan
    skor tertinggi per laga (localStorage, tahan refresh) dan menggabung
@@ -10906,9 +10909,10 @@ async function lmFetchChart(force){
   const d=await r.json().catch(()=>({}));
   if(r.ok&&Array.isArray(d.points)&&d.points.length>1){
    ch.points[tf]=d.points.map(x=>Number(x.p)).filter(x=>x>0);
+   ch.source[tf]=d.source||"Coinbase";ch.stale[tf]=false;
    if(predOnScreen()&&S.predTab==="market"&&!predTyping())lmRenderKeepScroll();
   }
- }catch(e){/* grafik riwayat lokal tetap tampil */}
+ }catch(e){ch.stale[tf]=true;/* grafik riwayat lokal tetap tampil, ditandai jujur */}
  ch.loading=false}
 function lmSpark(m){
  const ch=PRED.live.chart;
@@ -10925,11 +10929,13 @@ function lmSpark(m){
  const line=pts.map((v,i)=>X(i)+","+Y(v)).join(" ");
  const above=(m.livePrice!=null?m.livePrice:pts[pts.length-1])>=m.strike;
  const col=above?"#2fbf71":"#f2545b";
- return `<svg class="lm-spark" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true">
+ const _src=chartPts.length>1?(ch.source[ch.tf]||"Coinbase"):"local observed prices";
+ const _stale=chartPts.length<=1||ch.stale[ch.tf];
+ return `<div class="lm-chartwrap"><svg class="lm-spark" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="BTC ${ch.tf} chart, high ${lmUsd(max)}, low ${lmUsd(min)}, target ${lmUsd(m.strike)}, source ${_src}${_stale?", delayed fallback":""}">
   <line x1="0" y1="${Y(m.strike)}" x2="300" y2="${Y(m.strike)}" stroke="#8fa3c8" stroke-width="1" stroke-dasharray="5 5" opacity=".65"/>
   <polygon points="0,64 ${line} 300,64" fill="${col}" opacity=".10"/>
   <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-  <circle cx="300" cy="${Y(pts[pts.length-1])}" r="3.4" fill="${col}"/></svg>`}
+  <circle cx="300" cy="${Y(pts[pts.length-1])}" r="3.4" fill="${col}"/></svg><div class="lm-chartmeta"><span>Low ${lmUsd(min)}</span><span>Target ${lmUsd(m.strike)}</span><span>High ${lmUsd(max)}</span><span>${_stale?"○ Delayed · ":"● "}${_src} · ${ch.tf}</span></div></div>`}
 function lmYesPct(m){
  if(m.status==="resolved")return m.yesPct;
  const cur=predCur(PRED.live.holder),pool=m.pool||{};
@@ -11132,7 +11138,7 @@ function lmMainHTML(){
  /* lf-pred-saham-football-banyak (Bos 20 Des): semua laga football
     tampil, bukan cuma satu; urut kickoff terdekat (yang live duluan) */
  const footballList=active.filter(m=>m.kind==="football"&&inCat(m))
-   .sort((a,b)=>a.closeAt-b.closeAt).slice(0,8);
+   .sort((a,b)=>a.closeAt-b.closeAt);
  /* lf-pred-banner-populer (Bos 20 Des 20:50): banner + urutan daftar
     yang populer dulu. Saham: NVIDIA paling populer, lalu Tesla, Apple,
     Microsoft, Amazon, Meta, Alphabet, baru indeks. RWA populer:
@@ -11362,7 +11368,7 @@ function pdCardHTML(d){
  const status=finished
    ?(d.result==="void"?"Void — stakes refunded (early surrender/timeout)"
      :"Finished — "+(d.winnerName||"")+" won"+(mine?((mine.payoutGems>0||mine.payoutCoin>0||mine.payoutToken>0)?" · your payout "+[mine.payoutToken>0?curAmt("aegis",mine.payoutToken):"",mine.payoutGems>0?curAmt("gems",mine.payoutGems):"",mine.payoutCoin>0?curAmt("coin",mine.payoutCoin):""].filter(Boolean).join(" + "):" · your stake lost"):""))
-   :d.bettingOpen?"● Betting open — closes after turn 2"
+   :d.bettingOpen?`● Betting open · closes in <span data-countdown="${d.betClosesAt||0}">${fmtCountdown(Math.max(0,(d.betClosesAt||Date.now())-Date.now()))}</span> or after turn 2`
    :"Betting closed — duel underway";
  const _cur=predCur(PRED.player.holder),_py=(d.pool||{})[_cur+"P1"]||0,_pn=(d.pool||{})[_cur+"P2"]||0;
  const _y=finished?d.yesPct:(_py+_pn>0?Math.max(1,Math.min(99,Math.round(_py/(_py+_pn)*100))):50);
@@ -11586,22 +11592,25 @@ function renderPredict(){
  </div></div>`;
  const reward=`<div class="pm-reward">
   <div><div class="rh">${GEMS_IC} Free player — stake Gems, win Gems</div>
-   <p>Stake <b>Gems</b> 50–500. Wins pay Gems — exchange Gems to Coin for premium cards.</p></div>
+   <p>AI Duel stake <b>Gems</b> 50–100. Wins pay Gems — exchange Gems to Coin for premium cards.</p></div>
   <div class="token"><div class="rh"><span class="pm-coin"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span> Holder NFT/rental — choose Gems or $AEGIS</div>
-   <p>Stake <b>Gems</b> like free players, or <b>$AEGIS</b>: win = token + profit + <b>Gems bonus 2x</b> (Fusion NFT <b>4x</b>, bonus cap UR 1,000/day · Fusion 2,000/day, $AEGIS stakes only).</p>
+   <p>AI Duel stake <b>Gems</b> 50–100 or <b>$AEGIS</b> 10–100: win = stake + profit + <b>Gems bonus 2x</b> (Fusion NFT <b>4x</b>, bonus cap UR 1,000/day · Fusion 2,000/day, $AEGIS stakes only).</p>
    ${holder?"":`<button class="pm-getnft" data-lf-onclick="h99">${AEGIS_IC} Get a UR NFT — stake $AEGIS, win token + Gems 2x (Fusion NFT 4x)</button>`}</div>
  </div>`;
  /* lf-pred-activity-server + lf-pred-activity-tab (Bos 20 Des): Activity
     hanya tampil saat tab Activity diklik; panel Activity lain dihapus.
     Hanya Gems/AEGIS terbaru dari server; riwayat Coin lama tidak tampil. */
  const predAct=[...new Map((S.predHist||[]).filter(h=>h&&(h.unit==="gems"||h.unit==="aegis"))
-   .map(h=>[h.id||(h.kind+"|"+h.label+"|"+h.pick+"|"+h.stake+"|"+h.at),h])).values()].slice(0,8); /* lf-mat12-activity-dedupe */
+   .map(h=>[h.id||(h.kind+"|"+h.label+"|"+h.pick+"|"+h.stake+"|"+h.at),h])).values()]; /* lf-mat12-activity-dedupe */
  const hist=`<div class="pm-sec"><h4>Activity</h4><div class="pm-card pm-act">
   ${predAct.length?predAct.map(h=>{const st=h.status||(h.win?"won":"lost");
    const res=st==="won"?"★ Won":st==="refunded"?"↩ Refunded":st==="open"?"● Open":"✕ Lost";
    const noOpp=(st==="won"||st==="refunded")&&(h.noOpposingPool||(h.unit==="aegis"&&(h.payoutToken||0)>0&&(h.payoutToken||0)<=(h.stake||0))||(h.unit==="gems"&&(h.payoutGems||0)>0&&(h.payoutGems||0)<=(h.stake||0)));
+   const _bonusNote=h.kind==="AI Duel"&&st==="won"&&h.unit==="aegis"
+     ?((h.payoutGems||0)>0?` · holder bonus +${Number(h.payoutGems).toLocaleString("en-US")} Gems${h.bonusCapped?" (daily cap reached)":""}`
+       :h.bonusCapped?" · holder bonus capped today":" · no holder bonus (no real profit or cap reached)"):"";
    const pay=(st==="won"||st==="refunded")&&((h.payoutToken||0)>0||(h.payoutGems||0)>0)
-     ?` · +${predPayPlain(h)}${noOpp?" (no opposing pool — stake refunded)":h.bonusCapped?" (daily bonus cap)":""}`:""; /* lf-pred-activity-no-opposing-pool lf-pred-bonus-cap-note lf-pred-bonus-cap-1000-2000 */
+     ?` · +${predPayPlain(h)}${noOpp?" (no opposing pool — stake refunded)":h.bonusCapped?" (daily bonus cap)":""}${_bonusNote}`:_bonusNote; /* lf-pred-activity-no-opposing-pool lf-pred-bonus-cap-note lf-pred-bonus-cap-1000-2000 */
    const _lbl=String(h.label||h.pick||'').replace(/(\$[\d,]+\.\d{2})([^$]*)\1/g,'$1$2'); /* lf-mat-activity-strike: strike tidak tampil dua kali */
    const _at=h.settledAt||h.at||h.createdAt||null;
    const _when=_at?new Date(_at).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})+" WIB":"";
@@ -11614,7 +11623,7 @@ function renderPredict(){
  lfMorphHTML($("#predwrap"),S.predTab==="activity"
   ?`<div class="pm-wrap">${top}${hist}</div>`
   :S.predTab==="market"?`<div class="pm-wrap">${top}${port}${main}</div>` /* lf-pred-desc-panel: panel Our token/Portfolio/Reward mode juga di Global Events (Bos 20 Des) */
-  :`<div class="pm-wrap">${top}${S.predTab==="duel"?openPos:""}${port}${main}${S.predTab==="duel"?cards:""}${reward}</div>`);
+  :`<div class="pm-wrap">${top}${S.predTab==="duel"?openPos:""}${port}${main}${reward}</div>`);
 }
 function predSelM2(s){predSelM(s==="yes"?"up":"down")}
 function predSelD2(s){predSelD(s==="yes"?"a":"b")}

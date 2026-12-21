@@ -1,0 +1,17 @@
+const fs=require('fs');
+const app=fs.readFileSync('assets/app-1.js','utf8');
+const css=fs.readFileSync('assets/app.css','utf8');
+const route=fs.readFileSync('functions/api/[[route]].js','utf8');
+let pass=0,fail=0;const ck=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);c?pass++:fail++};
+ck('AI Duel tanpa panel Global markets legacy',!app.includes('${S.predTab==="duel"?cards:""}'));
+ck('AI Duel stake Gems 50-100',app.includes('AI Duel stake <b>Gems</b> 50–100'));
+ck('Activity tampil 20 entri server',!app.includes('values()].slice(0,8)'));
+ck('Activity AI bonus/cap reason',app.includes('holder bonus capped today'));
+ck('Chart label low/target/high/source',app.includes('lm-chartmeta')&&app.includes('Delayed · '));
+ck('Football tidak dipotong 8 client/server',!app.includes('footballList')||!app.includes('.slice(0,8)')&&route.includes('LIMIT 24'));
+ck('Player Duel countdown betClosesAt',app.includes('data-countdown="${d.betClosesAt'));
+ck('Cap bonus Free bukan 1000',app.includes('cap.tier==="nft"?1000:0'));
+ck('Burn label sisa cap hari ini',app.includes('burnLeftToday'));
+ck('Shop qty10 transparan tanpa BEST VALUE menyesatkan',app.includes('Qty 10 = Box')&&!app.includes('BEST VALUE!'));
+ck('Login logo ringkas guest/restore terlihat',css.includes('lf-restorasi-penuh-22des'));
+console.log(`\n${pass} pass, ${fail} fail`);process.exit(fail?1:0);

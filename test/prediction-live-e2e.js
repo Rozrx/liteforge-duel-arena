@@ -290,8 +290,8 @@ async function main() {
     WHERE user_id = ? AND market_id = ?`).run(hid, btc5.id);
   r = await H("me", "GET");
   const cappedAct = (r.data.state.predHist || []).find((h) => h.unit === "aegis");
-  ck("Activity Fusion 1000x4 raw 4000 payout 100 ditandai daily cap",
-    cappedAct && cappedAct.bonusMult === 4 && cappedAct.rawBonusGems === 4000 &&
+  ck("Activity Fusion 1000x4 raw anti-wash 3600 payout 100 ditandai daily cap",
+    cappedAct && cappedAct.bonusMult === 4 && cappedAct.rawBonusGems === 3600 &&
     cappedAct.payoutGems === 100 && cappedAct.bonusCapped === true);
   const gemsBefore = (await A("me", "GET")).data.state.gems;
   await A("pred/markets", "GET");
