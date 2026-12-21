@@ -2669,6 +2669,79 @@ function emailProviderConfigured() {
     SERVER_ENV.BREVO_API_KEY.trim() &&
     typeof SERVER_ENV.EMAIL_FROM === "string" && SERVER_ENV.EMAIL_FROM.trim());
 }
+/* lf-backup-hmac-21des: backup hanya sah bila ditandatangani server.
+   Kunci tanda tangan diturunkan satu arah dari secret Pages yang sudah
+   ada (BREVO_API_KEY) dengan label domain khusus; secret asli tidak
+   pernah keluar dan tidak dipakai langsung sebagai kunci HMAC backup.
+   Rotasi secret itu membuat backup lama tidak terverifikasi lagi —
+   pemain login lalu download backup baru. Export dibuat server dari
+   state D1 akun yang login, BUKAN menandatangani payload bebas kiriman
+   client (itu akan jadi signing oracle untuk save palsu). */
+const BACKUP_SIGN_KID = "lf-backup-hmac-v1";
+function backupSigningConfigured() {
+  return !!(SERVER_ENV && typeof SERVER_ENV.BREVO_API_KEY === "string" &&
+    SERVER_ENV.BREVO_API_KEY.trim().length >= 16);
+}
+function stableJson(value) {
+  if (value === null || typeof value !== "object")
+    return JSON.stringify(value);
+  if (Array.isArray(value))
+    return "[" + value.map(stableJson).join(",") + "]";
+  return "{" + Object.keys(value).sort().map((k) =>
+    JSON.stringify(k) + ":" + stableJson(value[k])).join(",") + "}";
+}
+async function hmacSha256Hex(keyBytes, text) {
+  const key = await crypto.subtle.importKey("raw", keyBytes,
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, enc.encode(text)));
+}
+async function backupSignature(payload) {
+  if (!backupSigningConfigured()) return null;
+  const derivedHex = await hmacSha256Hex(
+    enc.encode(SERVER_ENV.BREVO_API_KEY.trim()),
+    "liteforge-backup-signing-key:v1");
+  const derived = Uint8Array.from(
+    derivedHex.match(/../g).map((h) => parseInt(h, 16)));
+  return hmacSha256Hex(derived,
+    "liteforge-account-backup:v4\n" + stableJson(payload));
+}
+function backupHasSecretField(value, depth = 0) {
+  if (!value || typeof value !== "object" || depth > 12) return false;
+  for (const [k, v] of Object.entries(value)) {
+    if (/^(salt|hash|pass_hash|passHash|password)$/i.test(k)) return true;
+    if (backupHasSecretField(v, depth + 1)) return true;
+  }
+  return false;
+}
+async function verifySignedBackup(backup) {
+  if (!backup || typeof backup !== "object" || Array.isArray(backup))
+    return { ok: false, error: "That file is not a valid LiteForge backup." };
+  const sig = backup.signature;
+  if (backup.kind !== "liteforge-account-backup" || backup.v !== 4 ||
+      !sig || sig.alg !== "HMAC-SHA256" || sig.kid !== BACKUP_SIGN_KID ||
+      typeof sig.value !== "string" || !/^[0-9a-f]{64}$/.test(sig.value))
+    return { ok: false,
+      error: "Backup has no valid server signature. Login and download a new backup." };
+  if (!Number.isFinite(backup.exportedAt) ||
+      backup.exportedAt > Date.now() + 5 * 60 * 1000 ||
+      !backup.orphan || typeof backup.orphan !== "object" ||
+      !/^[A-Za-z0-9_]{3,16}$/.test(String(backup.orphan.user || "")) ||
+      !backup.orphan.save || typeof backup.orphan.save !== "object" ||
+      Array.isArray(backup.orphan.save) ||
+      backupHasSecretField(backup) ||
+      validateState(backup.orphan.save))
+    return { ok: false, error: "That file is not a valid LiteForge backup." };
+  if (!backupSigningConfigured())
+    return { ok: false, error: "Backup verification is not configured." };
+  const payload = { ...backup };
+  delete payload.signature;
+  delete payload.checksum;
+  const expected = await backupSignature(payload);
+  if (!expected || !timingSafeEqual(expected, sig.value))
+    return { ok: false,
+      error: "Backup signature is invalid — nothing was changed." };
+  return { ok: true, username: backup.orphan.user };
+}
 async function sendAuthEmail(to, subject, text) {
   if (!emailProviderConfigured()) return { sent: false, configured: false };
   const fromRaw = SERVER_ENV.EMAIL_FROM.trim();
@@ -10074,12 +10147,40 @@ export async function onRequest(context) {
       return json({ username: user.username, state: await syncMirror(db, fresh) });
     }
 
+    if (route === "backup/export" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Login first to download a signed backup." }, 401);
+      if (!backupSigningConfigured())
+        return json({ error: "Backup signing is not configured." }, 503);
+      if (!(await claimRateSlot(db, `backup-export|${user.id}|${ip}`, 10, 10 * 60 * 1000)))
+        return json({ error: "Too many backup downloads. Try again later." }, 429);
+      const payload = { kind: "liteforge-account-backup", v: 4,
+        exportedAt: Date.now(),
+        orphan: { user: user.username, save: await syncMirror(db, user) } };
+      if (backupHasSecretField(payload))
+        return json({ error: "Backup could not be created safely." }, 500);
+      const value = await backupSignature(payload);
+      return json({ ok: true, backup: { ...payload,
+        signature: { alg: "HMAC-SHA256", kid: BACKUP_SIGN_KID, value } } });
+    }
+
+    if (route === "backup/verify" && method === "POST") {
+      if (!(await claimRateSlot(db, `backup-verify|${ip}`, 30, 10 * 60 * 1000)))
+        return json({ error: "Too many backup checks. Try again later." }, 429);
+      const body = await request.json().catch(() => ({}));
+      const verdict = await verifySignedBackup(body && body.backup);
+      if (!verdict.ok) return json({ ok: false, error: verdict.error }, 400);
+      return json({ ok: true, username: verdict.username });
+    }
+
     if (route === "config" && method === "GET") {
       const cfg = publicConfig();
       cfg.predFeeds = predFeedStatus(); /* boolean saja, secret tidak pernah keluar */
       cfg.emailProviderConfigured = emailProviderConfigured();
       cfg.securityFix = "lf-security-fix-21des-round2";
       cfg.securityAuditFile = "lf-security-audit-file-21des";
+      cfg.backupHmac = "lf-backup-hmac-21des";
+      cfg.backupSigningConfigured = backupSigningConfigured();
       // Ecosystem pool transparency: issued vs cap (burn payouts and
       // holder grants draw from here; it can never go negative).
       const pool = await db.prepare(

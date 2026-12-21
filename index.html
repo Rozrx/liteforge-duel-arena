@@ -18110,16 +18110,23 @@ function logout(){
  showAuth("login",false);
  toast("Logged out — your account is saved. See you soon, Duelist!");
 }
-/* lf-security-audit-file-21des: backup tanpa salt/hash, checksum wajib */
+/* lf-backup-hmac-21des: backup dibuat + ditandatangani HMAC server
+   dari state akun yang login; tanpa salt/hash, checksum lama tidak
+   lagi cukup, backup tanpa tanda tangan valid ditolak saat restore. */
 /* ---- Backup / Restore ---- */
-function backupPayload(){
- saveGame(true);
- const p={kind:"liteforge-account-backup",v:3,exportedAt:Date.now(),
-  orphan:{user:AUTH.user||"Guest",save:serializeSave()}};
- p.checksum=checksum(JSON.stringify({...p}));return p}
 async function downloadBackup(){
- if(!(await lfConfirm("Download your account backup file now? Keep it private — anyone with this file can restore your account.")))return;
- const p=backupPayload();
+ if(!(await lfConfirm("Download your signed account backup file now? Keep it private — anyone with this file can restore your account.")))return;
+ saveGame(true);
+ if(typeof lfAuthed==="undefined"||!lfAuthed){
+  toast("Login first — signed backups are created from your server account.");return}
+ let p;
+ try{
+  const r=await fetch("/api/backup/export",{method:"POST",
+   headers:{"content-type":"application/json"},body:"{}"});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.backup)throw new Error(d.error||"backup export failed");
+  p=d.backup;
+ }catch(e){toast("Signed backup could not be created — check your connection and try again.");return}
  const name=(AUTH.user||"guest").replace(/[^A-Za-z0-9_]/g,"_");
  try{
   const blob=new Blob([JSON.stringify(p,null,2)],{type:"application/json"});
@@ -18146,7 +18153,7 @@ function triggerRestore(){
   /* No accept filter: Android Chrome often saves the downloaded
      .json with an unknown MIME type, and an accept filter then hides
      the game's own backup file in the picker. Content is validated
-     on import (JSON + kind + checksum) instead. */
+     on import (JSON + kind + server HMAC signature) instead. */
   inp.removeAttribute("accept");inp.style.display="none";
   inp.onchange=function(){importBackup(this)};
   document.body.appendChild(inp)}
@@ -18157,15 +18164,22 @@ function importBackup(input){
  const f=input.files&&input.files[0];input.value="";if(!f)return;
  if(f.size>2*1024*1024){toast("That file is over 2 MB — it is not a LiteForge backup.");return} /* cap sebelum baca/parse (audit) */
  const reader=new FileReader();
- reader.onload=function(){
+ reader.onload=async function(){
   let p;try{p=JSON.parse(String(reader.result))}catch(e){
    toast("That file is not a LiteForge backup.");return}
-  if(!p||p.kind!=="liteforge-account-backup"||
-     typeof p.checksum!=="string"||!p.checksum){
-   toast("That file is not a valid LiteForge backup.");return}
-  {const copy={...p};delete copy.checksum;
-   if(checksum(JSON.stringify(copy))!==p.checksum){
-    toast("Backup file is damaged (checksum mismatch) — nothing was changed.");return}}
+  if(!p||p.kind!=="liteforge-account-backup"||p.v!==4||
+     !p.signature||p.signature.alg!=="HMAC-SHA256"||
+     typeof p.signature.value!=="string"||!p.signature.value){
+   toast("That backup has no server signature. Login and download a new signed backup.");return}
+  try{
+   const r=await fetch("/api/backup/verify",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({backup:p})});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok||!d.ok){
+    toast(d.error||"Backup signature is invalid — nothing was changed.");return}
+  }catch(e){
+   toast("Backup could not be verified — check your connection. Nothing was changed.");return}
   const read=readVaultMerged(),vault=read.vault;
   let restoredName=null,guestRestored=false;
   const addAccount=function(raw){

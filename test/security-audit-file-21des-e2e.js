@@ -44,11 +44,12 @@ async function main() {
   ck("PBKDF2 tidak melebihi batas Workers 100k",
     routeSrc.includes("const PBKDF2_ITERATIONS = 100000") &&
     !routeSrc.includes("210000"));
-  ck("backup ekspor tanpa salt/hash",
-    /function backupPayload\(\)\{[\s\S]*?orphan:\{user:/.test(html) &&
-    !/function backupPayload\(\)\{[\s\S]*?account:acc/.test(html));
-  ck("checksum backup wajib",
-    html.includes('typeof p.checksum!=="string"'));
+  ck("backup ekspor server tanpa salt/hash",
+    html.includes('fetch("/api/backup/export"') &&
+    !html.includes("function backupPayload()"));
+  ck("tanda tangan HMAC backup wajib",
+    html.includes('p.signature.alg!=="HMAC-SHA256"') &&
+    html.includes('fetch("/api/backup/verify"'));
   ck("restore account lama tidak menulis salt/hash ke vault",
     html.includes("const addAccount=function(raw)") &&
     html.includes("lsSet(LS_ORPHAN,{user:name,save:cloneJSON(raw.save)"));
