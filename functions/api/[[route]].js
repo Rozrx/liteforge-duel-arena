@@ -602,6 +602,7 @@ function publicConfig() {
     auditDetail22des: "lf-audit-detail-22des-holo-08",
     botRecovery22des: "lf-pemulihan-bot-22des",
     quickplayStaging22des: "lf-quickplay-staging-22des",
+    duplicateSummonZone22des: "lf-duplikat-summon-zona-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -7669,11 +7670,13 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
   const direct = di === null || di === undefined;
   if (direct) {
     foe.lp -= pvpAtk(state, att);
-    pvpEvent(state, "attack", attackerId, att.id, `${attName} attacks directly for ${pvpAtk(state, att)}!`);
+    pvpEvent(state, "attack", attackerId, att.id, `${attName} attacks directly for ${pvpAtk(state, att)}!`,
+        { attZone: ai2 });
   } else {
     const def = foe.monsters[di];
     if (!def) {
-      pvpEvent(state, "attack", attackerId, att.id, "The attack is cancelled — the target is gone.");
+      pvpEvent(state, "attack", attackerId, att.id, "The attack is cancelled — the target is gone.",
+          { attZone: ai2, defZone: di });
       return;
     }
     const wasFacedown = !def.faceup;
@@ -7687,11 +7690,11 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
         if (pvpBattleProtectReady(state, def)) {
           def.effTurn = state.turnCount;
           pvpEvent(state, "attack", attackerId, att.id, `${attName} attacks ${defName}! ${diff} damage. ${defName} survives by its effect — it cannot be destroyed by battle this turn!`,
-          { defZone: di, defId: def.id, wasFacedown });
+          { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
         } else {
           const dead = pvpSendMonsterToGrave(foe, di);
           pvpEvent(state, "attack", attackerId, att.id, `${attName} destroys ${defName}! ${diff} damage.`,
-          { defZone: di, defId: def.id, wasFacedown });
+          { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
           pvpQueueWisp(state, foeId, dead);
         }
       } else if (diff < 0) {
@@ -7699,11 +7702,11 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
         if (pvpBattleProtectReady(state, att)) {
           att.effTurn = state.turnCount;
           pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash! ${-diff} damage. ${attName} survives by its effect — it cannot be destroyed by battle this turn!`,
-          { defZone: di, defId: def.id, wasFacedown });
+          { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
         } else {
           const dead = pvpSendMonsterToGrave(me, ai2);
           pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash against ${attName}! ${-diff} damage.`,
-          { defZone: di, defId: def.id, wasFacedown });
+          { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
           pvpQueueWisp(state, attackerId, dead);
         }
       } else {
@@ -7719,7 +7722,7 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
               ? `${attName} and ${defName} clash at equal strength! Both survive by their effects — neither can be destroyed by battle this turn!`
               : `${attName} and ${defName} clash at equal strength! ${(attSaved ? attName : defName)} survives by its effect — it cannot be destroyed by battle this turn!`
             : `${attName} and ${defName} destroy each other!`,
-        { defZone: di, defId: def.id, wasFacedown });
+        { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
         pvpQueueWisp(state, foeId, deadDef);
         pvpQueueWisp(state, attackerId, deadAtt);
       }
@@ -7729,7 +7732,7 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
         def.effTurn = state.turnCount;
         pvpEvent(state, "attack", attackerId, att.id,
           `${attName} attacks ${defName}! ${defName} survives by its effect — it cannot be destroyed by battle this turn!`,
-          { defZone: di, defId: def.id, wasFacedown });
+          { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
       } else if (diff > 0) {
         const dead = pvpSendMonsterToGrave(foe, di);
         const piercing = pvpHasPiercing(state, att);
@@ -7738,15 +7741,15 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
           piercing
             ? `${attName} breaks through ${wasFacedown ? "the face-down " : ""}${defName}'s defense — piercing damage ${diff}!`
             : `${attName} breaks through ${wasFacedown ? "the face-down " : ""}${defName}'s defense!`,
-          { defZone: di, defId: def.id, wasFacedown });
+          { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
         pvpQueueWisp(state, foeId, dead);
       } else if (diff < 0) {
         me.lp += diff;
         pvpEvent(state, "attack", attackerId, att.id, `${defName}'s defense holds! ${-diff} damage.`,
-        { defZone: di, defId: def.id, wasFacedown });
+        { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
       } else {
         pvpEvent(state, "attack", attackerId, att.id, `${attName}'s attack is blocked — equal strength.`,
-        { defZone: di, defId: def.id, wasFacedown });
+        { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
       }
     }
   }
@@ -8668,14 +8671,16 @@ function pvpApplyActionInner(state, userId, action) {
       const fxMsg = action._veilNegated ? "Its effects are negated this turn."
         : pvpSummonFx(state, userId, m.id);
       pvpEvent(state, "position", userId, m.id,
-        `Flip Summon! ${myName}'s ${pvpCard(m.id).name} rises in Attack Position!${fxMsg ? " " + fxMsg : ""}`);
+        `Flip Summon! ${myName}'s ${pvpCard(m.id).name} rises in Attack Position!${fxMsg ? " " + fxMsg : ""}`,
+        { zone: z });
       if (!action._veilNegated) pvpQueueFlip(state, userId, m);
       pvpCheckEnd(state, userId);
       return null;
     }
     m.pos = m.pos === "def" ? "atk" : "def";
     pvpEvent(state, "position", userId, m.id,
-      `${myName}'s ${pvpCard(m.id).name} switches to ${m.pos === "atk" ? "Attack" : "Defense"} Position.`);
+      `${myName}'s ${pvpCard(m.id).name} switches to ${m.pos === "atk" ? "Attack" : "Defense"} Position.`,
+      { zone: z });
     return null;
   }
   if (type === "setTrap") {

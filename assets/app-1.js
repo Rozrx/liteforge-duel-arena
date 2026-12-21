@@ -9538,28 +9538,43 @@ async function pvpApplyView(view,animate){
   /* Monster yang baru di-summon (bot/pemain) disembunyikan sampai
      event summon-nya dimainkan — papan final tidak membocorkan
      hasil sebelum animasi showcase+turun+hologram. */
+  /* lf-duplikat-summon-zona-22des (Bos 04:43: Mirrorback kedua
+     summon di tengah, animasi turun ke kanan mengikuti Mirrorback
+     pertama): identitas instans summon adalah SIDE+ZONA event
+     server, bukan cardId. Duplikat kartu sama tidak pernah dicari
+     dengan findIndex(cardId) — itu selalu menemukan salinan lama.
+     Instans di zona event disembunyikan persis di zonanya (termasuk
+     summon ke bekas bahan kartu sama), lalu dipulihkan ke zona
+     yang sama sebelum showcase/turun/hologram. */
+  const _hideSummonInstance=(sd,i)=>{
+   const m=D[sd].monsters[i];
+   if(!m||!m.faceup||!m.id)return;
+   if(_hiddenSummon.some(h=>h.sd===sd&&h.i===i))return;
+   _hiddenSummon.push({sd,i,m:{...m}});D[sd].monsters[i]=null};
+  fresh.forEach(e=>{
+   const sd=e.mine?"me":"ai";
+   if(e.type==="summon"&&Number.isInteger(e.zone)&&e.zone>=0&&e.zone<=2&&
+      D[sd].monsters[e.zone]&&D[sd].monsters[e.zone].id===e.cardId)
+    _hideSummonInstance(sd,e.zone);
+   else if(e.type==="spell"&&e.summonedId&&Number.isInteger(e.zone)&&
+      e.zone>=0&&e.zone<=2&&D[sd].monsters[e.zone]&&
+      D[sd].monsters[e.zone].id===e.summonedId)
+    _hideSummonInstance(sd,e.zone);
+   else if(e.type==="spell"&&e.cardId==="twinemberservants"&&
+      Array.isArray(e.zones))
+    e.zones.forEach(z=>{if(Number.isInteger(z)&&z>=0&&z<=2&&
+      D[sd].monsters[z]&&D[sd].monsters[z].id==="embertoken")
+     _hideSummonInstance(sd,z)})});
+  /* Event lama tanpa zona: sembunyikan hanya instans yang memang
+     belum ada di papan lama pada zonanya, bukan salinan lama. */
   ["me","ai"].forEach(sd=>{
    D[sd].monsters.forEach((m,i)=>{
     if(!m||!m.faceup||!m.id)return;
     const was=sim?sim[sd].monsters[i]:null;
     if(was&&was.id===m.id)return;
-    if(fresh.some(e=>e.type==="summon"&&e.cardId===m.id&&
-       (sd==="me"?e.mine:!e.mine))){
-     _hiddenSummon.push({sd,i,m:{...m}});D[sd].monsters[i]=null}
-    /* lf-staging-revive-22des: monster hasil Call of the Ancestors
-       (event spell summonedId+zone) juga disembunyikan sampai popup
-       spell-nya selesai — dulu sudah berdiri di papan final sejak
-       replay mulai, sebelum kartunya dibaca. */
-    if(fresh.some(e=>e.type==="spell"&&e.summonedId===m.id&&e.zone===i&&
-       (sd==="me"?e.mine:!e.mine))){
-     _hiddenSummon.push({sd,i,m:{...m}});D[sd].monsters[i]=null}
-    /* lf-bos-ember-token-animasi: Ember Token disembunyikan sampai
-       event Twin Ember Servants dimainkan, lalu showcase+turun+
-       hologram dua token seperti sebelumnya. */
-    if(m.id==="embertoken"&&fresh.some(e=>e.type==="spell"&&
-       e.cardId==="twinemberservants"&&(sd==="me"?e.mine:!e.mine)&&
-       Array.isArray(e.zones)&&e.zones.includes(i))){
-     _hiddenSummon.push({sd,i,m:{...m}});D[sd].monsters[i]=null}})});
+    if(fresh.some(e=>e.type==="summon"&&!Number.isInteger(e.zone)&&
+       e.cardId===m.id&&(sd==="me"?e.mine:!e.mine)))
+     _hideSummonInstance(sd,i)})});
   /* lf-bos-target-tidak-hilang-duluan: monster yang akan hancur
      di event attack/trap/spell DIPERTAHANKAN di papan (kartu +
      hologram) sampai animasi hantaman/destroy selesai. View server
@@ -9758,30 +9773,41 @@ async function pvpApplyView(view,animate){
         _stagedMat.splice(k,1)}}
       if(sim)ev.materials.forEach(z=>{sim[sd0].monsters[z]=null});
       renderDuel()}
-     let z0=Number.isInteger(ev.zone)?ev.zone:(sim?sim[sd0].monsters.findIndex(m=>!m):-1);
-     if(z0<0||z0>2||!D[sd0].monsters[z0]||D[sd0].monsters[z0].id!==ev.cardId)
-      z0=D[sd0].monsters.findIndex(m=>m&&m.faceup&&m.id===ev.cardId);
+     /* Zona event server adalah identitas instansnya. Zona itu
+        sengaja kosong karena instans baru disembunyikan di atas;
+        JANGAN ganti dengan salinan kartu sama pertama di papan. */
+     let z0=Number.isInteger(ev.zone)&&ev.zone>=0&&ev.zone<=2?ev.zone:-1;
      if(z0<0){const hi=_hiddenSummon.findIndex(h=>h.sd===sd0&&h.m.id===ev.cardId);
-      if(hi>=0){z0=_hiddenSummon[hi].i;
-       D[sd0].monsters[z0]=_hiddenSummon[hi].m;
-       _hiddenSummon.splice(hi,1);renderDuel()}}
+      if(hi>=0)z0=_hiddenSummon[hi].i}
+     if(z0>=0){
+      const hi=_hiddenSummon.findIndex(h=>h.sd===sd0&&h.i===z0&&h.m.id===ev.cardId);
+      if(hi>=0){D[sd0].monsters[z0]=_hiddenSummon[hi].m;
+       _hiddenSummon.splice(hi,1)}
+      else if(!D[sd0].monsters[z0]||D[sd0].monsters[z0].id!==ev.cardId){
+       const fin=sd0==="me"?_fin.meMons[z0]:_fin.aiMons[z0];
+       if(fin&&fin.id===ev.cardId)D[sd0].monsters[z0]={...fin}}
+      renderDuel()}
      await summonFx(ev.cardId,sd0,z0>=0?z0:undefined);
      renderDuel();
      {const sd=sd0;let z=z0;
       if(z>=0){D.justSummoned={side:sd,i:z};const ze=zoneEl(sd,z);
        if(ze)ze.classList.add("justsummoned");
        summonLanded(sd,z,ev.mine?"#8fe3ff":"#ff9ec0")}}
-     if(sim){const sd=ev.mine?"me":"ai",
-       z=Number.isInteger(ev.zone)?ev.zone:sim[sd].monsters.findIndex(m=>!m);
-      if(z>=0)sim[sd].monsters[z]={id:ev.cardId,faceup:true,pos:"atk",atkMod:0,attacked:false}}
+     if(sim&&z0>=0)sim[sd0].monsters[z0]=
+      {id:ev.cardId,faceup:true,pos:"atk",atkMod:0,attacked:false}
     }else if(ev.type==="position"&&ev.cardId&&CARDS[ev.cardId]&&/^Flip Summon/.test(ev.msg||"")){
      {const sd=ev.mine?"me":"ai";
+      let z=Number.isInteger(ev.zone)&&ev.zone>=0&&ev.zone<=2?ev.zone:-1;
       for(let k=_stagedFlip.length-1;k>=0;k--){
        const st=_stagedFlip[k];
-       if(st.sd===sd&&st.fin.id===ev.cardId){
-        D[sd].monsters[st.i]={...st.fin};_stagedFlip.splice(k,1)}}
+       if(st.sd===sd&&st.fin.id===ev.cardId&&(z<0||st.i===z)){
+        if(z<0)z=st.i;
+        D[sd].monsters[st.i]={...st.fin};_stagedFlip.splice(k,1);
+        if(Number.isInteger(ev.zone))break}}
+      if(z>=0&&(!D[sd].monsters[z]||D[sd].monsters[z].id!==ev.cardId)){
+       const fin=sd==="me"?_fin.meMons[z]:_fin.aiMons[z];
+       if(fin&&fin.id===ev.cardId)D[sd].monsters[z]={...fin}}
       renderDuel();
-      const z=D[sd].monsters.findIndex(m=>m&&m.faceup&&m.id===ev.cardId);
       await summonFx(ev.cardId,sd,z>=0?z:undefined);renderDuel();
       if(z>=0){D.justSummoned={side:sd,i:z};const ze=zoneEl(sd,z);
        if(ze)ze.classList.add("justsummoned");
@@ -9890,7 +9916,9 @@ async function pvpApplyView(view,animate){
    (format tetap dari server) + snapshot papan sebelum state baru,
    lalu ghost attackFx dimainkan di atas papan final. Snapshot `sim`
    dimajukan tiap event supaya antrean aksi bot/lawan tetap urut. */
-function pvpFindAtt(sim,side,cardId){
+function pvpFindAtt(sim,side,cardId,zone){
+ if(Number.isInteger(zone)&&zone>=0&&zone<=2&&sim[side].monsters[zone]&&
+    sim[side].monsters[zone].id===cardId)return zone;
  let i=sim[side].monsters.findIndex(m=>m&&m.id===cardId&&!m.attacked);
  if(i<0)i=sim[side].monsters.findIndex(m=>m&&m.id===cardId);
  return i<0?1:i;
@@ -9915,7 +9943,7 @@ async function pvpAttackFx(ev,sim){
  else if(/defense holds/.test(msg)){if(dmgM)lpLoss[attSide]=+dmgM[1]}
  else if(/blocked/.test(msg)){label="BLOCKED"}
  else if(/destroys/.test(msg)){destroyed=["def"];if(dmgM)lpLoss[defSide]=+dmgM[1]}
- const attIdx=pvpFindAtt(sim,attSide,ev.cardId);
+ const attIdx=pvpFindAtt(sim,attSide,ev.cardId,ev.attZone);
  let defIdx=null,defId=null,wasFacedown=false;
  if(!direct){
   if(Number.isInteger(ev.defZone)&&ev.defZone>=0&&ev.defZone<=2)defIdx=ev.defZone;
@@ -9956,7 +9984,7 @@ async function pvpTrapFx(ev,next,sim,view){
  const mayCounter=/may Counter/.test(ev.msg||"");
  let attId=null,attIdx=1;
  if(next&&next.type==="attack"&&next.cardId){
-  attId=next.cardId;attIdx=pvpFindAtt(sim,attSide,attId);
+  attId=next.cardId;attIdx=pvpFindAtt(sim,attSide,attId,next.attZone);
  }else{
   const viewMons=attSide==="me"?view.me.monsters:view.foe.monsters;
   attIdx=sim[attSide].monsters.findIndex((m,i)=>m&&m.id&&!viewMons[i]);
