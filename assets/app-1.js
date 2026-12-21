@@ -5618,16 +5618,18 @@ function summonLanded(side,i,color){
     waktu berlalu supaya slow-mo tetap halus tanpa lompat. */
  if(_jsTok){const _sync=()=>{if(!D||D.justSummoned!==_jsTok)return;
    const e=zoneEl(side,i),el=Date.now()-_jsTok.at;
-   if(e&&el<1550){const h=e.querySelector(".holo"),np=e.querySelector(".nameplate");
+   if(e&&el<1150){const h=e.querySelector(".holo"),np=e.querySelector(".nameplate");
     for(const t of[h,np]){if(!t||!t.getAnimations)continue;
      for(const a of t.getAnimations()){
       if((a.animationName==="holoraise"||a.animationName==="lfNameplateFade")&&
          Math.abs((a.currentTime||0)-el)>140)a.currentTime=el}}}
-   if(el<1550)setTimeout(_sync,250)};setTimeout(_sync,60)}
+   if(el<1150)setTimeout(_sync,250)};setTimeout(_sync,60)}
  setTimeout(()=>{if(D&&D.justSummoned===_jsTok)D.justSummoned=null;
   const e=zoneEl(side,i);
-  if(e&&(!D||!D.justSummoned))e.classList.remove("justsummoned");
-  document.body.classList.remove("lf-fx-busy")},1630);
+  if(e&&(!D||!D.justSummoned||D.justSummoned===_jsTok||
+    D.justSummoned.side!==side||D.justSummoned.i!==i))
+   e.classList.remove("justsummoned");
+  document.body.classList.remove("lf-fx-busy")},1230);
 }
 const FIELD_MODS={fieldmyth:[300,-200],fieldgods:[300,-200],fielddragon:[300,-200],fieldmecha:[300,-200]};
 const FIELD_LABEL={fieldmyth:"+300 ATK · -200 DEF",fieldgods:"+300 ATK · -200 DEF",fielddragon:"+300 ATK · -200 DEF",fieldmecha:"+300 ATK · -200 DEF"};
@@ -6108,7 +6110,7 @@ function renderDuel(){
    const src=img.getAttribute("src");seen[src]=(seen[src]||0)+1;
    const o=old.hand[src+"|"+seen[src]];
    if(o&&o!==hc){o.setAttribute("data-lf-onclick",hc.getAttribute("data-lf-onclick")||"");o.setAttribute("data-lf-args-click",hc.getAttribute("data-lf-args-click")||"");
-    o.style.cssText=hc.style.cssText;hc.replaceWith(o)}})};
+    o.style.cssText=hc.getAttribute("data-lf-style")||hc.style.cssText;hc.replaceWith(o)}})};
  if(!_secNodes||!renderDuel._sec){
   const old=_collect($("#scr-duel"));
   $("#scr-duel").innerHTML=_duelHtml;
@@ -6450,11 +6452,15 @@ async function pvpReadingPauseCall(kind,eventSeq,cardId){
    popup pertama hilang dan promise-nya menggantung. Antrekan. */
 let _activationQueue=Promise.resolve();
 function activationPopup(id,opts){
- const run=()=>activationPopupInner(id,opts);
+ const gen=(typeof _duelGen!=="undefined")?_duelGen:0;
+ const run=()=>activationPopupInner(id,opts,gen);
  const p=_activationQueue.then(run,run);
  _activationQueue=p.catch(()=>{});
  return p}
-function activationPopupInner(id,opts){
+function activationPopupInner(id,opts,gen){
+ if(gen!==undefined&&typeof _duelGen!=="undefined"&&gen!==_duelGen)
+  return Promise.resolve(false);
+ if(!document.querySelector("#scr-duel.on"))return Promise.resolve(false);
  if(typeof D!=="undefined"&&D&&D.over)return Promise.resolve(false); /* lf-sam-dialog-over */
  opts=opts||{};
  const c=CARDS[id];if(!c)return Promise.resolve(false);
@@ -8858,7 +8864,7 @@ async function aiTurnInner(){
    D.log=tributeNeeded(x.c)===2&&need===1?foeName()+" tributes 1 monster — counts as 2 Tributes (Oath)…"
     :foeName()+" tributes…";renderDuel();await sleep(500)}
   D.ai.hand.splice(D.ai.hand.indexOf(x.h),1);renderDuel();
-  const pos=((x.c.fx==="flipbounce"&&(D.me.monsters.some(Boolean)||D.me.st.some(Boolean)||fieldOf("me")))||(x.c.atk<1500&&D.me.monsters.some(m=>m&&atkOf(m)>defOf({id:x.h.id}))))?"def":"atk";
+  const pos=((x.c.fx==="flipbounce"&&(D.me.monsters.some(Boolean)||D.me.st.some(Boolean)||fieldOf("me")))||(x.c.atk<1500&&D.me.monsters.some(m=>m&&m.faceup&&atkOf(m)>defOf({id:x.h.id}))))?"def":"atk";
   const _zi0=D.ai.monsters.findIndex(m=>!m);
   if(pos==="atk")await summonFx(x.h.id,"ai",_zi0);
   const zi=placeMonster(D.ai,x.h.id,pos,false,_zi0>=0?_zi0:undefined);
@@ -9461,7 +9467,7 @@ async function pvpApplyView(view,animate){
     attacker:view.myTurn?prevAttacker:null,pending:prevPending,
     busy:false,over:view.status==="finished",justSet:null,trapFx:null,
     log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
-    deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
+    deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).filter(e=>e.seq<=(PVP.lastEventSeq||0)).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
     foe:{mat:view.foe.mat||null,name:view.foe.name,
      title:view.foe.title||(view.foe.isBot?"BOT · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
      style:view.foe.style||null,img:view.foe.img||"hades",avatar:null}};
@@ -11181,12 +11187,14 @@ function lfMorphSync(oldN,newN){
   /* state kunci dari predPaint (closed/Betting closed) jangan dicabut render
      polling lalu dipasang lagi sedetik kemudian = kedip */
   if(a.name==="disabled"&&oldN.textContent==="Betting closed")continue;
-  if(!newN.hasAttribute(a.name))oldN.removeAttribute(a.name)}
+  if(!newN.hasAttribute(a.name)){if(a.name==="style")oldN.style.cssText="";
+   oldN.removeAttribute(a.name)}}
  for(const a of newN.attributes){
   if(focused&&a.name==="value")continue;
   let v=a.value;
   if(a.name==="class"&&oldN.classList.contains("closed")&&!newN.classList.contains("closed"))v=v+" closed";
-  if(oldN.getAttribute(a.name)!==v)oldN.setAttribute(a.name,v)}
+  if(a.name==="style"){if(oldN.style.cssText!==v)oldN.style.cssText=v}
+  else if(oldN.getAttribute(a.name)!==v)oldN.setAttribute(a.name,v)}
  if(oldN.tagName==="INPUT"&&!focused&&oldN.value!==newN.getAttribute("value"))
   oldN.value=newN.getAttribute("value")||"";
  const oc=[...oldN.childNodes],nc=[...newN.childNodes];

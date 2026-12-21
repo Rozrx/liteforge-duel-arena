@@ -600,6 +600,7 @@ function publicConfig() {
     gameplayFeel: "lf-gameplay-feel-22des",
     resumeNoReplay: "lf-resume-tanpa-replay-22des",
     auditDetail22des: "lf-audit-detail-22des-holo-08",
+    botRecovery22des: "lf-pemulihan-bot-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -6789,8 +6790,10 @@ function pvpNewPlayerState(deckList, uidSeq, extra, lp, antiBrick) {
 }
 async function pvpCreateMatch(db, a, b, mode, opts) {
   opts = opts || {};
-  // a/b: {userId, username, deck:[ids]} — first player is a coin flip.
-  const first = rand01() < 0.5 ? a : b;
+  // a/b: {userId, username, deck:[ids]} — coin flip, kecuali
+  // Casual/Story bot lama: pemain selalu duluan (pemulihan 22 Des).
+  const first = opts.firstUserId === a.userId ? a
+    : opts.firstUserId === b.userId ? b : rand01() < 0.5 ? a : b;
   const second = first === a ? b : a;
   const uidSeq = { v: 1 };
   const now = Date.now();
@@ -6871,7 +6874,7 @@ async function pvpActiveMatch(db, userId) {
 function pvpEvent(state, type, by, cardId, msg, extra) {
   state.events.push({ seq: ++state.eventSeq, type, by, cardId: cardId || null, msg,
     ...(extra || {}) });
-  if (state.events.length > 40) state.events = state.events.slice(-40);
+  if (state.events.length > 120) state.events = state.events.slice(-120);
   state.log = msg;
 }
 function pvpDraw(state, p, ownerId) {
@@ -8367,6 +8370,28 @@ function pvpApplyActionInner(state, userId, action) {
     return null;
   }
   if (state.pending) return "Waiting for a Trap response — the attack is paused.";
+  if (type === "botDig") {
+    /* lf-pemulihan-bot-22des: anti-brick bot lokal lama, internal
+       server saja. Klien manusia tidak bisa memakai aksi ini. */
+    if (userId !== PVP_BOT_ID || state.turnUser !== PVP_BOT_ID ||
+        state.phase !== "main" || state.botDigTurn === state.turnCount)
+      return "That action is not available.";
+    if (me.monsters.some(Boolean) || !me.hand.length || !me.deck.length)
+      return "That action is not available.";
+    if (me.hand.some((h) => { const c = pvpCard(h.id);
+        return c.kind === "monster" && !c.ritual && c.lv <= 4; }))
+      return "That action is not available.";
+    const di = me.hand.map((h, i) => ({ h, i, c: pvpCard(h.id) }))
+      .sort((a, b) => (a.c.kind === "monster") - (b.c.kind === "monster") ||
+        (a.c.atk || 700) - (b.c.atk || 700))[0].i;
+    const [discard] = me.hand.splice(di, 1);
+    pvpSendToGrave(me, discard.id);
+    state.botDigTurn = state.turnCount;
+    pvpDraw(state, me, userId);
+    pvpEvent(state, "discard", userId, discard.id,
+      `${myName} discards ${pvpCard(discard.id).name} and draws 1 card.`);
+    return null;
+  }
   if (type === "fieldCounter") {
     const z = Number.isInteger(action.setZone) ? action.setZone : -1;
     const s = z >= 0 && z < 3 ? me.st[z] : null;
@@ -9111,7 +9136,7 @@ function pvpBotAction(state) {
       .sort((a, b) => pvpCard(b.id).atk - pvpCard(a.id).atk)[0];
     const freeZone = me.monsters.findIndex((m) => !m);
     const namedUr = myMons.some((x) => x.m.faceup &&
-      ["zeus","odin","aurelion","voidragon"].includes(x.m.id));
+      pvpCard(x.m.id).rar === "UR");
     if (call && graveBest && freeZone >= 0 &&
         (pvpCard(graveBest.id).atk >= 1700 || !myMons.length ||
          (pvpCard(graveBest.id).lv === 4 && namedUr)))
@@ -9145,12 +9170,14 @@ function pvpBotAction(state) {
       return { type: "spell", handUid: banner.uid, cardId: banner.id };
     // 2) Destroy the biggest face-up threat we cannot beat by battle.
     const destroy = hand.find((h) => h.c.fx === "destroy");
-    const threat = foeFace.filter((x) => x.m.pos === "atk")
-      .sort((a, b) => pvpAtk(state, b.m) - pvpAtk(state, a.m))[0];
-    if (destroy && threat && pvpAtk(state, threat.m) >= Math.max(myBestAtk - 300, 1600))
+    const threat = [...foeFace]
+      .sort((a, b) => Math.max(pvpAtk(state, b.m), pvpDef(state, b.m)) -
+        Math.max(pvpAtk(state, a.m), pvpDef(state, a.m)))[0];
+    const threatVal = threat ? Math.max(pvpAtk(state, threat.m), pvpDef(state, threat.m)) : 0;
+    if (destroy && threat && threatVal >= 1900)
       return { type: "spell", handUid: destroy.uid, cardId: destroy.id, targetZone: threat.i };
     const banish = hand.find((h) => h.c.fx === "banish");
-    if (banish && threat && pvpAtk(state, threat.m) >= Math.max(myBestAtk - 300, 1700))
+    if (banish && threat && threatVal >= 1700)
       return { type: "spell", handUid: banish.uid, cardId: banish.id, targetZone: threat.i };
     // 2b) Oath: only when it opens/saves a real Lv.7+ Tribute
     // Summon (1 monster out, or 2 with one worth keeping).
@@ -9173,7 +9200,8 @@ function pvpBotAction(state) {
           if (!x.need) return true;
           const weakest = [...myMons].sort((a, b) => pvpAtk(state, a.m) - pvpAtk(state, b.m))
             .slice(0, x.need).reduce((a, y) => a + pvpAtk(state, y.m), 0);
-          return x.h.c.atk > weakest + 100 || me.hand.length > 6;
+          const noAlt = !hand.some((h) => h.c.kind === "monster" && !h.c.ritual && h.c.lv <= 4);
+          return x.h.c.atk > weakest + 100 || me.hand.length > 6 || noAlt;
         })
         .sort((a, b) => b.h.c.atk - a.h.c.atk);
       if (cands.length) {
@@ -9184,21 +9212,25 @@ function pvpBotAction(state) {
         const pos = top.c.fx === "flipbounce" &&
           (foe.monsters.some(Boolean) || foe.st.some(Boolean) ||
            pvpFieldOf(state, foeId)) ? "def"
-          : top.c.atk >= 1500 && top.c.atk >= foeBest ? "atk"
-          : !foeFace.length && top.c.atk >= 1200 ? "atk" : "def";
+          : !foe.monsters.some(Boolean) || top.c.atk >= foeBest ? "atk" : "def";
         return { type: "summon", handUid: top.uid, cardId: top.id, pos };
       }
     }
+    if (!myMons.length && state.botDigTurn !== state.turnCount &&
+        !hand.some((h) => h.c.kind === "monster" && !h.c.ritual && h.c.lv <= 4) &&
+        me.hand.length && me.deck.length)
+      return { type: "botDig" };
     // 4) Set every Trap we hold (zones permitting).
     const trap = hand.find((h) => h.c.kind === "trap" && h.c.fx !== "handtrap") ||
       hand.find((h) => pvpIsQuick(h.c) && h.c.fx !== "boost");
-    if (trap && me.st.some((x) => !x) && me.st.filter(Boolean).length < 2)
+    if (trap && me.st.some((x) => !x) &&
+        (state.botSetsTurn !== state.turnCount || (state.botSetsCount || 0) < 2))
       return { type: "setTrap", handUid: trap.uid };
     // 5) Clear a Set card before attacking into it.
     const stkill = hand.find((h) => h.c.fx === "stkill");
     if (stkill && pvpFieldOf(state, foeId))
       return { type: "spell", handUid: stkill.uid, cardId: stkill.id, targetZone: 3 };
-    if (stkill && foe.st.some(Boolean) && myMons.some((x) => x.m.faceup && x.m.pos === "atk"))
+    if (stkill && foe.st.some(Boolean))
       return { type: "spell", handUid: stkill.uid, cardId: stkill.id,
                /* lf-bos-ai-tidak-intip-tangan: identitas Set card
                   pemain (termasuk continuous) tidak dipakai bot;
@@ -9214,28 +9246,40 @@ function pvpBotAction(state) {
           pvpAtk(state, attacker.m) <= pvpAtk(state, x.m) && pvpAtk(state, attacker.m) + 500 > pvpAtk(state, x.m));
         const lethal = !foe.monsters.some(Boolean) &&
           pvpAtk(state, attacker.m) < foe.lp && pvpAtk(state, attacker.m) + 500 >= foe.lp;
-        if (kills || lethal)
+        const breaksDef = foeFace.some((x) => x.m.pos === "def" &&
+          pvpAtk(state, attacker.m) <= pvpDef(state, x.m) &&
+          pvpAtk(state, attacker.m) + 500 > pvpDef(state, x.m));
+        const direct = !foe.monsters.some(Boolean);
+        const probe = foeDown.length && pvpAtk(state, attacker.m) < 1000 &&
+          pvpAtk(state, attacker.m) + 500 >= 1000;
+        if (kills || lethal || breaksDef || direct || probe)
           return { type: "spell", handUid: boost.uid, cardId: boost.id, targetZone: attacker.i };
       }
     }
     // 7) Heal when low; search ritual pieces when holding one half.
     const heal = hand.find((h) => h.c.fx === "healspell");
-    if (heal && (me.lp <= 2500 || me.hand.length > 6))
+    if (heal && (me.lp <= 3250 || me.hand.length > 6))
       return { type: "spell", handUid: heal.uid, cardId: heal.id };
     const search = hand.find((h) => h.c.fx === "ritualsearch");
-    if (search && me.deck.some((id) => pvpCard(id).ritual))
+    const ritualIncomplete = Object.entries(RITUAL_PAIRS).some(([mon, rite]) =>
+      (hand.some((h) => h.id === mon) !== hand.some((h) => h.id === rite)) &&
+      me.deck.some((id) => id === mon || id === rite));
+    if (search && ritualIncomplete)
       return { type: "spell", handUid: search.uid, cardId: search.id };
     // 7b) Flip Defense monsters that can fight into Attack Position.
     const flip = myMons.find((x) => x.m.pos === "def" && !x.m.attacked &&
       (x.m.posTurn === undefined || x.m.posTurn < state.turnCount) &&
       ((pvpCard(x.m.id).fx === "flipbounce" && !x.m.faceup &&
         pvpFlipTargets(state, PVP_BOT_ID).length) ||
-       pvpAtk(state, x.m) >= 1200));
+       (pvpAtk(state, x.m) >= 1200 &&
+        (pvpAtk(state, x.m) >= 1500 ||
+         pvpAtk(state, x.m) >= Math.max(0, ...foeFace.map((y) => pvpAtk(state, y.m))) - 600))));
     if (flip) return { type: "position", zone: flip.i };
     // 8) Battle if anyone can swing favourably (or directly).
     if (!state.firstTurn) {
       const canSwing = myMons.some((x) => x.m.faceup && x.m.pos === "atk" && !x.m.attacked &&
-        (!foe.monsters.some(Boolean) || foeDown.length ||
+        (!foe.monsters.some(Boolean) ||
+         (foeDown.length && pvpAtk(state, x.m) >= 1000) ||
          foeFace.some((y) => y.m.pos === "atk" ? pvpAtk(state, x.m) >= pvpAtk(state, y.m) - 500
                                               : pvpAtk(state, x.m) > pvpDef(state, y.m) - 300)));
       if (canSwing) return { type: "battle" };
@@ -9252,7 +9296,7 @@ function pvpBotAction(state) {
         ? pvpAtk(state, a.m) >= pvpAtk(state, y.m) : pvpAtk(state, a.m) > pvpDef(state, y.m))
       .sort((x, y) => pvpAtk(state, y.m) - pvpAtk(state, x.m))[0];
     if (killable) return { type: "attack", attacker: a.i, target: killable.i };
-    if (foeDown.length && pvpAtk(state, a.m) >= 1800)
+    if (foeDown.length && pvpAtk(state, a.m) >= 1000)
       return { type: "attack", attacker: a.i, target: foeDown[0] };
     // Agresif: serang yang terlemah bila selisihnya kecil (trade),
     // jangan diam total hanya karena tidak unggul mutlak.
@@ -9275,6 +9319,12 @@ async function pvpRunBotTurn(db, match) {
   for (let step = 0; step < 30 && !state.winner && !state.pending && state.turnUser === PVP_BOT_ID; step++) {
     const action = pvpBotAction(state);
     const err = pvpApplyAction(state, PVP_BOT_ID, action);
+    if (!err && action.type === "setTrap") {
+      if (state.botSetsTurn !== state.turnCount) {
+        state.botSetsTurn = state.turnCount; state.botSetsCount = 0;
+      }
+      state.botSetsCount = (state.botSetsCount || 0) + 1;
+    }
     if (err) { // never stall the duel on a bot bug: pass the turn
       pvpApplyAction(state, PVP_BOT_ID, { type: "endTurn" });
       actions.push({ type: "endTurn" });
@@ -9287,6 +9337,9 @@ async function pvpRunBotTurn(db, match) {
     pvpApplyAction(state, PVP_BOT_ID, { type: "endTurn" });
     actions.push({ type: "endTurn" });
   }
+  if (!state.winner && !state.pending && state.turnUser !== PVP_BOT_ID)
+    state.deadline = Math.max(state.deadline || 0,
+      Date.now() + PVP_TURN_MS + Math.min(30000, actions.length * 1800));
   if (!(await pvpPersist(db, match, state)))
     return db.prepare("SELECT * FROM pvp_matches WHERE id = ?").bind(match.id).first();
   for (const action of actions)
@@ -9765,7 +9818,7 @@ async function pvpRoute(db, request, route, method) {
     }
     match = await pvpCreateMatch(db,
       { userId: user.id, username: user.username, deck: built.deck, extra: built.extra },
-      foe, wantMode, opts);
+      foe, wantMode, { ...opts, firstUserId: user.id });
     /* Giliran pertama bot TIDAK dijalankan sinkron: view pertama papan
        bersih, poll klien memicu bot + animasinya (rematch Mat). */
     return json({ ok: true, status: "matched", view: pvpView(match, user.id) });

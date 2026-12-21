@@ -94,10 +94,12 @@ try {
     await shot(label + "-1-intro.png");
     const duringIntro = await ev(`({ intro: !!document.querySelector(".lf-duel-intro"),
       foeMon: !!(D && D.ai.monsters[1]), foeSet: !!(D && D.ai.st[0]),
-      myLp: D ? D.me.lp : null })`);
+      myLp: D ? D.me.lp : null,
+      introSeen: (window.__samples || []).some(s => s.intro),
+      leakDuringIntro: (window.__samples || []).some(s => s.intro && (s.foeMon || s.foeSet)) })`);
     ck(label + " intro VS tampil, bot belum bocor ke papan",
-      duringIntro.foeMon === false &&
-      (duringIntro.intro === true || duringIntro.foeSet === true),
+      duringIntro.introSeen === true && duringIntro.leakDuringIntro === false &&
+      duringIntro.foeMon === false,
       JSON.stringify(duringIntro));
     await sleep(4200); // intro + banner opponent + set
     await shot(label + "-2-bot-set.png");

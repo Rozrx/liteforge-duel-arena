@@ -291,8 +291,8 @@ function bind(el){
   });
 }
 function process(root){
-  if(!root||root.nodeType!==1)return;
-  bind(root);
+  if(!root||(root.nodeType!==1&&root.nodeType!==11))return;
+  if(root.nodeType===1)bind(root);
   if(root.querySelectorAll)
     root.querySelectorAll("[data-lf-style],[data-lf-onclick],[data-lf-oninput],"
       +"[data-lf-onchange],[data-lf-onkeydown],[data-lf-onerror],"
