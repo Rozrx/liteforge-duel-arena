@@ -12853,3 +12853,13 @@ body:has(#scr-duel.on) .lf-amb .aur{animation-play-state:paused!important}
 #lfauth .brand{margin-bottom:2px}
 #lfauth .brand img.lf-auth-logo{width:min(330px,88vw);height:auto;object-fit:contain;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 6px 18px rgba(0,0,0,.65))}
 @media (max-height:760px){#lfauth .brand img.lf-auth-logo{width:min(250px,76vw)}}
+
+/* lf-pred-pad-penuh-22des (screenshot pad Bos 22 Des): .pm-main
+   grid lama 1fr+330px membuat kartu utama BTC hanya separuh
+   lebar di pad, kanan kosong background. Prediction v7 satu
+   kolom penuh di pad/laptop; HP tidak diubah. */
+@media(min-width:768px){
+ #scr-predict .pm-main.lm-v7{grid-template-columns:minmax(0,1fr)}
+ #scr-predict .pm-main.lm-v7>*{grid-column:1/-1;min-width:0}
+}
+#scr-predict .pm-main.lm-v7>.lm-featured{width:100%;box-sizing:border-box}

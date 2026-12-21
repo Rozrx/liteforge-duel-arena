@@ -3675,7 +3675,9 @@ function lfBusy(on){
  clearTimeout(_lfBusyT);
  if(_lfBusyN>0){
   if(!_lfBusySince)_lfBusySince=Date.now();
-  _lfBusyT=setTimeout(()=>{if(_lfBusyN>0){el.style.display="block";el.style.opacity="1"}},0);
+  /* lf-gameplay-feel-22des: Processing hanya bila server lambat
+     >450ms — muncul-hilang sekejap tiap tap terasa lag/flicker. */
+  _lfBusyT=setTimeout(()=>{if(_lfBusyN>0){el.style.display="block";el.style.opacity="1"}},450);
   /* watchdog keras dari awal tampil: maks 2,5 dtk, panggilan
      berulang TIDAK memperpanjang (Mat 20 Des: basi >15 dtk di PvP
      padahal giliran sudah jalan). Timer yang ter-throttle di tab
@@ -9241,8 +9243,15 @@ function pvpEnter(view){lfClearHeavyGrids();D=null;closeDetail();toastClear();pv
  PVP.matchId=view.matchId;PVP.version=0;PVP.lastEventSeq=0;PVP.resultShown=false;lfResetDuelUiState();
  document.querySelectorAll(".screen").forEach(e=>e.classList.remove("on"));
  $("#scr-duel").classList.add("on");lfDuelHistory();setBgm("duel");
- pvpApplyView(view,false);
- if(view.status==="active"&&(view.turnCount||1)<=1)lfDuelIntro(view.myTurn?"YOUR TURN":"OPPONENT TURN",!view.myTurn);
+ /* lf-bot-pacing-22des: bot jalan duluan — putar event-nya dengan
+    jeda, jangan langsung papan final. */
+ const _botFirst=!!(view.foe&&view.foe.isBot&&(view.events||[]).some(e=>!e.mine));
+ /* Bos 22 Des 02:50: match belum mulai bot sudah jalan, animasi
+    ketutup intro VS. Replay bot menunggu intro selesai (2 dtk +
+    fade) baru aksi pertama dimainkan. */
+ if(_botFirst)window._lfIntroWaitUntil=Date.now()+2350;
+ pvpApplyView(view,_botFirst);
+ if(view.status==="active"&&(view.turnCount||1)<=1)lfDuelIntro(_botFirst?"OPPONENT TURN":view.myTurn?"YOUR TURN":"OPPONENT TURN",_botFirst||!view.myTurn);
  else{banner(view.myTurn?"YOUR TURN":"OPPONENT TURN",!view.myTurn);sfx("bong")}
  pvpStopPoll();
  PVP.polling=true;pvpPollLoop();
@@ -9305,8 +9314,10 @@ async function pvpApplyView(view,animate){
    :D.pending.setZone!==undefined?!!(view.me.st[D.pending.setZone]&&view.me.st[D.pending.setZone].id===D.pending.id):false)?D.pending:null;
  const wasMyTurn=D&&D.pvpServer?D.myTurn:null;
  const prevSnap=(D&&D.pvpServer&&D.matchId===view.matchId)?{
-  me:{lp:D.me.lp,monsters:D.me.monsters.map(m=>m?{...m}:null)},
-  ai:{lp:D.ai.lp,monsters:D.ai.monsters.map(m=>m?{...m}:null)}}:null;
+  me:{lp:D.me.lp,monsters:D.me.monsters.map(m=>m?{...m}:null),
+   st:D.me.st.map(s=>s?{...s}:null)},
+  ai:{lp:D.ai.lp,monsters:D.ai.monsters.map(m=>m?{...m}:null),
+   st:D.ai.st.map(s=>s?{...s}:null)}}:null;
  D={fields:view.fields?{me:view.fields.mine?{id:view.fields.mine.id,side:"me"}:null,
      ai:view.fields.foe?{id:view.fields.foe.id,side:"ai"}:null}
     :{me:view.field&&view.field.mine?{id:view.field.id,side:"me"}:null,
@@ -9350,10 +9361,80 @@ async function pvpApplyView(view,animate){
  if(animate&&fresh.length){
   PVP.busy=true;
   const sim=prevSnap;
+  /* lf-bot-pacing-22des (Bos 22 Des 02:48 "bot nya kecepatan"):
+     seluruh giliran bot server datang dalam satu view, event tanpa
+     animasi (set/fase/posisi) dulu lewat sekejap. Beri ritme bot
+     lokal lama: jeda awal giliran bot 800ms, set/fase/posisi/
+     discard 900ms, napas 500ms sesudah summon/spell/trap/attack,
+     dan 700ms sebelum giliran kembali ke pemain. Hanya lawan bot;
+     duel manusia tidak berubah. Kekuatan AI/reward tidak disentuh. */
+  const _botPace=!!(view.foe&&view.foe.isBot);
+  const _pace=ms=>sleep(reducedMotion()?Math.min(ms,180):ms);
+  let _botPaced=false;
+  /* lf-gameplay-feel-22des (Bos: "gameplay tidak seperti
+     sebelumnya/cacat"): view server adalah papan FINAL, dulu
+     langsung ter-render sebelum animasi event — fase/giliran/LP/
+     kartu set bot sudah berubah duluan, animasi terasa menempel
+     di hasil akhir. Selama replay bot, layar mengikuti urutan
+     event seperti duel lokal lama: giliran lawan, fase Main dulu,
+     LP lama sampai serangan resolve, kartu set bot baru muncul
+     saat event set-nya. State final dipulihkan di finally. */
+  const _fin={phase:D.phase,myTurn:D.myTurn,meLp:D.me.lp,aiLp:D.ai.lp,
+   aiSt:D.ai.st.map(s=>s?{...s}:null),
+   aiMons:D.ai.monsters.map(m=>m?{...m}:null)};
+  const _hiddenSetSt=[],_hiddenSetMon=[],_hiddenSummon=[];
+  /* Monster yang baru di-summon (bot/pemain) disembunyikan sampai
+     event summon-nya dimainkan — papan final tidak membocorkan
+     hasil sebelum animasi showcase+turun+hologram. */
+  ["me","ai"].forEach(sd=>{
+   D[sd].monsters.forEach((m,i)=>{
+    if(!m||!m.faceup||!m.id)return;
+    const was=sim?sim[sd].monsters[i]:null;
+    if(was&&was.id===m.id)return;
+    if(fresh.some(e=>e.type==="summon"&&e.cardId===m.id&&
+       (sd==="me"?e.mine:!e.mine))){
+     _hiddenSummon.push({sd,i,m:{...m}});D[sd].monsters[i]=null}})});
+  if(_hiddenSummon.length)renderDuel();
+  if(_botPace&&fresh.some(e=>!e.mine)){
+   D.myTurn=false;
+   if(fresh.some(e=>!e.mine&&e.type==="phase"))D.phase="main";
+   if(sim){D.me.lp=sim.me.lp;D.ai.lp=sim.ai.lp}
+   else{ /* masuk duel bot-pertama: LP sebelum serangan bot =
+     LP final + damage serangan bot di event antrean */
+    let _pre=_fin.meLp;
+    fresh.forEach(e=>{if(e.mine||e.type!=="attack")return;
+     const m=(e.msg||"").match(/attacks directly for (\d+)|(\d+) damage/);
+     if(m)_pre+=+(m[1]||m[2]||0)});
+    D.me.lp=_pre}
+   D.ai.st.forEach((s,i)=>{
+    const was=sim&&sim.ai.st?sim.ai.st[i]:null;
+    if(s&&!was&&fresh.some(e=>!e.mine&&e.type==="set")){
+     _hiddenSetSt.push(i);D.ai.st[i]=null}});
+   D.ai.monsters.forEach((m,i)=>{
+    const was=sim?sim.ai.monsters[i]:null;
+    if(m&&!m.faceup&&!was&&fresh.some(e=>!e.mine&&e.type==="set"&&e.zone===i)){
+     _hiddenSetMon.push(i);D.ai.monsters[i]=null}});
+   renderDuel()}
   try{
    for(let ei=0;ei<fresh.length;ei++){
     const ev=fresh[ei];
+    if(_botPace&&!ev.mine&&!_botPaced){_botPaced=true;
+     const _introLeft=(window._lfIntroWaitUntil||0)-Date.now();
+     window._lfIntroWaitUntil=0;
+     await _pace(Math.max(800,_introLeft))}
     if(ev.msg){D.log=ev.msg;renderDuel()}
+    if(_botPace&&!ev.mine&&(ev.type==="set"||ev.type==="phase"||
+       ev.type==="discard"||(ev.type==="position"&&!/^Flip Summon/.test(ev.msg||"")))){
+     if(ev.type==="set"){sfx("draw");
+      if(Number.isInteger(ev.zone)&&_hiddenSetMon.includes(ev.zone)){
+       D.ai.monsters[ev.zone]=_fin.aiMons[ev.zone];
+       _hiddenSetMon.splice(_hiddenSetMon.indexOf(ev.zone),1)}
+      else if(_hiddenSetSt.length){
+       const zi=_hiddenSetSt.shift();D.ai.st[zi]=_fin.aiSt[zi];
+       D.justSet={side:"ai",i:zi}}
+      renderDuel();D.justSet=null}
+     if(ev.type==="phase"){D.phase="battle";banner("BATTLE PHASE",true);sfx("bong");renderDuel()}
+     await _pace(900);continue}
     if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].field){
      /* lf-mat-uncertain-fieldcounter PvP: prompt tidak muncul bila
         Counter baru di-Set giliran ini — jelaskan, jangan diam. */
@@ -9365,6 +9446,10 @@ async function pvpApplyView(view,animate){
      let z0=Number.isInteger(ev.zone)?ev.zone:(sim?sim[sd0].monsters.findIndex(m=>!m):-1);
      if(z0<0||z0>2||!D[sd0].monsters[z0]||D[sd0].monsters[z0].id!==ev.cardId)
       z0=D[sd0].monsters.findIndex(m=>m&&m.faceup&&m.id===ev.cardId);
+     if(z0<0){const hi=_hiddenSummon.findIndex(h=>h.sd===sd0&&h.m.id===ev.cardId);
+      if(hi>=0){z0=_hiddenSummon[hi].i;
+       D[sd0].monsters[z0]=_hiddenSummon[hi].m;
+       _hiddenSummon.splice(hi,1);renderDuel()}}
      await summonFx(ev.cardId,sd0,z0>=0?z0:undefined);
      renderDuel();
      {const sd=sd0;let z=z0;
@@ -9394,9 +9479,26 @@ async function pvpApplyView(view,animate){
     }else if(ev.type==="attack"){
      await pvpAttackFx(ev,sim);renderDuel();
     }
-    else if(ev.type==="turn"&&view.myTurn){banner("YOUR TURN");sfx("draw")}
+    else if(ev.type==="turn"&&view.myTurn){
+     if(_botPace){D.myTurn=true;D.phase="main";renderDuel()}
+     banner("YOUR TURN");sfx("draw");
+     if(_botPace)await _pace(700)}
+    if(_botPace&&ev.type==="attack"){
+     if(sim){D.me.lp=sim.me.lp;D.ai.lp=sim.ai.lp}
+     else D.me.lp=_fin.meLp;
+     renderDuel()}
+    if(_botPace&&!ev.mine&&["summon","spell","trap","handtrap","effect","attack","position"].includes(ev.type))
+     await _pace(500);
    }
   }finally{PVP.busy=false;
+   if(D&&D.pvpServer&&D.matchId===view.matchId&&_hiddenSummon.length){
+    _hiddenSummon.forEach(h=>{D[h.sd].monsters[h.i]=h.m});renderDuel()}
+   if(_botPace&&D&&D.pvpServer&&D.matchId===view.matchId){
+    D.phase=_fin.phase;D.myTurn=_fin.myTurn;
+    D.me.lp=_fin.meLp;D.ai.lp=_fin.aiLp;
+    _hiddenSetSt.forEach(i=>{D.ai.st[i]=_fin.aiSt[i]});
+    _hiddenSetMon.forEach(i=>{D.ai.monsters[i]=_fin.aiMons[i]});
+    renderDuel()}
    /* End Turn antrean menunggu jendela response selesai: menembak
       saat pending membuat server menolak dan antrean hilang. */
    if(window._pvpQueuedEnd===view.matchId&&view.status==="active"&&view.myTurn&&!view.pending){window._pvpQueuedEnd=null;pvpAction({type:"endTurn"})}}
@@ -9585,17 +9687,23 @@ async function pvpAction(action){
        D.pendingTrap.stage===_v.pending.stage)
      pvpPendingPrompt(_v);
     return}
-  }else{toast("Wait for the current animation to finish");return}}
+  }else return} /* lf-gameplay-feel-22des: tap di tengah animasi
+   diam saja seperti duel lokal, tanpa toast mengganggu */
  PVP.busy=true;closeDetail();
+ /* Umpan balik tap seketika: dulu tap terasa mati menunggu server. */
+ sfx(action.type==="attack"?"attack":action.type==="endTurn"||action.type==="phase"?"bong":"click");
+ lfBusy(true);
  try{
   const d=await pvpApi("/api/pvp/action","POST",
    {matchId:PVP.matchId,version:PVP.version,action});
+  lfBusy(false);
   PVP.busy=false;
   if(action.type==="spell"||action.type==="ritual"||action.type==="field")missionTrack("spell");
   if(action.type==="summon"||action.type==="set")missionTrack("summon");
   if(action.type==="attack")missionTrack("attack");
   await pvpApplyView(d.view,true);
  }catch(e){
+  lfBusy(false);
   PVP.busy=false;
   /* Pengiriman jawaban prompt gagal: reset penanda prompt agar
      prompt yang sama tampil lagi, bukan auto-SKIP diam-diam. */

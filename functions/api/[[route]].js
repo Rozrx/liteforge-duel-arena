@@ -583,6 +583,8 @@ function publicConfig() {
       single: { price: NFT_GACHA.single.price, odds: NFT_GACHA.single.odds, cards: NFT_GACHA.single.cards },
       direct: { price: NFT_GACHA.direct.price, odds: NFT_GACHA.direct.odds, cards: NFT_GACHA.direct.cards } },
     serverEconomy: true, serverCasualStory: "lf-server-casual-story-21des",
+    botPacing: "lf-bot-pacing-22des",
+    gameplayFeel: "lf-gameplay-feel-22des",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,
@@ -8961,10 +8963,14 @@ function pvpBotAction(state) {
         .sort((a, b) => b.h.c.atk - a.h.c.atk);
       if (cands.length) {
         const top = cands[0].h;
+        const foeBest = foeFace.length
+          ? Math.max(...foeFace.map((y) => y.m.pos === "atk"
+              ? pvpAtk(state, y.m) : pvpDef(state, y.m))) : 0;
         const pos = top.c.fx === "flipbounce" &&
           (foe.monsters.some(Boolean) || foe.st.some(Boolean) ||
            pvpFieldOf(state, foeId)) ? "def"
-          : top.c.atk >= 1500 || !foeFace.length ? "atk" : "def";
+          : top.c.atk >= 1500 && top.c.atk >= foeBest ? "atk"
+          : !foeFace.length && top.c.atk >= 1200 ? "atk" : "def";
         return { type: "summon", handUid: top.uid, cardId: top.id, pos };
       }
     }
@@ -8998,7 +9004,7 @@ function pvpBotAction(state) {
     }
     // 7) Heal when low; search ritual pieces when holding one half.
     const heal = hand.find((h) => h.c.fx === "healspell");
-    if (heal && (me.lp <= 3750 || me.hand.length > 6))
+    if (heal && (me.lp <= 2500 || me.hand.length > 6))
       return { type: "spell", handUid: heal.uid, cardId: heal.id };
     const search = hand.find((h) => h.c.fx === "ritualsearch");
     if (search && me.deck.some((id) => pvpCard(id).ritual))
@@ -9030,13 +9036,14 @@ function pvpBotAction(state) {
         ? pvpAtk(state, a.m) >= pvpAtk(state, y.m) : pvpAtk(state, a.m) > pvpDef(state, y.m))
       .sort((x, y) => pvpAtk(state, y.m) - pvpAtk(state, x.m))[0];
     if (killable) return { type: "attack", attacker: a.i, target: killable.i };
-    if (foeDown.length && pvpAtk(state, a.m) >= 1200)
+    if (foeDown.length && pvpAtk(state, a.m) >= 1800)
       return { type: "attack", attacker: a.i, target: foeDown[0] };
     // Agresif: serang yang terlemah bila selisihnya kecil (trade),
     // jangan diam total hanya karena tidak unggul mutlak.
     const weakest = [...foeFace].sort((x, y) => pvpAtk(state, x.m) - pvpAtk(state, y.m))[0];
     if (weakest && weakest.m.pos === "atk" && pvpAtk(state, a.m) >= 1400 &&
-        pvpAtk(state, a.m) >= pvpAtk(state, weakest.m) - 500)
+        pvpAtk(state, a.m) === pvpAtk(state, weakest.m) &&
+        myMons.length > foeFace.length)
       return { type: "attack", attacker: a.i, target: weakest.i };
   }
   return { type: "endTurn" };
