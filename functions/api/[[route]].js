@@ -2685,7 +2685,13 @@ async function sendAuthEmail(to, subject, text) {
         subject, textContent: text }),
       signal: AbortSignal.timeout(10000),
     });
-    return { sent: r.ok, configured: true, status: r.status };
+    if (r.ok) return { sent: true, configured: true, status: r.status };
+    /* Kode error provider saja (tanpa secret/token) untuk diagnosis. */
+    const err = await r.json().catch(() => ({}));
+    return { sent: false, configured: true, status: r.status,
+      providerCode: typeof err.code === "string" ? err.code.slice(0, 60) : null,
+      providerMessage: typeof err.message === "string"
+        ? err.message.slice(0, 200) : null };
   } catch (e) { return { sent: false, configured: true }; }
 }
 async function issueAuthToken(db, userId, kind, email, ttlMs) {
@@ -9816,7 +9822,10 @@ export async function onRequest(context) {
         return json({ error: "Too many verification emails. Try again in a few minutes." }, 429);
       const sent = await sendVerifyEmail(db, user, new URL(request.url).origin);
       if (!sent.sent)
-        return json({ error: "Verification email could not be sent right now. Try again shortly." }, 502);
+        return json({ error: "Verification email could not be sent right now. Try again shortly.",
+          providerStatus: sent.status || null,
+          providerCode: sent.providerCode || null,
+          providerMessage: sent.providerMessage || null }, 502);
       return json({ ok: true, sent: true, account: accountPrivate(user) });
     }
 
