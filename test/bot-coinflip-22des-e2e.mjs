@@ -47,7 +47,7 @@ try {
     await ev(`document.querySelector("#lf-guest")?.click()`);
     await sleep(1200);
     // Pemain duluan (Math.random kecil)
-    let r = await ev(`(() => { Math.random = () => 0.1;
+    let r = await ev(`(() => { Math.random = () => 0.1; window.__t0 = performance.now();
       beginDuel({ foe: { name: "Bram", title: "BOT", img: "hades" } });
       const c = document.querySelector(".lf-cf-coin");
       return { coin: !!c, landsFoe: c?.classList.contains("lands-foe"),
@@ -60,8 +60,17 @@ try {
     ck(label + " sisi AEGIS/LITVM + logo", JSON.stringify(r.sides) === '["AEGIS","LITVM"]' &&
       r.imgs[0].includes("coin-aegis") && r.imgs[1].includes("coin-litvm"), JSON.stringify(r));
     await ev(`window.__banners=[];window.__bs=setInterval(()=>{const b=document.querySelector(".banner div")?.textContent;if(b&&!window.__banners.includes(b))window.__banners.push(b)},100)`);
-    await sleep(2700); await shot(label + "-you-first.png");
-    await sleep(900);
+    r = await ev(`new Promise(res => { const iv = setInterval(() => {
+      const el = document.querySelector(".lf-cf-result");
+      if (el && +getComputedStyle(el).opacity > 0.9) { clearInterval(iv);
+        res({ intro: !!document.querySelector(".lf-duel-intro:not(.out)"),
+          elapsed: Math.round(performance.now() - window.__t0),
+          banner: (window.__banners||[])[0] || null }); } }, 50); })`);
+    await shot(label + "-you-first.png");
+    ck(label + " coin flip 5 dtk: hasil terbaca sebelum selesai",
+      r.intro === true && r.elapsed > 3800 && r.elapsed < 5000 && !r.banner,
+      JSON.stringify(r));
+    await sleep(1600);
     r = await ev(`(() => ({ banner: (window.__banners||[])[0],
       foeBg: getComputedStyle(document.querySelector(".hud:not(.me)")).backgroundImage,
       meBg: getComputedStyle(document.querySelector(".hud.me")).backgroundImage,
@@ -83,8 +92,8 @@ try {
         myTurn: D.myTurn }; })()`);
     ck(label + " coin mendarat LitVM bot duluan", r.landsFoe === true && r.myTurn === false, JSON.stringify(r));
     ck(label + " hasil BRAM GOES FIRST", r.result === "BRAM GOES FIRST", JSON.stringify(r));
-    await sleep(2700); await shot(label + "-bot-first.png");
-    await sleep(1600);
+    await sleep(4300); await shot(label + "-bot-first.png");
+    await sleep(2400);
     r = await ev(`(() => ({ banner: document.querySelector(".banner div")?.textContent,
       log: D.log, phase: D.phase, turnSeq: D.turnSeq }))()`);
     ck(label + " banner OPPONENT TURN + bot jalan tanpa Battle giliran 1",

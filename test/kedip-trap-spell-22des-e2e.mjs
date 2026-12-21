@@ -29,6 +29,7 @@ try{
  const shot=async name=>{const r=await cdp("Page.captureScreenshot",{format:"png"});
   fs.writeFileSync("shots-kedip-trap-spell-22des/"+name,Buffer.from(r.result.data,"base64"))};
  const view=(events,myMon,foeSt,ver=2)=>`(()=>{const mon={id:"pyrewing",pos:"atk",faceup:true,atkMod:0,attacked:false};
+  const har={id:"harpy",pos:"atk",faceup:true,atkMod:0,attacked:false};
   return{matchId:"kedip-test",version:${ver},status:"active",mode:"casual",storyIdx:null,
    turn:2,turnCount:2,phase:"battle",myTurn:true,summonUsed:true,firstTurn:false,
    fields:{mine:null,foe:null},field:null,deadline:Date.now()+180000,
@@ -36,7 +37,7 @@ try{
    me:{lp:5000,hand:[{uid:1,id:"harpy"}],deckCount:20,grave:0,graveCards:[],
     monsters:${myMon},st:[null,null,null],extra:[],extraOwned:[],extraUsed:false},
    foe:{name:"Bram",isBot:true,title:null,img:"hades",style:null,lp:5000,
-    handCount:3,deckCount:20,grave:0,graveCards:[],monsters:[null,null,null],
+    handCount:3,deckCount:20,grave:0,graveCards:[],monsters:[null,null,har],
     extraCount:0,st:${foeSt}},events:${events}}})()`;
  for(const [label,w,h] of [["hp390",390,844],["pad768",768,1024]]){
   await cdp("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile:w<768});
@@ -44,8 +45,11 @@ try{
   await sleep(2500);
   await ev(`document.querySelector("#lf-guest")?.click()`);await sleep(1000);
   // Papan awal: monster Bos di zona 1, Trap bot Set.
-  await ev(`pvpEnter(${view("[]","[null,mon,null]",'[{id:"mirrormedusa",setTurn:1},null,null]')});true`);
+  await ev(`pvpEnter(${view("[]","[har,mon,null]",'[{id:"mirrormedusa",setTurn:1},null,null]')});true`);
   await sleep(1500);
+  await ev(`window.__wrap=document.querySelector("#scr-duel .duelwrap");
+   window.__zMe0=document.querySelector('[data-zone="me-0"]');
+   window.__zAi2=document.querySelector('[data-zone="ai-2"]');true`);
   await ev(`window.__s=[];window.__si=setInterval(()=>{
     const card=document.querySelector("#spellstage .spellcard");
     window.__s.push({t:Math.round(performance.now()),
@@ -53,12 +57,17 @@ try{
      card:!!card,cardOp:card?+getComputedStyle(card).opacity:0,
      smoke:!!document.querySelector(".fx-black-smoke"),
      myMon:!!(D&&D.me.monsters[1]),
-     ghost:!!document.querySelector('[data-st="ai-0"] .setcard')});
+     ghost:!!document.querySelector('[data-st="ai-0"] .setcard'),
+     wrapSame:document.querySelector("#scr-duel .duelwrap")===window.__wrap,
+     neighSame:document.querySelector('[data-zone="me-0"]')===window.__zMe0&&
+       document.querySelector('[data-zone="ai-2"]')===window.__zAi2,
+     miniOp:(()=>{const m=document.querySelector('[data-zone="me-1"] .mini');
+       return m?+getComputedStyle(m).opacity:0})()});
    },120);true`);
   // Event trap mirror menghancurkan Pyrewing Bos.
   await ev(`window.__p=pvpApplyView(${view(
    '[{seq:1,type:"trap",mine:false,cardId:"mirrormedusa",stZone:0,fromSet:true,msg:"Mirror of Medusa destroys Pyrewing, the Ashen Dragon!"}]',
-   "[null,null,null]","[null,null,null]",3)},true);true`);
+   "[har,null,null]","[null,null,null]",3)},true);true`);
   await sleep(1800);
   await shot(label+"-1-popup.png");
   await ev(`document.querySelector(".lf-act-close")?.click();true`);
@@ -78,6 +87,14 @@ try{
   ck(label+" kartu trap tidak redup sebelum efek",
      (s||[]).filter(x=>x.card&&x.smoke).every(x=>x.cardOp>0.9),
      JSON.stringify((s||[]).filter(x=>x.smoke).slice(0,3)));
+  ck(label+" cleanup tanpa repaint papan/zona tetangga",
+     (s||[]).length>10&&(s||[]).every(x=>x.wrapSame&&x.neighSame),
+     JSON.stringify((s||[]).filter(x=>!x.wrapSame||!x.neighSame).slice(0,3)));
+  const iMiniGone=idx((x,i)=>i>iSmoke&&x.miniOp<0.05);
+  ck(label+" mini monster hancur tidak muncul lagi sesudah cleanup",
+     iMiniGone>iSmoke&&(s||[]).slice(iMiniGone).every(x=>x.miniOp<0.05),
+     JSON.stringify({iSmoke,iMiniGone,
+       after:(s||[]).slice(iMiniGone).filter(x=>x.miniOp>=0.05).slice(0,3)}));
   ck(label+" cleanup tanpa ghost kartu belakang",
      (s||[]).slice(-5).every(x=>!x.card&&!x.ghost),
      JSON.stringify((s||[]).slice(-5)));
