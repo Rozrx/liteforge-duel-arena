@@ -71,6 +71,7 @@ global.fetch = async (url, init) => {
   const body = JSON.parse(init.body);
   let result = null;
   if (body.method === "eth_chainId") result = "0x1159";
+  else if (body.method === "eth_blockNumber") result = "0x186a0"; // head jauh: >=2 konfirmasi
   else if (body.method === "eth_getTransactionByHash") {
     const e = chain.get(String(body.params[0]).toLowerCase());
     result = e ? e.tx : null;

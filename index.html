@@ -8129,6 +8129,10 @@ async function connectWallet(){
   }
   /* Link wallet to the game account: server nonce + personal_sign.
      This is a free signature only — never a seed phrase, never a payment. */
+  stage="confirm account password";
+  const lfPw=await lfPasswordPrompt("Link wallet",
+   "Enter your account password to link or change your wallet. Signing stays free — never a seed phrase, never a payment.");
+  if(!lfPw){toast("Wallet link cancelled.");return false}
   stage="start wallet link";
   const nr=await fetch("/api/wallet/nonce",{method:"POST",headers:{"content-type":"application/json"},
    body:JSON.stringify({address:addr})});
@@ -8155,7 +8159,7 @@ async function connectWallet(){
   const msgHex="0x"+[...new TextEncoder().encode(nd.message)].map(b=>b.toString(16).padStart(2,"0")).join("");
   const signature=await window.ethereum.request({method:"personal_sign",params:[msgHex,signAddr]});
   const lr=await fetch("/api/wallet/link",{method:"POST",headers:{"content-type":"application/json"},
-   body:JSON.stringify({address:addr,signature})});
+   body:JSON.stringify({address:addr,signature,password:lfPw})});
   const ld=await lr.json().catch(()=>({}));
   if(!lr.ok){toast((ld.error||"Wallet link failed")+" — tap Connect Wallet to try again",6000);sfx("error");return false}
   S.wallet={addr,linked:true};sfx("confirm");
@@ -9374,7 +9378,7 @@ function lfRewardsCapsHTML(){
   ${row("Ranked / Casual PvP","max 15/day · pair max 3","Win 100 + 3 Coin + 40 RP ranked · lose 30 + 1 + 10 RP ranked")}
   ${row("Server BOT duel","max 5 rewarded/day","Win 50 Gems + 2 Coin · lose 15 + 0 · no RP")}
   ${row("Daily missions",used(r&&r.missionGemsClaimed,300)+" Gems claimed","6 missions 200 Gems + chest 100 Gems / 10 Coin")}
-  ${row("Prediction holder bonus",used(r&&r.predBonusUsed,bonusCap)+" Gems","UR NFT 2x · Fusion 4x stake · only when profit &gt; 0; no opposing pool = stake returned, no bonus")}
+  ${row("Prediction holder bonus",used(r&&r.predBonusUsed,bonusCap)+" Gems","UR NFT 2x · Fusion 4x · bonus from real profit (smaller of stake/profit); no opposing pool = no bonus")}
   ${row("Free Coin",used(r&&r.freeCoinUsed,freeCoinCap)+" Coin","Duel + mission chest + legacy Prediction bonus; Exchange &amp; AEGIS sell do not use this cap")}
   ${row("Exchange Gems",used(r&&r.exchangeGemsUsed,cap.gems)+" Gems","20 Gems = 1 Coin · 10% fee included, no extra charge")}
   ${row("Buy AEGIS",used(r&&r.buyAegisUsed,cap.buyAegis)+" AEGIS","50 Coin = 8 AEGIS · smaller amounts round Coin up")}
@@ -11502,11 +11506,21 @@ function beginDuel(cfg){
  /* Token duel server untuk reward/misi (anti laporan palsu).
     Gagal ambil (offline) = duel tetap jalan, reward tidak cair. */
  window._lfDuelToken=null;
+ if(window._lfDuelHeartbeat)clearInterval(window._lfDuelHeartbeat);
  if(typeof lfAuthed!=="undefined"&&lfAuthed){
+  const _dtMode=(cfg&&cfg.story!==undefined&&cfg.story!==null)?"story":"casual";
   window._lfDuelTokenP=fetch("/api/econ/duel-token",{method:"POST",
-   headers:{"content-type":"application/json"},body:"{}"})
+   headers:{"content-type":"application/json"},
+   body:JSON.stringify({mode:_dtMode,storyIdx:_dtMode==="story"?cfg.story:null,deck:S.deck||{}})})
    .then(r=>r.ok?r.json():null)
-   .then(d=>{window._lfDuelToken=d&&d.duelToken||null;return window._lfDuelToken})
+   .then(d=>{window._lfDuelToken=d&&d.duelToken||null;
+    if(window._lfDuelToken){const _tok=window._lfDuelToken;
+     window._lfDuelHeartbeat=setInterval(()=>{
+      if(window._lfDuelToken!==_tok||!D||D.over){clearInterval(window._lfDuelHeartbeat);return}
+      fetch("/api/econ/duel-heartbeat",{method:"POST",
+       headers:{"content-type":"application/json"},
+       body:JSON.stringify({duelToken:_tok})}).catch(()=>{})},15000)}
+    return window._lfDuelToken})
    .catch(()=>null);
  }else window._lfDuelTokenP=Promise.resolve(null);
  lfResetDuelUiState();lfClearHeavyGrids();toastClear();quitArmed=false;if(typeof _duelGen!=="undefined")_duelGen++;if(typeof clearDuelPrompts==="function")clearDuelPrompts();
@@ -15149,7 +15163,7 @@ function checkEnd(){
    try{const _dt=window._lfDuelToken||await Promise.race([
      window._lfDuelTokenP||Promise.resolve(null),
      new Promise(r=>setTimeout(()=>r(null),3000))]);
-    const d=await lfEcon("/api/econ/duel-result",{win,storyIdx,duelToken:_dt});
+    const d=await lfEcon("/api/econ/duel-result",{win,storyIdx,duelToken:_dt,deck:S.deck||{}});
     if(d.noToken)capNote=d.capNote;
     reward=d.reward.gems;coinReward=d.reward.coin;rpGain=d.reward.rp;
     storyBonus=d.storyBonus||0;storyCard=d.storyCard||null;firstClear=!!d.firstClear;
@@ -16000,6 +16014,10 @@ function predOpenCount(){
 function predIsHolder(){if(S.holderTier)return S.holderTier!=="free";return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&n.onchain&&!n.listed)}
 function predIsFusionHolder(){if(S.holderTier)return S.holderTier==="fusion";return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&n.onchain&&!n.listed&&nftIsFusion(n))}
 function predBonusMult(){return predIsFusionHolder()?4:2}
+/* lf-security-fix-21des-round2: bonus holder dari profit NYATA —
+   raw = min(stake, floor(profit)) * mult, sama dengan server.
+   Rental harus aktif sampai close/settle market. */
+function predBonusPreview(stake,profit){return Math.min(stake,Math.floor(Math.max(0,profit||0)))*predBonusMult()}
 const COIN_IC='<span class="coinic">C</span>';
 const GEMS_IC='<span class="dia">◆</span>';
 function curIc(cur){return cur==="aegis"?AEGIS_IC:cur==="gems"?GEMS_IC:COIN_IC}
@@ -16058,7 +16076,7 @@ function predStakeUI(el,stake,lim){
  const mult=Number(box.dataset.mult||0);
  if(mult){const profit=predProfit(stake,mult),holder=lim.cur==="aegis";
   const pay=box.querySelector("[data-pred-pay]");
-  if(pay)pay.innerHTML=holder?curAmt("aegis",stake+profit)+" + "+curAmt("gems",stake*predBonusMult()):curAmt("gems",stake+profit);
+  if(pay)pay.innerHTML=holder?curAmt("aegis",stake+profit)+" + "+curAmt("gems",predBonusPreview(stake,profit)):curAmt("gems",stake+profit);
   const sum=box.querySelector("[data-pred-sum]");
   if(sum)sum.textContent=stake+" + "+Math.round(stake*(mult-1))+" − "+(Math.round(stake*(mult-1))-profit)}
  const win=box.querySelector("[data-pred-win]");
@@ -16090,7 +16108,7 @@ function predCustomHTML(ai,holder,cur,fn){const lim=predLimits(ai,holder);
 function predProfit(stake,mult){return Math.floor(Math.round(stake*(mult-1))*0.95)} /* net sesudah fee 5% dari profit, sama dengan server */
 function predWinText(stake,mult){
  const p=predProfit(stake,mult);
- return predCur()==="aegis"?"WIN "+curAmt("aegis",stake+p)+" + "+curAmt("gems",stake*predBonusMult())+" ("+predBonusMult()+"x)":"WIN +"+curAmt("gems",p);
+ return predCur()==="aegis"?"WIN "+curAmt("aegis",stake+p)+" + "+curAmt("gems",predBonusPreview(stake,p))+" ("+predBonusMult()+"x)":"WIN +"+curAmt("gems",p);
 }
 function predTab(k){S.predTab=["market","duel","player","activity"].includes(k)?k:"market";sfx("click");if(S.predTab==="player")pdFetch(true);if(S.predTab==="market")lmFetch(true);if(S.predTab==="activity"){lfStateRefreshAt=0;refreshServerState()}renderPredict(); /* lf-mat12-activity-fetch */
  const w=$("#scr-predict .scroll");if(w)w.scrollTop=0}
@@ -16191,7 +16209,7 @@ function predPaint(){
  const holder=predCur()==="aegis",stake=predStakeAmt(),profit=predProfit(stake,mult);
  const payEl=$("#pm-pay");
  if(payEl)payEl.innerHTML=holder
-  ?curAmt("aegis",stake+profit)+" + "+curAmt("gems",stake*predBonusMult())
+  ?curAmt("aegis",stake+profit)+" + "+curAmt("gems",predBonusPreview(stake,profit))
   :curAmt("gems",stake+profit)+" <small>(stake "+stake+" + profit "+Math.round(stake*(mult-1))+" − fee "+(Math.round(stake*(mult-1))-profit)+")</small>";
  document.querySelectorAll(".pm-book .brow .bp").forEach(el=>{
   const off=+el.dataset.off||0;
@@ -16353,7 +16371,7 @@ function pmTradeHTML(o){
  /* o: {yesLabel,noLabel,yesC,noC,sel,selFn,mult,cta,ctaFn,disabled,position} */
  const holder=predIsHolder(),cur=predCur(holder),stake=predStakeFor(o.ai);
  const profit=predProfit(stake,o.mult);
- const pay=cur==="aegis"?`${curAmt("aegis",stake+profit)} + ${curAmt("gems",stake*predBonusMult())}`:`${curAmt("gems",stake+profit)}`;
+ const pay=cur==="aegis"?`${curAmt("aegis",stake+profit)} + ${curAmt("gems",predBonusPreview(stake,profit))}`:`${curAmt("gems",stake+profit)}`;
  return `<aside class="pm-trade" data-mult="${o.mult}">
   <div class="ttabs"><b>Buy</b><span class="mkt">Market order</span></div>
   <div class="pm-yn">
@@ -16372,9 +16390,9 @@ function pmTradeHTML(o){
   <button class="pm-cta" data-pred-cta data-base-disabled="${o.disabled?1:0}" data-cta-label="${esc(o.cta)}" ${o.disabled||!stake?"disabled":""} onclick="${o.ctaFn}">${!stake&&!o.disabled?"Enter amount first":o.cta}</button>
   ${o.position||""}
   <p class="pm-terms">${cur==="aegis"
-    ?"NFT/rental holder staking $AEGIS. Win = token back + profit, plus a Gems bonus of up to "+predBonusMult()+"x your stake (only if profit &gt; 0, daily cap applies)."
+    ?"NFT/rental holder staking $AEGIS. Win = token back + profit, plus a Gems bonus from real profit: "+predBonusMult()+"x the smaller of stake and profit (daily cap applies). A rental must stay active until the market closes/settles."
     :holder?"NFT/rental holder staking Gems. Win = stake back + profit in Gems. The "+predBonusMult()+"x Gems bonus applies only to $AEGIS stakes — tap the $AEGIS logo to switch."
-    :o.ai?"Free player: AI Duel stake Gems (50–100), wins pay Gems. Holder Gems bonus cap: UR NFT 1,000 Gems/day · Fusion NFT 2,000/day.":"Free player: stake Gems (50–500), wins pay Gems. Exchange Gems to Coin for premium cards. NFT/rental holders can also stake $AEGIS and win token + Gems 2x (Fusion NFT 4x)."}</p>
+    :o.ai?"Free player: AI Duel stake Gems (50–100), wins pay Gems. Holder Gems bonus cap: UR NFT 1,000 Gems/day · Fusion NFT 2,000/day.":"Free player: stake Gems (50–500), wins pay Gems. Exchange Gems to Coin for premium cards. NFT/rental holders can also stake $AEGIS and win token + profit plus a Gems bonus from real profit (2x, Fusion NFT 4x)."}</p>
  </aside>`;
 }
 function predSelM(s){PRED.selM=s;sfx("click");renderPredict()}
@@ -16576,7 +16594,7 @@ function lmTradeHTML(m,open,yesLabel,noLabel){
    <button class="no" data-pred-buy="no" data-lm-btn="1" ${stake?"":"disabled"} onclick="lmBetPick('${esc(m.id)}','no')">
     <b>${noLabel}</b><small data-pay-no>${stake?"payout ≈"+payN.toLocaleString("en-US")+" "+unit:"enter amount"}</small></button>
   </div>
-  <p class="lm-terms">${cur==="aegis"?"NFT/rental holder staking $AEGIS: win = token back + pool profit + Gems bonus up to "+(PRED.live.bonusMult||predBonusMult())+"x stake (only if profit &gt; 0; no opposing pool = stake returned, no bonus)."
+  <p class="lm-terms">${cur==="aegis"?"NFT/rental holder staking $AEGIS: win = token back + pool profit + Gems bonus from real profit ("+(PRED.live.bonusMult||predBonusMult())+"x the smaller of stake and profit; no opposing pool = stake returned, no bonus). Rental must stay active until close."
     :holder?"NFT/rental holder staking Gems "+predLimits(false,false).min+"–"+predLimits(false,false).max+": win = stake back + share of losing Gems pool. Bonus "+(PRED.live.bonusMult||predBonusMult())+"x only on $AEGIS stake."
     :"Free player: stake Gems "+predLimits(false,false).min+"–"+predLimits(false,false).max+". Win = stake back + share of losing pool."}</p>
  </div>`}
@@ -17358,12 +17376,20 @@ function renderProfile(){
    <button class="setbtn" onclick="go('predict')">Open</button></div></div>
  <div class="panel"><h3>Email &amp; Mainnet Reward</h3>
   ${AUTH.user&&typeof lfAuthed!=="undefined"&&lfAuthed
-   ?(AUTH.email
-     ?`<p>Private email saved: <b>${esc(AUTH.email)}</b>. This account is counted for mainnet reward eligibility. Your email is never shown on your public profile.</p>`
-     :`<p>Add your private email to count this account for mainnet reward eligibility. One email can be used for one account. It is never shown on your public profile.</p>
-       <div class="namerow"><input id="profemail" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="you@example.com" aria-label="Email address" onkeydown="if(event.key==='Enter')lfSaveEmail()"><button class="claimbtn" onclick="lfSaveEmail()">Save Email</button></div>`)
+   ?`<p>${AUTH.email?`Private email saved: <b>${esc(AUTH.email)}</b> ${AUTH.emailVerified?"· ✓ verified":"· not verified yet"}.`:"Add your private email to count this account for mainnet reward eligibility."}
+     One email can be used for one account. It is never shown on your public profile.
+     ${AUTH.emailProviderConfigured?"":"Email verification/reset by email is not active yet (provider not configured) — your saved email still counts for mainnet reward eligibility."}</p>
+     <div class="namerow"><input id="profemail" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="${AUTH.email?"New email address":"you@example.com"}" aria-label="Email address" onkeydown="if(event.key==='Enter')lfSaveEmail()"><button class="claimbtn" onclick="lfSaveEmail()">${AUTH.email?"Change Email":"Save Email"}</button></div>
+     ${AUTH.email&&!AUTH.emailVerified?`<div class="accountactions" style="justify-content:flex-start;margin-top:10px"><button class="logoutbtn blue" onclick="lfVerifyEmailRequest()">Send verification email</button></div>`:""}`
    :`<p>Guests can play free, but guest progress is not counted for mainnet rewards. Register with an email to count your account.</p>`}
  </div>
+ ${AUTH.user&&typeof lfAuthed!=="undefined"&&lfAuthed?`<div class="panel"><h3>Account Security</h3>
+  <p>Change your password (other sessions are signed out), or revoke all other sessions if a device is lost.</p>
+  <div class="namerow"><input id="sec-curpass" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password"></div>
+  <div class="namerow" style="margin-top:8px"><input id="sec-newpass" type="password" autocomplete="new-password" placeholder="New password (min. 6)" aria-label="New password"><button class="claimbtn" onclick="lfChangePassword()">Change Password</button></div>
+  <div class="accountactions" style="justify-content:flex-start;margin-top:12px">
+   <button class="logoutbtn" onclick="lfRevokeSessions()">Revoke other sessions</button>
+  </div></div>`:""}
  <div class="panel"><h3>Account</h3>
   <p>${AUTH.user?("Signed in as&nbsp;<b>"+esc(AUTH.user)+"</b>. "):"Playing as Guest. "}Download a Backup file to keep an extra copy of your progress, or Restore from a Backup file on this device.</p>
   <div class="accountactions" style="justify-content:flex-start;margin-top:12px">
@@ -17384,7 +17410,7 @@ function renderProfile(){
   <button class="bigbtn blue" style="margin:12px 0 0;width:100%" onclick="go('wallet')">Open Wallet</button></div>`
   +nftCase+`<div class="panel"><h3>Predictions — Market &amp; Duel</h3>
   <p>Everyone can enter. ${S.nfts.length
-    ?`You are an NFT holder: stake <b>$AEGIS</b> (balance ${AEGIS_IC} ${fmtLedgerAegis(S.token)} $AEGIS) — win token back + profit plus Gems bonus ${predBonusMult()}x your stake.`
+    ?`You are an NFT holder: stake <b>$AEGIS</b> (balance ${AEGIS_IC} ${fmtLedgerAegis(S.token)} $AEGIS) — win token back + profit plus a Gems bonus from real profit (${predBonusMult()}x the smaller of stake and profit).`
     :`Without an NFT, stake Gems (50–500) and win Gems. NFT holders stake $AEGIS and win token + Gems 2x (Fusion NFT 4x).`}</p>
   <button class="bigbtn" style="margin:12px 0 0;width:100%" onclick="go('predict')">Play Predictions</button></div>
  <div class="panel"><h3>${t.name} · Rank #${myRankPos()} · ${S.rp.toLocaleString("en-US")} RP</h3>
@@ -17451,7 +17477,7 @@ const LS_SES2="liteforge_session_v2",LS_ORPHAN="liteforge_orphan_save_v2";
    dipetakan ke brankas akun yang sama seperti username; save tetap di
    perangkat ini + Backup, sinkron lintas perangkat butuh backend. */
 const GOOGLE_CLIENT_ID="";
-let AUTH={user:null,guest:false,provider:null,email:null,tab:"login",closable:false,hash:null,baseRev:0,
+let AUTH={user:null,guest:false,provider:null,email:null,emailVerified:false,emailProviderConfigured:false,tab:"login",closable:false,hash:null,baseRev:0,
  saveState:"idle",lastSavedAt:0,dirty:false,warnAt:0,busy:false,notice:"",pendingUser:null,
  externalRev:0,persistent:null};
 function lsRaw(k){try{return{ok:true,raw:localStorage.getItem(k)}}catch(e){return{ok:false,raw:null}}}
@@ -18334,6 +18360,7 @@ else setTimeout(preloadArt,2500);
  <div class="lf-inwrap"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><input id="lf-pass" type="password" autocomplete="current-password" placeholder="min. 6 characters"></div></div>
  <button class="go" id="lf-go" onclick="lfSubmit()">CREATE ACCOUNT</button>
  <p class="err" id="lf-err"></p>
+ <p class="note" style="text-align:center"><button type="button" class="guest" style="border:0;background:none;color:#ffd9a0;cursor:pointer;font-weight:700" onclick="lfForgotPassword()">Forgot password?</button></p>
  <div class="altrow"><button class="guest" id="lf-guest" onclick="lfPlayGuest()">PLAY AS GUEST</button>
  <button class="guest" id="lf-restore" onclick="triggerRestore()">RESTORE BACKUP</button></div>
  <p class="note">Progress saved on the server · new account gets <span class="dia">◆</span> 1,000 welcome Gems.</p>
@@ -18379,6 +18406,8 @@ function lfApply(data){
  document.body.classList.remove("lf-boot");
  AUTH.user=data.username;AUTH.guest=false;AUTH.provider=null;
  AUTH.email=data.account&&data.account.email?data.account.email:null;
+ AUTH.emailVerified=!!(data.account&&data.account.emailVerified);
+ AUTH.emailProviderConfigured=!!(data.account&&data.account.emailProviderConfigured);
  document.getElementById("lfauth").style.display="none";hideAuth();
  buildScreens();updateHomeBadges();if(typeof syncProfile==="function")syncProfile();
  lfRestoreHashScreen();
@@ -18436,9 +18465,12 @@ async function lfMaybeImportLegacy(force){
   "Import it into your server account \""+lfUsername+"\"? "+
   "This is one-time only and never removes anything from your server account.";
  if(!(await lfConfirm(msg))){try{localStorage.setItem(flag,"declined")}catch(e){}return}
+ const lfPw=await lfPasswordPrompt("Import legacy progress",
+  "Enter your account password. AEGIS and RP are never imported from a local save.");
+ if(!lfPw)return;
  try{
   const r=await fetch("/api/claim-legacy",{method:"POST",
-   headers:{"content-type":"application/json"},body:JSON.stringify({state:sv})});
+   headers:{"content-type":"application/json"},body:JSON.stringify({state:sv,password:lfPw})});
   const data=await r.json().catch(()=>({}));
   if(r.ok){try{localStorage.setItem(flag,"1")}catch(e){}
    lfImportChecked=true;lfApply(data);toast("Old progress imported into your server account!");return}
@@ -18446,17 +18478,90 @@ async function lfMaybeImportLegacy(force){
    toast("Legacy data was already claimed for this account.");return}
   toast(data.error||"Import failed. Your old data is still on this device.");
  }catch(e){toast("Cannot reach the account server. Import not done.")}}
+/* lf-security-fix-21des-round2: step-up password modal */
+function lfPasswordPrompt(title,note){
+ return new Promise(resolve=>{
+  let ov=document.getElementById("lfpassprompt");
+  if(!ov){ov=document.createElement("div");ov.id="lfpassprompt";
+   ov.className="overlay lfconfirm-ov";document.body.appendChild(ov)}
+  ov.innerHTML='<div class="lfmodal" role="dialog" aria-modal="true">'
+   +'<h3 class="lfmodal-title"></h3><p class="lfmodal-msg"></p>'
+   +'<input id="lfpassprompt-in" type="password" autocomplete="current-password" '
+   +'placeholder="Account password" style="width:100%;padding:12px;border-radius:10px;'
+   +'border:1px solid rgba(245,197,66,.5);background:rgba(0,0,0,.35);color:#fff;box-sizing:border-box">'
+   +'<div class="lfmodal-row"><button class="lfmodal-ok" id="lfpassprompt-ok">CONFIRM</button>'
+   +'<button class="lfmodal-no" id="lfpassprompt-no">Cancel</button></div></div>';
+  ov.querySelector(".lfmodal-title").textContent=title||"Confirm password";
+  ov.querySelector(".lfmodal-msg").textContent=note||"Enter your account password to continue.";
+  ov.classList.remove("on");void ov.offsetWidth;ov.classList.add("on");
+  const inp=ov.querySelector("#lfpassprompt-in");setTimeout(()=>inp.focus(),50);
+  const done=v=>{ov.classList.remove("on");resolve(v)};
+  ov.querySelector("#lfpassprompt-ok").onclick=()=>done(inp.value||null);
+  ov.querySelector("#lfpassprompt-no").onclick=()=>done(null);
+  inp.onkeydown=e=>{if(e.key==="Enter")done(inp.value||null)};
+ })}
+async function lfChangePassword(){
+ const cur=document.getElementById("sec-curpass"),nw=document.getElementById("sec-newpass");
+ if(!cur||!nw||!cur.value||nw.value.length<6){toast("Enter current password and a new password (min. 6 characters).");return}
+ try{
+  const r=await fetch("/api/account/change-password",{method:"POST",
+   headers:{"content-type":"application/json"},
+   body:JSON.stringify({currentPassword:cur.value,newPassword:nw.value})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){toast(d.error||"Password could not be changed.");return}
+  cur.value="";nw.value="";
+  toast("Password changed. Other sessions revoked ("+(d.revokedSessions||0)+").");
+ }catch(e){toast("Cannot reach the account server.")}}
+async function lfRevokeSessions(){
+ const pw=await lfPasswordPrompt("Revoke other sessions",
+  "All other logged-in devices will be signed out. This device stays logged in.");
+ if(!pw)return;
+ try{
+  const r=await fetch("/api/account/revoke-sessions",{method:"POST",
+   headers:{"content-type":"application/json"},body:JSON.stringify({password:pw})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){toast(d.error||"Sessions could not be revoked.");return}
+  toast("Other sessions revoked ("+(d.revokedSessions||0)+").");
+ }catch(e){toast("Cannot reach the account server.")}}
+async function lfVerifyEmailRequest(){
+ try{
+  const r=await fetch("/api/account/email-verify/request",{method:"POST",
+   headers:{"content-type":"application/json"},body:"{}"});
+  const d=await r.json().catch(()=>({}));
+  if(d.already){AUTH.emailVerified=true;toast("Email already verified.");renderProfile();return}
+  if(!r.ok){toast(d.error||"Verification email could not be sent.",6000);return}
+  toast("Verification email sent — check your inbox.");
+ }catch(e){toast("Cannot reach the account server.")}}
+async function lfForgotPassword(){
+ const emailEl=document.getElementById("lf-email");
+ const email=emailEl?emailEl.value.trim().toLowerCase():"";
+ const err=document.getElementById("lf-err");
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+  if(err)err.textContent="Enter your account email above first, then tap Forgot password.";
+  if(emailEl){emailEl.closest(".lf-field").style.display="block";emailEl.focus()}return}
+ try{
+  const r=await fetch("/api/password-reset/request",{method:"POST",
+   headers:{"content-type":"application/json"},body:JSON.stringify({email})});
+  const d=await r.json().catch(()=>({}));
+  if(err)err.textContent=d.message||"If that email belongs to an account, a reset link is on its way.";
+ }catch(e){if(err)err.textContent="Cannot reach the account server."}}
 async function lfSaveEmail(){
  const el=document.getElementById("profemail");
  const email=el?el.value.trim().toLowerCase():"";
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("Enter a valid email address.");if(el)el.focus();return}
+ const pw=await lfPasswordPrompt("Save email",
+  "Enter your account password to save or change your email.");
+ if(!pw)return;
  try{
   const r=await fetch("/api/account/email",{method:"POST",
-   headers:{"content-type":"application/json"},body:JSON.stringify({email})});
+   headers:{"content-type":"application/json"},body:JSON.stringify({email,password:pw})});
   const data=await r.json().catch(()=>({}));
   if(!r.ok){toast(data.error||"Email could not be saved.");return}
   AUTH.email=data.account&&data.account.email?data.account.email:email;
-  toast("Email saved. This account is counted for mainnet rewards.");
+  AUTH.emailVerified=!!(data.account&&data.account.emailVerified);
+  AUTH.emailProviderConfigured=!!data.emailProviderConfigured;
+  toast(data.verifySent?"Email saved — verification email sent."
+   :"Email saved. This account is counted for mainnet rewards.");
   renderProfile();
  }catch(e){toast("Cannot reach the account server. Email not saved.")}}
 async function lfLogout(){
@@ -18510,6 +18615,32 @@ document.getElementById("lf-pass").addEventListener("keydown",e=>{if(e.key==="En
 const _lfEmailEl=document.getElementById("lf-email");
 if(_lfEmailEl)_lfEmailEl.addEventListener("keydown",e=>{if(e.key==="Enter")lfSubmit()});
 (async()=>{
+ /* lf-security-fix-21des-round2: tautan reset/verify dari email */
+ try{
+  const qs=new URLSearchParams(location.search);
+  const resetToken=qs.get("resetToken"),verifyToken=qs.get("verifyToken");
+  if(resetToken||verifyToken){
+   history.replaceState(null,"",location.pathname+location.hash);
+   if(verifyToken){
+    const r=await fetch("/api/account/email-verify/confirm",{method:"POST",
+     headers:{"content-type":"application/json"},
+     body:JSON.stringify({token:verifyToken})});
+    const d=await r.json().catch(()=>({}));
+    toast(r.ok?"Email verified.":(d.error||"Verification link invalid."),6000);
+   }else{
+    const pw=await lfPasswordPrompt("Reset password",
+     "Enter your NEW password (min. 6 characters). All sessions will be signed out.");
+    if(pw){
+     const r=await fetch("/api/password-reset/confirm",{method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({token:resetToken,newPassword:pw})});
+     const d=await r.json().catch(()=>({}));
+     toast(r.ok?"Password changed — log in with your new password."
+       :(d.error||"Reset link invalid."),6000);
+    }
+   }
+  }
+ }catch(e){}
  try{
   const r=await fetch("/api/me");
   if(r.ok){lfApply(await r.json());return}

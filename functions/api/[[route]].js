@@ -1088,14 +1088,35 @@ function transferNftRecordStmts(db, listing) {
    hanya boleh masuk satu jalur. Klaim disimpan di finalize_claim
    ('settle:…'/'refund:…'); jalur yang sama boleh resume sesudah
    crash, jalur lawan ditolak. Finalize settle menimpa klaimnya. */
+/* Klaim settle-vs-refund atomik round2: token eksak
+   kind:timestamp:rand. Klaim segar (<120 dtk) milik jalur mana pun
+   memblokir semua klaim lain (termasuk jalur sama — dua settle
+   bersamaan tidak lagi saling menimpa token). Klaim basi boleh
+   diambil alih jalur yang sama (resume sesudah crash) tapi TIDAK
+   jalur lawan. Error definitif sebelum dana bergerak melepas
+   klaim (releaseSaleClaim) supaya jalur lawan tidak terkunci
+   selamanya. Finalize digerbang token eksak ini. */
 async function claimSalePath(db, listing, kind) {
-  const token = kind + ":" + randomHex(8);
+  const token = kind + ":" + Date.now() + ":" + randomHex(8);
+  const staleBefore = Date.now() - 120000;
   const res = await db.prepare(`UPDATE nft_market_listings
     SET finalize_claim = ?, updated_at = ?
     WHERE id = ? AND status = 'sold_pending_release'
-      AND (finalize_claim IS NULL OR finalize_claim LIKE ? OR finalize_claim = '')`)
-    .bind(token, Date.now(), listing.id, kind + ":%").run();
-  return !!(res.meta && res.meta.changes === 1);
+      AND (finalize_claim IS NULL OR finalize_claim = ''
+        OR (finalize_claim LIKE ? AND updated_at < ?))`)
+    .bind(token, Date.now(), listing.id, kind + ":%", staleBefore).run();
+  if (res.meta && res.meta.changes === 1) {
+    listing.finalize_claim = token;
+    return token;
+  }
+  return null;
+}
+async function releaseSaleClaim(db, listing, token) {
+  if (!token) return;
+  await db.prepare(`UPDATE nft_market_listings
+    SET finalize_claim = NULL, updated_at = ?
+    WHERE id = ? AND status = 'sold_pending_release' AND finalize_claim = ?`)
+    .bind(Date.now(), listing.id, token).run().catch(() => null);
 }
 async function refundNftSale(db, listing) {
   const fresh = await db.prepare("SELECT * FROM nft_market_listings WHERE id = ?")
@@ -1104,20 +1125,28 @@ async function refundNftSale(db, listing) {
   if (listing.status === "refunded") return { ok: true, already: true, listing };
   if (listing.status !== "sold_pending_release")
     return { error: "This sale is not awaiting settlement.", status: 409 };
-  if (!(await claimSalePath(db, listing, "refund")))
+  const claimToken = await claimSalePath(db, listing, "refund");
+  if (!claimToken)
     return { error: "Settlement already started for this sale — refund is closed.", status: 409 };
   if (listing.release_tx_hash && !String(listing.release_tx_hash).startsWith("claim:")) {
     const receipt = await waitReceipt(listing.release_tx_hash, 3);
-    if (receipt && receipt.status === "0x1")
+    if (receipt && receipt.status === "0x1") {
+      await releaseSaleClaim(db, listing, claimToken);
       return { error: "NFT already released — settlement must finish, not refund.", status: 409 };
+    }
     if (!receipt) return { pending: true, listing,
       error: "NFT release is still mining — refund waits for a definite result." };
   }
   const esc = await escrowWallet(db);
-  if (!esc) return { error: "Marketplace escrow is not configured yet.", status: 503 };
+  if (!esc) {
+    await releaseSaleClaim(db, listing, claimToken);
+    return { error: "Marketplace escrow is not configured yet.", status: 503 };
+  }
   if (listing.currency === "zkltc") {
-    if (!listing.pay_tx_hash)
+    if (!listing.pay_tx_hash) {
+      await releaseSaleClaim(db, listing, claimToken);
       return { error: "No zkLTC payment recorded for this sale.", status: 409 };
+    }
     try {
       const step = await escrowStep(db, listing, "refund_tx_hash", {
         to: listing.buyer_wallet, valueWei: BigInt(listing.price_wei),
@@ -1130,8 +1159,8 @@ async function refundNftSale(db, listing) {
     }
     const fin = await db.prepare(`UPDATE nft_market_listings
       SET status = 'refunded', error = NULL, updated_at = ?
-      WHERE id = ? AND status = 'sold_pending_release'`)
-      .bind(Date.now(), listing.id).run();
+      WHERE id = ? AND status = 'sold_pending_release' AND finalize_claim = ?`)
+      .bind(Date.now(), listing.id, claimToken).run();
     if (fin.meta && fin.meta.changes === 1)
       await ledger(db, listing.buyer_id, "nft_market_refund",
         { listingId: listing.id, refundTxHash: listing.refund_tx_hash,
@@ -1146,12 +1175,13 @@ async function refundNftSale(db, listing) {
         econRequestDoneStmt(db, listing.buyer_id, req, { ok: true },
           `EXISTS (SELECT 1 FROM nft_market_listings
             WHERE id = '${listing.id.replace(/'/g, "")}'
-              AND status = 'sold_pending_release' AND aegis_credited = 0)`),
+              AND status = 'sold_pending_release' AND aegis_credited = 0
+              AND finalize_claim = '${claimToken}')`),
         db.prepare(`UPDATE nft_market_listings SET status = 'refunded',
           error = NULL, updated_at = ?
           WHERE id = ? AND status = 'sold_pending_release'
-            AND aegis_credited = 0 AND ${gate}`)
-          .bind(Date.now(), listing.id),
+            AND aegis_credited = 0 AND finalize_claim = ? AND ${gate}`)
+          .bind(Date.now(), listing.id, claimToken),
       ];
       if (listing.aegis_debited)
         stmts.push(gatedBalanceStmt(db, listing.buyer_id, req,
@@ -1185,20 +1215,28 @@ async function settleNftSale(db, listing) {
     return { error: "This listing is not awaiting settlement.", status: 409 };
   if (listing.currency === "aegis" && !listing.aegis_debited)
     return { error: "Buyer AEGIS debit was not recorded — sale cannot release. Use refund.", status: 409 };
-  if (!(await claimSalePath(db, listing, "settle")))
+  const claimToken = await claimSalePath(db, listing, "settle");
+  if (!claimToken)
     return { error: "Refund already started for this sale — settlement is closed.", status: 409 };
   try {
     if (listing.currency === "zkltc" && !listing.payout_tx_hash) {
       const bal = BigInt(await rpcCall("eth_getBalance", [esc.address, "latest"]));
-      if (bal < BigInt(listing.seller_net_wei || 0))
+      if (bal < BigInt(listing.seller_net_wei || 0)) {
+        if (!listing.release_tx_hash ||
+            String(listing.release_tx_hash).startsWith("claim:"))
+          await releaseSaleClaim(db, listing, claimToken);
         return { error: "Escrow balance cannot cover seller payout yet — NFT stays in escrow, payment held. Tap settle again after escrow is topped up.", status: 503 };
+      }
     }
     const rel = await escrowStep(db, listing, "release_tx_hash", {
       to: listing.contract_address, valueWei: 0n, gasLimit: 200000,
       data: transferFromData(esc.address, listing.buyer_wallet, listing.token_id) });
     if (rel.pending) return { pending: true, listing,
       error: "NFT release is mining — tap again in a few seconds. Do not pay again." };
-    if (rel.failed) return { error: "NFT release failed on-chain — tap again to retry. Your payment is held safely in escrow.", status: 502 };
+    if (rel.failed) {
+      await releaseSaleClaim(db, listing, claimToken);
+      return { error: "NFT release failed on-chain — tap again to retry. Your payment is held safely in escrow.", status: 502 };
+    }
     if (listing.currency === "zkltc") {
       const pay = await escrowStep(db, listing, "payout_tx_hash", {
         to: listing.seller_wallet, valueWei: BigInt(listing.seller_net_wei),
@@ -1865,6 +1903,35 @@ const MIGRATIONS = [
       created_at INTEGER NOT NULL)`,
     // Iterasi PBKDF2 per akun untuk kenaikan bertahap + rehash.
     `ALTER TABLE users ADD COLUMN pass_iter INTEGER NOT NULL DEFAULT 100000`,
+  ]},
+  { version: 29, statements: [
+    // lf-security-fix-21des-round2 (aditif): verifikasi email +
+    // token reset/verify hash sekali pakai, snapshot rental bonus
+    // prediction, token duel terikat mode/story/deck + heartbeat.
+    `ALTER TABLE users ADD COLUMN email_verified_at INTEGER`,
+    `CREATE TABLE IF NOT EXISTS auth_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+      kind TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+      email TEXT, expires_at INTEGER NOT NULL, used_at INTEGER,
+      created_at INTEGER NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS idx_auth_tokens_user_kind
+     ON auth_tokens (user_id, kind, created_at)`,
+    `ALTER TABLE pred_positions ADD COLUMN bonus_source TEXT`,
+    `ALTER TABLE pred_positions ADD COLUMN owned_bonus_mult INTEGER`,
+    `ALTER TABLE pred_positions ADD COLUMN rental_expires_at INTEGER`,
+    `ALTER TABLE pred_bets ADD COLUMN bonus_source TEXT`,
+    `ALTER TABLE pred_bets ADD COLUMN owned_bonus_mult INTEGER`,
+    `ALTER TABLE pred_bets ADD COLUMN rental_expires_at INTEGER`,
+    `ALTER TABLE duel_tokens ADD COLUMN mode TEXT`,
+    `ALTER TABLE duel_tokens ADD COLUMN story_idx INTEGER`,
+    `ALTER TABLE duel_tokens ADD COLUMN deck_hash TEXT`,
+    `ALTER TABLE duel_tokens ADD COLUMN heartbeats INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE duel_tokens ADD COLUMN actions INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE duel_tokens ADD COLUMN m_summon INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE duel_tokens ADD COLUMN m_attack INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE duel_tokens ADD COLUMN m_spell INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE duel_tokens ADD COLUMN last_action_at INTEGER`,
+    `ALTER TABLE duel_tokens ADD COLUMN last_heartbeat_at INTEGER`,
   ]},
 ];
 
@@ -2534,6 +2601,8 @@ function accountAgeMs(row) {
 function accountPrivate(row) {
   const email = row && row.email ? String(row.email) : null;
   return { email, emailSet: !!email,
+    emailVerified: !!(row && row.email_verified_at),
+    emailProviderConfigured: emailProviderConfigured(),
     /* Sybil mitigation: eligibility hanya akun >=24 jam + email.
        Verifikasi email penuh = sisa pekerjaan (butuh layanan kirim). */
     mainnetRewardEligible: !!email && accountAgeMs(row) >= 86400000,
@@ -2545,7 +2614,7 @@ async function currentUser(db, request) {
   if (!m) return null;
   const row = await db.prepare(
     `SELECT u.id, u.username, u.state, u.legacy_claimed_at, u.created_at,
-            u.email, u.email_set_at, u.last_active_at
+            u.email, u.email_set_at, u.email_verified_at, u.last_active_at
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`)
     .bind(await sha256(m[1]), Date.now()).first();
@@ -2563,6 +2632,85 @@ async function currentUser(db, request) {
   return row || null;
 }
 
+
+/* ---------- AUTH STEP-UP + EMAIL TOKEN (round2) ----------
+   Aksi sensitif (link/relink wallet, pasang/ganti email, ganti
+   password, revoke sesi) wajib password akun saat itu juga —
+   sesi curian saja tidak cukup. Reset/verify: token acak sekali
+   pakai, hanya hash disimpan, expiry + rate limit, respons
+   enumeration-safe. Pengiriman hanya lewat adapter provider env
+   (BREVO_API_KEY + EMAIL_FROM); tanpa secret itu fitur dinyatakan
+   belum aktif, tidak pernah diklaim terkirim. */
+async function verifyAccountPassword(db, userId, password) {
+  if (typeof password !== "string" || !password || password.length > 128)
+    return false;
+  const row = await db.prepare(
+    "SELECT salt, pass_hash, pass_iter FROM users WHERE id = ?")
+    .bind(userId).first();
+  if (!row) return false;
+  const digest = await hashPassword(password, row.salt,
+    row.pass_iter || 100000);
+  return timingSafeEqual(digest, row.pass_hash);
+}
+function emailProviderConfigured() {
+  return !!(SERVER_ENV && typeof SERVER_ENV.BREVO_API_KEY === "string" &&
+    SERVER_ENV.BREVO_API_KEY.trim() &&
+    typeof SERVER_ENV.EMAIL_FROM === "string" && SERVER_ENV.EMAIL_FROM.trim());
+}
+async function sendAuthEmail(to, subject, text) {
+  if (!emailProviderConfigured()) return { sent: false, configured: false };
+  const fromRaw = SERVER_ENV.EMAIL_FROM.trim();
+  const m = fromRaw.match(/^(.*?)<([^>]+)>$/);
+  const sender = m ? { name: m[1].trim() || "LiteForge Duel Arena",
+      email: m[2].trim() }
+    : { name: "LiteForge Duel Arena", email: fromRaw };
+  try {
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "content-type": "application/json",
+        "api-key": SERVER_ENV.BREVO_API_KEY.trim() },
+      body: JSON.stringify({ sender, to: [{ email: to }],
+        subject, textContent: text }),
+      signal: AbortSignal.timeout(10000),
+    });
+    return { sent: r.ok, configured: true, status: r.status };
+  } catch (e) { return { sent: false, configured: true }; }
+}
+async function issueAuthToken(db, userId, kind, email, ttlMs) {
+  const token = randomHex(32);
+  const now = Date.now();
+  await db.prepare(`UPDATE auth_tokens SET used_at = ?
+    WHERE user_id = ? AND kind = ? AND used_at IS NULL`)
+    .bind(now, userId, kind).run();
+  await db.prepare(`INSERT INTO auth_tokens
+    (user_id, kind, token_hash, email, expires_at, used_at, created_at)
+    VALUES (?, ?, ?, ?, ?, NULL, ?)`)
+    .bind(userId, kind, await sha256(token), email, now + ttlMs, now).run();
+  return token;
+}
+async function consumeAuthToken(db, kind, token) {
+  if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const hash = await sha256(token);
+  const row = await db.prepare(
+    "SELECT * FROM auth_tokens WHERE token_hash = ? AND kind = ?")
+    .bind(hash, kind).first();
+  if (!row || row.used_at || row.expires_at <= Date.now()) return null;
+  const upd = await db.prepare(`UPDATE auth_tokens SET used_at = ?
+    WHERE id = ? AND used_at IS NULL AND expires_at > ?`)
+    .bind(Date.now(), row.id, Date.now()).run();
+  return upd.meta && upd.meta.changes === 1 ? row : null;
+}
+async function sendVerifyEmail(db, user, origin) {
+  if (!user.email || !emailProviderConfigured())
+    return { sent: false, configured: emailProviderConfigured() };
+  const token = await issueAuthToken(db, user.id, "email_verify",
+    user.email, 24 * 3600000);
+  const link = origin + "/?verifyToken=" + token;
+  return sendAuthEmail(user.email, "Verify your LiteForge Duel Arena email",
+    "Verify this email for your LiteForge Duel Arena account:\n" + link +
+    "\n\nThe link works once and expires in 24 hours. " +
+    "If you did not ask for this, ignore this email.");
+}
 
 /* ---------- SERVER-AUTHORITATIVE ECONOMY ----------
    Owner order 2026-12-17 (security first): Gems/Coin/$AEGIS balances and
@@ -2673,6 +2821,15 @@ const CHAPTER_REWARDS = [200, 250, 300, 400, 500, 800];
 const CHAPTER_CARDS = { 0: "griffin", 1: "medusa", 2: "cerberus", 3: "zeus", 4: "hades", 5: "fenrir" };
 const DUEL_REWARD = { win: { gems: 100, coin: 3, rp: 0 }, lose: { gems: 30, coin: 1, rp: 0 } }; // Casual/Story: no RP — Ranked PvP only (Bos 18 Des; dipotong 19 Des)
 const DUEL_REWARD_MIN_INTERVAL_MS = 30000;
+async function duelDeckHash(deck) {
+  if (!deck || typeof deck !== "object" || Array.isArray(deck)) return null;
+  const entries = Object.entries(deck)
+    .filter(([id, n]) => CARD_INFO[id] && Number.isInteger(n) && n > 0 && n <= 3)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, n]) => id + ":" + n);
+  if (!entries.length) return null;
+  return (await sha256(entries.join(","))).slice(0, 32);
+}
 const DUEL_REWARD_DAILY_CAP = 15;
 const PRED_EVENTS_DEF = [
   { chance: 56, horizon: "day" }, { chance: 34, horizon: "day24" },
@@ -3012,26 +3169,52 @@ async function adjustFusionCards(db, userId, cardId, delta) {
    of the same monster. Listed/escrow-held NFTs do not unlock while
    the seller no longer holds them on-chain; after a sale the buyer
    record unlocks it instead. */
+const FUSION_OWNER_CACHE = new Map();
+/* Fusion unlock ownerOf on-chain (round2): mint record saja tidak
+   cukup — NFT yang sudah ditransfer keluar (di luar marketplace)
+   tidak lagi unlock. Fail-safe terdokumentasi: ownerOf definitif
+   bukan wallet terhubung / token tidak ada = terkunci; RPC
+   transport gagal = fallback mint record supaya pemain sah
+   (termasuk Bos) tidak terkunci saat RPC down. Rental tetap
+   lewat nft_rentals. Cache owner 60 dtk. */
 async function fusionNftUnlocked(db, userId) {
   try {
     const rows = await db.prepare(
-      `SELECT DISTINCT v.card_id FROM mint_vouchers v
+      `SELECT v.card_id, v.token_id FROM mint_vouchers v
        WHERE v.user_id = ? AND v.status = 'confirmed'
          AND v.card_id IN ('typhon','allfather','eclipsedragon','omegaforge')
-         AND COALESCE(v.contract_address, ?) = ?
+         AND lower(COALESCE(v.contract_address, ?)) = lower(?)
          AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
-           WHERE b.contract_address = ? AND b.token_id = v.token_id
+           WHERE lower(b.contract_address) = lower(?) AND b.token_id = v.token_id
              AND b.status = 'credited')
          AND NOT EXISTS (SELECT 1 FROM nft_market_listings l
            WHERE l.seller_id = v.user_id
-             AND l.contract_address = ?
+             AND lower(l.contract_address) = lower(?)
              AND l.token_id = v.token_id
              AND l.status IN ('awaiting_escrow','open','reserved',
                               'sold_pending_release','returning'))`)
       .bind(userId, FUSION_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS,
         FUSION_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS).all();
-    return (rows.results || []).map((r) => r.card_id)
-      .filter((id) => FUSION_CARDS.includes(id));
+    const recs = (rows.results || []).filter((r) => FUSION_CARDS.includes(r.card_id));
+    if (!recs.length) return [];
+    const wallet = await linkedWallet(db, userId).catch(() => null);
+    if (!wallet) return [...new Set(recs.map((r) => r.card_id))];
+    const mine = wallet.address.toLowerCase();
+    const unlocked = new Set();
+    await Promise.all(recs.map(async (r) => {
+      const key = FUSION_CONTRACT_ADDRESS.toLowerCase() + ":" + r.token_id;
+      const hit = FUSION_OWNER_CACHE.get(key);
+      let owner;
+      if (hit && Date.now() - hit.at < 60000) owner = hit.owner;
+      else {
+        try {
+          owner = await nftOwnerOf(FUSION_CONTRACT_ADDRESS, r.token_id);
+          FUSION_OWNER_CACHE.set(key, { owner, at: Date.now() });
+        } catch (e) { owner = undefined; } // RPC down: fallback record
+      }
+      if (owner === undefined || owner === mine) unlocked.add(r.card_id);
+    }));
+    return [...unlocked];
   } catch (e) { return []; }
 }
 async function activeNftRentals(db, userId, now = Date.now()) {
@@ -3111,7 +3294,8 @@ async function predictionActivity(db, userId) {
   const rows = [];
   try {
     const pos = await db.prepare(`SELECT p.id, p.pick, p.stake, p.currency,
-        p.bonus_mult, p.bonus_currency,
+        p.bonus_mult, p.bonus_currency, p.bonus_source,
+        p.owned_bonus_mult, p.rental_expires_at, m.close_at,
         p.status, p.payout_gems, p.payout_token_tenths, p.created_at,
         p.settled_at, m.kind AS market_kind, m.asset, m.question,
         m.result AS market_result, m.meta
@@ -3135,14 +3319,14 @@ async function predictionActivity(db, userId) {
       const status = r.status !== "settled" ? "open"
         : r.market_result === "void" || stakeReturned ? "refunded"
         : r.pick === r.market_result ? "won" : "lost";
-      const bonusMult = r.bonus_mult === FUSION_BONUS_MULT
-        ? FUSION_BONUS_MULT : PRED_BONUS_MULT;
+      const bonusMult = predEffectiveBonusMult(r, r.close_at || r.settled_at || r.created_at);
       const payoutToken = (r.payout_token_tenths || 0) / 10;
       const profitToken = status === "won" && r.currency === "aegis"
         ? Math.max(0, payoutToken - r.stake) : 0;
       const noOpposingPool = status === "refunded" && stakeReturned;
       const rawBonusGems = status === "won" && r.currency === "aegis" &&
-        (r.bonus_currency || "gems") !== "coin" ? r.stake * bonusMult : 0;
+        (r.bonus_currency || "gems") !== "coin"
+        ? predBonusRaw(r.stake, bonusMult, profitToken, r.created_at) : 0;
       rows.push({ id: "pos-" + r.id, kind: isPvp ? "Player Duel" : "Live Market",
         label, pick: pickName, stake: r.stake, unit: r.currency, status,
         win: status === "won",
@@ -3636,6 +3820,65 @@ const PRED_GEMS_STAKE_MAX = 500;
 const PRED_AI_GEMS_STAKE_MAX = 100; // AI Duel saja (Bos 19 Des); market live tetap 500
 const PRED_AEGIS_STAKE_MAX = 1000; // custom amount maks 1.000 AEGIS live/player pari-mutuel (Bos 20 Des)
 const PRED_AI_AEGIS_STAKE_MAX = 100; // AI Duel house-pool tetap maks 100 AEGIS agregat
+/* lf-security-fix-21des-round2: bonus holder anti-wash. Posisi/bet
+   dibuat >= cutoff: raw = min(stake*mult, floor(profitAegis)*mult)
+   — bonus dari profit NYATA, bukan stake yang bisa di-wash dua akun.
+   Posisi lama grandfather rumus lama. Cap harian tetap. */
+const PRED_BONUS_ANTI_WASH_FROM = 1797866960836;
+const PRED_OPEN_AEGIS_CAP = 2000; // agregat stake AEGIS terbuka/user
+function predBonusRaw(stake, mult, profitAegis, createdAt) {
+  if (!(mult > 0) || !(stake > 0)) return 0;
+  if ((createdAt || 0) >= PRED_BONUS_ANTI_WASH_FROM)
+    return Math.min(stake * mult, Math.floor(Math.max(0, profitAegis || 0)) * mult);
+  return stake * mult;
+}
+/* Snapshot tier bonus saat bet: rental hanya dihitung bila masih
+   aktif sampai close/settle market; bila kedaluwarsa sebelum itu
+   turun ke tier owned (atau none). Posisi lama (kolom NULL)
+   grandfather bonus_mult tercatat. */
+function predBonusSnapshot(holderInfo, closeAt) {
+  const ownedMult = holderInfo.ownedFusion ? FUSION_BONUS_MULT
+    : holderInfo.ownedHolder ? PRED_BONUS_MULT : 0;
+  const rentals = holderInfo.rentals || [];
+  const rentalMult = holderInfo.rentedFusion ? FUSION_BONUS_MULT
+    : holderInfo.rented ? PRED_BONUS_MULT : 0;
+  const rentalExp = rentalMult
+    ? Math.max(0, ...rentals.filter((r) => rentalMult < FUSION_BONUS_MULT || r.fusion)
+        .map((r) => r.expiresAt || 0)) : 0;
+  if (rentalMult > ownedMult && rentalExp >= (closeAt || 0))
+    return { mult: rentalMult, ownedMult, source: "rental", rentalExpiresAt: rentalExp };
+  if (ownedMult > 0)
+    return { mult: ownedMult, ownedMult, source: "owned", rentalExpiresAt: rentalExp || null };
+  if (rentalMult > 0 && rentalExp >= (closeAt || 0))
+    return { mult: rentalMult, ownedMult, source: "rental", rentalExpiresAt: rentalExp };
+  return { mult: 0, ownedMult, source: rentalMult ? "rental-expired-before-close" : "none",
+    rentalExpiresAt: rentalExp || null };
+}
+/* Mult efektif saat settle: rental yang kedaluwarsa sebelum
+   close/settle turun ke owned. Legacy (source NULL) apa adanya. */
+function predEffectiveBonusMult(row, settleRefAt) {
+  if (!row || row.bonus_source == null)
+    return row && row.bonus_mult === FUSION_BONUS_MULT ? FUSION_BONUS_MULT : PRED_BONUS_MULT;
+  if (row.bonus_source === "rental" &&
+      (row.rental_expires_at || 0) < (settleRefAt || 0))
+    return row.owned_bonus_mult || 0;
+  return row.bonus_mult || 0;
+}
+async function predOpenAegisStake(db, userId) {
+  const a = await db.prepare(`SELECT COALESCE(SUM(stake),0) AS s
+    FROM pred_positions WHERE user_id = ? AND status = 'open' AND currency = 'aegis'`)
+    .bind(userId).first().catch(() => null);
+  const b = await db.prepare(`SELECT COALESCE(SUM(stake),0) AS s
+    FROM pred_bets WHERE user_id = ? AND status = 'open' AND currency = 'aegis'`)
+    .bind(userId).first().catch(() => null);
+  return (a ? a.s : 0) + (b ? b.s : 0);
+}
+const PRED_OPEN_AEGIS_SQL = (userId, stake) =>
+  `((SELECT COALESCE(SUM(stake),0) FROM pred_positions
+      WHERE user_id = ${userId} AND status = 'open' AND currency = 'aegis')
+    + (SELECT COALESCE(SUM(stake),0) FROM pred_bets
+      WHERE user_id = ${userId} AND status = 'open' AND currency = 'aegis')
+    + ${stake} <= ${PRED_OPEN_AEGIS_CAP})`;
 const PRED_HOLDER_BONUS_DAILY_CAP = 1000; // bonus Gems NFT biasa maks/hari (Bos 20 Des)
 const PRED_FUSION_BONUS_DAILY_CAP = 2000; // bonus Gems Fusion NFT maks/hari (Bos 20 Des)
 /* lf-rent-pred-gems (Bos 21 Des 01:09, matpekerja): holder —
@@ -4025,15 +4268,53 @@ async function ensurePriceMarket(db, asset, windowMs, label) {
       JSON.stringify({ label, windowMs }), now).run();
   return db.prepare("SELECT * FROM pred_markets WHERE id = ?").bind(id).first();
 }
+/* lf-security-fix-21des-round2: close saham = 16:00 America/New_York
+   DST-aware (21:00 UTC musim dingin, 20:00 UTC musim panas), bukan
+   21:00 UTC tetap. RWA futures tetap 21:00 UTC. */
+function nyParts(ts) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hourCycle: "h23", weekday: "short" }).formatToParts(new Date(ts));
+  const o = {}; for (const x of parts) o[x.type] = x.value; return o;
+}
+function nyDateStr(ts) {
+  const o = nyParts(ts); return `${o.year}-${o.month}-${o.day}`;
+}
+function usMarketCloseUtc(y, m, d) {
+  let guess = Date.UTC(y, m, d, 21, 0, 0);
+  for (let i = 0; i < 3; i++) {
+    const o = nyParts(guess);
+    const asUtc = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour, +o.minute, +o.second);
+    const want = Date.UTC(y, m, d, 16, 0, 0);
+    const next = guess + (want - asUtc);
+    if (next === guess) break;
+    guess = next;
+  }
+  return guess;
+}
 async function ensureDailyStockMarket(db, asset) {
   const now = new Date();
-  let close = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 21);
-  while (close - Date.now() < 3600000 || [0, 6].includes(new Date(close).getUTCDay())) close += 864e5;
+  let close;
+  if (RWA_ASSETS.includes(asset)) {
+    close = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 21);
+    while (close - Date.now() < 3600000 || [0, 6].includes(new Date(close).getUTCDay())) close += 864e5;
+  } else {
+    const o = nyParts(Date.now());
+    let y = +o.year, m = +o.month - 1, d = +o.day;
+    for (let i = 0; i < 10; i++) {
+      const cand = usMarketCloseUtc(y, m, d);
+      const wd = nyParts(cand).weekday;
+      if (cand - Date.now() >= 3600000 && wd !== "Sat" && wd !== "Sun") { close = cand; break; }
+      const nd = new Date(Date.UTC(y, m, d + 1));
+      y = nd.getUTCFullYear(); m = nd.getUTCMonth(); d = nd.getUTCDate();
+    }
+  }
   const id = `${asset.toLowerCase()}-daily-${close}`;
   const existing = await db.prepare("SELECT * FROM pred_markets WHERE id = ?").bind(id).first();
   if (existing) return existing;
   const { price, source } = await livePrice(db, asset);
-  const question = `Will ${STOCK_NAMES[asset] || asset} close above ${fmtUsd(price)} at the daily close (${new Date(close).toISOString().slice(0, 10)} 21:00 UTC)?`;
+  const question = `Will ${STOCK_NAMES[asset] || asset} close above ${fmtUsd(price)} at the daily close (${new Date(close).toISOString().slice(0, 16).replace("T", " ")} UTC)?`;
   await db.prepare(`INSERT OR IGNORE INTO pred_markets
     (id, kind, asset, question, strike, open_price, open_at, close_at, status, source, meta, created_at)
     VALUES (?, 'price', ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`)
@@ -4389,13 +4670,15 @@ async function settleMarketPositions(db, market) {
            utuh tanpa lawan/profit 0 BUKAN kemenangan berbonus —
            dulu bonus Gems bisa dipanen dari market sepi (audit). */
         if (profit > 0 && payoutTenths > p.stake * 10) {
-          const bonusMult = p.bonus_mult === FUSION_BONUS_MULT
-            ? FUSION_BONUS_MULT : PRED_BONUS_MULT;
+          const bonusMult = predEffectiveBonusMult(p,
+            market.kind === "pvp_duel" ? Date.now() : (market.close_at || Date.now()));
+          const rawBonus = predBonusRaw(p.stake, bonusMult,
+            (payoutTenths - p.stake * 10) / 10, p.created_at);
           if ((p.bonus_currency || "gems") === "coin")
-            payoutCoin = await freeCoinCapped(db, p.user_id, p.stake * bonusMult,
+            payoutCoin = await freeCoinCapped(db, p.user_id, rawBonus,
               exchangeTierCaps({ holder: true, fusion: bonusMult === FUSION_BONUS_MULT }).freeCoin);
           else
-            payoutGems = await holderBonusGemsCapped(db, p.user_id, p.stake * bonusMult,
+            payoutGems = await holderBonusGemsCapped(db, p.user_id, rawBonus,
               bonusMult === FUSION_BONUS_MULT ? PRED_FUSION_BONUS_DAILY_CAP : PRED_HOLDER_BONUS_DAILY_CAP);
         }
       }
@@ -4481,6 +4764,28 @@ function predIsDaily(m) {
   let meta = {}; try { meta = JSON.parse(m.meta || "{}"); } catch (e) {}
   return m.kind === "price" && !meta.windowMs;
 }
+/* Oracle jendela close (round2): harga di luar jendela TIDAK pernah
+   settle. Kripto window: priceTs wajib [close-60dtk, close+120dtk].
+   Saham daily: marketTime sesi NY yang sama, <=close+30mnt,
+   >=close-8jam. RWA daily: marketTime [close-12jam, close+30mnt].
+   Di luar jendela: tahan selama grace, lalu void+refund. */
+function predOracleVerdict(m, lp, now) {
+  const priceTs = lp.marketTime || lp.fetchedAt || null;
+  if (!priceTs) return now - m.close_at > 2 * 3600000 ? "void" : "hold";
+  if (!predIsDaily(m)) {
+    if (priceTs >= m.close_at - 60000 && priceTs <= m.close_at + 120000) return "ok";
+    return now <= m.close_at + 120000 ? "hold" : "void";
+  }
+  if (!lp.marketTime)
+    return now - m.close_at > 2 * 3600000 ? "void" : "hold";
+  if (RWA_ASSETS.includes(m.asset)) {
+    if (lp.marketTime >= m.close_at - 12 * 3600000 &&
+        lp.marketTime <= m.close_at + 30 * 60000) return "ok";
+  } else if (nyDateStr(lp.marketTime) === nyDateStr(m.close_at) &&
+      lp.marketTime <= m.close_at + 30 * 60000 &&
+      lp.marketTime >= m.close_at - 8 * 3600000) return "ok";
+  return now - m.close_at > 2 * 3600000 ? "void" : "hold";
+}
 async function resolveExpiredMarkets(db) {
   const now = Date.now();
   if (now - _resolveSweepAt < 3000) return; /* hemat D1: sapu maks 3 dtk/isolate */
@@ -4502,32 +4807,9 @@ async function resolveExpiredMarkets(db) {
     try {
       if (m.kind === "price") {
         const lp = await livePrice(db, m.asset, true);
-        /* Harga cache basi dari sebelum close tidak boleh settle
-           market yang sudah >10 menit kedaluwarsa: void+refund. */
-        if (lp.stale && now - m.close_at > 2 * 60 * 1000) {
-          await voidPriceMarket(db, m);
-          return;
-        }
-        /* Harga FRESH yang timestamp-nya jauh sesudah close BUKAN
-           harga close: sweep yang terlambat >10 menit tidak boleh
-           settle memakai harga sekarang (hasil bisa berbalik dari
-           harga saat close). Void+refund. Timestamp efektif =
-           marketTime feed bila ada, selain itu fetchedAt. Saham
-           daily-close aman: marketTime harga penutupan <= close
-           (atau dekat close) tetap boleh walau sweep terlambat,
-           selama feed belum pindah ke sesi berikutnya. */
-        const priceTs = lp.marketTime || lp.fetchedAt || now;
-        /* Audit 21 Des: harga >60 dtk sesudah close BUKAN harga
-           close — posisi kalah di jam tutup tidak boleh berbalik
-           menang karena sweep terlambat. Void+refund. Pengecualian
-           saham daily: marketTime harga penutupan <= close tetap sah
-           walau sweep-nya terlambat. */
-        const dailyCloseOk = predIsDaily(m) && lp.marketTime &&
-          lp.marketTime <= m.close_at;
-        if (!dailyCloseOk && priceTs > m.close_at + 60000) {
-          await voidPriceMarket(db, m);
-          return;
-        }
+        const verdict = predOracleVerdict(m, lp, now);
+        if (verdict === "hold") return; // tunggu harga dalam jendela close
+        if (verdict === "void") { await voidPriceMarket(db, m); return; }
         const { price, source } = lp;
         const result = price > m.strike ? "yes" : "no";
         const upd = await db.prepare(`UPDATE pred_markets SET status = 'resolved',
@@ -4596,7 +4878,8 @@ async function resolveExpiredMarkets(db) {
       /* Feed down: retry request berikutnya; tapi market harga yang
          sudah >10 menit lewat close di-void+refund, tidak resolving
          selamanya. */
-      if (m.kind === "price" && now - m.close_at > 2 * 60 * 1000) {
+      if (m.kind === "price" &&
+          now - m.close_at > (predIsDaily(m) ? 2 * 3600000 : 120000)) {
         try { await voidPriceMarket(db, m); } catch (e2) { /* retry */ }
       }
       if (m.kind === "football" && now - m.close_at > 3 * 60 * 60 * 1000) {
@@ -4647,6 +4930,7 @@ async function isNftHolderOnChain(db, userId) {
     const fusion = !!(info.fusion || rental.fusion);
     const holder = !!(info.holder || rental.holder);
     return { ...info, holder, fusion,
+      ownedHolder: !!info.holder, ownedFusion: !!info.fusion,
       bonusMult: fusion ? FUSION_BONUS_MULT : PRED_BONUS_MULT,
       rented: rental.holder, rentedFusion: rental.fusion,
       rentals: rental.rentals };
@@ -5268,6 +5552,18 @@ async function claimPaymentTx(db, txHash, kind, refId, userId) {
   return !!(row && row.kind === kind && row.ref_id === refId &&
     row.user_id === userId);
 }
+/* lf-security-fix-21des-round2: reorg guard — pembayaran hanya
+   dikredit/settle bila receipt block <= head-1 (>=2 konfirmasi).
+   Belum cukup = pending jelas, resume lewat Verify yang sama,
+   tidak pernah bayar lagi. */
+async function txConfirmedEnough(receipt) {
+  if (!receipt || !receipt.blockNumber) return false;
+  const head = BigInt(await rpcCall("eth_blockNumber", []));
+  return BigInt(receipt.blockNumber) <= head - 1n;
+}
+const TX_CONFIRMING = { error: "Payment is confirming on-chain (needs 2 confirmations). " +
+  "Wait a few seconds and tap Verify again — do not pay again.",
+  status: 409, code: "confirming" };
 async function fetchChainTx(txHash, what) {
   let tx, receipt, block, chainIdHex;
   try {
@@ -5287,6 +5583,13 @@ async function fetchChainTx(txHash, what) {
   if (!tx || !receipt)
     return { error: "Transaction not mined yet. Wait a few seconds and " +
       "tap Verify again — do not pay again.", status: 409, code: "pending" };
+  try {
+    if (!(await txConfirmedEnough(receipt))) return { ...TX_CONFIRMING };
+  } catch (e) {
+    return { error: "Could not reach the LiteForge RPC. Your " + what +
+      " is safe — tap Verify again, do not pay again.",
+      status: 502, code: "rpc" };
+  }
   const blockTimeMs = block && block.timestamp
     ? Number(BigInt(block.timestamp)) * 1000 : 0;
   if (!blockTimeMs)
@@ -5642,8 +5945,8 @@ const PVP_DAILY_FULL = 15;
    participant (same state, same pvpApplyAction validation) with the
    reserved id below, an honestly labelled name, and NO ranked RP so
    the human ladder is never polluted. Rewards are smaller than ranked
-   and capped per day; private invite duels keep ranked rewards with
-   the same same-pair anti-farming cap. Mode lives in the match state
+   and capped per day; private invite duels pay casual rewards, RP always 0,
+   same same-pair anti-farming cap (round2). Mode lives in the match state
    JSON, so no schema migration version is needed for bot/private. */
 const PVP_BOT_ID = -1;
 const PVP_BOT_NAME = "AEGIS Bot [BOT]";
@@ -6440,8 +6743,8 @@ function pvpRewardStatements(db, match, state) {
         wins = wins + ?, losses = losses + ?, rp = rp + ?, updated_at = ?
       WHERE user_id = ? AND ${gate}`)
       .bind(reward.gems, reward.coin,
-        mode === "bot" ? 0 : isWin ? 1 : 0,
-        mode === "bot" ? 0 : isWin ? 0 : 1,
+        (mode === "bot" || mode === "private") ? 0 : isWin ? 1 : 0,
+        (mode === "bot" || mode === "private") ? 0 : isWin ? 0 : 1,
         reward.rp, now, uid, match.id, uid, token));
     const missionIds = (state.rewards && (state.rewards.capped ||
       state.rewards.instantSurrender)) ? [] : (isWin ? ["duel", "win"] : ["duel"]);
@@ -6477,10 +6780,13 @@ async function pvpComputeRewards(db, match, state) {
      BER-REWARD (ranked/casual). Duel BOT punya cap 5 sendiri dan
      instant-surrender/capped reward 0 tidak boleh menghabiskan cap
      ranked/casual/pair. */
+  /* lf-security-fix-21des-round2: instant-surrender manusia
+     DIHITUNG cap pair/harian (dulu tidak, jadi surrender farm
+     tidak pernah kena cap). Capped (reward 0 karena cap) tetap
+     tidak dihitung ulang. */
   const rewardedHuman = (rows) => (rows || []).filter((r) => {
     try { const st = JSON.parse(r.state || "{}");
-      return st.mode !== "bot" && st.rewards &&
-        !st.rewards.capped && !st.rewards.instantSurrender;
+      return st.mode !== "bot" && st.rewards && !st.rewards.capped;
     } catch (e) { return false; }
   }).length;
   const pairRows = await db.prepare(`SELECT state FROM pvp_matches
@@ -6529,13 +6835,18 @@ async function pvpComputeRewards(db, match, state) {
       winReward = { gems: 0, coin: 0, rp: 0 };
       loseReward = { gems: 0, coin: 0, rp: 0 };
     }
-  } else if (mode === "casual") {
-    /* lf-casual-player-first: Casual lawan player asli = reward
-       Casual lama 100/30, TANPA RP (RP hanya Ranked). */
+  } else if (mode === "casual" || mode === "private") {
+    /* Casual + private invite: reward casual biasa 100/30 gems +
+       coin biasa, RP SELALU 0 (private bukan ranked; dulu private
+       jatuh ke cabang ranked +40/+10 RP — lubang farming RP
+       berpasangan). Instant-surrender private = 0 untuk dua pihak;
+       casual instant-surrender tetap reward kecil pemenang. */
     winReward = { gems: 100, coin: 3, rp: 0 };
     loseReward = { gems: 30, coin: 1, rp: 0 };
     if (capped) { winReward = { gems: 0, coin: 0, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
-    else if (instantSurrender) { winReward = { gems: 30, coin: 1, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
+    else if (instantSurrender && mode === "private") {
+      winReward = { gems: 0, coin: 0, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 };
+    } else if (instantSurrender) { winReward = { gems: 30, coin: 1, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
   } else if (capped) { winReward = { gems: 0, coin: 0, rp: 0 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
   else if (instantSurrender) { winReward = { gems: 30, coin: 1, rp: 10 }; loseReward = { gems: 0, coin: 0, rp: 0 }; }
   /* Tampilan Coin harus sama dengan yang dikreditkan: intip sisa
@@ -9252,6 +9563,10 @@ export async function onRequest(context) {
       await ledger(db, info.meta.last_row_id, "register",
         { gems: WELCOME_GEMS, coin: WELCOME_COIN, starterCards: STARTER_DECK.length });
       const cookie = await startSession(db, info.meta.last_row_id);
+      if (emailProviderConfigured())
+        await sendVerifyEmail(db,
+          { id: info.meta.last_row_id, email },
+          new URL(request.url).origin).catch(() => null);
       return json({ username: name, state,
         account: accountPrivate({ email, created_at: Date.now(),
           last_active_at: Date.now() }) },
@@ -9363,6 +9678,156 @@ export async function onRequest(context) {
         account: accountPrivate(user) });
     }
 
+
+    if (route === "account/change-password" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      const rateKey = `chpass|${ip}|${user.id}`;
+      if (await rateLimited(db, rateKey))
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      const body = await request.json().catch(() => ({}));
+      if (typeof body.newPassword !== "string" ||
+          body.newPassword.length < 6 || body.newPassword.length > 128)
+        return json({ error: "New password must be 6-128 characters." }, 400);
+      if (!(await verifyAccountPassword(db, user.id, body.currentPassword))) {
+        await recordFail(db, rateKey);
+        return json({ error: "Current password is wrong." }, 401);
+      }
+      const salt = randomHex(16);
+      await db.prepare(`UPDATE users SET salt = ?, pass_hash = ?, pass_iter = ?
+        WHERE id = ?`).bind(salt,
+        await hashPassword(body.newPassword, salt), PBKDF2_ITERATIONS,
+        user.id).run();
+      /* Revoke sesi lain; sesi ini tetap hidup. */
+      const cookie = request.headers.get("cookie") || "";
+      const m = cookie.match(/(?:^|;\s*)lf_session=([0-9a-f]{64})/);
+      const keep = m ? await sha256(m[1]) : "";
+      const del = await db.prepare(
+        "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
+        .bind(user.id, keep).run();
+      await clearFails(db, rateKey);
+      await ledger(db, user.id, "password_change",
+        { revokedSessions: del.meta ? del.meta.changes : 0 });
+      return json({ ok: true,
+        revokedSessions: del.meta ? del.meta.changes : 0 });
+    }
+
+    if (route === "account/revoke-sessions" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      const rateKey = `revoke|${ip}|${user.id}`;
+      if (await rateLimited(db, rateKey))
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      const body = await request.json().catch(() => ({}));
+      if (!(await verifyAccountPassword(db, user.id, body.password))) {
+        await recordFail(db, rateKey);
+        return json({ error: "Password is wrong." }, 401);
+      }
+      const cookie = request.headers.get("cookie") || "";
+      const m = cookie.match(/(?:^|;\s*)lf_session=([0-9a-f]{64})/);
+      const keep = !body.all && m ? await sha256(m[1]) : "";
+      const del = await db.prepare(
+        "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
+        .bind(user.id, keep).run();
+      await clearFails(db, rateKey);
+      const out = { ok: true, revokedSessions: del.meta ? del.meta.changes : 0,
+        loggedOut: !!body.all };
+      return body.all
+        ? json(out, 200, { "set-cookie":
+            "lf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" })
+        : json(out);
+    }
+
+    if (route === "password-reset/request" && method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const email = normalizeEmail(body.email);
+      /* Enumeration-safe: respons sama ada/tidak ada akun, provider
+         aktif/tidak. Rate limit per IP + per email-hash. */
+      const generic = { ok: true, emailProviderConfigured: emailProviderConfigured(),
+        message: emailProviderConfigured()
+          ? "If that email belongs to an account, a reset link is on its way."
+          : "Password reset by email is not active yet — the email provider is not configured. Your account and progress are safe; log in with your password, or change it in Settings if you are logged in." };
+      if (!email) return json(generic);
+      const ekey = `pwreset|${ip}|${(await sha256(email)).slice(0, 24)}`;
+      if (!(await claimRateSlot(db, ekey, 5, RATE_WINDOW_MS)))
+        return json(generic);
+      if (!emailProviderConfigured()) return json(generic);
+      const row = await db.prepare(
+        "SELECT id, email FROM users WHERE email = ?").bind(email).first();
+      if (row) {
+        const token = await issueAuthToken(db, row.id, "password_reset",
+          email, 3600000);
+        const origin = new URL(request.url).origin;
+        await sendAuthEmail(email, "Reset your LiteForge Duel Arena password",
+          "Reset your LiteForge Duel Arena password:\\n" +
+          origin + "/?resetToken=" + token +
+          "\\n\\nThe link works once and expires in 1 hour. " +
+          "If you did not ask for this, ignore this email — your password stays unchanged.");
+      }
+      return json(generic);
+    }
+
+    if (route === "password-reset/confirm" && method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      if (typeof body.newPassword !== "string" ||
+          body.newPassword.length < 6 || body.newPassword.length > 128)
+        return json({ error: "New password must be 6-128 characters." }, 400);
+      const rateKey = `pwresetconfirm|${ip}`;
+      if (await rateLimited(db, rateKey))
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      const row = await consumeAuthToken(db, "password_reset", body.token);
+      if (!row) {
+        await recordFail(db, rateKey);
+        return json({ error: "That reset link is invalid, used, or expired. Request a new one." }, 400);
+      }
+      const salt = randomHex(16);
+      await db.prepare(`UPDATE users SET salt = ?, pass_hash = ?, pass_iter = ?
+        WHERE id = ?`).bind(salt,
+        await hashPassword(body.newPassword, salt), PBKDF2_ITERATIONS,
+        row.user_id).run();
+      await db.prepare("DELETE FROM sessions WHERE user_id = ?")
+        .bind(row.user_id).run();
+      await ledger(db, row.user_id, "password_reset", {});
+      return json({ ok: true, message: "Password changed. Log in with your new password." });
+    }
+
+    if (route === "account/email-verify/request" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      if (!user.email)
+        return json({ error: "Save an email first, then verify it." }, 400);
+      if (user.email_verified_at)
+        return json({ ok: true, already: true, account: accountPrivate(user) });
+      if (!emailProviderConfigured())
+        return json({ ok: false, emailProviderConfigured: false,
+          error: "Email verification is not active yet — the email provider is not configured. Your email is saved and still counts for mainnet reward eligibility." }, 503);
+      const rateKey = `emailverify|${ip}|${user.id}`;
+      if (!(await claimRateSlot(db, rateKey, 5, RATE_WINDOW_MS)))
+        return json({ error: "Too many verification emails. Try again in a few minutes." }, 429);
+      const sent = await sendVerifyEmail(db, user, new URL(request.url).origin);
+      if (!sent.sent)
+        return json({ error: "Verification email could not be sent right now. Try again shortly." }, 502);
+      return json({ ok: true, sent: true, account: accountPrivate(user) });
+    }
+
+    if (route === "account/email-verify/confirm" && method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const rateKey = `emailverifyconfirm|${ip}`;
+      if (await rateLimited(db, rateKey))
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      const row = await consumeAuthToken(db, "email_verify", body.token);
+      if (!row) {
+        await recordFail(db, rateKey);
+        return json({ error: "That verification link is invalid, used, or expired." }, 400);
+      }
+      const upd = await db.prepare(`UPDATE users SET email_verified_at = ?
+        WHERE id = ? AND email = ?`)
+        .bind(Date.now(), row.user_id, row.email).run();
+      if (!upd.meta || upd.meta.changes !== 1)
+        return json({ error: "That email is no longer saved on the account." }, 409);
+      return json({ ok: true, message: "Email verified." });
+    }
+
     if (route === "account/email" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
@@ -9375,28 +9840,33 @@ export async function onRequest(context) {
         await recordFail(db, rateKey);
         return json({ error: "Enter a valid email address." }, 400);
       }
-      if (user.email) {
-        if (String(user.email).toLowerCase() === email)
-          return json({ ok: true, account: accountPrivate(user) });
-        return json({ error: "An email is already saved for this account." }, 409);
+      /* Step-up password: pasang/ganti email tidak cukup sesi saja. */
+      if (!(await verifyAccountPassword(db, user.id, body.password))) {
+        await recordFail(db, rateKey);
+        return json({ error: "Enter your account password to save or change your email." }, 401);
       }
+      if (user.email && String(user.email).toLowerCase() === email)
+        return json({ ok: true, account: accountPrivate(user) });
       try {
         const now = Date.now();
         const upd = await db.prepare(
-          `UPDATE users SET email = ?, email_set_at = ?, last_active_at = ?
-           WHERE id = ? AND email IS NULL`).bind(email, now, now, user.id).run();
-        if (!upd.meta || upd.meta.changes !== 1) {
-          const fresh = await db.prepare(
-            "SELECT email, last_active_at, created_at FROM users WHERE id = ?")
-            .bind(user.id).first();
-          if (fresh && String(fresh.email || "").toLowerCase() === email)
-            return json({ ok: true, account: accountPrivate(fresh) });
-          return json({ error: "An email is already saved for this account." }, 409);
-        }
+          `UPDATE users SET email = ?, email_set_at = ?,
+             email_verified_at = NULL, last_active_at = ?
+           WHERE id = ?`).bind(email, now, now, user.id).run();
+        if (!upd.meta || upd.meta.changes !== 1)
+          return json({ error: "Email could not be saved. Try again." }, 409);
         await clearFails(db, rateKey);
-        return json({ ok: true,
-          account: accountPrivate({ email, created_at: user.created_at,
-            last_active_at: now }) });
+        const fresh = { ...user, email, email_verified_at: null,
+          last_active_at: now };
+        let verifySent = false;
+        if (emailProviderConfigured()) {
+          const sent = await sendVerifyEmail(db, fresh,
+            new URL(request.url).origin);
+          verifySent = !!sent.sent;
+        }
+        return json({ ok: true, verifySent,
+          emailProviderConfigured: emailProviderConfigured(),
+          account: accountPrivate(fresh) });
       } catch (e) {
         await recordFail(db, rateKey);
         if (String(e).includes("UNIQUE"))
@@ -9511,9 +9981,14 @@ export async function onRequest(context) {
       // local save into server balances.
       const v4 = await db.prepare(
         "SELECT applied_at FROM schema_migrations WHERE version = 4").first();
-      if (v4 && user.created_at && user.created_at > v4.applied_at)
+      if (!v4 || !user.created_at || user.created_at > v4.applied_at)
         return json({ error: "Legacy import is only for accounts created before the server economy update." }, 403);
       const body = await request.json().catch(() => null);
+      /* Step-up password + batas keras (round2): save lokal bisa
+         dipalsukan, jadi AEGIS/RP tidak pernah diimpor dan
+         gems/coin/kartu dibatasi jauh di bawah cap lama. */
+      if (!body || !(await verifyAccountPassword(db, user.id, body.password)))
+        return json({ error: "Enter your account password to import legacy data." }, 401);
       if (!body || typeof body.state !== "object" || body.state === null)
         return json({ error: "Missing state." }, 400);
       const invalid = validateState(body.state);
@@ -9521,13 +9996,12 @@ export async function onRequest(context) {
       const econ = await ensureEconomy(db, user);
       const legacy = body.state;
       const target = {
-        gems: Math.max(econ.gems, clampInt(legacy.gems, 0, 50000)),
-        coin: Math.max(econ.coin, clampInt(legacy.coin, 0, 10000)),
-        token_tenths: Math.max(econ.token_tenths,
-          clampInt(Math.round((Number(legacy.token) || 0) * 10), 0, 50000)),
-        wins: Math.max(econ.wins, clampInt(legacy.wins, 0, 100000)),
-        losses: Math.max(econ.losses, clampInt(legacy.losses, 0, 100000)),
-        rp: Math.max(econ.rp, clampInt(legacy.rp, 0, 1000000)),
+        gems: Math.max(econ.gems, clampInt(legacy.gems, 0, 5000)),
+        coin: Math.max(econ.coin, clampInt(legacy.coin, 0, 500)),
+        token_tenths: econ.token_tenths,
+        wins: Math.max(econ.wins, clampInt(legacy.wins, 0, 100)),
+        losses: Math.max(econ.losses, clampInt(legacy.losses, 0, 100)),
+        rp: econ.rp,
         story: Math.max(econ.story, clampInt(legacy.story, 0, 1000)),
       };
       const tokenDelta = target.token_tenths - econ.token_tenths;
@@ -9555,7 +10029,7 @@ export async function onRequest(context) {
       let ownedDelta = 0;
       for (const [cardId, qty] of Object.entries(legacy.owned || {})) {
         if (!CARD_INFO[cardId]) continue;
-        const q = clampInt(qty, 0, 999);
+        const q = clampInt(qty, 0, 3);
         if (q > (ownedBefore[cardId] || 0)) ownedDelta += q - (ownedBefore[cardId] || 0);
         if (q > 0) stmts.push(db.prepare(
           `INSERT INTO cards_owned (user_id, card_id, qty)
@@ -9584,6 +10058,8 @@ export async function onRequest(context) {
     if (route === "config" && method === "GET") {
       const cfg = publicConfig();
       cfg.predFeeds = predFeedStatus(); /* boolean saja, secret tidak pernah keluar */
+      cfg.emailProviderConfigured = emailProviderConfigured();
+      cfg.securityFix = "lf-security-fix-21des-round2";
       // Ecosystem pool transparency: issued vs cap (burn payouts and
       // holder grants draw from here; it can never go negative).
       const pool = await db.prepare(
@@ -9844,6 +10320,11 @@ export async function onRequest(context) {
         await recordFail(db, rateKey);
         return json({ error: "Link nonce expired. Connect the wallet again." }, 400);
       }
+      /* Step-up password untuk link/relink wallet. */
+      if (!(await verifyAccountPassword(db, user.id, body.password))) {
+        await recordFail(db, rateKey);
+        return json({ error: "Enter your account password to link or change your wallet." }, 401);
+      }
       const message = `LiteForge Duel Arena: link this wallet to my game account.\n` +
         `Account: ${user.username}\nWallet: ${address}\nChain: ${CHAIN_ID}\nNonce: ${row.nonce}`;
       const recovered = recoverAddress(eip191Hash(enc.encode(message)), body.signature);
@@ -9895,6 +10376,13 @@ export async function onRequest(context) {
       if (!user) return json({ error: "Not logged in." }, 401);
       if (accountAgeMs(user) < 86400000)
         return json({ error: "New accounts can withdraw AEGIS after 24 hours. Keep playing — your balance is safe." }, 403);
+      /* Anti-sybil round2: akun dibuat sesudah cutoff wajib email
+         terverifikasi untuk withdraw HANYA bila provider email
+         aktif (bisa verifikasi). Akun lama grandfather; tanpa
+         provider tidak ada yang dikunci. */
+      if (user.created_at >= 1797866960836 && !user.email_verified_at &&
+          emailProviderConfigured())
+        return json({ error: "Verify your email in Profile → Settings before withdrawing. Your balance is safe." }, 403);
       const relink = await db.prepare(`SELECT created_at FROM claims
         WHERE user_id = ? AND claim_key = 'wallet_relink_at'`)
         .bind(user.id).first().catch(() => null);
@@ -10984,6 +11472,12 @@ export async function onRequest(context) {
         return json({ error: "RPC is on the wrong chain. Try again shortly." }, 502);
       if (!tx || !receipt)
         return json({ error: "Payment not mined yet. Wait a few seconds and tap Verify again — do not pay again." }, 409);
+      try {
+        if (!(await txConfirmedEnough(receipt)))
+          return json({ error: TX_CONFIRMING.error, code: "confirming" }, 409);
+      } catch (e) {
+        return json({ error: "Could not reach the LiteForge RPC. Your payment is safe — tap Verify again." }, 502);
+      }
       const reject = async (msg) => { await recordFail(db, rateKey); return json({ error: msg }, 400); };
       if (receipt.status !== "0x1") return reject("Payment transaction failed on-chain. No NFT was issued.");
       if ((tx.from || "").toLowerCase() !== order.wallet.toLowerCase())
@@ -11764,6 +12258,10 @@ export async function onRequest(context) {
         return json({ error: `Gems stake must be ${PRED_GEMS_STAKE_MIN}-${PRED_GEMS_STAKE_MAX}.` }, 400);
       if (aegisStake && stake > PRED_AEGIS_STAKE_MAX)
         return json({ error: `AEGIS stake must be ${PRED_STAKE_MIN}-${PRED_AEGIS_STAKE_MAX}.` }, 400);
+      const snap = predBonusSnapshot(holderInfo, market.close_at);
+      if (aegisStake && (await predOpenAegisStake(db, user.id)) + stake >
+          PRED_OPEN_AEGIS_CAP)
+        return json({ error: `Total open $AEGIS prediction stake is capped at ${PRED_OPEN_AEGIS_CAP}. Settle or wait for an open position first.` }, 409);
       const req = await econRequestBegin(db, user.id, body.requestId,
         "pred-live-bet", { marketId, pick, stake, currency });
       if (req.error) return json({ error: req.error }, req.status);
@@ -11771,7 +12269,11 @@ export async function onRequest(context) {
         state: await syncMirror(db, user) });
       const gate = econGate(user.id, req).sql;
       const result = { ok: true, holder, fusion: !!holderInfo.fusion,
-        bonusMult: holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+        bonusMult: snap.mult, bonusSource: snap.source,
+        rentalExpiresAt: snap.rentalExpiresAt,
+        bonusNote: snap.source === "rental-expired-before-close"
+          ? "Your rental expires before this market closes, so the holder bonus tier for this bet is your owned tier (or none)."
+          : "Holder bonus is paid from real profit only.",
         currency, stake, pick };
       const prereq = `EXISTS (SELECT 1 FROM pred_markets
           WHERE id = '${marketId.replace(/'/g, "")}' AND kind != 'pvp_duel'
@@ -11779,7 +12281,8 @@ export async function onRequest(context) {
         AND NOT EXISTS (SELECT 1 FROM pred_positions
           WHERE user_id = ${user.id} AND market_id = '${marketId.replace(/'/g, "")}')
         AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems >= ${stake}`})`;
+          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems >= ${stake}`})
+        ${aegisStake ? "AND " + PRED_OPEN_AEGIS_SQL(user.id, stake) : ""}`;
       const stmts = [econRequestDoneStmt(db, user.id, req, result, prereq)];
       if (aegisStake) {
         stmts.push(gatedBalanceStmt(db, user.id, req, "token_tenths", -stake * 10));
@@ -11787,16 +12290,17 @@ export async function onRequest(context) {
       } else stmts.push(gatedBalanceStmt(db, user.id, req, "gems", -stake));
       stmts.push(db.prepare(`INSERT INTO pred_positions
         (user_id, market_id, pick, stake, holder, currency, bonus_currency,
-         bonus_mult, status, created_at)
-        SELECT ?, ?, ?, ?, ?, ?, 'gems', ?, 'open', ? WHERE ${gate}`)
+         bonus_mult, bonus_source, owned_bonus_mult, rental_expires_at,
+         status, created_at)
+        SELECT ?, ?, ?, ?, ?, ?, 'gems', ?, ?, ?, ?, 'open', ? WHERE ${gate}`)
         .bind(user.id, marketId, pick, stake, holder ? 1 : 0,
-          currency,
-          holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
-          Date.now()));
+          currency, snap.mult, snap.source, snap.ownedMult,
+          snap.rentalExpiresAt, Date.now()));
       stmts.push(gatedLedgerStmt(db, user.id, req, "pred_live_bet",
         { marketId, pick, stake, currency, holder,
           fusion: !!holderInfo.fusion,
-          bonusMult: holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+          bonusMult: snap.mult, bonusSource: snap.source,
+          rentalExpiresAt: snap.rentalExpiresAt,
           strike: market.strike, closeAt: market.close_at }));
       const betRes = await db.batch(stmts);
       if (!betRes[0].meta || betRes[0].meta.changes !== 1) {
@@ -11815,7 +12319,9 @@ export async function onRequest(context) {
         ? Math.max(1, Math.min(99, Math.round(yesPool / (yesPool + noPool) * 100))) : 50;
       return json({ ok: true, positionId: ins.meta.last_row_id, holder,
                     fusion: !!holderInfo.fusion,
-                    bonusMult: holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+                    bonusMult: snap.mult, bonusSource: snap.source,
+                    rentalExpiresAt: snap.rentalExpiresAt,
+                    bonusNote: result.bonusNote,
                     currency, stake, pick, pool, yesPct,
                     state: await syncMirror(db, user) });
     }
@@ -11932,6 +12438,10 @@ export async function onRequest(context) {
             : "Betting is closed — this duel is already underway." }, 409);
         match = fresh;
       }
+      const snap = predBonusSnapshot(holderInfo, Date.now());
+      if (aegisStake && (await predOpenAegisStake(db, user.id)) + stake >
+          PRED_OPEN_AEGIS_CAP)
+        return json({ error: `Total open $AEGIS prediction stake is capped at ${PRED_OPEN_AEGIS_CAP}. Settle or wait for an open position first.` }, 409);
       const req = await econRequestBegin(db, user.id, body.requestId,
         "pred-pvp-bet", { matchId: match.id, pickSide, stake,
           currency });
@@ -11940,7 +12450,9 @@ export async function onRequest(context) {
         state: await syncMirror(db, user) });
       const gate = econGate(user.id, req).sql;
       const result = { ok: true, holder, fusion: !!holderInfo.fusion,
-        bonusMult: holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+        bonusMult: snap.mult, bonusSource: snap.source,
+        rentalExpiresAt: snap.rentalExpiresAt,
+        bonusNote: "Holder bonus is paid from real profit only; a rental must still be active when the duel settles.",
         currency, stake };
       const prereq = `EXISTS (SELECT 1 FROM pred_markets
           WHERE id = '${String(market.id).replace(/'/g, "")}' AND status = 'open')
@@ -11950,7 +12462,8 @@ export async function onRequest(context) {
           WHERE user_id = ${user.id}
             AND market_id = '${String(market.id).replace(/'/g, "")}')
         AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems >= ${stake}`})`;
+          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems >= ${stake}`})
+        ${aegisStake ? "AND " + PRED_OPEN_AEGIS_SQL(user.id, stake) : ""}`;
       const stmts = [econRequestDoneStmt(db, user.id, req, result, prereq)];
       if (aegisStake) {
         stmts.push(gatedBalanceStmt(db, user.id, req, "token_tenths", -stake * 10));
@@ -11958,17 +12471,18 @@ export async function onRequest(context) {
       } else stmts.push(gatedBalanceStmt(db, user.id, req, "gems", -stake));
       stmts.push(db.prepare(`INSERT INTO pred_positions
         (user_id, market_id, pick, stake, holder, currency, bonus_currency,
-         bonus_mult, status, created_at)
-        SELECT ?, ?, ?, ?, ?, ?, 'gems', ?, 'open', ? WHERE ${gate}`)
+         bonus_mult, bonus_source, owned_bonus_mult, rental_expires_at,
+         status, created_at)
+        SELECT ?, ?, ?, ?, ?, ?, 'gems', ?, ?, ?, ?, 'open', ? WHERE ${gate}`)
         .bind(user.id, market.id, pickSide === "p1" ? "yes" : "no",
-          stake, holder ? 1 : 0, currency,
-          holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
-          Date.now()));
+          stake, holder ? 1 : 0, currency, snap.mult, snap.source,
+          snap.ownedMult, snap.rentalExpiresAt, Date.now()));
       stmts.push(gatedLedgerStmt(db, user.id, req, "pred_pvp_bet",
         { marketId: market.id, matchId: match.id, pick: pickSide,
           pickName: pickSide === "p1" ? state.names[match.p1] : state.names[match.p2],
           stake, holder, fusion: !!holderInfo.fusion,
-          bonusMult: holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+          bonusMult: snap.mult, bonusSource: snap.source,
+          rentalExpiresAt: snap.rentalExpiresAt,
           currency, feePct: PRED_FEE_PCT }));
       const betRes = await db.batch(stmts);
       if (!betRes[0].meta || betRes[0].meta.changes !== 1) {
@@ -11981,7 +12495,8 @@ export async function onRequest(context) {
       const ins = { meta: { last_row_id: posRow ? posRow.id : null } };
       return json({ ok: true, positionId: ins.meta.last_row_id, holder,
         fusion: !!holderInfo.fusion,
-        bonusMult: holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+        bonusMult: snap.mult, bonusSource: snap.source,
+        rentalExpiresAt: snap.rentalExpiresAt, bonusNote: result.bonusNote,
         currency, stake,
         duel: await pvpDuelPublic(db, match, user.id),
         state: await syncMirror(db, user) });
@@ -12160,6 +12675,12 @@ export async function onRequest(context) {
         }
         if (!tx || !receipt)
           return json({ error: "Deposit not mined yet. Wait a few seconds and tap Verify again — do not send the NFT again." }, 409);
+        try {
+          if (!(await txConfirmedEnough(receipt)))
+            return json({ error: "Escrow deposit is confirming on-chain (needs 2 confirmations). Wait a few seconds and tap Verify again — do not send the NFT again.", code: "confirming" }, 409);
+        } catch (e) {
+          return json({ error: "Could not reach the LiteForge RPC. Your NFT is safe — tap Verify again, do not send it again." }, 502);
+        }
         const reject = async (msg) => { await recordFail(db, rateKey);
           return json({ error: msg }, 400); };
         if (receipt.status !== "0x1") return reject("Escrow deposit failed on-chain. The NFT is still yours.");
@@ -12444,6 +12965,12 @@ export async function onRequest(context) {
           return json({ error: "RPC is on the wrong chain. Try again shortly." }, 502);
         if (!tx || !receipt)
           return json({ error: "Payment not mined yet. Wait a few seconds and tap Verify again — do not pay again." }, 409);
+        try {
+          if (!(await txConfirmedEnough(receipt)))
+            return json({ error: TX_CONFIRMING.error, code: "confirming" }, 409);
+        } catch (e) {
+          return json({ error: "Could not reach the LiteForge RPC. Your payment is safe — tap Verify again, do not pay again." }, 502);
+        }
         const reject = async (msg) => { await recordFail(db, rateKey);
           return json({ error: msg }, 400); };
         if (receipt.status !== "0x1") return reject("Payment failed on-chain. The NFT was not sold.");
@@ -13013,20 +13540,51 @@ export async function onRequest(context) {
       }
 
       if (route === "econ/duel-token" && method === "POST") {
-        /* Token duel lokal sekali pakai (audit 21 Des): diterbitkan
-           server saat duel Casual/Story/BOT dimulai. Reward dan
-           progress misi hanya cair dengan token ini + durasi duel
-           minimum, jadi laporan menang palsu dari console tanpa
-           duel sungguhan tidak lagi langsung cair. */
+        /* Token duel lokal sekali pakai terikat mode/storyIdx/deck
+           hash (round2). Satu token aktif per user: token baru
+           membatalkan yang belum dipakai (anti farm paralel).
+           Engine tetap lokal — ini penguatan, bukan
+           server-authoritative penuh. */
         if (await econRate("duel-token", 60))
           return json({ error: "Too many duel starts. Try again in a few minutes." }, 429);
+        const mode = ["casual", "story"].includes(body.mode) ? body.mode
+          : (Number.isInteger(body.storyIdx) ? "story" : "casual");
+        const storyIdx = mode === "story" && Number.isInteger(body.storyIdx)
+          ? body.storyIdx : null;
+        const deckHash = await duelDeckHash(body.deck);
         const token = randomHex(24);
         const now = Date.now();
-        await db.prepare(`INSERT INTO duel_tokens
-          (token_hash, user_id, created_at, expires_at, used_at)
-          VALUES (?, ?, ?, ?, NULL)`)
-          .bind(await sha256(token), user.id, now, now + 2 * 3600000).run();
-        return json({ ok: true, duelToken: token, minSeconds: 20 });
+        await db.batch([
+          db.prepare(`UPDATE duel_tokens SET expires_at = ?
+            WHERE user_id = ? AND used_at IS NULL AND expires_at > ?`)
+            .bind(now, user.id, now),
+          db.prepare(`INSERT INTO duel_tokens
+            (token_hash, user_id, created_at, expires_at, used_at,
+             mode, story_idx, deck_hash)
+            VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`)
+            .bind(await sha256(token), user.id, now, now + 2 * 3600000,
+              mode, storyIdx, deckHash),
+        ]);
+        return json({ ok: true, duelToken: token, minSeconds: 20,
+          winMinSeconds: 45, mode, storyIdx });
+      }
+
+      if (route === "econ/duel-heartbeat" && method === "POST") {
+        if (await econRate("duel-heartbeat", 240))
+          return json({ error: "Too many heartbeats." }, 429);
+        const mtok = typeof body.duelToken === "string" ? body.duelToken : "";
+        if (!/^[0-9a-f]{48}$/.test(mtok))
+          return json({ ok: true, heartbeat: false });
+        const now = Date.now();
+        /* Heartbeat dihitung maks sekali per 10 detik per token. */
+        const upd = await db.prepare(`UPDATE duel_tokens
+          SET heartbeats = heartbeats + 1, last_heartbeat_at = ?
+          WHERE token_hash = ? AND user_id = ? AND used_at IS NULL
+            AND expires_at > ?
+            AND (last_heartbeat_at IS NULL OR last_heartbeat_at <= ?)`)
+          .bind(now, await sha256(mtok), user.id, now, now - 10000).run();
+        return json({ ok: true,
+          heartbeat: !!(upd.meta && upd.meta.changes === 1) });
       }
 
       if (route === "econ/duel-result" && method === "POST") {
@@ -13050,16 +13608,28 @@ export async function onRequest(context) {
              tercatat selesai di client, reward saja tidak cair. */
           const dtok = typeof body.duelToken === "string" ? body.duelToken : "";
           const tokenHash = await sha256(dtok);
+          const wantMode = storyIdx !== null ? "story" : "casual";
+          const wantDeckHash = await duelDeckHash(body.deck);
+          /* Menang wajib >=45 dtk + >=2 heartbeat (atau >=120 dtk
+             bila heartbeat terhalang jaringan); kalah >=20 dtk.
+             Token lama tanpa binding (mode NULL) grandfather. */
+          const minAge = win ? 45000 : 20000;
           const consumed = /^[0-9a-f]{48}$/.test(dtok) ? await db.prepare(
             `UPDATE duel_tokens SET used_at = ?
              WHERE token_hash = ? AND user_id = ? AND used_at IS NULL
-               AND created_at <= ? AND expires_at > ?`)
+               AND created_at <= ? AND expires_at > ?
+               AND (mode IS NULL OR mode = ?)
+               AND (story_idx IS NULL OR story_idx IS ?)
+               AND (deck_hash IS NULL OR ? IS NULL OR deck_hash = ?)
+               AND (? = 0 OR heartbeats >= 2 OR created_at <= ?)`)
             .bind(Date.now(), tokenHash, user.id,
-              Date.now() - 20000, Date.now()).run() : null;
+              Date.now() - minAge, Date.now(), wantMode, storyIdx,
+              wantDeckHash, wantDeckHash, win ? 1 : 0,
+              Date.now() - 120000).run() : null;
           if (!consumed || !consumed.meta || consumed.meta.changes !== 1) {
             await econRequestAbort(db, user.id, req);
             return json({ ok: true, noToken: true,
-              capNote: "Reward needs a server duel token — start the duel while online and play at least 20 seconds.",
+              capNote: "Reward needs a server duel token for this duel — start the duel while online and play it through (wins need about 45 seconds).",
               reward: { gems: 0, coin: 0, rp: 0 }, storyBonus: 0,
               storyCard: null, firstClear: false,
               state: await syncMirror(db, user) });
@@ -13208,13 +13778,26 @@ export async function onRequest(context) {
         /* Progress misi hanya selama duel lokal bertoken aktif. */
         const mtok = typeof body.duelToken === "string" ? body.duelToken : "";
         const active = /^[0-9a-f]{48}$/.test(mtok) ? await db.prepare(
-          `SELECT token_hash FROM duel_tokens
+          `SELECT token_hash, m_summon, m_attack, m_spell, last_action_at
+           FROM duel_tokens
            WHERE token_hash = ? AND user_id = ? AND used_at IS NULL
              AND expires_at > ?`)
           .bind(await sha256(mtok), user.id, Date.now()).first() : null;
         if (!active)
           return json({ ok: true, missions: await missionsMirror(db, user.id) });
-        await missionProgress(db, user.id, id, clampInt(body.n, 1, 3));
+        /* Cap per token = goal misi itu sendiri; 1 aksi per panggilan,
+           jeda >=500ms antar aksi tercatat. */
+        const col = { summon: "m_summon", attack: "m_attack", spell: "m_spell" }[id];
+        const goal = (MISSIONS_DEF.find((m) => m.id === id) || {}).goal || 0;
+        const nowMs = Date.now();
+        const upd = await db.prepare(`UPDATE duel_tokens
+          SET ${col} = ${col} + 1, actions = actions + 1, last_action_at = ?
+          WHERE token_hash = ? AND user_id = ? AND used_at IS NULL
+            AND ${col} < ?
+            AND (last_action_at IS NULL OR last_action_at <= ?)`)
+          .bind(nowMs, active.token_hash, user.id, goal, nowMs - 500).run();
+        if (upd.meta && upd.meta.changes === 1)
+          await missionProgress(db, user.id, id, 1);
         return json({ ok: true, missions: await missionsMirror(db, user.id) });
       }
 
@@ -13349,6 +13932,10 @@ export async function onRequest(context) {
           chance = Math.round(100 / mult);
           settleAfter = Date.now() + 15000;
         }
+        const snap = predBonusSnapshot(holderInfo, settleAfter);
+        if (aegisStake && (await predOpenAegisStake(db, user.id)) + stake >
+            PRED_OPEN_AEGIS_CAP)
+          return json({ error: `Total open $AEGIS prediction stake is capped at ${PRED_OPEN_AEGIS_CAP}. Settle or wait for an open position first.` }, 409);
         const open = await db.prepare(`SELECT id FROM pred_bets WHERE user_id = ?
           AND kind = ? AND event_idx = ? AND status = 'open'`)
           .bind(user.id, kind, eventIdx).first();
@@ -13387,7 +13974,11 @@ export async function onRequest(context) {
         const winnerSide = simWon === null ? null
           : simWon ? pick : (pick === "a" ? "b" : "a");
         const result = { ok: true, holder, fusion: !!holderInfo.fusion,
-          bonusMult: holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+          bonusMult: snap.mult, bonusSource: snap.source,
+          rentalExpiresAt: snap.rentalExpiresAt,
+          bonusNote: snap.source === "rental-expired-before-close"
+            ? "Your rental expires before this bet settles, so the holder bonus tier is your owned tier (or none)."
+            : "Holder bonus is paid from real profit only.",
           stake, mult, currency,
           settleAfter, winnerSide };
         const prereq = aegisStake
@@ -13399,7 +13990,8 @@ export async function onRequest(context) {
                 AND kind = '${kind}' AND event_idx = ${eventIdx} AND status = 'open')
              AND (SELECT COALESCE(SUM(stake),0) FROM pred_bets
                 WHERE user_id = ${user.id} AND kind = '${kind}'
-                  AND status = 'open' AND currency = 'aegis') + ${stake} <= ${stakeCap}`
+                  AND status = 'open' AND currency = 'aegis') + ${stake} <= ${stakeCap}
+             AND ${PRED_OPEN_AEGIS_SQL(user.id, stake)}`
           : `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
                 AND gems >= ${stake})
              AND NOT EXISTS (SELECT 1 FROM pred_bets WHERE user_id = ${user.id}
@@ -13414,17 +14006,19 @@ export async function onRequest(context) {
         } else stmts.push(gatedBalanceStmt(db, user.id, req, "gems", -stake));
         stmts.push(db.prepare(`INSERT INTO pred_bets
           (user_id, kind, event_idx, pick, stake, holder, mult, chance, status,
-           settle_after, created_at, currency, bonus_currency, bonus_mult, result)
-          SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, 'gems', ?, ?
+           settle_after, created_at, currency, bonus_currency, bonus_mult,
+           bonus_source, owned_bonus_mult, rental_expires_at, result)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, 'gems', ?, ?, ?, ?, ?
           WHERE ${gate}`)
           .bind(user.id, kind, eventIdx, pick, stake, holder ? 1 : 0, mult,
-            chance, settleAfter, Date.now(), currency,
-            holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+            chance, settleAfter, Date.now(), currency, snap.mult,
+            snap.source, snap.ownedMult, snap.rentalExpiresAt,
             simWon === null ? null : (simWon ? "win" : "lose")));
         stmts.push(gatedLedgerStmt(db, user.id, req, "pred_bet",
           { kind, eventIdx, pick, stake, holder, mult,
             fusion: !!holderInfo.fusion,
-            bonusMult: holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+            bonusMult: snap.mult, bonusSource: snap.source,
+            rentalExpiresAt: snap.rentalExpiresAt,
             currency }));
         const betRes = await db.batch(stmts);
         if (!betRes[0].meta || betRes[0].meta.changes !== 1) {
@@ -13437,7 +14031,9 @@ export async function onRequest(context) {
         const betId = betRow ? betRow.id : null;
         return json({ ok: true, betId, holder,
                       fusion: !!holderInfo.fusion,
-                      bonusMult: holder ? (holderInfo.bonusMult || PRED_BONUS_MULT) : PRED_BONUS_MULT,
+                      bonusMult: snap.mult, bonusSource: snap.source,
+                      rentalExpiresAt: snap.rentalExpiresAt,
+                      bonusNote: result.bonusNote,
                       stake, mult, winnerSide,
                       currency,
                       settleAfter, state: await syncMirror(db, user) });
@@ -13501,13 +14097,14 @@ export async function onRequest(context) {
                payout jadi stake-saja = profit 0 = tanpa bonus,
                sama seperti Prediction live (audit). */
             if (profit > 0 && payout.token > bet.stake) {
-              const bonusMult = bet.bonus_mult === FUSION_BONUS_MULT
-                ? FUSION_BONUS_MULT : PRED_BONUS_MULT;
+              const bonusMult = predEffectiveBonusMult(bet, Date.now());
+              const rawBonus = predBonusRaw(bet.stake, bonusMult,
+                payout.token - bet.stake, bet.created_at);
               if ((bet.bonus_currency || "gems") === "coin")
-                payout.coin = await freeCoinCapped(db, user.id, bet.stake * bonusMult,
+                payout.coin = await freeCoinCapped(db, user.id, rawBonus,
                 exchangeTierCaps({ holder: true, fusion: bonusMult === FUSION_BONUS_MULT }).freeCoin);
               else
-                payout.gems = await holderBonusGemsCapped(db, user.id, bet.stake * bonusMult,
+                payout.gems = await holderBonusGemsCapped(db, user.id, rawBonus,
                   bonusMult === FUSION_BONUS_MULT ? PRED_FUSION_BONUS_DAILY_CAP : PRED_HOLDER_BONUS_DAILY_CAP);
             }
             planBonus = { gems: (bet.bonus_currency || "gems") === "coin" ? 0 : payout.gems,

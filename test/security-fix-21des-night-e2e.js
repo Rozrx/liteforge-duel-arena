@@ -29,8 +29,10 @@ async function main() {
   ck("nonce voucher deterministik gacha+fusion",
     routeSrc.includes('deterministicVoucherNonce("gacha", order.id)') &&
     routeSrc.includes('deterministicVoucherNonce("fusion", order.id)'));
-  ck("prediction settle >60dtk sesudah close void",
-    routeSrc.includes("priceTs > m.close_at + 60000"));
+  ck("prediction oracle jendela close round2",
+    routeSrc.includes("predOracleVerdict") &&
+    routeSrc.includes("m.close_at - 60000") &&
+    routeSrc.includes("m.close_at + 120000"));
   ck("prediction lock bet 60dtk/1jam", routeSrc.includes("function predLockMs") &&
     html.includes("data-lockat"));
   ck("client minta token duel", html.includes("/api/econ/duel-token"));
@@ -87,13 +89,13 @@ async function main() {
   const tok = r.data.duelToken;
   r = await a("econ/mission-progress", "POST", { id: "summon", n: 2, duelToken: tok });
   const mp2 = sq.prepare("SELECT prog FROM mission_progress WHERE user_id=? AND mission_id='summon'").get(uid);
-  ck("mission-progress dengan token aktif tercatat", mp2 && mp2.prog === 2, JSON.stringify(mp2));
+  ck("mission-progress 1 aksi per panggilan (round2)", mp2 && mp2.prog === 1, JSON.stringify(mp2));
   r = await a("econ/duel-result", "POST", { win: true, storyIdx: null, duelToken: tok, requestId: "rqfastduel1" });
   ck("duel <20 detik reward tidak cair", r.data.noToken === true, JSON.stringify(r.data));
-  sq.prepare("UPDATE duel_tokens SET created_at = created_at - 30000 WHERE user_id=?").run(uid);
+  sq.prepare("UPDATE duel_tokens SET created_at = created_at - 130000 WHERE user_id=?").run(uid);
   const gemsMid = sq.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems;
   r = await a("econ/duel-result", "POST", { win: true, storyIdx: null, duelToken: tok, requestId: "rqrealduel1" });
-  ck("duel bertoken >=20dtk reward cair", r.status === 200 && r.data.reward.gems > 0, JSON.stringify(r.data));
+  ck("duel bertoken win >=45dtk reward cair", r.status === 200 && r.data.reward.gems > 0, JSON.stringify(r.data));
   ck("gems bertambah persis reward",
     sq.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems === gemsMid + r.data.reward.gems);
   r = await a("econ/duel-result", "POST", { win: true, storyIdx: null, duelToken: tok, requestId: "rqrealduel2" });

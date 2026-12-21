@@ -228,7 +228,8 @@ async function main() {
   r = await mover("pvp/action", "POST", { matchId: privId, version: mv.version,
     action: { type: "endTurn" } });
   ck("private duel action validated + applied", r.status === 200 && r.data.view.myTurn === false);
-  // Finish by surrender (non-instant) and check ranked-style reward.
+  // Finish by surrender (non-instant): private pays casual reward,
+  // RP always 0 (lf-security-fix-21des-round2).
   const st2 = JSON.parse(db._sqlite.prepare(
     "SELECT state FROM pvp_matches WHERE id = ?").get(privId).state);
   st2.startedAt = now - 3600000; st2.turnCount = 9;
@@ -237,11 +238,13 @@ async function main() {
   const cur = (await A("pvp/state?matchId=" + privId, "GET")).data.view;
   r = await A("pvp/action", "POST", { matchId: privId, version: cur.version,
     action: { type: "surrender" } });
-  ck("private duel finishes with reward recorded",
-    r.data.view.status === "finished" && r.data.view.myReward.gems === 100);
+  ck("private duel finishes, loser casual reward, RP 0",
+    r.data.view.status === "finished" && r.data.view.myReward.gems === 30 &&
+    r.data.view.myReward.rp === 0);
   const bh = (await B("pvp/history", "GET")).data.history;
-  ck("private win in friend history with RP", bh.length >= 1 &&
-     bh[0].mode === "private" && bh[0].win === true && bh[0].reward.rp === 40);
+  ck("private win in friend history, casual gems, RP 0", bh.length >= 1 &&
+     bh[0].mode === "private" && bh[0].win === true &&
+     bh[0].reward.gems === 100 && bh[0].reward.rp === 0);
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

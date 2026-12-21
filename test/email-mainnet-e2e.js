@@ -67,13 +67,21 @@ async function main() {
   await B("me", "GET"); await B("me", "GET");
   const active2 = sq.prepare("SELECT last_active_at FROM users WHERE username='email_b'").get().last_active_at;
   ck("last_active tidak ditulis tiap request", active1 === active2);
+  // lf-security-fix-21des-round2: pasang/ganti email wajib step-up password.
   r = await B("account/email", "POST", { email: "a@test.local" });
+  ck("Profile email tanpa password ditolak step-up", r.status === 401);
+  r = await B("account/email", "POST",
+    { email: "a@test.local", password: "testpass123" });
   ck("Profile email bentrok ditolak", r.status === 409);
-  r = await B("account/email", "POST", { email: "B2@Test.Local" });
+  r = await B("account/email", "POST",
+    { email: "B2@Test.Local", password: "testpass123" });
   ck("Profile akun lama isi email", r.status === 200 && r.data.account.email === "b2@test.local" &&
     r.data.account.mainnetRewardEligible === false); // <24 jam anti-sybil
-  r = await B("account/email", "POST", { email: "lain@test.local" });
-  ck("email tersimpan tidak diganti diam-diam", r.status === 409);
+  r = await B("account/email", "POST",
+    { email: "lain@test.local", password: "testpass123" });
+  ck("ganti email dengan step-up ok, verified reset",
+    r.status === 200 && r.data.account.email === "lain@test.local" &&
+    r.data.account.emailVerified === false);
   r = await G("profile?u=email_a", "GET");
   ck("profil publik tanpa email", r.status === 200 && !JSON.stringify(r.data).includes("a@test.local") &&
     !("email" in (r.data.profile || {})), JSON.stringify(r.data).slice(0, 200));

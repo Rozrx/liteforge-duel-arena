@@ -123,10 +123,14 @@ ignores every economy field.
 - Duel (cut by owner 2026-12-19, Gems/Coin were too easy): Casual/Story
   win +100 Gems/+3 Coin, lose +30/+1, no RP, 30s cooldown, 15 rewarded
   duels/day cap. Ranked PvP same Gems/Coin + RP win +40/lose +10,
-  15 rewarded human PvP matches/day (ranked+casual shared, same pair
-  max 3 rewarded/day; instant-surrender/capped 0-reward matches do not
-  consume the cap); server BOT win +50/+2, lose +15/+0, no RP, max 5
-  rewarded BOT duels/day (separate from the human PvP cap).
+  15 rewarded human PvP matches/day (ranked+casual+private shared,
+  same pair max 3 rewarded/day; instant-surrender human matches DO
+  consume the pair/daily cap since 2026-12-21 round2, capped
+  0-reward matches do not); server BOT win +50/+2, lose +15/+0, no RP,
+  max 5 rewarded BOT duels/day (separate from the human PvP cap).
+  Private invite duels pay casual rewards (100/30 Gems + ordinary
+  Coin), RP always 0, instant-surrender private pays 0, and private
+  wins/losses do not count in ranked statistics (round2).
 - Story: sequential first-clear only, rewards 200/250/300/400/500/800.
   Once all chapters are complete, Story replay duels pay **no Gems or
   Coin** (owner 2026-12-19), do not consume the rewarded-duel daily cap
@@ -138,12 +142,20 @@ ignores every economy field.
   player duels, **Gems 50-100 on AI Duel**; NFT/rental holders choose
   **Gems** (same limits, pool payout only) or **$AEGIS 10-1,000**
   live/player (AI Duel max 100) and win token back
-  + pool profit + **Gems bonus 2x stake (Fusion NFT 4x, $AEGIS stakes
-  only), capped at
+  + pool profit + **Gems bonus from real profit (round2,
+  2026-12-21): positions/bets created at/after 1797866960836 pay
+  raw = min(stake x mult, floor(profit AEGIS) x mult), mult 2x
+  ordinary / 4x Fusion, $AEGIS stakes only; older positions keep
+  the legacy stake-based formula. Capped at
   1,000 bonus Gems/day ordinary NFT / 2,000 Fusion** across all
   prediction types (owner 2026-12-20). Bonus pays only when profit
   is actually paid (> 0); no opposing pool returns the stake with
   **no bonus** and is labelled as such, never as a daily-cap hit.
+  Rental bonus tier is snapshotted at bet time and only counts if
+  the rental stays active until market close/settle, otherwise it
+  drops to the owned tier (or none). Aggregate open $AEGIS
+  prediction stake is capped at 2,000 per user across live, player
+  and AI markets (round2).
   Live markets + player duels are pari-mutuel server escrow, 5% fee
   on profit only, one position per market. Legacy positions settle
   exactly as placed (`currency`/`bonus_currency` recorded).
