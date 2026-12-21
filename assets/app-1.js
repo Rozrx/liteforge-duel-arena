@@ -5326,8 +5326,11 @@ function beginDuel(cfg){
   const take=Math.min(n,deckLimit(id),S.owned[id]||0,30-_legalTotal);
   if(take>0){_legalDeck[id]=take;_legalTotal+=take}}
  const myDeck=(_legalTotal>=20&&_legalTotal<=30)?_legalDeck:STARTER;
+ /* lf-bot-coinflip-22des (Bos 22 Des): duel lokal guest Casual/Story
+    coin flip adil seperti server — jangan pemain duluan terus. */
+ const _meFirst=Math.random()<0.5;
  D={fields:{me:null,ai:null},me:newPlayer(myDeck,null,fusionUnlockedIds()),
-    ai:newPlayer(cfg.deck||AI_DECK,cfg.lp,cfg.extra||fusionForDeck(cfg.deck||AI_DECK)),turn:1,turnSeq:1,phase:"main",myTurn:true,summonUsed:false,attacker:null,pending:null,busy:false,over:false,justSet:null,trapFx:null,aiStage:0,aiStageTurn:0,aiSetsDone:0,aiSummoned:false,aiSafe:true,log:"Your move, Duelist.",
+    ai:newPlayer(cfg.deck||AI_DECK,cfg.lp,cfg.extra||fusionForDeck(cfg.deck||AI_DECK)),turn:1,turnSeq:1,phase:"main",myTurn:_meFirst,summonUsed:false,attacker:null,pending:null,busy:false,over:false,justSet:null,trapFx:null,aiStage:0,aiStageTurn:0,aiSetsDone:0,aiSummoned:false,aiSafe:true,log:_meFirst?"Coin flip — you go first. Your move, Duelist.":"Coin flip — opponent goes first.",
     foe:Object.assign({mat:FOE_MATS[(cfg.foe||{}).name||"Veyra"]||"forge"},cfg.foe||{name:"Veyra",title:"BOT",img:"hades"}),story:(cfg.story===undefined?null:cfg.story),
     pvp:!!cfg.pvp,pvpHost:!!cfg.pvpHost,mode:cfg.mode||(cfg.story!==undefined&&cfg.story!==null?"story":"casual")};
  for(let i=0;i<4;i++){drawCard(D.me);drawCard(D.ai)}
@@ -5346,7 +5349,10 @@ function beginDuel(cfg){
    D.ai.deck.push(D.ai.hand[0].id);D.ai.hand[0]={uid:uidC++,id:got};shuffle(D.ai.deck)}}
  document.querySelectorAll(".screen").forEach(e=>e.classList.remove("on"));
  $("#scr-duel").classList.add("on");lfDuelHistory();
- renderDuel();setBgm("duel");lfDuelIntro("YOUR TURN",false);
+ renderDuel();setBgm("duel");
+ lfDuelIntro(_meFirst?"YOUR TURN":"OPPONENT TURN",!_meFirst,
+  _meFirst?null:()=>{if(D&&!D.over&&!D.myTurn)aiTurn()},
+  {meFirst:_meFirst});
 }
 function drawCard(p){if(!p.deck.length){if(D&&!D.over&&!D.deckOut)D.deckOut=(p===D.me?"me":"ai");return}const id=p.deck.pop();
  p.hand.push({uid:uidC++,id});
@@ -5358,15 +5364,33 @@ function banner(txt,enemy){document.querySelectorAll(".banner").forEach(x=>x.rem
 /* lf-duel-intro-2s: arena tampil diam 2 detik (VS + lawan),
    tidak bisa pencet apa pun; sesudah itu banner giliran + battle
    jalan. Berlaku Casual/Story (beginDuel) dan PvP match baru. */
-function lfDuelIntro(txt,enemy){
+function lfDuelIntro(txt,enemy,onDone,coin){
  if(!document.querySelector("#scr-duel.on"))return;
  document.querySelectorAll(".lf-duel-intro").forEach(e=>e.remove());
  const tok=window._lfIntroTok=(window._lfIntroTok||0)+1;
  if(D)D.introLock=true;
  const foeName=(D&&D.foe&&D.foe.name)?String(D.foe.name).toUpperCase():"";
- const o=document.createElement("div");o.className="lf-duel-intro";
+ const o=document.createElement("div");o.className="lf-duel-intro"+(coin?" lf-coinflip":"");
  o.setAttribute("aria-hidden","true");
- o.innerHTML=`<div class="lf-intro-vs"><b>VS</b>${foeName?`<span>${esc(foeName)}</span>`:""}</div>`;
+ /* lf-bot-coinflip-22des: desain v2 disetujui Bos — koin kecil
+    elegan tengah arena, sisi AEGIS pemain, sisi LitVM bot,
+    hasil jelas sebelum banner giliran. */
+ o.innerHTML=coin?`<div class="lf-cf-center">
+   <div class="lf-cf-eyebrow">FIRST TURN</div>
+   <div class="lf-cf-names">
+    <div class="lf-cf-duelist you"><div class="who">${esc(String(S.name||"YOU").toUpperCase())}</div><div class="side aegis">AEGIS</div><div class="rule"></div></div>
+    <div class="lf-cf-vs">vs</div>
+    <div class="lf-cf-duelist foe"><div class="who">${esc(foeName||"BOT")}</div><div class="side litvm">LITVM</div><div class="rule"></div></div>
+   </div>
+   <div class="lf-cf-stage"><div class="lf-cf-halo"></div>
+    <div class="lf-cf-coin${coin.meFirst?"":" lands-foe"}">
+     <div class="lf-cf-face"><img src="assets/coin-aegis.webp" alt=""></div>
+     <div class="lf-cf-face back"><img src="assets/coin-litvm.webp" alt=""></div>
+    </div></div>
+   <div class="lf-cf-shadow"></div>
+   <div class="lf-cf-result"><div class="line"></div><b>${coin.meFirst?"YOU GO FIRST":esc(foeName||"BOT")+" GOES FIRST"}</b><span>The coin has decided</span></div>
+  </div>`
+  :`<div class="lf-intro-vs"><b>VS</b>${foeName?`<span>${esc(foeName)}</span>`:""}</div>`;
  document.body.appendChild(o);renderDuel();
  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
  const blockKey=e=>{if(window._lfIntroTok===tok){e.preventDefault();e.stopPropagation()}};
@@ -5381,7 +5405,8 @@ function lfDuelIntro(txt,enemy){
   if(D)D.introLock=false;
   if(!document.querySelector("#scr-duel.on"))return;
   renderDuel();banner(txt,enemy);sfx("bong");
- },2000);
+  if(onDone)setTimeout(onDone,650); /* banner terbaca sebelum bot jalan */
+ },coin?3100:2000);
 }
 /* fade-out overlay FX: konten ditahan selama fade supaya tidak hilang
    mendadak; token menjaga clear lama tidak menghapus FX berikutnya */
@@ -5876,7 +5901,7 @@ function duelHint(){
   :"Tap a glowing target.";
  const mine=D.me.monsters.filter(Boolean),foeEmpty=!D.ai.monsters.some(Boolean);
  const ready=mine.filter(m=>m.faceup&&m.pos==="atk"&&!m.attacked);
- const canBattle=D.pvpServer?!D.firstTurn:D.turn>1;
+ const canBattle=D.pvpServer?!D.firstTurn:(D.turnSeq||1)>1;
  const next=canBattle?"Battle Phase or End Turn":"End Turn";
  if(D.phase==="battle"){
   const att=D.attacker!==null?D.me.monsters[D.attacker]:null;
@@ -5990,16 +6015,33 @@ function renderDuel(){
   /* lf-duplikat-fenrir-22des: zona terisi face-up yang hologram/
      mini-nya hilang dari DOM (node reuse/staging) dipaksa render
      ulang sekali — state server adalah kebenaran, bukan sisa DOM. */
-  if(!document.body.classList.contains("lf-fx-busy")&&!renderDuel._repairing){
+  /* lf-mini-pile-repair-22des: repair dulu dilewati total selama
+     lf-fx-busy dan tidak pernah dicoba lagi — mini Artemis /
+     kartu Set / pile hilang permanen walau state ada. Sekarang
+     tetap dijadwalkan; render ulang sesudah FX selesai. */
+  if(!renderDuel._repairing){
    let _missing=false;
    for(const _side of["me","ai"])D[_side].monsters.forEach((m,i)=>{
     if(!m||!m.faceup||m.summoning)return;
     const z=document.querySelector(`[data-zone="${_side}-${i}"]`);
     if(z&&z.classList.contains("occupied")&&
        (!z.querySelector(".holo")||!z.querySelector(".mini")))_missing=true});
+   for(const _side of["me","ai"]){
+    D[_side].st.forEach((st,i)=>{if(!st)return;
+     const z=document.querySelector(`[data-st="${_side}-${i}"]`);
+     if(z&&!z.querySelector(".mini,.setcard"))_missing=true});
+    const _ex=document.querySelector(`[data-extra="${_side}"]`);
+    if(_ex&&!_ex.querySelector(".cardback"))_missing=true;
+    const _gr=document.querySelector(`[data-grave="${_side}"]`);
+    if(_gr&&!_gr.querySelector(".cardback"))_missing=true}
+   document.querySelectorAll("#scr-duel .pile").forEach(pl=>{
+    if(!pl.querySelector(".cardback"))_missing=true});
    if(_missing){renderDuel._repairing=true;
     renderDuel._last=null;renderDuel._sec=null;renderDuel._sig=null;
-    requestAnimationFrame(()=>{renderDuel._repairing=false;renderDuel()})}}
+    const _tryRepair=()=>{if(document.body.classList.contains("lf-fx-busy")){
+      setTimeout(_tryRepair,350);return}
+     renderDuel._repairing=false;renderDuel()};
+    requestAnimationFrame(_tryRepair)}}
  }catch(e){}
  if(D.log&&(D._logSeen!==D.log||D._logForce)){D._logSeen=D.log;D._logForce=false;D.logHist=D.logHist||[];
   /* lf-mat-final-log: efek summon menempel ke log summon yang sama;
@@ -6028,12 +6070,12 @@ function renderDuel(){
    requestAnimationFrame(()=>pops.forEach(p=>hudPop(p.side,p.txt,p.heal)))}
   return}
  const phaseLabel=D.phase==="main"?"Main Phase":"Battle Phase";
- const canBattle=D.myTurn&&!D.busy&&D.phase==="main"&&(D.pvpServer?!D.firstTurn:D.turn>1);
+ const canBattle=D.myTurn&&!D.busy&&D.phase==="main"&&(D.pvpServer?!D.firstTurn:(D.turnSeq||1)>1);
  /* lf-mat-final-endturn: selama serangan/aktivasi resolve, BATTLE +
     END TURN nonaktif (banner Attack resolving), tidak bisa antre */
  const phaseBtn=D.over||_zonePick?"":!D.myTurn?`<button class="phasebtn oppbtn" disabled>OPPONENT TURN</button>`
   :D.busy?`<button class="phasebtn endturn" disabled aria-disabled="true">${D.phase==="battle"?"RESOLVING…":"PROCESSING…"}</button>`
-  :D.phase==="main"?((D.pvpServer?D.firstTurn:D.turn===1)?`<button class="phasebtn endturn" data-lf-onclick="h165">END TURN ›</button>`:`<button class="phasebtn battle" data-lf-onclick="h166">BATTLE ›</button><button class="phasebtn endturn" data-lf-onclick="h165">END TURN</button>`)
+  :D.phase==="main"?((D.pvpServer?D.firstTurn:(D.turnSeq||1)<=1)?`<button class="phasebtn endturn" data-lf-onclick="h165">END TURN ›</button>`:`<button class="phasebtn battle" data-lf-onclick="h166">BATTLE ›</button><button class="phasebtn endturn" data-lf-onclick="h165">END TURN</button>`)
   :`<button class="phasebtn endturn" data-lf-onclick="h165">END TURN ›</button>`;
  const cancelBtn=(_zonePick&&!D.over?`<button class="phasebtn cancelbtn" data-lf-onclick="h167">CANCEL SUMMON</button>`
   :D.pending&&!D.over?`<button class="phasebtn cancelbtn" data-lf-onclick="h168">CANCEL SPELL</button>`:"");
@@ -6140,12 +6182,19 @@ function renderDuel(){
      render baris berubah -> gambar decode ulang/kedip/hilang
      sesaat, terutama duplikat dan zona tetangga yang tidak
      berubah. Pakai ulang per slot+isi persis. */
+  /* lf-pile-cardback-22des (Bos: Extra/Grave/Deck kartu belakang
+     hilang, hanya angka): sig daun duplikat (dua pile Deck, kartu
+     Set sama) dulu hanya menyimpan node pertama, lalu _reuse
+     memindahkan node yang sama berkali-kali — pile/zona lain
+     kosong. Hitung kemunculan per sig seperti tangan. */
+  const _leafSeen={};
   root.querySelectorAll(".setcard,.fzcard,.cardback,.nameplate,.stplate,.fdplate,.posbadge")
    .forEach(el=>{
     const img=el.querySelector("img");
     const sig=_slotKey(el)+"|"+el.className+"|"+
      (img?img.getAttribute("src"):el.textContent);
-    if(!leaf[sig])leaf[sig]=el});
+    _leafSeen[sig]=(_leafSeen[sig]||0)+1;
+    leaf[sig+"|"+_leafSeen[sig]]=el});
   return{hand,holo,mini,mat,leaf}};
  const _reuse=(root,old)=>{
   root.querySelectorAll(".zone[data-zone] .holo").forEach(h=>{
@@ -6178,12 +6227,14 @@ function renderDuel(){
    const o=z&&img&&old.mini[_slotKey(mn)+"|"+img.getAttribute("src")];
    if(o&&o!==mn){lfCancelWaapi(o)
     o.style.opacity="";o.style.visibility="";mn.replaceWith(o)}});
+  const _leafSeen2={};
   root.querySelectorAll(".setcard,.fzcard,.cardback,.nameplate,.stplate,.fdplate,.posbadge")
    .forEach(el=>{
     const img=el.querySelector("img");
     const sig=_slotKey(el)+"|"+el.className+"|"+
      (img?img.getAttribute("src"):el.textContent);
-    const o=old.leaf&&old.leaf[sig];
+    _leafSeen2[sig]=(_leafSeen2[sig]||0)+1;
+    const o=old.leaf&&old.leaf[sig+"|"+_leafSeen2[sig]];
     if(o&&o!==el){lfCancelWaapi(o)
      o.style.opacity="";o.style.visibility="";el.replaceWith(o)}});
   root.querySelectorAll(".mat-half").forEach(mh=>{
@@ -8677,7 +8728,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
 function toBattle(){if(D&&D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)return;if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
  if(D&&!D.pvpServer&&(D.pending||D.busy)){toast("Finish the current card activation first.");return}
  if(D.pvpServer){if(D.firstTurn){toast("No attacks on the first turn");return}pvpAction({type:"battle"});return}
- if(D.turn===1){toast("No attacks on the first turn");return}D.phase="battle";D.log="Battle Phase!";banner("BATTLE PHASE");sfx("bong");renderDuel()}
+ if((D.turnSeq||1)<=1){toast("No attacks on the first turn");return}D.phase="battle";D.log="Battle Phase!";banner("BATTLE PHASE");sfx("bong");renderDuel()}
 function busyDone(skipRender){if(!D)return;D.busy=false;D._snapHold=false;if(!skipRender)renderDuel();
  if(D.directQueued){D.directQueued=false;
   if(D.myTurn&&!D.over&&D.phase==="battle"&&!D.ai.monsters.some(Boolean)){directTap();return}}
@@ -8884,9 +8935,12 @@ async function aiTurnInner(){
  const _go=n=>{D.aiStage=n;D.aiSafe=true;lfFlushDuelSnapshot()};
  let si=-1;
  D.busy=true;
- if(_st()<=0){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;drawCard(D.ai);
-  if(D.deckOut){D.aiSafe=true;D.log=foeName()+" cannot draw — deck is empty!";renderDuel();checkEnd();return}
-  D.log=foeName()+" draws a card.";sfx("draw");
+ if(_st()<=0){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
+  /* lf-bot-coinflip-22des: yang duluan tidak draw (tangan awal 4),
+     yang kedua draw — sama seperti engine server. */
+  if((D.turnSeq||1)>1){drawCard(D.ai);
+   if(D.deckOut){D.aiSafe=true;D.log=foeName()+" cannot draw — deck is empty!";renderDuel();checkEnd();return}
+   D.log=foeName()+" draws a card.";sfx("draw")}
   _go(1);renderDuel();await sleep(1000)}
  else{renderDuel();await sleep(350)}
  /* Field Counter AI: hancurkan Field Spell pemain yang sudah aktif */
@@ -9105,7 +9159,7 @@ async function aiTurnInner(){
  _go(15);renderDuel()}
  /* battle */
  if(_st()<=15){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
- if(D.turn<1){D.log=foeName()+" cannot enter the Battle Phase on Turn 1.";renderDuel();await sleep(550)}
+ if((D.turnSeq||1)<=1){D.log=foeName()+" cannot enter the Battle Phase on the first turn.";renderDuel();await sleep(550)}
  else{
  D.phase="battle";D.log=foeName()+" enters the Battle Phase!";renderDuel();banner("BATTLE PHASE",true);sfx("bong");await sleep(1800); /* banner terbaca sebelum attack */
  for(let i=0;i<3;i++){
@@ -9544,14 +9598,16 @@ function pvpEnter(view,opts){lfClearHeavyGrids();D=null;closeDetail();toastClear
  $("#scr-duel").classList.add("on");lfDuelHistory();setBgm("duel");
  /* lf-bot-pacing-22des: bot jalan duluan — putar event-nya dengan
     jeda, jangan langsung papan final. */
- const _botFirst=!_resume&&!!(view.foe&&view.foe.isBot&&_evs.some(e=>!e.mine));
+ const _botFirst=!_resume&&!!(view.foe&&view.foe.isBot&&
+  (_evs.some(e=>!e.mine)||(!view.myTurn&&(view.turnCount||1)<=1)));
  /* Bos 22 Des 02:50: match belum mulai bot sudah jalan, animasi
     ketutup intro VS. Replay bot menunggu intro selesai (2 dtk +
     fade) baru aksi pertama dimainkan. */
- if(_botFirst)window._lfIntroWaitUntil=Date.now()+2350;
+ if(_botFirst)window._lfIntroWaitUntil=Date.now()+3450; /* coin flip 3,1 dtk + fade */
  pvpApplyView(view,_botFirst);
  if(_resume){/* langsung posisi terakhir, tanpa intro/banner */}
- else if(view.status==="active"&&(view.turnCount||1)<=1)lfDuelIntro(_botFirst?"OPPONENT TURN":view.myTurn?"YOUR TURN":"OPPONENT TURN",_botFirst||!view.myTurn);
+ else if(view.status==="active"&&(view.turnCount||1)<=1)lfDuelIntro(_botFirst?"OPPONENT TURN":view.myTurn?"YOUR TURN":"OPPONENT TURN",_botFirst||!view.myTurn,null,
+  view.foe&&view.foe.isBot?{meFirst:!_botFirst&&!!view.myTurn}:null);
  else{banner(view.myTurn?"YOUR TURN":"OPPONENT TURN",!view.myTurn);sfx("bong")}
  pvpStopPoll();
  PVP.polling=true;pvpPollLoop();
@@ -9800,9 +9856,22 @@ async function pvpApplyView(view,animate){
      if(!was||!was.id)return;
      const fin=sd==="me"?_fin.meSt[i]:_fin.aiSt[i];
      if(fin&&fin.id===was.id)return;
-     if(fresh.some(e=>["spell","trap"].includes(e.type)&&e.cardId===was.id)){
+     /* lf-staging-semua-jalur-22des (Bos 06:25 masih hilang tanpa
+        efek): kartu Set yang dihancurkan stkill dan Equip yang ikut
+        pergi saat monsternya hancur dulu tidak di-stage (event-nya
+        bukan cardId kartu itu) — hilang di render pertama sebelum
+        popup. Sekarang ditahan sampai event penghancurnya. */
+     const _dropEv=fresh.find(e=>
+      (["spell","trap"].includes(e.type)&&e.cardId===was.id)||
+      (e.cardId&&CARDS[e.cardId]&&CARDS[e.cardId].fx==="stkill"&&
+       (e.mine?"ai":"me")===sd)||
+      (was.equip&&["spell","trap","attack","effect"].includes(e.type)&&
+       /destroy|banish|wins the clash|breaks through|returns/i.test(e.msg||""))||
+      (e.type==="effect"&&/returns/i.test(e.msg||"")&&
+       (e.msg||"").includes(CARDS[was.id]?CARDS[was.id].name:"\0")));
+     if(_dropEv){
       const staged={...was};D[sd].st[i]=staged;
-      _stagedSt.push({sd,i,m:staged,id:was.id})}})});
+      _stagedSt.push({sd,i,m:staged,id:was.id,dropSeq:_dropEv.seq})}})});
    /* lf-staging-equip-material-atkmod-22des: sisa staging replay.
       (1) Equip/Banner yang baru face-up disembunyikan (atau dikembalikan
       ke wujud Set-nya) sampai event spell-nya — ATK +400/+300 tidak
@@ -9845,6 +9914,38 @@ async function pvpApplyView(view,animate){
     D.me.hand=sim.me.hand.map(h=>({...h}));
     D.ai.hand=new Array(sim.ai.handCount).fill({})}
   }
+  /* lf-staging-semua-jalur-22des: monster yang di-summon lalu
+     hancur di batch event yang sama (summon -> attack kalah /
+     kena Trap/Spell) dulu TIDAK PERNAH berdiri di papan — papan
+     final kosong, staging hanya dari snapshot lama. Sintesis
+     instansnya dari event summon: showcase+turun+hologram di
+     zonanya, tetap berdiri, baru hancur di event kill-nya. */
+  fresh.forEach(e=>{
+   const sd=e.mine?"me":"ai";
+   const cand=[];
+   if(e.type==="summon"&&e.cardId&&Number.isInteger(e.zone))
+    cand.push({z:e.zone,id:e.cardId});
+   if(e.type==="spell"&&e.summonedId&&Number.isInteger(e.zone))
+    cand.push({z:e.zone,id:e.summonedId});
+   if(e.type==="spell"&&e.cardId==="twinemberservants"&&Array.isArray(e.zones))
+    e.zones.forEach(z=>cand.push({z,id:"embertoken"}));
+   cand.forEach(({z,id})=>{
+    if(z<0||z>2||!CARDS[id])return;
+    const fin=sd==="me"?_fin.meMons[z]:_fin.aiMons[z];
+    if(fin&&fin.id===id)return; /* masih hidup: jalur hiddenSummon biasa */
+    if(_hiddenSummon.some(h=>h.sd===sd&&h.i===z))return;
+    const killEv=fresh.find(k=>k.seq>e.seq&&
+     ["attack","trap","spell","handtrap","effect"].includes(k.type)&&
+     /destroy|banish|wins the clash|breaks through|returns .+ to .*hand|returns .+ to the Extra Deck|Token disappears/i.test(k.msg||"")&&
+     !/survives by its effect/i.test(k.msg||"")&&
+     ((k.type==="attack"&&(((k.mine?"me":"ai")===sd&&k.attZone===z)||
+        ((k.mine?"ai":"me")===sd&&k.defZone===z)))||
+      (Number.isInteger(k.targetZone)&&k.targetZone===z)||
+      (k.msg||"").includes(CARDS[id].name)));
+    if(!killEv)return;
+    const m={id,pos:"atk",faceup:true,atkMod:0,attacked:false};
+    _hiddenSummon.push({sd,i:z,m});
+    _stagedDead.push({sd,i:z,m,label:CARDS[id].name,synth:true})})});
   if(_botTurnStart){
    D.myTurn=false;D.phase="main";
    D.log=(view.foe.name||"Opponent")+" is reading the field…";
@@ -9894,7 +9995,8 @@ async function pvpApplyView(view,animate){
      _stagedFlip.splice(k,1);renderDuel()}}
    for(let k=_stagedSt.length-1;k>=0;k--){
     const st=_stagedSt[k];
-    if(["spell","trap"].includes(ev.type)&&ev.cardId===st.id){
+    if((["spell","trap"].includes(ev.type)&&ev.cardId===st.id)||
+       (st.dropSeq!==undefined&&ev.seq>=st.dropSeq)){
      if(D[st.sd].st[st.i]===st.m)D[st.sd].st[st.i]=null;
      _stagedSt.splice(k,1);renderDuel()}}
    /* Equip/Banner baru muncul sesudah popup spell-nya selesai,

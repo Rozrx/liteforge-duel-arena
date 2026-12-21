@@ -596,6 +596,7 @@ function publicConfig() {
       direct: { price: NFT_GACHA.direct.price, odds: NFT_GACHA.direct.odds, cards: NFT_GACHA.direct.cards } },
     serverEconomy: true, serverCasualStory: "lf-server-casual-story-21des",
     botPacing: "lf-bot-pacing-22des",
+    botCoinFlip22des: "lf-bot-coinflip-22des",
     botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
     resumeNoReplay: "lf-resume-tanpa-replay-22des",
@@ -6844,8 +6845,8 @@ function pvpNewPlayerState(deckList, uidSeq, extra, lp, antiBrick) {
 }
 async function pvpCreateMatch(db, a, b, mode, opts) {
   opts = opts || {};
-  // a/b: {userId, username, deck:[ids]} — coin flip, kecuali
-  // Casual/Story bot lama: pemain selalu duluan (pemulihan 22 Des).
+  // a/b: {userId, username, deck:[ids]} — coin flip adil semua
+  // mode (Bos 22 Des: vs bot jangan pemain duluan terus).
   const first = opts.firstUserId === a.userId ? a
     : opts.firstUserId === b.userId ? b : rand01() < 0.5 ? a : b;
   const second = first === a ? b : a;
@@ -10044,9 +10045,10 @@ async function pvpRoute(db, request, route, method) {
     match = await pvpCreateMatch(db,
       { userId: user.id, username: user.username, deck: built.deck, extra: built.extra },
       foe, wantMode,
-      /* lf-restorasi-22des: pemain duluan hanya Casual/Story;
-         Duel Bot kembali coin-flip seperti sebelum migrasi. */
-      wantMode === "bot" ? opts : { ...opts, firstUserId: user.id });
+      /* lf-bot-coinflip-22des (Bos 22 Des): Casual BOT, Story,
+         dan Duel Bot coin flip adil — pemain/bot bisa duluan.
+         Ranked/private memang sudah coin flip, tidak berubah. */
+      opts);
     /* Giliran pertama bot TIDAK dijalankan sinkron: view pertama papan
        bersih, poll klien memicu bot + animasinya (rematch Mat). */
     return json({ ok: true, status: "matched", view: pvpView(match, user.id) });
