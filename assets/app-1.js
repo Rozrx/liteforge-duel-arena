@@ -10872,7 +10872,7 @@ function lmCardHTML(m,featured,compactFootball){
     bukan dikunci; yang dikunci hanya basi memblokir dari server. */
  const _mktClosed=m.kind==="price"&&m.marketOpen===false;
  const _fbLive=m.kind==="football"&&m.meta&&m.meta.score&&(m.meta.score.home!=null||/live|1st|2nd|half/i.test(String(m.meta.score.status||m.meta.score.progress||"")));
- const open=m.status==="open"&&nowSrv<m.closeAt-20000&&!_stale&&!_fbLive;
+ const open=m.status==="open"&&nowSrv<(m.lockAt||m.closeAt-60000)&&!_stale&&!_fbLive;
  m._staleLock=!!_stale;m._mktClosed=!!_mktClosed;
  if(m.kind==="football")return compactFootball?lmFootballCompactHTML(m,nowSrv,open):lmFootballHTML(m,nowSrv,open,featured);
  if(featured)return lmFeaturedHTML(m,nowSrv,open,m.asset!=="BTC");
@@ -10886,7 +10886,7 @@ function lmMainHTML(){
  if(!ms.length)return `${filters}<div class="pm-card"><h3>Live markets loading…</h3>
   <p>${PRED.live.err?esc(PRED.live.err):"Fetching real prices from Coinbase, Yahoo Finance and TheSportsDB."}</p></div>`;
  const nowSrv=predServerNow();
- const isOpen=m=>m.status==="open"&&nowSrv<m.closeAt-20000;
+ const isOpen=m=>m.status==="open"&&nowSrv<(m.lockAt||m.closeAt-60000);
  const active=ms.filter(m=>m.status==="open"||m.status==="locked");
  const done=ms.filter(m=>m.status==="resolved");
  const inCat=m=>cat==="all"||lmCat(m)===cat;
@@ -10946,7 +10946,7 @@ function lmMainHTML(){
     <div class="lm-grid2">${gridRes.map(m=>lmCardHTML(m,false,true)).join("")}</div>`:""}
   ${doneCat.length?`<div class="lm-sec"><h4>Recently resolved</h4><span>Real results</span></div>
     <div class="lm-grid2">${doneCat.map(m=>lmCardHTML(m,false,true)).join("")}</div>`:""}
-  <p class="lm-footer">Locks 20s before close · one-sided pool (no opposing bets) = stake refunded win or lose · 5% fee on profit (AEGIS fee 20% burn · 60% treasury · 20% Holder Pool)</p>
+  <p class="lm-footer">Betting locks before close (time shown on each market) · one-sided pool (no opposing bets) = stake refunded win or lose · 5% fee on profit (AEGIS fee 20% burn · 60% treasury · 20% Holder Pool)</p>
  </div>`}
 function lmUsd(n){if(n==null)return "—";const v=Number(n);
  const dp=v>0&&v<10?4:2; /* lf-sam-b3: pasangan forex butuh 4 desimal */
@@ -10997,7 +10997,7 @@ async function lmFetch(force){
    if(changed)localStorage.setItem("lf_pred_seen",JSON.stringify(seen.slice(-80)));
   }catch(e){}
   const cur=PRED.live.markets.find(m=>m.id===PRED.live.sel);
-  if(PRED.live.sel&&(!cur||cur.status!=="open"||predServerNow()>=cur.closeAt-20000))
+  if(PRED.live.sel&&(!cur||cur.status!=="open"||predServerNow()>=(cur.lockAt||cur.closeAt-60000)))
    PRED.live.sel=null; /* market terpilih tutup: panel inline ikut tutup */
  }catch(e){PRED.live.err=e.message;PRED.live.at=_t0} /* Mat pad: gagal fetch tetap throttle 5 dtk, retry otomatis tanpa refresh */
  PRED.live.loading=false;
@@ -11020,14 +11020,14 @@ function lmRenderKeepScroll(){
 }
 function lmSel(id){
  const m=PRED.live.markets.find(x=>x.id===id);
- if(m&&!(m.status==="open"&&predServerNow()<m.closeAt-20000)){
+ if(m&&!(m.status==="open"&&predServerNow()<(m.lockAt||m.closeAt-60000))){
   toast(m.status==="resolved"?"This market is resolved — betting is closed":"This market is closed — resolving…");return}
  PRED.live.sel=PRED.live.sel===id?null:id;sfx("click");
  lmRenderKeepScroll();
 }
 function lmPick(id,pick){
  const m=PRED.live.markets.find(x=>x.id===id);
- if(m&&!(m.status==="open"&&predServerNow()<m.closeAt-20000)){
+ if(m&&!(m.status==="open"&&predServerNow()<(m.lockAt||m.closeAt-60000))){
   toast(m.status==="resolved"?"This market is resolved — betting is closed":"This market is closed — resolving…");return}
  /* stake LANGSUNG di kartu itu (inline expand), tanpa scroll ke atas */
  PRED.live.sel=id;PRED.live.pick=pick;sfx("click");
@@ -11046,8 +11046,8 @@ document.addEventListener("scroll",e=>{
 async function lmBet(pick){
  if(lfGuestBlock("use Prediction"))return;
  const m=PRED.live.markets.find(x=>x.id===PRED.live.sel);if(!m)return;
- if(!(m.status==="open"&&predServerNow()<m.closeAt-20000)||m._staleLock){
-  toast(m._staleLock?"Price is stale — betting is locked until fresh data arrives":"This market is locked — betting closes 20 seconds before resolution");sfx("error");lmFetch(true);return}
+ if(!(m.status==="open"&&predServerNow()<(m.lockAt||m.closeAt-60000))||m._staleLock){
+  toast(m._staleLock?"Price is stale — betting is locked until fresh data arrives":"This market is locked — betting is locked for this market");sfx("error");lmFetch(true);return}
  const holder=PRED.live.holder,cur=predCur(holder),stake=predStakeAmt(holder);
  if(!predStakeValid(false,holder,stake)){toast("Enter a stake amount first");sfx("error");return}
  if(cur==="aegis"?S.token<stake:S.gems<stake){toast(cur==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions");sfx("error");return}
