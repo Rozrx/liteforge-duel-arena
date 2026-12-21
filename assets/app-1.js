@@ -9492,6 +9492,19 @@ async function pvpApplyView(view,animate){
   const _botPace=!!(view.foe&&view.foe.isBot);
   const _pace=ms=>sleep(reducedMotion()?Math.min(ms,180):ms);
   let _botPaced=false;
+  /* lf-chain-response-giliran-bos-22des (Bos 22 Des 03:50): bot
+     mengaktifkan Spell/Trap sebagai RESPONSE di giliran Bos
+     (Bos menyerang -> trap bot) BUKAN awal giliran bot. Dulu event
+     bot pertama apa pun memicu banner OPPONENT TURN + D.myTurn
+     false + fase Main, jadi sesudah Close popup ACTIVATED layar
+     langsung opponent padahal masih giliran Bos. Banner/staging
+     giliran bot hanya bila giliran bot benar-benar mulai: ada
+     event turn bot, view final memang giliran bot (pending
+     response Bos), atau masuk duel bot-pertama tanpa papan lama.
+     Response chain: tetap giliran Bos + fase Battle selama
+     popup ACTIVATED -> Close -> efek -> attack lanjut/batal. */
+  const _botTurnStart=_botPace&&fresh.some(e=>!e.mine)&&
+   (fresh.some(e=>e.type==="turn"&&!e.mine)||!view.myTurn||!prevSnap);
   /* lf-gameplay-feel-22des (Bos: "gameplay tidak seperti
      sebelumnya/cacat"): view server adalah papan FINAL, dulu
      langsung ter-render sebelum animasi event — fase/giliran/LP/
@@ -9572,11 +9585,11 @@ async function pvpApplyView(view,animate){
     ai:sim.fields.ai?{...sim.fields.ai}:null};
    D.me.grave=sim.me.grave;D.ai.grave=sim.ai.grave;
    D.me.graveCards=[...sim.me.graveCards];D.ai.graveCards=[...sim.ai.graveCards];
-   if(_botPace&&fresh.some(e=>!e.mine)){
+   if(_botTurnStart){
     D.me.hand=sim.me.hand.map(h=>({...h}));
     D.ai.hand=new Array(sim.ai.handCount).fill({})}
   }
-  if(_botPace&&fresh.some(e=>!e.mine)){
+  if(_botTurnStart){
    D.myTurn=false;D.phase="main";
    D.log=(view.foe.name||"Opponent")+" is reading the field…";
    if(!sim){ /* masuk duel bot-pertama: LP sebelum serangan bot =
@@ -9622,7 +9635,7 @@ async function pvpApplyView(view,animate){
   try{
    for(let ei=0;ei<fresh.length;ei++){
     const ev=fresh[ei];
-    if(_botPace&&!ev.mine&&!_botPaced){_botPaced=true;
+    if(_botTurnStart&&!ev.mine&&!_botPaced){_botPaced=true;
      const _introLeft=(window._lfIntroWaitUntil||0)-Date.now();
      window._lfIntroWaitUntil=0;
      if(_introLeft>0)await _pace(_introLeft);
@@ -9723,9 +9736,10 @@ async function pvpApplyView(view,animate){
       D.ai.hand=new Array(_fin.foeHandCount).fill({});renderDuel()}
      banner("YOUR TURN");sfx("draw");
      if(_botPace)await _pace(1300)}
-    else if(ev.type==="turn"&&!view.myTurn&&!ev.mine){
+    else if(ev.type==="turn"&&!ev.mine&&!_botPaced){
+     _botPaced=true;
      D.myTurn=false;D.phase="main";renderDuel();
-     banner("OPPONENT TURN",true);sfx("bong");await _pace(1100)}
+     banner("OPPONENT TURN",true);sfx("bong");await _pace(1900)}
     _dropStaged(ev);
     if(["spell","handtrap","effect"].includes(ev.type)&&/gains 700 LP|damage/i.test(ev.msg||"")){
      D.me.lp=_fin.meLp;D.ai.lp=_fin.aiLp;renderDuel()}
