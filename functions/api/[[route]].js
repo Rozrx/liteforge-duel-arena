@@ -599,6 +599,7 @@ function publicConfig() {
     botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
     resumeNoReplay: "lf-resume-tanpa-replay-22des",
+    auditDetail22des: "lf-audit-detail-22des-holo-08",
     aegisTotalSupply: AEGIS_TOTAL_SUPPLY,
     aegisAllocation: AEGIS_ALLOCATION,
     nftBurnAegis: NFT_BURN_AEGIS_TENTHS / 10,

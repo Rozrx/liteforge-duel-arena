@@ -211,7 +211,7 @@ function lfToastKind(m){const x=String(m).toLowerCase();
  if(/burn|permanent|careful|warning|again to|surrender|do not|don't|locked|first to unlock|clear chapter/.test(x))return"warn";
  if(/✓|claimed|sold|won|connected|linked|copied|updated|saved|minted|complete|\+|added|exchanged|bought|earned|unlocked|ready/.test(x))return"ok";
  return"info"}
-function toast(m,ms){const t=$("#toast");if(!t)return;m=String(m).replace(/<img[^>]*>/gi,"").replace(/<[^>]+>/g,"");const dur=Math.min(ms||2400,8000),kind=lfToastKind(m); /* lf-pred-notif-fix: toast teks polos, kode ikon tidak bocor */
+function toast(m,ms){const t=$("#toast");if(!t)return;m=String(m);if(/Cannot read properties|TypeError|ReferenceError|is not a function|Failed to fetch/i.test(m))m="Something went wrong — please try again.";m=m.replace(/<img[^>]*>/gi,"").replace(/<[^>]+>/g,"");const dur=Math.min(ms||2400,8000),kind=lfToastKind(m); /* lf-pred-notif-fix: toast teks polos, kode ikon tidak bocor */
  const tok=t._tok=(t._tok||0)+1;t._until=Date.now()+dur;
  t.className="";void t.offsetWidth;
  t.innerHTML='<span class="tic">'+LF_ICONS[kind]+'</span><span class="ttx"></span><span class="tbar" data-lf-style="animation-duration:'+dur+'ms"></span>';
@@ -4538,7 +4538,7 @@ function renderMarket(){
   const groups=mktGroupedCards(live)
    .filter(g=>MKT_RAR==="all"||CARDS[g.m.card].rar===MKT_RAR);
   const lowest=groups.length?groups[0].m.price:null;
-  mktSetBody(status+mktSortBar(live.length,"cards for sale")
+  mktSetBody(status+(MKT.connected?mktSortBar(live.length,"cards for sale"):"")
   +(groups.length?`<div class="decksec">BUY CARDS <small>◆ Gems · lowest first</small></div>
    <div class="mktgrid">${groups.map(({m,qty})=>`
    <div class="cell"><span class="mktqtybadge">×${qty} for sale</span>${m.price===lowest?`<span class="mktlowbadge">LOWEST</span>`:""}${S.owned[m.card]?`<span class="ownbadge">owned ×${S.owned[m.card]}</span>`:""}
@@ -4546,7 +4546,7 @@ function renderMarket(){
     <div class="mktseller">Seller&nbsp;<b class="ppname" role="button" tabindex="0" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.seller)]))}">${esc(m.seller)}</b></div>
     <button class="mktbtn ${S.gems<m.price?"cant":""}" data-lf-onclick="h137" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.lid)]))}">BUY <span class="dia">◆</span> ${m.price.toLocaleString("en-US")}</button>
    </div>`).join("")}</div>`
-  :`<div class="panel" data-lf-style="margin:0"><h3>${live.length?"No "+MKT_RAR+" cards for sale right now":"No cards for sale right now"}</h3>
+   :!MKT.connected?`<div class="panel" data-lf-style="margin:0"><h3>Loading server market…</h3><p>Please wait a moment.</p></div>`:`<div class="panel" data-lf-style="margin:0"><h3>${live.length?"No "+MKT_RAR+" cards for sale right now":"No cards for sale right now"}</h3>
     <p>When another duelist lists a card, it appears here live, cheapest first.${mine.length?" Your own "+mine.length+" listing"+(mine.length===1?" is":"s are")+" hidden here — see <b>MY LISTINGS</b>.":" Want to be first? Sell one of yours in <b>SELL CARDS</b>."}</p></div>`));
  }else{
   /* lf-mat-uncertain-rental-sell: Sell Cards hanya kopi biasa milik
@@ -8642,7 +8642,7 @@ async function aiCoreSpells(phase){
     renderDuel();await summonFx(grave.id,"ai",zi);
     if(zi>=0&&D.ai.monsters[zi])delete D.ai.monsters[zi].summoning;
     await summonFxThenVeil("ai",zi,grave.id);
-    renderDuel();if(checkEnd())return;await sleep(2300)}} /* lf-bos-bot-tunggu-animasi lokal */
+    renderDuel();if(checkEnd())return;await sleep(1900)}} /* lf-bos-bot-tunggu-animasi lokal */
   si=handIdx("tokens");
   const free=D.ai.monsters.map((m,i)=>m?-1:i).filter(i=>i>=0);
   const tributeInHand=D.ai.hand.some(h=>CARDS[h.id].kind==="monster"&&tributeNeeded(CARDS[h.id])>0);
@@ -8654,7 +8654,7 @@ async function aiCoreSpells(phase){
     D.log=foeName()+" Special Summons 2 Ember Tokens! They cannot attack this turn.";
     renderDuel();await summonFx("embertoken","ai",free.slice(0,2));
     free.slice(0,2).forEach(z=>{if(D.ai.monsters[z])delete D.ai.monsters[z].summoning});
-    renderDuel();await sleep(2300)}} /* dua Ember Token + hologram selesai */
+    renderDuel();await sleep(1900)}} /* dua Ember Token + hologram selesai */
  }
  if(phase==="battle"){
   let si=handIdx("facedown");
@@ -8865,7 +8865,7 @@ async function aiTurnInner(){
   D.justSummoned={side:"ai",i:zi};
   D.log=pos==="atk"?`${foeName()} summoned ${x.c.name}!`:foeName()+" set a monster.";
   if(pos==="atk")await summonFxThenVeil("ai",zi,x.h.id);
-  summoned=true;D.aiSummoned=true;D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?2300:1400);break;
+  summoned=true;D.aiSummoned=true;D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?1900:1400);break;
  }
  if(!summoned){D.log=foeName()+" passes the Main Phase.";renderDuel();await sleep(550)}
  _go(11);renderDuel()}
@@ -9718,7 +9718,7 @@ async function pvpApplyView(view,animate){
       ev.zones.forEach(z=>{D.justSummoned={side:_sd,i:z};
        const ze=zoneEl(_sd,z);if(ze)ze.classList.add("justsummoned");
        summonLanded(_sd,z,ev.mine?"#8fe3ff":"#ff9ec0")});
-      if(_botPace&&!ev.mine)await _pace(2300);
+      if(_botPace&&!ev.mine)await _pace(1900);
      }
     }else if((ev.type==="handtrap"||ev.type==="effect")&&ev.cardId&&CARDS[ev.cardId]){
      await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai"});renderDuel();
@@ -9749,10 +9749,10 @@ async function pvpApplyView(view,animate){
      renderDuel()}
     if(_botPace&&!ev.mine&&["summon","spell","trap","handtrap","effect","attack","position"].includes(ev.type))
      /* lf-bos-bot-tunggu-animasi: summon bot menunggu showcase+
-        turun+pause 0,35+hologram fade 1,2 dtk selesai penuh + jeda
+        turun+pause 0,35+hologram fade 0,8 dtk selesai penuh + jeda
         membaca sebelum aksi berikutnya; spell/trap/attack juga
         diberi napas membaca 900ms sesudah animasi/popup. */
-     await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?2300:1300);
+     await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?1900:1300);
    }
   }finally{PVP.busy=false;
    if(D&&D.pvpServer&&D.matchId===view.matchId){

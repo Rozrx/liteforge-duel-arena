@@ -254,7 +254,7 @@ try {
   console.log("HALUS", JSON.stringify(halus));
   ck("hologram semua monster 1,2s jeda 0,35s HP390 (Bos 21 Des 17:21)",
     Array.isArray(halus) && halus.length === 6 && halus.every(x =>
-      x.name.startsWith("holoraise") && x.dur.startsWith("1.2s") &&
+      x.name.startsWith("holoraise") && x.dur.startsWith("0.8s") &&
       x.delay.startsWith("0.35s")), JSON.stringify(halus));
 
   const shot = await cdp("Page.captureScreenshot", { format: "png" });

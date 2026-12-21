@@ -12905,25 +12905,25 @@ body:has(#scr-duel.on) .lf-amb .aur{animation-play-state:paused!important}
 #scr-predict .lm-compact .lm-trade button small{font-size:6.7px;letter-spacing:-.05em}}
 
 
-/* lf-holo-cepat-12-22des (Bos 22 Des 03:37: "Hologram nya
-   percepat aja"). Fade hologram meja 2 detik -> 1,2 detik;
+/* lf-holo-cepat-08-22des (Bos 22 Des 03:37: "Hologram nya
+   percepat aja"). Fade hologram meja 1,2 detik -> 0,8 detik;
    jeda kartu transparan tetap 0,35 detik, plat nama seirama,
-   float idle mulai 1,55 detik. Urutan bot menunggu animasi
-   tetap: JS menunggu 1.950ms sesudah kartu mendarat
-   (0,35 + 1,2 + 0,4 napas membaca). HP/pad/laptop, dua sisi. */
+   float idle mulai 1,15 detik. Urutan bot menunggu animasi
+   tetap: JS menunggu 1.900ms sesudah kartu mendarat
+   (0,35 + 0,8 + 0,75 napas membaca). HP/pad/laptop, dua sisi. */
 #scr-duel .zrow .zone.justsummoned .holo,
 #scr-duel .zrow.opp .zone.justsummoned .holo{
- animation:holoraise 1.2s cubic-bezier(.25,.1,.25,1) both,
-           holofloat 4.4s cubic-bezier(.37,0,.63,1) 1.55s infinite alternate;
- animation-delay:.35s,1.55s;
+ animation:holoraise .8s cubic-bezier(.25,.1,.25,1) both,
+           holofloat 4.4s cubic-bezier(.37,0,.63,1) 1.15s infinite alternate;
+ animation-delay:.35s,1.15s;
  animation-play-state:running,running}
 body.lf-fx-busy #scr-duel .zone.justsummoned .holo{
- animation:holoraise 1.2s cubic-bezier(.25,.1,.25,1) both,
-           holofloat 4.4s cubic-bezier(.37,0,.63,1) 1.55s infinite alternate!important;
- animation-delay:.35s,1.55s!important;
+ animation:holoraise .8s cubic-bezier(.25,.1,.25,1) both,
+           holofloat 4.4s cubic-bezier(.37,0,.63,1) 1.15s infinite alternate!important;
+ animation-delay:.35s,1.15s!important;
  animation-play-state:running,running!important}
 #scr-duel .zone.justsummoned .nameplate{
- animation:lfNameplateFade 1.2s cubic-bezier(.25,.1,.25,1) both;
+ animation:lfNameplateFade .8s cubic-bezier(.25,.1,.25,1) both;
  animation-delay:.35s}
 @media(prefers-reduced-motion:reduce){
  #scr-duel .zone.justsummoned .holo{
@@ -12931,3 +12931,13 @@ body.lf-fx-busy #scr-duel .zone.justsummoned .holo{
   animation-delay:0s,.01s!important}
  #scr-duel .zone.justsummoned .nameplate{
   animation-duration:.01s!important;animation-delay:0s!important}}
+
+/* lf-audit-detail-22des: topbar muat, toast tidak menutup kontrol bawah,
+   collection pad/laptop efisien, disabled jelas */
+.topbar{box-sizing:border-box!important;max-width:100%!important}
+.topbar .pill{min-width:0!important}
+@media(max-width:430px){.topbar{gap:3px!important;padding-left:6px!important;padding-right:6px!important}.topbar .pill{padding:4px 6px 4px 4px!important}.topbar .pill b{font-size:13.5px!important}.topbar .iconbtn:not(.backbtn){width:29px!important;height:29px!important;min-width:29px!important;min-height:29px!important}}
+#toast{bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important}
+@media(min-width:768px){#colgrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media(min-width:1180px){#colgrid{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
+button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!important;cursor:not-allowed!important}
