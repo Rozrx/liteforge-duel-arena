@@ -23,7 +23,7 @@ h2.screentitle{font-family:Cinzel,serif;font-size:26px;letter-spacing:2px;margin
 .scroll{flex:1;overflow-y:auto;padding-bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
 /* ---------- HOME ---------- */
-#home{background:url(assets/home-bg-embedded.webp) center 18%/cover no-repeat}
+#home{background:url(home-bg-embedded.webp) center 18%/cover no-repeat}
 #home::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,6,20,.55),transparent 30%,transparent 52%,rgba(2,6,20,.88) 88%);pointer-events:none}
 #home>*{position:relative;z-index:2}
 .logo{text-align:center;margin-top:6px;pointer-events:none}
@@ -112,7 +112,7 @@ h2.screentitle{font-family:Cinzel,serif;font-size:26px;letter-spacing:2px;margin
 .cserial{position:relative;z-index:2;flex:none;display:flex;justify-content:space-between;align-items:center;font-size:3.7cqw;font-weight:700;color:#e8c97a;padding:1.6cqw .9cqw 0;letter-spacing:.5cqw;text-shadow:0 1px 2px rgba(0,0,0,.85)}
 .cserial .crest{position:absolute;left:50%;bottom:-1.1cqw;transform:translateX(-50%);width:11.5cqw;height:9cqw;display:grid;place-items:center;font-family:Cinzel,serif;font-weight:900;font-size:5.2cqw;letter-spacing:.2cqw;color:#ffe9a8;background:linear-gradient(180deg,#1d3a8f,#081a44);border:.55cqw solid #f0c75e;border-radius:1.2cqw 1.2cqw 5.5cqw 5.5cqw;box-shadow:0 0 2.6cqw rgba(80,150,255,.65),inset 0 0 2.5cqw rgba(46,110,255,.6)}
 /* ---------- CARD back: same title treatment as the home logo ---------- */
-.cardback{container-type:inline-size;position:relative;aspect-ratio:59/86;border-radius:4.5%/3.1%;flex:none;overflow:hidden;background:url(assets/card-back-v3.webp) center/cover no-repeat;border:.9cqw solid #c9a24a;box-shadow:inset 0 0 0 .45cqw rgba(5,7,15,.85),inset 0 0 3cqw rgba(240,199,94,.35),0 4px 12px rgba(0,0,0,.6)}
+.cardback{container-type:inline-size;position:relative;aspect-ratio:59/86;border-radius:4.5%/3.1%;flex:none;overflow:hidden;background:url(card-back-v3.webp) center/cover no-repeat;border:.9cqw solid #c9a24a;box-shadow:inset 0 0 0 .45cqw rgba(5,7,15,.85),inset 0 0 3cqw rgba(240,199,94,.35),0 4px 12px rgba(0,0,0,.6)}
 .cardback .bcrest{position:relative;width:46cqw;height:46cqw;border-radius:50%;display:grid;place-items:center;font-family:Cinzel,serif;font-weight:900;font-style:italic;font-size:19cqw;letter-spacing:.4cqw;color:#fff;text-shadow:0 .9cqw 0 #123,0 0 3cqw rgba(110,190,255,.85);
   background:radial-gradient(circle at 50% 34%,rgba(56,140,255,.5),rgba(4,12,44,.88) 68%);border:.65cqw solid #f0c75e;box-shadow:0 0 0 .5cqw #05070f,0 0 4.5cqw rgba(255,150,40,.55),inset 0 0 4cqw rgba(46,110,255,.65)}
 .cardback .bcrest::after{content:"";position:absolute;left:16%;right:16%;bottom:17%;height:1.1cqw;border-radius:99px;background:linear-gradient(90deg,transparent,#ffb340,#f25400,transparent);transform:skewX(-18deg)}
@@ -189,7 +189,7 @@ h2.screentitle{font-family:Cinzel,serif;font-size:26px;letter-spacing:2px;margin
 @keyframes revealflip{from{transform:rotateY(90deg) scale(.8);opacity:0}to{transform:none;opacity:1}}
 .newtag{text-align:center;margin-top:12px;font-family:Cinzel,serif;font-weight:900;letter-spacing:2px;color:#ffd28a;text-shadow:0 2px 10px #000}
 /* ================= DUEL (playmat, full screen) ================= */
-#scr-duel{background:url(assets/duel-bg.webp) center 36%/cover no-repeat}
+#scr-duel{background:url(duel-bg.webp) center 36%/cover no-repeat}
 #scr-duel::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,6,24,.66),rgba(2,6,24,.18) 26%,rgba(2,6,24,.2) 62%,rgba(2,6,24,.86));pointer-events:none}
 .duelwrap{position:relative;z-index:2;display:flex;flex-direction:column;height:100%;padding:0 0 calc(2px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .hud{display:flex;align-items:center;gap:8px;margin:5px 7px 0;padding:3px 10px 3px 4px;border-radius:13px;background:linear-gradient(90deg,rgba(120,8,28,.9),rgba(60,4,20,.74));border:1px solid rgba(255,110,130,.55);box-shadow:0 6px 20px rgba(0,0,0,.5);flex:none}
@@ -210,7 +210,7 @@ h2.screentitle{font-family:Cinzel,serif;font-size:26px;letter-spacing:2px;margin
 .board::before{content:"";position:absolute;inset:0;clip-path:polygon(1.6% 0,98.4% 0,100% 100%,0 100%);
  background:linear-gradient(180deg,rgba(120,10,50,.34),rgba(8,18,66,.42) 46%,rgba(8,18,66,.42) 54%,rgba(6,52,140,.4)),
  radial-gradient(ellipse 74% 30% at 50% 50%,rgba(56,160,255,.3),transparent 70%),
- url(assets/duel-bg.webp) center 58%/cover no-repeat;
+ url(duel-bg.webp) center 58%/cover no-repeat;
  box-shadow:inset 0 0 70px rgba(20,90,255,.4),inset 0 2px 0 rgba(255,210,130,.65),inset 0 -2px 0 rgba(255,210,130,.65);pointer-events:none}
 .board::after{content:"";position:absolute;left:50%;top:50%;width:min(52%,300px);aspect-ratio:2.7;transform:translate(-50%,-50%);border:1.5px solid rgba(140,220,255,.45);border-radius:50%;box-shadow:0 0 26px rgba(80,190,255,.4),inset 0 0 26px rgba(80,190,255,.3);pointer-events:none}
 .zrow{container-type:size;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;position:relative;z-index:2;width:100%;height:100%;min-height:0}
@@ -433,7 +433,7 @@ button:focus-visible{outline:2px solid #38e1ff;outline-offset:2px}
 @keyframes popin{from{opacity:0;transform:translateY(26px) scale(.92)}to{opacity:1;transform:none}}
 #toast{transition:opacity .3s var(--ease),transform .45s var(--spring)}
 /* ---------- SHOP premium ---------- */
-#scr-shop{background:linear-gradient(180deg,rgba(4,10,34,.72),rgba(3,6,22,.94) 55%,#02040c),url(assets/duel-bg.webp) center 12%/cover no-repeat!important}
+#scr-shop{background:linear-gradient(180deg,rgba(4,10,34,.72),rgba(3,6,22,.94) 55%,#02040c),url(duel-bg.webp) center 12%/cover no-repeat!important}
 .ratechips{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;padding:0 12px 12px}
 .ratechips span{padding:5px 13px;border-radius:999px;font-weight:800;font-size:13.5px;letter-spacing:.6px;background:rgba(6,18,48,.85);border:1px solid rgba(140,200,255,.5);backdrop-filter:blur(4px);animation:risein .55s var(--spring) both}
 .ratechips span:nth-child(2){animation-delay:.08s}.ratechips span:nth-child(3){animation-delay:.16s}
@@ -687,7 +687,7 @@ html{touch-action:manipulation}
  radial-gradient(ellipse 125% 72% at 50% 42%,transparent 54%,rgba(1,3,12,.44) 100%)}
 .board::before{background:linear-gradient(180deg,rgba(130,12,54,.30),rgba(70,14,66,.26) 24%,rgba(10,20,70,.34) 46%,rgba(8,26,84,.34) 56%,rgba(8,58,148,.36) 82%,rgba(6,44,128,.42)),
  radial-gradient(ellipse 82% 36% at 50% 50%,rgba(70,175,255,.26),rgba(56,140,255,.08) 58%,transparent 78%),
- url(assets/duel-bg.webp) center 58%/cover no-repeat;
+ url(duel-bg.webp) center 58%/cover no-repeat;
  box-shadow:inset 0 0 96px rgba(16,80,235,.34),inset 0 1px 0 rgba(255,216,150,.38),inset 0 -1px 0 rgba(255,216,150,.38);
  -webkit-mask-image:linear-gradient(180deg,transparent,#000 5%,#000 95%,transparent),linear-gradient(90deg,transparent,#000 3.5%,#000 96.5%,transparent);
  -webkit-mask-composite:source-in;
@@ -751,7 +751,7 @@ html{touch-action:manipulation}
 .actionbar .phasebtn{flex:1;padding:12px 8px;font-size:15px}
 .actionbar .quitbtn{flex:none}
 /* matchmaking: searching for an opponent */
-#matchfx{background:linear-gradient(180deg,rgba(2,6,24,.72),rgba(2,6,24,.55) 45%,rgba(2,6,24,.9)),url(assets/duel-bg.webp) center 40%/cover no-repeat;z-index:60}
+#matchfx{background:linear-gradient(180deg,rgba(2,6,24,.72),rgba(2,6,24,.55) 45%,rgba(2,6,24,.9)),url(duel-bg.webp) center 40%/cover no-repeat;z-index:60}
 .matchbox{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;width:min(92vw,420px)}
 .matchtitle{font-family:Cinzel,serif;font-weight:900;font-style:italic;font-size:clamp(28px,8vw,40px);letter-spacing:2px;color:#fff;text-shadow:0 0 26px rgba(56,180,255,.9),0 3px 0 rgba(0,30,80,.8)}
 .radar{position:relative;width:190px;height:190px;border-radius:50%;border:2px solid rgba(110,215,255,.65);
@@ -1477,7 +1477,7 @@ button:active{transform:scale(.985)}
  .proddesc{font-size:12.5px}
 }
 /* ================= SHOP V4 · menu seperti referensi Bos ================= */
-#scr-shop{background:radial-gradient(120% 60% at 70% 0%,#1a2f6e,#04081a 62%),url(assets/duel-bg.webp) center 8%/cover no-repeat!important;display:none;flex-direction:column}
+#scr-shop{background:radial-gradient(120% 60% at 70% 0%,#1a2f6e,#04081a 62%),url(duel-bg.webp) center 8%/cover no-repeat!important;display:none;flex-direction:column}
 #scr-shop.on{display:flex}
 .shopbar{position:relative;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 12px 8px;background:linear-gradient(180deg,rgba(6,12,38,.96),rgba(6,12,38,.82));border-bottom:1.5px solid rgba(110,170,255,.45);box-shadow:0 10px 26px rgba(0,0,0,.5)}
 .shopback{flex:none;width:44px;height:44px;border-radius:12px;border:1.5px solid rgba(140,200,255,.55);background:linear-gradient(160deg,rgba(30,60,130,.9),rgba(8,18,48,.95));color:#fff;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
@@ -2169,7 +2169,7 @@ img{image-rendering:auto}
 .pill .pname{white-space:nowrap;max-width:104px;overflow:hidden;text-overflow:ellipsis}
 .tile .nbadge{position:absolute;top:-8px;right:-5px;z-index:2;min-width:23px;height:23px;padding:0 6px;border-radius:999px;background:#ff2e63;color:#fff;font-size:13px;font-weight:900;display:grid;place-items:center;box-shadow:0 3px 10px rgba(255,46,99,.65);border:2px solid #ffd7e4}
 .tile:nth-child(4){animation-delay:.58s}.tile:nth-child(5){animation-delay:.66s}.tile:nth-child(6){animation-delay:.74s}
-#scr-missions,#scr-rank,#scr-story{background:linear-gradient(180deg,rgba(4,10,34,.78),rgba(3,6,22,.95) 55%,#02040c),url(assets/duel-bg.webp) center 10%/cover no-repeat}
+#scr-missions,#scr-rank,#scr-story{background:linear-gradient(180deg,rgba(4,10,34,.78),rgba(3,6,22,.95) 55%,#02040c),url(duel-bg.webp) center 10%/cover no-repeat}
 .mwrap,.rwrap,.stwrap{padding:2px 14px 6px}
 .sumbar{margin:0 0 12px;background:linear-gradient(160deg,rgba(46,30,4,.92),rgba(8,20,48,.94) 58%);border:1px solid rgba(255,210,130,.65);border-radius:16px;padding:13px 15px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
 .sumbar .srow{display:flex;align-items:center;gap:10px}
@@ -2363,7 +2363,7 @@ button:focus-visible,.cell:focus-visible,.tile:focus-visible{outline:2.5px solid
 @media(min-width:700px){.duelrow{width:min(880px,calc(100% - 32px));margin:0 auto}}
 @media(orientation:landscape) and (max-height:600px){.pvpbtn .t{font-size:21px}.duelrow .duelnow{height:54px}}
 /* --- PvP lobby --- */
-#scr-pvp{background:linear-gradient(180deg,rgba(4,10,34,.78),rgba(3,6,22,.95) 55%,#02040c),url(assets/duel-bg.webp) center 10%/cover no-repeat}
+#scr-pvp{background:linear-gradient(180deg,rgba(4,10,34,.78),rgba(3,6,22,.95) 55%,#02040c),url(duel-bg.webp) center 10%/cover no-repeat}
 .pvpwrap{padding:2px 14px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 @media(min-width:700px){.pvpwrap{width:min(100%,880px);margin:0 auto}}
 .pvpsteps{display:flex;gap:8px;margin:0 0 12px}
@@ -2419,7 +2419,7 @@ button:focus-visible,.cell:focus-visible,.tile:focus-visible{outline:2.5px solid
 .navtab.on{animation:navpop .45s cubic-bezier(.22,1.45,.36,1)}
 @keyframes navpop{0%{transform:scale(.88)}62%{transform:scale(1.06)}100%{transform:scale(1)}}
 /* --- cari lawan: duel splash dua duelist berhadapan (bukan radar) --- */
-#matchfx{background:linear-gradient(180deg,rgba(2,6,24,.66),rgba(2,6,24,.42) 42%,rgba(2,6,24,.92)),url(assets/duel-bg.webp) center 36%/cover no-repeat;z-index:60;padding:14px}
+#matchfx{background:linear-gradient(180deg,rgba(2,6,24,.66),rgba(2,6,24,.42) 42%,rgba(2,6,24,.92)),url(duel-bg.webp) center 36%/cover no-repeat;z-index:60;padding:14px}
 .matchbox{width:min(96vw,860px);gap:16px}
 .matchtitle{font-size:clamp(30px,8.4vw,52px);letter-spacing:4px;color:#ffe9b8;
  text-shadow:0 2px 0 #7a4400,0 6px 30px rgba(255,160,40,.65),0 10px 36px rgba(0,0,0,.85);
@@ -2511,7 +2511,7 @@ button:focus-visible,.cell:focus-visible,.tile:focus-visible{outline:2.5px solid
  button,.product,.shopcards .cell,.handcard{transition:none!important}
 }
 /* ================= HOME V8 · minimal elegant pilihan Bos ================= */
-#scr-home #home{background:url(assets/home-bg-embedded.webp) center 20%/cover no-repeat;align-items:center}
+#scr-home #home{background:url(home-bg-embedded.webp) center 20%/cover no-repeat;align-items:center}
 #scr-home #home::after{background:
  linear-gradient(180deg,rgba(3,6,18,.88),rgba(3,6,18,.55) 26%,rgba(3,6,18,.66) 55%,rgba(2,4,12,.97) 92%),
  radial-gradient(ellipse 120% 58% at 50% 30%,transparent 42%,rgba(2,4,12,.72) 100%)}
@@ -2660,13 +2660,13 @@ button:focus-visible,.cell:focus-visible,.tile:focus-visible{outline:2.5px solid
 }
 
 /* ================= DUEL V7 · arena biru-emas seperti gambaran ================= */
-#scr-duel{background:radial-gradient(ellipse 120% 70% at 50% 0%,#0a2a6e,#02061c 62%),url(assets/duel-bg.webp) center 36%/cover no-repeat}
+#scr-duel{background:radial-gradient(ellipse 120% 70% at 50% 0%,#0a2a6e,#02061c 62%),url(duel-bg.webp) center 36%/cover no-repeat}
 #scr-duel::before{background:linear-gradient(180deg,rgba(1,4,20,.78),rgba(1,4,20,.34) 28%,rgba(1,4,20,.36) 62%,rgba(0,2,12,.92))}
 #scr-duel .board::before{clip-path:none;border-radius:14px;
  background:
   radial-gradient(circle at 50% 50%,rgba(56,180,255,.34),rgba(56,180,255,.07) 26%,transparent 44%),
   linear-gradient(180deg,rgba(10,36,110,.62),rgba(4,14,54,.72) 50%,rgba(6,26,88,.66)),
-  url(assets/duel-bg.webp) center 58%/cover no-repeat;
+  url(duel-bg.webp) center 58%/cover no-repeat;
  box-shadow:inset 0 0 0 1.5px rgba(217,168,63,.75),inset 0 0 0 5px rgba(2,8,36,.85),
   inset 0 0 0 6.5px rgba(217,168,63,.4),inset 0 0 64px rgba(20,110,255,.45)}
 #scr-duel .board::after{content:"VS";display:grid;place-items:center;width:84px;height:84px;aspect-ratio:1;
@@ -2809,7 +2809,7 @@ button:focus-visible,.cell:focus-visible,.tile:focus-visible{outline:2.5px solid
 }
 /* ================= PVP V9 · minimal elegant, sama seperti Home ================= */
 #scr-pvp{background:linear-gradient(180deg,rgba(3,6,18,.9),rgba(3,6,18,.78) 45%,rgba(2,4,12,.97)),
- url(assets/duel-bg.webp) center 12%/cover no-repeat}
+ url(duel-bg.webp) center 12%/cover no-repeat}
 #scr-pvp .topbar{padding:14px 16px 0;gap:9px}
 #scr-pvp .pill,#scr-pvp .iconbtn{background:rgba(3,6,18,.6);border:1px solid rgba(216,190,140,.55);
  border-radius:999px;box-shadow:none;backdrop-filter:blur(6px)}
@@ -3597,7 +3597,7 @@ h2.screentitle::after,#scr-pvp h2.screentitle::after{display:none}
 .chap.next{border-color:rgba(255,196,86,.5)}
 #scr-pvp{background:radial-gradient(110% 60% at 50% -10%,rgba(47,123,255,.2),transparent 60%),
  linear-gradient(180deg,rgba(4,7,18,.82),rgba(4,7,18,.66) 45%,rgba(3,5,14,.96)),
- url(assets/duel-bg.webp) center 12%/cover no-repeat}
+ url(duel-bg.webp) center 12%/cover no-repeat}
 #scr-pvp .rankhero,#scr-pvp .pvpcard{border-radius:26px;padding:22px 20px}
 #scr-pvp .rankemblem{border:1px solid var(--line);border-radius:50%;box-shadow:var(--soft);
  background:radial-gradient(circle,rgba(255,176,32,.22),rgba(13,19,38,.7) 74%);
@@ -3999,7 +3999,7 @@ button{transition:transform .3s cubic-bezier(.22,1,.36,1),background .3s ease,bo
 .profbanner{margin:2px 14px 12px}
 .profbanner .af-in{position:relative;padding:18px 16px 15px;
  background:linear-gradient(100deg,rgba(6,10,34,.93) 34%,rgba(20,8,54,.72) 68%,rgba(60,10,80,.5)),
- url(assets/duel-bg.webp) center 26%/cover no-repeat}
+ url(duel-bg.webp) center 26%/cover no-repeat}
 .profbanner .af-in::after{content:"";position:absolute;inset:0;pointer-events:none;
  background:linear-gradient(115deg,transparent 34%,rgba(255,255,255,.16) 48%,transparent 62%);
  background-size:260% 260%;background-position:115% 0;animation:foilmove 4.2s ease-in-out infinite}
@@ -4135,7 +4135,7 @@ button{transition:transform .3s cubic-bezier(.22,1,.36,1),background .3s ease,bo
 /* banner */
 .profbanner{margin:0 0 14px;padding:0;background:none;animation:none;box-shadow:none;border-radius:20px}
 .profbanner .af-in{position:relative;padding:20px;border-radius:20px;border:1px solid rgba(255,255,255,.12);
- background:linear-gradient(95deg,rgba(5,9,24,.94) 30%,rgba(5,9,24,.72) 68%,rgba(5,9,24,.45)),url(assets/duel-bg.webp) center 24%/cover no-repeat}
+ background:linear-gradient(95deg,rgba(5,9,24,.94) 30%,rgba(5,9,24,.72) 68%,rgba(5,9,24,.45)),url(duel-bg.webp) center 24%/cover no-repeat}
 .profbanner .af-in::after{display:none}
 .proftop{gap:16px}
 .profava{width:76px;height:76px;padding:0;background:none;animation:none;box-shadow:none;border-radius:50%}
@@ -4751,7 +4751,7 @@ h2.screentitle,#scr-pvp h2.screentitle,.deckhead h2{font-size:20px;letter-spacin
 
 /* ================= ACCOUNT · AUTH · LOGOUT ================= */
 #auth{position:fixed;inset:0;z-index:300;display:none;overflow-y:auto;
- background:linear-gradient(180deg,rgba(2,6,20,.55),rgba(2,6,20,.92) 78%),url(assets/home-bg-embedded.webp) center 22%/cover no-repeat #04081a;
+ background:linear-gradient(180deg,rgba(2,6,20,.55),rgba(2,6,20,.92) 78%),url(home-bg-embedded.webp) center 22%/cover no-repeat #04081a;
  padding:14px 16px calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 #auth.on{display:block}
 .authcard{position:relative;max-width:384px;margin:0 auto;padding:16px 18px 14px;border-radius:20px;
@@ -5853,10 +5853,10 @@ body.fx-low .lfslab .artfx{display:none!important}
 #scr-predict .pm-wrap{position:relative;isolation:isolate}
 #scr-predict .pm-wrap::before{content:"";position:absolute;z-index:0;pointer-events:none;
  right:-30px;top:150px;width:min(430px,88%);aspect-ratio:1;
- background:url("assets/aegis-watermark.webp") center/contain no-repeat;opacity:.21}
+ background:url("aegis-watermark.webp") center/contain no-repeat;opacity:.21}
 #scr-predict .pm-wrap::after{content:"";position:absolute;z-index:0;pointer-events:none;
  left:-70px;bottom:40px;width:min(260px,55%);aspect-ratio:1;
- background:url("assets/aegis-watermark.webp") center/contain no-repeat;opacity:.07}
+ background:url("aegis-watermark.webp") center/contain no-repeat;opacity:.07}
 #scr-predict .pm-wrap>*{position:relative;z-index:1}
 #scr-predict .pm-vol{display:none!important}
 #scr-predict .pm-cats button{clip-path:none;border-radius:999px}
@@ -6148,14 +6148,14 @@ body.fx-low .lfslab .artfx{display:none!important}
 .screen:not(#scr-duel):not(#scr-predict)::before{
  content:"";position:absolute;z-index:-1;pointer-events:none;
  right:-120px;top:13%;width:min(540px,108vw);aspect-ratio:1;
- background:url("assets/aegis-watermark.webp") center/contain no-repeat;
+ background:url("aegis-watermark.webp") center/contain no-repeat;
  opacity:.24}
 .screen#scr-home::before{top:20%;opacity:.20}
 #lfauth .box::before{
  content:"";position:absolute;z-index:-1;pointer-events:none;
  left:50%;top:46%;width:min(480px,112vw);aspect-ratio:1;
  transform:translate(-50%,-50%);
- background:url("assets/aegis-watermark.webp") center/contain no-repeat;
+ background:url("aegis-watermark.webp") center/contain no-repeat;
  opacity:.22}
 @media(min-width:768px){
  .screen:not(#scr-duel):not(#scr-predict)::before{
@@ -6286,7 +6286,7 @@ body.fx-low .lfslab .artfx{display:none!important}
 
 #lfauth{position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch;
  background:#070510;padding:0;box-sizing:border-box}
-#lfauth::before{content:"";position:absolute;inset:0;background:url(assets/hero.webp) center 18%/cover no-repeat}
+#lfauth::before{content:"";position:absolute;inset:0;background:url(hero.webp) center 18%/cover no-repeat}
 #lfauth::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,5,16,.30) 0%,rgba(7,5,16,.08) 30%,rgba(7,5,16,.38) 62%,rgba(7,5,16,.72) 100%)}
 #lfauth.on{display:flex}
 #lfauth .box{position:relative;z-index:2;width:min(94vw,440px);text-align:center;color:#f7f3ea;font-family:inherit;padding:14px 0 18px;margin:0 auto}
@@ -6579,7 +6579,7 @@ body.fx-low .lf-amb .aur{animation-duration:38s}
 #scr-predict .lm-inline .pm-terms{margin-top:7px;font-size:11px;line-height:1.4}
 
 
-#scr-home{background:linear-gradient(180deg,rgba(4,8,20,.18),rgba(4,8,20,.55) 55%,rgba(3,6,16,.92)),url(assets/home-olympus.webp) center top/cover no-repeat #050a1c}
+#scr-home{background:linear-gradient(180deg,rgba(4,8,20,.18),rgba(4,8,20,.55) 55%,rgba(3,6,16,.92)),url(home-olympus.webp) center top/cover no-repeat #050a1c}
 #scr-home #home{overflow:hidden}
 #scr-home .hometop{padding:14px 12px 2px;gap:7px;position:relative;z-index:5}
 #scr-home .homeprofile{background:rgba(8,14,34,.55);border:1px solid rgba(150,175,235,.35);border-radius:14px;padding:5px 10px 5px 5px}
@@ -8865,8 +8865,8 @@ body.fx-low #scr-duel .holo .beam{opacity:.4}
 
 /* lf-currency-icons-v1: logo Gems/Coin baru + AEGIS sama rata sejajar */
 .dia,.coinic{display:inline-block!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;background-color:transparent!important;color:transparent!important;font-size:0!important;line-height:0!important;text-shadow:none!important;border:none!important;box-shadow:none!important;border-radius:0!important}
-.dia{background-image:url(assets/gems-logo.webp)!important}
-.coinic{background-image:url(assets/coin-logo.webp)!important}
+.dia{background-image:url(gems-logo.webp)!important}
+.coinic{background-image:url(coin-logo.webp)!important}
 .dia,.coinic,.aegisic{width:18px!important;height:18px!important;flex:none!important;vertical-align:-4px!important;object-fit:contain!important}
 .aegisic.lg{width:26px!important;height:26px!important;vertical-align:-7px!important}
 #scr-shop .walletpanel h3 .aegisic.lg{width:20px!important;height:20px!important;vertical-align:-5px!important}
@@ -9546,7 +9546,7 @@ body.fx-low #scr-duel .zone.urzone .holo img{
 /* Background menu pilihan Bos 19 Des: semua menu kecuali duel */
 .screen:not(#scr-duel){background:
  linear-gradient(180deg,rgba(3,6,18,.42),rgba(3,6,18,.62) 55%,rgba(3,6,18,.78)),
- url("assets/menu-bg.webp") center/cover no-repeat!important}
+ url("menu-bg.webp") center/cover no-repeat!important}
 
 /* Tombol Fusion emas beranimasi ringan (Bos 19 Des): kilau menyapu + glow napas,
    hanya background-position/box-shadow, tanpa layout/blur. */
@@ -9647,7 +9647,7 @@ body.fx-low .profborderwrap .profborder{animation-duration:7s}
 #scr-home .homegem{margin-left:0!important}
 #scr-home .homesound{margin-left:auto!important}
 /* Ikon kembali netral no.2 pilihan Bos (19 Des): abu terang, panah gelap, semua menu */
-.topbar .backbtn,#scr-shop .shopback.backbtn{background:url(assets/back-icon.webp) center/100% 100% no-repeat!important;
+.topbar .backbtn,#scr-shop .shopback.backbtn{background:url(back-icon.webp) center/100% 100% no-repeat!important;
  border:none!important;border-radius:50%!important;color:transparent!important;font-size:0!important;
  box-shadow:0 4px 14px rgba(0,0,0,.55)!important;text-shadow:none!important;padding:0!important}
 .topbar .backbtn:active,#scr-shop .shopback.backbtn:active{transform:scale(.93);filter:brightness(1.08)}
@@ -11513,7 +11513,7 @@ body:has(#result.on) #scr-duel .holo{animation-play-state:paused}
 #scr-predict .pm-act::before{content:"";position:absolute;z-index:0;
  pointer-events:none;right:-34px;top:50%;transform:translateY(-50%);
  width:min(300px,72%);aspect-ratio:1;
- background:url("assets/aegis-watermark.webp") center/contain no-repeat;
+ background:url("aegis-watermark.webp") center/contain no-repeat;
  opacity:.42}
 #scr-predict .pm-act .pm-actrow{position:relative;z-index:1;color:#e8f1ff;
  border-top-color:rgba(150,190,245,.22)}
@@ -11857,7 +11857,7 @@ body:has(#result.on) #scr-duel .holo{animation-play-state:paused}
 #wallet-exchange .wx-card::before{content:"";position:absolute;z-index:0;
  pointer-events:none;right:-72px;top:50%;transform:translateY(-50%);
  width:min(340px,80%);aspect-ratio:1;
- background:url("assets/aegis-watermark.webp") center/contain no-repeat;opacity:.30}
+ background:url("aegis-watermark.webp") center/contain no-repeat;opacity:.30}
 #wallet-exchange .wx-card>*{position:relative;z-index:1}
 .wx-zk{height:auto;min-height:44px;line-height:1.25;padding:10px 14px}
 .wx-zk span{min-width:0}
@@ -12847,3 +12847,9 @@ body:has(#scr-duel.on) .lf-amb .aur{animation-play-state:paused!important}
  #scr-duel .zone{box-shadow:0 2px 6px rgba(0,0,0,.45)!important}
  #scr-duel .handcard{box-shadow:0 3px 8px rgba(0,0,0,.5)!important}
 }
+
+/* lf-logo-login-22des: logo transparan kiriman Bos di login/register
+   (preview disetujui Bos 22 Des), menggantikan ikon+teks lama. */
+#lfauth .brand{margin-bottom:2px}
+#lfauth .brand img.lf-auth-logo{width:min(330px,88vw);height:auto;object-fit:contain;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 6px 18px rgba(0,0,0,.65))}
+@media (max-height:760px){#lfauth .brand img.lf-auth-logo{width:min(250px,76vw)}}

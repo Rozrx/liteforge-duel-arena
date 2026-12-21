@@ -6402,7 +6402,16 @@ async function pvpReadingPauseCall(kind,eventSeq,cardId){
   D.readingPause=kind==="start"&&d&&d.paused
    ?{mine:!!d.mine,eventSeq}:null}
  return d}
+/* lf-activation-queue-22des: popup aktivasi bersamaan (mis. Spell
+   pemain + Trap lawan dari event server) dulu saling menimpa stage,
+   popup pertama hilang dan promise-nya menggantung. Antrekan. */
+let _activationQueue=Promise.resolve();
 function activationPopup(id,opts){
+ const run=()=>activationPopupInner(id,opts);
+ const p=_activationQueue.then(run,run);
+ _activationQueue=p.catch(()=>{});
+ return p}
+function activationPopupInner(id,opts){
  opts=opts||{};
  const c=CARDS[id];if(!c)return Promise.resolve(false);
  const stage=$("#spellstage"),fx=$("#spellfx");
