@@ -3491,12 +3491,17 @@ function lfPoolPaintList(){
  const amtEl=document.getElementById("lf-lp-top-amount");
  const amt=amtEl?amtEl.value:"";
  const errEl=document.getElementById("lf-lp-err");
- const err=errEl?errEl.textContent:"";
+ /* lf-pool-status-hijau-23des (Bos: Liquidity added masih
+    merah): repaint daftar Pool wajib mempertahankan KELAS
+    status (ok hijau/bad merah/info) + link tx, bukan teks
+    saja — teks saja jatuh ke warna dasar wx-err merah. */
+ const err=errEl?errEl.innerHTML:"";
+ const errCls=errEl?errEl.className:"wx-err";
  if(el)el.innerHTML=lfPoolListHTML();
  const amt2=document.getElementById("lf-lp-top-amount");
  if(amt2&&amt){amt2.value=amt;lfLpAutoAmount()}
  const err2=document.getElementById("lf-lp-err");
- if(err2&&err)err2.textContent=err;
+ if(err2&&err){err2.className=errCls;err2.innerHTML=err}
  const tvl=document.getElementById("lf-liq-tvl");
  if(tvl)tvl.textContent=lfPoolTvlText();
 }

@@ -26,7 +26,7 @@ ck("reduced-motion banner tetap terlihat",
 ck("config marker", fs.readFileSync("functions/api/[[route]].js", "utf8")
   .includes('bannerEndTurn23des: "lf-banner-end-turn-23des"'));
 ck("cache bust index", fs.readFileSync("index.html", "utf8")
-  .includes("ui-rapi23des"));
+  .includes("pool-hijau23des"));
 
 const PORT = 8798;
 const server = spawn("node", ["test/local-server.mjs"],

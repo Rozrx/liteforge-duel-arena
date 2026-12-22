@@ -14030,7 +14030,7 @@ button.lf-coin:active{transform:scale(.99)}
 /* lf-exchange-status-warna-23des (Bos): confirmed hijau, failed
    merah, proses cyan; hash pendek link, teks tidak tembus layar. */
 .wx-err{overflow-wrap:anywhere;word-break:break-word;max-width:100%}
-.wx-err.ok{color:#4ade80}
+.wx-err.ok{color:#4ade80!important}
 .wx-err.bad{color:#ffb3b3}
 .wx-err.info{color:#7dd3fc}
 .lf-txlink{color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
