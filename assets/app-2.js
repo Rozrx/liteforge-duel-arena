@@ -59,10 +59,19 @@ async function lfSubmit(){
  btn.disabled=true;err.textContent="";
  try{
   const payload=lfModeName==="register"?{username:u,email,password:p}:{username:u,password:p};
-  const r=await fetch("/api/"+lfModeName,{method:"POST",headers:{"content-type":"application/json"},
+  const r=await fetch("/api/"+lfModeName,{method:"POST",credentials:"same-origin",
+   cache:"no-store",headers:{"content-type":"application/json"},
    body:JSON.stringify(payload)});
   const data=await r.json().catch(()=>({}));
   if(!r.ok){err.textContent=data.error||"Something went wrong. Try again.";return}
+  /* lf-session-persist-22des: buktikan cookie benar-benar tersimpan
+     sebelum masuk — kalau browser memblokir cookie, pemain diberi tahu
+     sekarang, bukan terlempar keluar saat membuka game lagi. */
+  const chk=await fetch("/api/me",{credentials:"same-origin",cache:"no-store"})
+    .catch(()=>null);
+  if(!chk||chk.status===401){
+   err.textContent="Login worked, but this browser did not keep the session cookie. Allow cookies for this site, then log in again.";
+   return}
   lfApply(data);toast("Welcome, "+data.username+"!");
  }catch(e){err.textContent="Cannot reach the account server. Check your connection."}
  finally{btn.disabled=false}}
@@ -277,10 +286,20 @@ if(_lfEmailEl)_lfEmailEl.addEventListener("keydown",e=>{if(e.key==="Enter")lfSub
    }
   }
  }catch(e){}
- try{
-  const r=await fetch("/api/me");
-  if(r.ok){lfApply(await r.json());return}
- }catch(e){}
+ /* lf-session-persist-22des: cek sesi boot diulang untuk gangguan
+    sementara (jaringan HP putus sesaat, 429, 5xx) — dulu satu kegagalan
+    langsung menampilkan halaman login seolah sesi keluar. Hanya 401
+    pasti yang berarti memang belum login. */
+ let sessionCheckFailed=false;
+ for(let attempt=0;attempt<4;attempt++){
+  try{
+   const r=await fetch("/api/me",{credentials:"same-origin",cache:"no-store"});
+   if(r.ok){lfApply(await r.json());return}
+   if(r.status===401)break;
+   sessionCheckFailed=true;
+  }catch(e){sessionCheckFailed=true}
+  if(attempt<3)await new Promise(res=>setTimeout(res,600*(attempt+1)));
+ }
  /* Not logged in: Register/Login page first. Guest only via the
     explicit PLAY AS GUEST button. */
  let returning=false,guestProgress=false;
@@ -296,6 +315,9 @@ if(_lfEmailEl)_lfEmailEl.addEventListener("keydown",e=>{if(e.key==="Enter")lfSub
      localStorage.getItem("lf_duel_snapshot_guest")){lfPlayGuest();return}
  }catch(e){}
  lfMode(returning?"login":"register");
+ if(sessionCheckFailed){const n=document.getElementById("lf-notice");
+  if(n){n.style.display="block";
+   n.textContent="Connection hiccup while checking your session — you may still be logged in. Check your connection and refresh, or log in again."}}
  if(guestProgress){const n=document.getElementById("lf-notice");
   if(n){n.style.display="block";
    n.textContent="Guest progress found on this device. It stays as Guest progress only — register or login for a server account and mainnet rewards, or tap PLAY AS GUEST to continue."}}

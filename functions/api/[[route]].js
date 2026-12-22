@@ -2884,12 +2884,19 @@ function mergeLegacy(server, legacy) {
   return out;
 }
 
+/* lf-session-persist-22des: Max-Age + Expires dua-duanya — sebagian
+   browser/WebView Android lama mengabaikan Max-Age saja sehingga cookie
+   terasa seperti cookie sesi dan hilang saat aplikasi ditutup. */
+function sessionCookie(token, expires) {
+  return `lf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; ` +
+    `Max-Age=${SESSION_DAYS * 86400}; Expires=${new Date(expires).toUTCString()}`;
+}
 async function startSession(db, userId) {
   const token = randomHex(32);
   const expires = Date.now() + SESSION_DAYS * 86400000;
   await db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
     .bind(await sha256(token), userId, expires).run();
-  return `lf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
+  return sessionCookie(token, expires);
 }
 
 function normalizeEmail(value) {
@@ -2928,6 +2935,7 @@ async function currentUser(db, request) {
   const row = await db.prepare(
     `SELECT u.id, u.username, u.state, u.legacy_claimed_at, u.created_at,
             u.email, u.email_set_at, u.email_verified_at, u.last_active_at
+     , s.expires_at AS session_expires_at, s.token_hash AS session_token_hash
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`)
     .bind(await sha256(m[1]), Date.now()).first();
@@ -10847,8 +10855,25 @@ export async function onRequest(context) {
       if (!user) return json({ error: "Not logged in." }, 401);
       if (!(await claimRateSlot(db, `me|${user.id}`, 600, RATE_WINDOW_MS)))
         return json({ error: "Too many requests. Try again in a few minutes." }, 429);
+      /* lf-session-persist-22des: perpanjangan geser — sesi aktif yang
+         tersisa <15 hari diperpanjang 30 hari dan cookie ditulis ulang,
+         jadi pemain aktif tidak pernah terlempar keluar di tengah jalan.
+         Token sama, akun/state tidak disentuh. */
+      const headers = {};
+      const nowMs = Date.now();
+      if (user.session_expires_at &&
+          user.session_expires_at - nowMs < 15 * 86400000) {
+        const m = (request.headers.get("cookie") || "")
+          .match(/(?:^|;\s*)lf_session=([0-9a-f]{64})/);
+        if (m) {
+          const expires = nowMs + SESSION_DAYS * 86400000;
+          await db.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?")
+            .bind(expires, user.session_token_hash).run().catch(() => {});
+          headers["set-cookie"] = sessionCookie(m[1], expires);
+        }
+      }
       return json({ username: user.username, state: await syncMirror(db, user),
-        account: accountPrivate(user) });
+        account: accountPrivate(user) }, 200, headers);
     }
 
 
@@ -11263,6 +11288,7 @@ export async function onRequest(context) {
       cfg.securityAuditFile = "lf-security-audit-file-21des";
       cfg.backupHmac = "lf-backup-hmac-21des";
       cfg.cspRefactor = "lf-csp-refactor-21des";
+      cfg.sessionPersist = "lf-session-persist-22des";
       cfg.backupSigningConfigured = backupSigningConfigured();
       // Ecosystem pool transparency: issued vs cap (burn payouts and
       // holder grants draw from here; it can never go negative).
