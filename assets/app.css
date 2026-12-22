@@ -14258,7 +14258,7 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
  border-radius:5px;white-space:nowrap}
 #scr-home .hApchg.up{color:#53e08a;background:rgba(53,208,127,.14)}
 #scr-home .hApchg.down{color:#ff7a6e;background:rgba(255,90,78,.13)}
-#scr-home .hApchart{position:absolute;left:0;right:0;bottom:0;width:100%;height:24px;
+#scr-home .hApchart{position:absolute;left:0;right:0;bottom:0;width:100%;height:32px; /* lf-home-pred-24h-23des: chart 24H lebih kelihatan naik-turunnya */
  z-index:0;opacity:.85;pointer-events:none}
 #scr-home .hApchart polyline{fill:none;stroke:#35d07f;stroke-width:2.2;
  stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(53,208,127,.65))}
@@ -14319,3 +14319,13 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
 /* lf-home-olympus-23des (Bos 23 Des): background Home pilihan Olympus,
    posisi dan gelap sama preview yang Bos setujui. */
 #scr-home.screen{background:linear-gradient(180deg,rgba(2,6,20,.38),rgba(2,6,20,.02) 30%,rgba(2,6,20,.16) 62%,rgba(2,6,20,.68)),url(home-olympus-v2.webp) center 16%/155% auto no-repeat #050a1c!important}
+
+/* lf-carousel-foil-halus-23des (Bos 23 Des 04:51): foil carousel Home
+   sapuan tipis sekali lewat, TANPA glitter/partikel/sparkle. */
+#scr-home .hAhero .heroslide::after{content:"";position:absolute;top:-25%;bottom:-25%;left:-45%;width:34%;
+ background:linear-gradient(100deg,transparent,rgba(255,215,130,.10) 32%,rgba(170,225,255,.16) 50%,rgba(190,160,255,.10) 68%,transparent);
+ transform:skewX(-16deg);pointer-events:none;z-index:1}
+#scr-home .hAhero .heroslide.on::after{animation:lfHeroFoil 4s ease-in-out infinite}
+#scr-home .hAhero .herocap{z-index:2}
+@keyframes lfHeroFoil{0%,12%{transform:translateX(0) skewX(-16deg)}55%,100%{transform:translateX(480%) skewX(-16deg)}}
+@media (prefers-reduced-motion:reduce){#scr-home .hAhero .heroslide.on::after{animation:none}}

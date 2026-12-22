@@ -4960,7 +4960,7 @@ async function fetchChart(asset, tf) {
   } catch (e) { /* fall through to Kraken */ }
   if (!points || points.length < 2) {
     source = "Kraken";
-    const pair = asset === "BTC" ? "XBTUSD" : "ETHUSD";
+    const pair = asset === "BTC" ? "XBTUSD" : asset === "LTC" ? "LTCUSD" : "ETHUSD";
     const d = await fetchJson(
       `https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=${gran / 60}`);
     const row = d && d.result && Object.values(d.result)
@@ -14752,7 +14752,7 @@ export async function onRequest(context) {
       const q = new URL(request.url).searchParams;
       const asset = String(q.get("asset") || "BTC").toUpperCase();
       const tf = String(q.get("tf") || "5m");
-      if (!["BTC", "ETH"].includes(asset) || !CHART_TF[tf])
+      if (!["BTC", "ETH", "LTC"].includes(asset) || !CHART_TF[tf]) /* lf-home-pred-24h-23des: LTC ikut chart Home */
         return json({ error: "Unknown chart." }, 400);
       try { return json(await fetchChart(asset, tf)); }
       catch (e) { return json({ error: "Chart unavailable." }, 502); }

@@ -1274,38 +1274,60 @@ function foeName(){return D&&D.foe?D.foe.name:"Veyra"}
    panel Home Shop/Missions/Prediction/Leaderboard watermark sesuai
    isi. Harga Prediction dari market live asli (bukan contoh preview),
    fetch hemat maks 1x/menit hanya saat Home tampil + akun login. */
-let lfHomePredAt=0;
+let lfHomePredAt=0,lfHomeChartAt=0;
+const lfHomeChart={BTC:[],LTC:[]}; /* lf-home-pred-24h-23des (Bos 23 Des 04:50: chart datar persen 0):
+   persen lama dihitung dari strike market 5 menit yang baru dibuka
+   (selalu +-0,00%) dan chart dari hist sesi lokal. Sekarang persen +
+   chart dari candle 1H asli 24 jam terakhir (Coinbase/Kraken via
+   /api/pred/chart), label 24H jelas. Fetch chart hemat 1x/5 menit. */
+function lfHomeChg24(asset,livePrice){
+ const pts=lfHomeChart[asset]||[];
+ if(pts.length<2||!(livePrice>0))return null;
+ const base=pts[0];return base>0?(livePrice-base)/base*100:null}
 function lfHomePredPanel(){
  const ms=(typeof PRED!=="undefined"&&PRED.live&&PRED.live.markets)||[];
  const pick=a=>ms.filter(m=>m.asset===a&&m.kind==="price"&&m.livePrice>0)
    .sort((x,y)=>((x.meta&&x.meta.label==="5 min"?0:1)-(y.meta&&y.meta.label==="5 min"?0:1))||x.closeAt-y.closeAt)[0];
- const fmt=(id,m)=>{
+ const fmt=(id,m,asset)=>{
   const p=document.getElementById(id+"-price"),c=document.getElementById(id+"-chg");
   if(p)p.textContent=m?(id==="home-btc"?"$"+Math.round(m.livePrice).toLocaleString("en-US"):lmUsd(m.livePrice)):"—";
-  if(c){const ch=m?lmChange(m):null;
+  if(c){const ch=m?lfHomeChg24(asset,m.livePrice):null;
    c.textContent=ch==null?"":(ch>=0?"▲":"▼")+Math.abs(ch).toFixed(2)+"%";
    c.className="hApchg "+(ch==null?"":ch>=0?"up":"down")}};
- const btc=pick("BTC"),ltc=pick("LTC");fmt("home-btc",btc);fmt("home-ltc",ltc);
+ const btc=pick("BTC"),ltc=pick("LTC");fmt("home-btc",btc,"BTC");fmt("home-ltc",ltc,"LTC");
  const pill=document.getElementById("home-pred-live");
  if(pill){const fresh=!!(btc&&btc.priceAt&&Date.now()-btc.priceAt<=120000&&!btc.priceStale);
   pill.classList.toggle("fresh",fresh);
-  pill.innerHTML="<i></i>"+(fresh?"LIVE":"MARKETS")}
+  pill.innerHTML="<i></i>"+(fresh?"LIVE · 24H":"24H")}
  const line=document.getElementById("home-pred-line"),area=document.getElementById("home-pred-area");
  if(line&&area){
-  let pts=btc?(((PRED.live.hist||{}).BTC)||[]).slice(-24):[];
-  if(pts.length<2&&btc&&btc.strike>0)pts=[btc.strike,btc.livePrice];
+  let pts=(lfHomeChart.BTC||[]).slice();
+  if(btc&&btc.livePrice>0&&pts.length&&pts[pts.length-1]!==btc.livePrice)pts.push(btc.livePrice);
   if(pts.length>1){
    let min=Math.min(...pts),max=Math.max(...pts);
    if(max-min<max*0.0005){max*=1.0005;min*=0.9995}
-   const xy=pts.map((v,i)=>((i/(pts.length-1))*176).toFixed(1)+","+(29-((v-min)/(max-min))*13).toFixed(1)).join(" ");
+   const xy=pts.map((v,i)=>((i/(pts.length-1))*176).toFixed(1)+","+(28-((v-min)/(max-min))*20).toFixed(1)).join(" ");
    line.setAttribute("points",xy);area.setAttribute("points","0,34 "+xy+" 176,34");
    const up=pts[pts.length-1]>=pts[0];
-   line.style.stroke=up?"#35d07f":"#f2545b"}}
-}
+   line.style.stroke=up?"#35d07f":"#f2545b"}}}
+async function lfHomeChartFetch(){
+ if(Date.now()-lfHomeChartAt<300000)return;
+ lfHomeChartAt=Date.now();
+ await Promise.all(["BTC","LTC"].map(async asset=>{
+  try{
+   const r=await fetch("/api/pred/chart?asset="+asset+"&tf=1H",
+    {headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});
+   const d=await r.json().catch(()=>({}));
+   if(r.ok&&Array.isArray(d.points)){
+    const pts=d.points.map(x=>Number(x.p)).filter(x=>x>0).slice(-25);
+    if(pts.length>1)lfHomeChart[asset]=pts}
+  }catch(e){}}));
+ lfHomePredPanel()}
 function lfHomePredRefresh(){
  lfHomePredPanel();
  const scr=document.getElementById("scr-home");
  if(!scr||!scr.classList.contains("on")||typeof lfAuthed==="undefined"||!lfAuthed)return;
+ lfHomeChartFetch();
  if(Date.now()-lfHomePredAt<60000||typeof lmFetch!=="function")return;
  lfHomePredAt=Date.now();
  Promise.resolve(lmFetch(false)).then(()=>lfHomePredPanel()).catch(()=>{});
