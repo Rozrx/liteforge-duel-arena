@@ -13055,14 +13055,29 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 #spellfx.lf-activation-popup{background:rgba(2,6,23,.28)!important}
 #spellfx.lf-activation-popup .spellcard,
 #spellfx.lf-activation-popup .fieldcardfx{width:min(46vw,190px)}
-/* lf-target-asli-popup-22des: zona target ASLI di top layer selama
-   popup aktivasi, posisi persis zona + glow cyan. Popup tetap
-   tengah, tidak ada clone. Reset gaya bawaan [popover]. */
+/* lf-target-asli-popup-22des + lf-target-popup-rapi-22des:
+   zona target ASLI di top layer selama popup aktivasi, posisi
+   persis zona + glow cyan. Popup tetap tengah, tidak ada clone.
+   Hologram normal menjulang keluar zona; selama popup ia
+   dikecilkan dan dikurung di dalam zona supaya tidak menimpa
+   Set Card/baris belakang. Sesudah Close gaya asal kembali. */
 #scr-duel .lf-act-target-original{position:fixed!important;
  right:auto!important;bottom:auto!important;margin:0!important;padding:0!important;pointer-events:none!important;
- overflow:visible!important;color:inherit!important;
+ overflow:hidden!important;color:inherit!important;border-radius:7px!important;
  box-shadow:0 0 0 2px rgba(125,211,252,.95),
   0 0 22px rgba(56,189,248,.75)!important}
+#scr-duel .lf-act-target-original .holo{
+ left:50%!important;right:auto!important;top:auto!important;
+ bottom:17%!important;width:min(92cqw,64cqh)!important;
+ max-width:92%!important;max-height:72%!important;
+ transform:translateX(-50%)!important;animation-play-state:paused!important}
+#scr-duel .lf-act-target-original .nameplate{
+ left:50%!important;bottom:2px!important;
+ width:calc(100% - 4px)!important;max-width:calc(100% - 4px)!important;
+ padding:1px 2px!important;transform:translateX(-50%)!important;
+ overflow:hidden!important}
+#scr-duel .lf-act-target-original .nameplate .npname{
+ max-width:100%;overflow:hidden;text-overflow:ellipsis}
 
 /* lf-tumbal-v3-22des (Bos 13:30 setuju preview v3): material
    Tribute menyala emas, larut jadi partikel cahaya transparan

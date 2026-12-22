@@ -34,6 +34,7 @@ try{
  const view=(o)=>`(()=>{const fd={id:"pyrewing",pos:"def",faceup:false,atkMod:0,attacked:false};
   const har={id:"harpy",pos:"atk",faceup:true,atkMod:0,attacked:false};
   const gri={id:"griffin",pos:"atk",faceup:true,atkMod:0,attacked:false};
+  const tho={id:"thornwyrm",pos:"atk",faceup:true,atkMod:0,attacked:false};
   return{matchId:${JSON.stringify(o.match)},version:${o.ver||2},status:"active",mode:"casual",storyIdx:null,
    turn:2,turnCount:2,phase:"main",myTurn:${!!o.myTurn},summonUsed:false,firstTurn:false,
    fields:{mine:null,foe:null},field:null,deadline:Date.now()+180000,
@@ -53,6 +54,15 @@ try{
     const z=document.querySelector('[data-zone="${o.targetSide}-1"]');
     const clone=document.querySelector(".lf-act-target-clone");
     const zr=z?z.getBoundingClientRect():null;
+    const holo=z?z.querySelector(".holo"):null;
+    const hr=holo?holo.getBoundingClientRect():null;
+    const name=z?z.querySelector(".nameplate"):null;
+    const nr=name?name.getBoundingClientRect():null;
+    const set=document.querySelector('[data-st="ai-1"]');
+    const sr=set?set.getBoundingClientRect():null;
+    const inside=(r,tol=1)=>!!(r&&zr&&r.left>=zr.left-tol&&r.right<=zr.right+tol&&
+      r.top>=zr.top-tol&&r.bottom<=zr.bottom+tol);
+    const overlaps=(a,b)=>!!(a&&b&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top);
     const topEls=zr?document.elementsFromPoint(zr.left+zr.width/2,zr.top+zr.height/2):[];
     window.__s.push({popup:!!document.querySelector(".lf-act-close"),
      smoke:!!document.querySelector(".fx-black-smoke"),
@@ -62,6 +72,12 @@ try{
      targetOnTop:!!(z&&z.matches(":popover-open")&&zr&&Math.abs(zr.left+zr.width/2-195)<40),
      targetDom:!!(z&&z.querySelector(".mini,.holo,.setcard")),
      targetState:!!(D&&D["${o.targetSide}"].monsters[1]),
+     targetRect:zr?{left:zr.left,top:zr.top,right:zr.right,bottom:zr.bottom}:null,
+     holoRect:hr?{left:hr.left,top:hr.top,right:hr.right,bottom:hr.bottom}:null,
+     nameRect:nr?{left:nr.left,top:nr.top,right:nr.right,bottom:nr.bottom}:null,
+     setRect:sr?{left:sr.left,top:sr.top,right:sr.right,bottom:sr.bottom}:null,
+     holoInside:inside(hr),nameInside:inside(nr),
+     holoSetOverlap:overlaps(hr,sr),
      overlayBg:getComputedStyle(document.querySelector('#spellfx')).backgroundColor,
      fxClass:document.querySelector('#spellfx').className,stageAnim:getComputedStyle(document.querySelector('#spellstage')).animationName,
      stageCenter:(()=>{const r=document.querySelector('#spellstage').getBoundingClientRect();return r.left+r.width/2})()});
@@ -88,6 +104,10 @@ try{
   ck(name+" target asli berdiri selama popup",
      iPopup>=0&&s[iPopup].targetDom&&s[iPopup].targetState,
      JSON.stringify(s&&s[iPopup]));
+  if(o.checkContained)ck(name+" hologram+nameplate rapi di zona, tidak menimpa Set Card",
+     iPopup>=0&&s[iPopup].holoInside&&s[iPopup].nameInside&&
+     !s[iPopup].holoSetOverlap,
+     JSON.stringify(s&&s[iPopup]));
   ck(name+" overlay popup transparan",
      iPopup>=0&&/rgba\(2, 6, 23, 0\.28\)/.test(s[iPopup].overlayBg||""),
      JSON.stringify(s&&s[iPopup]));
@@ -112,6 +132,13 @@ try{
   initMy:"[har,null,null]",initFoe:"[har,gri,null]",
   finMy:"[har,null,null]",finFoe:"[har,null,null]",
   events:'[{seq:1,type:"spell",mine:true,cardId:"wratholympus",targetZone:1,targetMine:false,msg:"Wrath of Olympus destroys Griffin of the Marble Cliffs!"}]'});
+ await scenario("thornwyrm-setcard",{match:"target-thornwyrm",targetSide:"ai",myTurn:true,
+  checkContained:true,
+  initMy:"[har,null,null]",initFoe:"[har,tho,null]",
+  initSt:'[null,{set:true},null]',
+  finMy:"[har,null,null]",finFoe:"[har,null,null]",
+  finSt:'[null,{set:true},null]',
+  events:'[{seq:1,type:"spell",mine:true,cardId:"wratholympus",targetZone:1,targetMine:false,msg:"Wrath of Olympus destroys Thornwyrm of the Deepwood!"}]'});
 }finally{chrome.kill();server.kill()}
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);
