@@ -2931,11 +2931,18 @@ let lfSwapFrom="zkLTC",lfSwapTo="AEGIS",lfSwapQuote=null,lfSwapBusy=false;
    coin hanya AEGIS/zkLTC/ZKUSDC, pool nyata DEX kita AEGIS/zkLTC,
    ZKUSDC pool-nya di LitVMSwap (belum ada pool sendiri). */
 let lfLpTop="AEGIS",lfLpReserves=null;
+/* lf-coin-detail-23des (Bos 23 Des 00:43 coin di Pool dipencet
+   satu-satu): tiap coin AEGIS/zkLTC/ZKUSDC membuka detail sendiri
+   logo+harga+pool+saldo wallet/in-game+tombol sesuai coin.
+   ZKUSDC 0xdf69970B2fE416339187aA41D39882e864984CE9 (18 des, pool
+   LitVMSwap terverifikasi 22 Des), harga quote partner resmi. */
+const LF_ZKUSDC="0xdf69970B2fE416339187aA41D39882e864984CE9";
+let lfCoinDetail=null,lfCoinZkUsdc={price:null,pool:null,at:0,loading:false};
 /* lf-swap-max-saldo-23des (Bos 23 Des 00:03 swap lancar tapi tidak
    ada MAX, saldo game tidak kebaca): saldo wallet on-chain dan
    saldo in-game ditampilkan terpisah labelnya; persen/MAX dihitung
    dari saldo wallet token FROM. MAX zkLTC menyisakan gas. */
-let lfSwapBal={addr:null,loading:false,error:null,zkltc:null,aegis:null,at:0};
+let lfSwapBal={addr:null,loading:false,error:null,zkltc:null,aegis:null,zkusdc:null,at:0};
 const LF_SWAP_GAS_RESERVE=50000000000000n; // 0.00005 zkLTC buat gas
 function lfUnitsInput(v){v=BigInt(v);const base=10n**18n;
  const f=(v%base).toString().padStart(18,"0").replace(/0+$/,"");
@@ -2969,6 +2976,7 @@ function lfSwapPctsHTML(){
 }
 function lfSwapPaintBalances(){
  if(typeof lfLpPaint==="function")lfLpPaint();
+ if(typeof lfCoinDetailPaint==="function")lfCoinDetailPaint();
  const bal=document.getElementById("lf-swap-balances");
  if(bal)bal.innerHTML=lfSwapBalancesHTML();
  const pcts=document.getElementById("lf-swap-pcts");
@@ -2985,23 +2993,24 @@ async function lfSwapBalancesLoad(force){
   const acc=await window.ethereum.request({method:"eth_accounts"});
   if(acc&&acc[0])addr=acc[0];}}catch(e){}
  if(!addr&&S.wallet&&S.wallet.linked)addr=S.wallet.addr;
- if(!addr){lfSwapBal={addr:null,loading:false,error:null,zkltc:null,aegis:null,at:0};
+ if(!addr){lfSwapBal={addr:null,loading:false,error:null,zkltc:null,aegis:null,zkusdc:null,at:0};
   lfSwapPaintBalances();return}
  addr=addr.toLowerCase();
  if(lfSwapBal.loading&&lfSwapBal.addr===addr)return;
  if(!force&&lfSwapBal.addr===addr&&lfSwapBal.at&&Date.now()-lfSwapBal.at<15000){
   lfSwapPaintBalances();return}
- lfSwapBal={addr,loading:true,error:null,zkltc:null,aegis:null,at:0};
+ lfSwapBal={addr,loading:true,error:null,zkltc:null,aegis:null,zkusdc:null,at:0};
  lfSwapPaintBalances();
  try{
-  const[zkHex,aegisHex]=await Promise.all([
+  const[zkHex,aegisHex,usdcHex]=await Promise.all([
    lfRpc("eth_getBalance",[addr,"latest"]),
-   lfRpc("eth_call",[{to:AEGIS_TOKEN_ADDRESS,data:"0x70a08231"+lfPadAddr(addr)},"latest"])]);
+   lfRpc("eth_call",[{to:AEGIS_TOKEN_ADDRESS,data:"0x70a08231"+lfPadAddr(addr)},"latest"]),
+   lfRpc("eth_call",[{to:LF_ZKUSDC,data:"0x70a08231"+lfPadAddr(addr)},"latest"]).catch(()=>"0x0")]);
   lfSwapBal={addr,loading:false,error:null,
-   zkltc:BigInt(zkHex),aegis:BigInt(aegisHex),at:Date.now()};
+   zkltc:BigInt(zkHex),aegis:BigInt(aegisHex),zkusdc:BigInt(usdcHex),at:Date.now()};
  }catch(e){
   lfSwapBal={addr,loading:false,error:"Wallet balance unavailable — reopen Swap to retry",
-   zkltc:null,aegis:null,at:0};
+   zkltc:null,aegis:null,zkusdc:null,at:0};
  }
  lfSwapPaintBalances();
 }
@@ -3303,16 +3312,17 @@ function lfPoolCardHTML(){
  </div>
  <div class="wx-sec">COINS</div>
  <div class="lf-coin-list">
-  <div class="lf-coin"><img src="assets/aegis-logo.png" alt="AEGIS">
-   <div><h4>AEGIS</h4><small>Aegis · pool AEGIS/zkLTC</small></div>
-   <div class="lf-coin-r"><b id="lf-coin-aegis-price">—</b><span>OUR POOL</span></div></div>
-  <div class="lf-coin"><img src="assets/coin-litvm.webp" alt="zkLTC">
-   <div><h4>zkLTC</h4><small>LitVM LiteForge · gas coin</small></div>
-   <div class="lf-coin-r"><b id="lf-coin-zk-price">—</b><span>OUR POOL</span></div></div>
-  <div class="lf-coin"><div class="lf-coin-ini">$</div>
-   <div><h4>ZKUSDC</h4><small>USD Coin · pool on LitVMSwap</small></div>
-   <div class="lf-coin-r"><b>—</b><span class="off">LITVMSWAP POOL</span></div></div>
+  <button type="button" class="lf-coin${lfCoinDetail==="AEGIS"?" on":""}" data-lf-onclick="h299" data-lf-args-click="${encodeURIComponent(JSON.stringify(["AEGIS"]))}" aria-expanded="${lfCoinDetail==="AEGIS"}" aria-label="Open AEGIS coin detail"><img src="assets/aegis-logo.png" alt="AEGIS">
+   <div><h4>AEGIS</h4><small>Aegis · pool AEGIS/zkLTC · tap for detail</small></div>
+   <div class="lf-coin-r"><b id="lf-coin-aegis-price">—</b><span>OUR POOL ›</span></div></button>
+  <button type="button" class="lf-coin${lfCoinDetail==="zkLTC"?" on":""}" data-lf-onclick="h299" data-lf-args-click="${encodeURIComponent(JSON.stringify(["zkLTC"]))}" aria-expanded="${lfCoinDetail==="zkLTC"}" aria-label="Open zkLTC coin detail"><img src="assets/coin-litvm.webp" alt="zkLTC">
+   <div><h4>zkLTC</h4><small>LitVM LiteForge · gas coin · tap for detail</small></div>
+   <div class="lf-coin-r"><b id="lf-coin-zk-price">—</b><span>OUR POOL ›</span></div></button>
+  <button type="button" class="lf-coin${lfCoinDetail==="ZKUSDC"?" on":""}" data-lf-onclick="h299" data-lf-args-click="${encodeURIComponent(JSON.stringify(["ZKUSDC"]))}" aria-expanded="${lfCoinDetail==="ZKUSDC"}" aria-label="Open ZKUSDC coin detail"><div class="lf-coin-ini">$</div>
+   <div><h4>ZKUSDC</h4><small>USD Coin · pool on LitVMSwap · tap for detail</small></div>
+   <div class="lf-coin-r"><b id="lf-coin-zkusdc-price">—</b><span class="off">LITVMSWAP POOL ›</span></div></button>
  </div>
+ <div id="lf-coin-detail">${lfCoinDetailHTML()}</div>
  <p class="wx-limit lf-pool-note">ZKUSDC is listed here only — its pool is on LitVMSwap, there is no LiteForge ZKUSDC pool yet, so Add Liquidity below is AEGIS / zkLTC only. Volume/APR show “—” until an indexer exists.</p>
  <div class="wx-sec">ADD LIQUIDITY · AEGIS / zkLTC</div><div class="wx-card" id="lf-addlp-card">
   <div class="wx-labrow"><label>TOP</label><span class="wx-out" id="lf-lp-top-bal">${esc(lfLpBalText(lfLpTop))}</span></div>
@@ -3327,6 +3337,94 @@ function lfPoolCardHTML(){
   <p class="wx-limit">Fee 1% shared with LP · LP shares in the DEX contract · remove anytime · your own wallet signs</p>
   <button class="wx-primary" data-lf-onclick="h285">ADD LIQUIDITY</button>
   <p class="wx-err" id="lf-lp-err" role="alert"></p></div>`;
+}
+
+function lfCoinPriceText(sym){
+ const r=lfLpReserves,price=r&&r.rW>0n?Number(r.rA)/Number(r.rW):0;
+ if(sym==="AEGIS")return price?(1/price).toLocaleString("en-US",{maximumFractionDigits:8})+" zkLTC":"—";
+ if(sym==="zkLTC")return price?price.toLocaleString("en-US",{maximumFractionDigits:2})+" AEGIS":"—";
+ return lfCoinZkUsdc.price?Number(lfCoinZkUsdc.price).toLocaleString("en-US",{maximumFractionDigits:8})+" zkLTC":"—";
+}
+function lfCoinWalletText(sym){
+ const b=lfSwapBal,v=sym==="AEGIS"?b.aegis:sym==="zkLTC"?b.zkltc:b.zkusdc;
+ if(b.loading)return "Loading…";
+ if(v==null)return b.addr?"—":"Connect wallet";
+ return lfFmtUnits(v,18,8)+" "+sym;
+}
+function lfCoinGameText(sym){
+ if(sym==="AEGIS")return fmtLedgerAegis(S.token)+" AEGIS";
+ if(sym==="zkLTC")return (S.zkltcBalance||0)+" zkLTC prize balance";
+ return "— no in-game ZKUSDC";
+}
+function lfCoinDetailHTML(){
+ const sym=lfCoinDetail;if(!sym)return "";
+ const r=lfLpReserves;
+ const logo=sym==="AEGIS"?'<img src="assets/aegis-logo.png" alt="AEGIS">'
+  :sym==="zkLTC"?'<img src="assets/coin-litvm.webp" alt="zkLTC">'
+  :'<div class="lf-coin-ini">$</div>';
+ const name=sym==="AEGIS"?"Aegis · LiteForge token"
+  :sym==="zkLTC"?"LitVM LiteForge · gas coin":"USD Coin · LitVMSwap token";
+ const pool=sym==="ZKUSDC"
+  ?"ZKUSDC / zkLTC pool on LitVMSwap"+(lfCoinZkUsdc.pool?" · "+shortAddr(lfCoinZkUsdc.pool):"")+" — no LiteForge ZKUSDC pool yet"
+  :"AEGIS / zkLTC · LiteForge DEX fee 1%"+(r?" · reserves "+lfFmtUnits(r.rA,18,2)+" AEGIS + "+lfFmtUnits(r.rW,18,6)+" zkLTC":"");
+ const act=(a,l)=>`<button type="button" class="wx-max lf-coin-act" data-lf-onclick="h300" data-lf-args-click="${encodeURIComponent(JSON.stringify([sym,a]))}">${l}</button>`;
+ const btns=sym==="AEGIS"?act("swap","SWAP")+act("addlp","ADD LP")+act("transfer","TRANSFER")
+  :sym==="zkLTC"?act("swap","SWAP")+act("addlp","ADD LP")
+  :`<a class="wx-max lf-coin-act" href="https://www.litvmswap.com/swap" target="_blank" rel="noopener">SWAP · LITVMSWAP</a><a class="wx-max lf-coin-act" href="https://www.litvmswap.com/swap" target="_blank" rel="noopener">POOL · LITVMSWAP</a>`;
+ return `<div class="wx-card lf-coin-detail-card" aria-label="${sym} coin detail">
+  <div class="lf-coin-detail-head">${logo}
+   <div><h3>${sym}</h3><small>${name}</small></div>
+   <div class="lf-coin-r"><b>${lfCoinPriceText(sym)}</b><span>PRICE</span></div></div>
+  <div class="lf-coin-detail-rows">
+   <div><span>Pool</span><b>${pool}</b></div>
+   <div><span>Wallet · on-chain</span><b>${lfCoinWalletText(sym)}</b></div>
+   <div><span>In-game balance</span><b>${lfCoinGameText(sym)}</b></div>
+  </div>
+  <div class="lf-coin-btns">${btns}</div>
+ </div>`;
+}
+function lfCoinDetailPaint(){
+ const el=document.getElementById("lf-coin-detail");
+ if(el)el.innerHTML=lfCoinDetailHTML();
+ const p=document.getElementById("lf-coin-zkusdc-price");
+ if(p)p.textContent=lfCoinPriceText("ZKUSDC");
+}
+function lfCoinSelect(sym){
+ lfCoinDetail=lfCoinDetail===sym?null:sym;sfx("click");renderExchange();
+ if(lfCoinDetail){
+  lfSwapBalancesLoad(false);lfCoinZkUsdcLoad();
+  const el=document.getElementById("lf-coin-detail");
+  if(el)el.scrollIntoView({behavior:"smooth",block:"center"});
+ }
+}
+async function lfCoinZkUsdcLoad(){
+ if(lfCoinZkUsdc.loading)return;
+ if(lfCoinZkUsdc.at&&Date.now()-lfCoinZkUsdc.at<60000){lfCoinDetailPaint();return}
+ lfCoinZkUsdc.loading=true;
+ try{
+  const u="https://www.litvmswap.com/api/partner/quote?fromToken="+LF_ZKUSDC+
+   "&toToken=0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE&amount=1&partnerFeeBps=0";
+  const r=await fetch(u,{signal:AbortSignal.timeout(10000)});const d=await r.json();
+  if(r.ok&&d.exchangeRate)lfCoinZkUsdc={price:d.exchangeRate,
+   pool:d.route&&d.route.poolAddress||null,at:Date.now(),loading:false};
+  else lfCoinZkUsdc.loading=false;
+ }catch(e){lfCoinZkUsdc.loading=false}
+ lfCoinDetailPaint();
+}
+function lfCoinAction(sym,act){
+ sfx("click");
+ if(act==="swap"){
+  lfSwapFrom=sym;lfSwapTo=sym==="AEGIS"?"zkLTC":"AEGIS";
+  lfExchMainTab="swap";renderExchange();
+  const c=document.getElementById("lf-swap-card");
+  if(c)c.scrollIntoView({behavior:"smooth",block:"center"});
+ }else if(act==="addlp"){
+  lfLpTop=sym;lfExchMainTab="pool";renderExchange();lfLpScrollAdd();
+ }else if(act==="transfer"){
+  lfExchMainTab="swap";renderExchange();
+  const c=document.getElementById("lf-transfer-card");
+  if(c)c.scrollIntoView({behavior:"smooth",block:"center"});
+ }
 }
 function lfLpScrollAdd(){
  const card=document.getElementById("lf-addlp-card");
@@ -3429,6 +3527,7 @@ async function lfPoolListLoad(){
   set("lf-pool-tvl",(Number(rW)/1e18*2).toLocaleString("en-US",{maximumFractionDigits:4})+" zkLTC");
   set("lf-coin-zk-price",price?price.toLocaleString("en-US",{maximumFractionDigits:2})+" AEGIS":"—");
   set("lf-coin-aegis-price",price?(1/price).toLocaleString("en-US",{maximumFractionDigits:8})+" zkLTC":"—");
+  lfCoinDetailPaint();lfCoinZkUsdcLoad();
   el.innerHTML=`Reserves <b>${lfFmtUnits(rA,18,2)} AEGIS</b> + <b>${lfFmtUnits(rW,18,6)} zkLTC</b><br>`+
    `Fee 1%: 0.3% treasury · 0.7% for LP<br><small>DEX ${LF_DEX}</small>`;
   lfLpPaint();

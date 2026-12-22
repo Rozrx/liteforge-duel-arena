@@ -295,6 +295,8 @@ h295:function(event,__a){lfLpTop=this.value;renderExchange();lfPoolListLoad()},
 h296:function(event,__a){lfLpFlip()},
 h297:function(event,__a){lfLpSetPct(Number(__a[0]))},
 h298:function(event,__a){lfLpScrollAdd()},
+h299:function(event,__a){lfCoinSelect(''+__a[0]+'')},
+h300:function(event,__a){lfCoinAction(''+__a[0]+'',''+__a[1]+'')},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){
