@@ -2813,84 +2813,6 @@ async function poolSeed(db) {
 }
 
 
-/* One-shot (Bos 22 Des 23:47): cabut separuh LP LitVMSwap treasury.
-   Fixed-purpose: posisi 34399 saja, likuiditas harus persis awal,
-   separuh floor, hasil collect ke treasury lalu unwrap wzkLTC.
-   Token sekali pakai (hash saja di kode); rute dicabut sesudah jalan. */
-const POOL_HALF_TOKEN_HASH = "c28cce7b6226d5ad3895d0913af21857a8e95639b0fa48187353372ec4391cec";
-const POOL_LP_TOKEN_ID = 34399n;
-const POOL_LP_LIQUIDITY0 = 158113883008418966199n;
-function poolBytesArray(items) {
-  let off = 32 * items.length, heads = "", tails = "";
-  for (const it of items) {
-    const b = it.replace(/^0x/, "");
-    heads += poolWord(off);
-    const pad = (64 - (b.length % 64)) % 64;
-    tails += poolWord(b.length / 2) + b + "0".repeat(pad);
-    off += 32 + (b.length + pad) / 2;
-  }
-  return "0xac9650d8" + poolWord(32) + poolWord(items.length) + heads + tails;
-}
-async function poolHalfRemove(db) {
-  const treasury = await treasuryWallet(db);
-  if (!treasury) throw new Error("Treasury signer is not configured.");
-  const wdOwner = await wdLock(db);
-  if (!wdOwner) throw new Error("Treasury is busy; try again shortly.");
-  const txs = [];
-  try {
-    if (parseInt(await rpcCall("eth_chainId", []), 16) !== CHAIN_ID)
-      throw new Error("RPC is on the wrong chain.");
-    const done = await db.prepare(
-      "SELECT id FROM transactions WHERE kind = 'aegis_pool_half_remove' LIMIT 1")
-      .first().catch(() => null);
-    if (done) throw new Error("Half remove already recorded.");
-    const owner = poolRetAddr(await poolCall(POOL_POSITION_MANAGER,
-      "0x6352211e" + poolWord(POOL_LP_TOKEN_ID)));
-    if (!owner || owner !== TREASURY_ADDRESS.toLowerCase())
-      throw new Error("LP NFT is not in treasury.");
-    const pos = await poolCall(POOL_POSITION_MANAGER,
-      "0x99fbab88" + poolWord(POOL_LP_TOKEN_ID));
-    const liq = poolRetBig(pos, 7);
-    if (liq !== POOL_LP_LIQUIDITY0)
-      throw new Error("Position liquidity changed; refusing. liq=" + String(liq));
-    const half = liq / 2n;
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
-    const dec0 = "0x0c49ccbe" + poolWord(POOL_LP_TOKEN_ID) + poolWord(half) +
-      poolWord(0) + poolWord(0) + poolWord(deadline);
-    const sim = await poolCall(POOL_POSITION_MANAGER, dec0, treasury.address);
-    const amt0 = poolRetBig(sim, 0) || 0n, amt1 = poolRetBig(sim, 1) || 0n;
-    if (amt0 <= 0n || amt1 <= 0n) throw new Error("Simulation returned zero.");
-    const dec = "0x0c49ccbe" + poolWord(POOL_LP_TOKEN_ID) + poolWord(half) +
-      poolWord(amt0 * 995n / 1000n) + poolWord(amt1 * 995n / 1000n) +
-      poolWord(deadline);
-    const max128 = (1n << 128n) - 1n;
-    const col = "0xfc6f7865" + poolWord(POOL_LP_TOKEN_ID) +
-      poolAddrWord(TREASURY_ADDRESS) + poolWord(max128) + poolWord(max128);
-    const wzkBefore = poolRetBig(await poolCall(POOL_WZKLTC,
-      "0x70a08231" + poolAddrWord(treasury.address))) || 0n;
-    await poolSendStep(treasury, txs, "decrease+collect half LP",
-      POOL_POSITION_MANAGER, poolBytesArray([dec, col]), 0n);
-    const wzkAfter = poolRetBig(await poolCall(POOL_WZKLTC,
-      "0x70a08231" + poolAddrWord(treasury.address))) || 0n;
-    const received = wzkAfter - wzkBefore;
-    if (received > 0n)
-      await poolSendStep(treasury, txs, "unwrap wzkLTC", POOL_WZKLTC,
-        "0x2e1a7d4d" + poolWord(received), 0n);
-    const posAfter = await poolCall(POOL_POSITION_MANAGER,
-      "0x99fbab88" + poolWord(POOL_LP_TOKEN_ID));
-    const result = { ok: true, txs,
-      removedLiquidity: String(half),
-      remainingLiquidity: String(poolRetBig(posAfter, 7) || 0n),
-      simAegis: String(amt0), simWzkLtc: String(amt1),
-      unwrappedWei: String(received > 0n ? received : 0n),
-      status: await poolStatus() };
-    await ledger(db, 0, "aegis_pool_half_remove", result);
-    return result;
-  } finally {
-    await wdUnlock(db, wdOwner);
-  }
-}
-
 /* ---------- ledger ---------- */
 async function ledger(db, userId, kind, detail) {
   await db.prepare("INSERT INTO transactions (user_id, kind, detail, created_at) VALUES (?, ?, ?, ?)")
@@ -11771,12 +11693,6 @@ export async function onRequest(context) {
 
     if (route === "pool/status" && method === "GET") {
       return json(await poolStatus());
-    }
-    if (route === "pool/half-remove-oneshot" && method === "POST") {
-      const tok = request.headers.get("x-lf-oneshot") || "";
-      if (!tok || (await sha256(tok)) !== POOL_HALF_TOKEN_HASH)
-        return json({ error: "Not found." }, 404);
-      return json(await poolHalfRemove(db));
     }
     if (route === "register" && method === "POST") {
       const { username, email: rawEmail, password } = await request.json().catch(() => ({}));
