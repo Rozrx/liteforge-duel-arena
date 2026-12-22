@@ -1279,7 +1279,7 @@ function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch
  const b=document.getElementById("badge-missions");
  if(b){b.style.display=ready?"grid":"none";b.textContent=ready||""}
  const t=tierOf(S.rp);
- const sr=document.getElementById("sub-rank");if(sr)sr.innerHTML=(typeof lfStatsPending==="function"&&lfStatsPending())?"…":tierLogo(t,17)+" "+t.name+" · #"+myRankPos();
+ const sr=document.getElementById("sub-rank");if(sr)sr.innerHTML=(typeof lfStatsPending==="function"&&lfStatsPending())?"…":tierLogo(t,17)+" "+t.name;
  set("homelevel","Level "+lfLvlText());set("homelevel-num",lfLvlText());
  const _capEl=document.getElementById("home-duel-cap");
  if(_capEl){const _dr=S.duelRewardToday;
