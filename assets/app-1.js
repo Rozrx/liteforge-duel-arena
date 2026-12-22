@@ -7211,12 +7211,13 @@ async function summonFx(id,side,zone){
 }
 /* ---- SPELL activation showcase + targeted spell effects ---- */
 const FIELD_GLOW={myth:"#ffd75e",gods:"#7ee7ff",dragon:"#ff9a3c",mecha:"#39f5c8"};
-/* Popup aktivasi (Bos 22 Des 21:56): yang mengaktifkan TIDAK ada
-   tombol Close, popup di sisinya hilang sendiri otomatis. Musuh
-   yang melihat ADA tombol Close supaya sempat baca efek kartu;
-   duel menunggu musuh Close (overlay memblokir aksi + reading-
-   pause server di PvP), auto tutup 10 detik supaya tidak ditahan
-   selamanya. Tepat sekali (klik ganda tidak dobel efek). */
+/* Popup aktivasi (Bos 22 Des 21:56 + 22:10): yang mengaktifkan
+   TIDAK ada tombol Close. Musuh yang melihat ADA tombol Close
+   supaya sempat baca efek kartu, auto tutup 10 detik. Popup
+   pengaktif TETAP tampil menunggu musuh Close/auto, lalu turun
+   BARENG musuh — tidak turun duluan. Lawan bot: musuh baca
+   disimulasikan +-2,2 detik. Duel menunggu (overlay + reading-
+   pause server PvP). Tepat sekali (klik ganda tidak dobel). */
 const _activationPopupFinishers=new Set();
 function activationPopupCloseAll(){
  [..._activationPopupFinishers].forEach(f=>f(false))}
@@ -7243,7 +7244,7 @@ async function pvpReadingPauseCall(kind,eventSeq,cardId){
  if(d&&d.serverNow)PVP.clockOffset=d.serverNow-Date.now();
  if(D&&D.pvpServer&&D.matchId===PVP.matchId){
   if(d&&d.deadline)D.deadline=d.deadline;
-  D.readingPause=kind==="start"&&d&&d.paused
+  D.readingPause=kind!=="end"&&d&&d.paused
    ?{mine:!!d.mine,eventSeq}:null}
  return d}
 /* lf-activation-queue-22des: popup aktivasi bersamaan (mis. Spell
@@ -7282,7 +7283,12 @@ function activationPopupInner(id,opts,gen){
  /* Viewer adalah musuh pengaktif hanya bila lawan yang aktivasi. */
  const activatorSide=activationActivatorSide(id,opts);
  const viewerIsEnemy=activatorSide==="ai";
- const autoMs=viewerIsEnemy?10000:(reducedMotion()?500:1200);
+ const enemyIsBot=!viewerIsEnemy&&typeof D!=="undefined"&&D&&
+  D.foe&&D.foe.isBot;
+ const syncHuman=!viewerIsEnemy&&!!opts.pvpEventSeq&&
+  typeof D!=="undefined"&&D&&D.pvpServer&&!enemyIsBot;
+ const autoMs=viewerIsEnemy?10000:syncHuman?11500:
+  (reducedMotion()?500:2200);
  const stage=$("#spellstage"),fx=$("#spellfx");
  const kind=activationKind(c),label=activationLabel(c);
  const tok=stage._lfTok=(stage._lfTok||0)+1;
@@ -7295,6 +7301,7 @@ function activationPopupInner(id,opts,gen){
  fx.classList.add("on","lf-activation-popup");
  fx.dataset.activatorSide=activatorSide;
  fx.dataset.autoMs=String(autoMs);
+ fx.dataset.syncHuman=syncHuman?"1":"";
  fx.setAttribute("role","dialog");
  fx.setAttribute("aria-modal","true");
  fx.setAttribute("aria-label",label+": "+c.name);
@@ -7315,12 +7322,13 @@ function activationPopupInner(id,opts,gen){
   ?pvpReadingPauseCall("start",opts.pvpEventSeq,id).catch(()=>null)
   :Promise.resolve(null);
  return new Promise(resolve=>{
-  let done=false,autoTimer=null;
+  let done=false,autoTimer=null,syncTimer=null;
   const btn=stage.querySelector(".lf-act-close");
   const onKey=e=>{if(viewerIsEnemy&&e.key==="Escape")finish(true)};
   const finish=async byUser=>{
    if(done)return;done=true;
    if(autoTimer)clearTimeout(autoTimer);
+   if(syncTimer)clearInterval(syncTimer);
    _activationPopupFinishers.delete(finish);
    document.removeEventListener("keydown",onKey);
    if(btn)btn.disabled=true;
@@ -7347,8 +7355,29 @@ function activationPopupInner(id,opts,gen){
   _activationPopupFinishers.add(finish);
   if(btn)btn.addEventListener("click",()=>finish(true));
   document.addEventListener("keydown",onKey);
-  /* Pengaktif: hilang sendiri. Musuh: auto tutup 10 detik. */
+  /* Musuh: auto tutup 10 detik. Pengaktif lawan bot/lokal: turun
+     sesudah simulasi musuh baca. Pengaktif lawan manusia: polling
+     status jeda baca musuh, turun bareng saat musuh Close/auto;
+     musuh tidak pernah membuka popup (putus/klien lama) -> lepas
+     sesudah 4 detik, batas keras 11,5 detik. */
   autoTimer=setTimeout(()=>finish(true),autoMs);
+  if(syncHuman){
+   const t0=Date.now();let seenPause=false,polling=false;
+   const pollSync=async()=>{
+    if(done||polling)return;polling=true;
+    try{
+     const st=await pvpReadingPauseCall("status",opts.pvpEventSeq,id)
+      .catch(()=>null);
+     if(done)return;
+     if(st&&st.paused)seenPause=true;
+     else if(st&&(st.closed||seenPause)){
+      const wait=Math.max(0,900-(Date.now()-t0));
+      if(wait)setTimeout(()=>finish(true),wait);else finish(true);
+     }else if(Date.now()-t0>4000)finish(true);
+    }finally{polling=false}};
+   pollSync();
+   syncTimer=setInterval(pollSync,200);
+  }
   if(btn)try{btn.focus({preventScroll:true})}catch(e){}
  });
 }
@@ -10634,7 +10663,7 @@ async function pvpApplyView(view,animate){
     busy:false,over:view.status==="finished"&&!(animate&&(view.events||[]).some(e=>e.seq>PVP.lastEventSeq)),justSet:null,trapFx:null,
     log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
     deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).filter(e=>e.seq<=(PVP.lastEventSeq||0)).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
-    foe:{mat:view.foe.mat||null,cosmetics:view.foe.cosmetics||null,name:view.foe.name,
+    foe:{mat:view.foe.mat||null,cosmetics:view.foe.cosmetics||null,name:view.foe.name,isBot:!!view.foe.isBot,
      title:view.foe.title||(view.foe.isBot?"Normal · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
      style:view.foe.style||null,img:view.foe.img||"hades",avatar:null}};
  ["me","ai"].forEach(sd=>{let _tn=0;D[sd].monsters.forEach((m,z)=>{

@@ -132,6 +132,11 @@ r = await B("pvp/reading-pause/start", "POST",
   { matchId: mid, eventSeq: 2, cardId: "ambrosia" });
 ck("pause: musuh B boleh jeda event A", r.data.paused === true &&
    r.data.capMs === 10000);
+r = await A("pvp/reading-pause/status", "POST",
+  { matchId: mid, eventSeq: 2, cardId: "ambrosia" });
+ck("sync: pengaktif lihat musuh masih baca (popup ditahan)",
+   r.status === 200 && r.data.paused === true && r.data.closed === false,
+   JSON.stringify(r.data));
 r = await A("pvp/action", "POST",
   { matchId: mid, version: row().version, action: { type: "endTurn" } });
 ck("pause: A pengaktif tidak bisa nyerang/aksi sebelum B Close",
@@ -139,6 +144,11 @@ ck("pause: A pengaktif tidak bisa nyerang/aksi sebelum B Close",
 { const st = state();
   st.readingPauses[bId].startedAt = Date.now() - 11000; save(st); }
 r = await A("pvp/state?matchId=" + mid, "GET");
+r = await A("pvp/reading-pause/status", "POST",
+  { matchId: mid, eventSeq: 2, cardId: "ambrosia" });
+ck("sync: sesudah auto musuh, status closed buat pengaktif turun bareng",
+   r.status === 200 && r.data.paused === false && r.data.closed === true,
+   JSON.stringify(r.data));
 ck("pause: lewat auto 10 detik server finalisasi + geser 10 detik",
    r.status === 200 && !state().readingPauses[bId] &&
    Math.abs(state().deadline - (baseDeadline + 15000)) < 2000,
@@ -273,6 +283,10 @@ try {
   ck("UI HP: selama popup sendiri terbuka aksi duel tertahan overlay",
      (await ev(`D.phase`)) === phaseBefore && (await popupInfo()).open,
      JSON.stringify(hitOwn));
+  await shot("popup-pengaktif-tanpa-close-390.png");
+  await sleep(900); /* total melewati 1,2 detik lama */
+  ck("UI HP: popup pengaktif belum turun duluan (tunggu musuh)",
+     (await popupInfo()).open && await ev(`window.__actCount`) === 0);
   await ev(`window.__actP.then(()=>window.__actCount)`);
   await sleep(500);
   ck("UI HP: popup sendiri hilang sendiri, efek lanjut tepat sekali",

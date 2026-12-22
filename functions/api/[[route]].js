@@ -11130,6 +11130,7 @@ async function pvpRoute(db, request, route, method) {
     }
   }
   if ((route === "pvp/reading-pause/start" ||
+       route === "pvp/reading-pause/status" ||
        route === "pvp/reading-pause/end") && method === "POST") {
     /* Popup aktivasi dibuka/ditutup di klien. Start menjeda deadline
        server terikat batas; end menggeser deadline sebesar waktu
@@ -11146,11 +11147,24 @@ async function pvpRoute(db, request, route, method) {
     const pauses = pvpReadingPauses(state);
     const eventSeq = Number(body.eventSeq);
     const cardId = String(body.cardId || "");
-    const reply = (paused, mine, capMs) => json({
-      ok: true, paused, mine, eventSeq,
+    const reply = (paused, mine, capMs, closed) => json({
+      ok: true, paused, mine, eventSeq, closed: !!closed,
       capMs: capMs || 0,
       deadline: state.deadline + pvpReadingPauseShift(state),
       serverNow: Date.now(), version: match.version });
+    if (route === "pvp/reading-pause/status") {
+      /* Pengaktif menunggu popup musuh turun bareng (Bos 22 Des
+         22:10): status jeda baca event ini tanpa mengubah apa pun.
+         closed=true bila musuh sudah Close/auto 10 detik. */
+      const active = Object.entries(pauses)
+        .find(([, pause]) => pause.eventSeq === eventSeq &&
+          Date.now() - pause.startedAt < pause.capMs);
+      const closed = !active && Object.values(state.readingPauseUsed || {})
+        .some((used) => Array.isArray(used) && used.includes(eventSeq));
+      return reply(!!active, !!(active && String(active[0]) === String(user.id)),
+        active ? Math.max(0, active[1].capMs -
+          (Date.now() - active[1].startedAt)) : 0, closed);
+    }
     if (route === "pvp/reading-pause/end") {
       const own = pauses[user.id];
       if (!own) return reply(false, false, 0);

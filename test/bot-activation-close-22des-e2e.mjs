@@ -235,6 +235,15 @@ try {
     botHeldProof.during.myMons.join(",") === botHeldProof.before.myMons,
     JSON.stringify(botHeldProof));
   const after = await state();
+  const ownRun = (() => { let start = null, best = 0;
+    for (const s of rec || []) {
+      if (s.open && s.side === "me" && start === null) start = s.t;
+      if ((!s.open || s.side !== "me") && start !== null) {
+        best = Math.max(best, s.t - start); start = null; } }
+    return best; })();
+  console.log("own popup duration ms", ownRun);
+  ck("bot: popup pengaktif turun bareng simulasi Close musuh (>=1,8 dtk, bukan 1,2)",
+     ownRun >= 1800, "dur=" + ownRun);
   ck("bot: sesudah Close duel lanjut (popup tutup)",
     !!after && !after.popup, JSON.stringify(after));
   await shot("bot-sesudah-close-hp390.png");
