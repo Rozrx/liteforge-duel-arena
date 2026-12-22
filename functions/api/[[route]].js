@@ -2861,7 +2861,10 @@ const COSMETICS = {
 };
 /* lf-emote-duel-22des (Bos 22 Des 20:09): emote teks/simbol
    LiteForge, tanpa emoji hati. Kirim maks 1 per 5 detik. */
-const EMOTES = ["gg", "well-played", "nice-move", "thanks", "sorry", "lets-duel"];
+/* lf-emote-naga-23des: emot naga baru; id lama tetap diterima
+   supaya klien lama yang sedang duel tidak putus. */
+const EMOTES = ["gg", "nice", "oops", "angry", "laugh", "sleep",
+  "well-played", "nice-move", "thanks", "sorry", "lets-duel"];
 const EMOTE_COOLDOWN_MS = 5000;
 async function cosmeticState(db, userId) {
   try {

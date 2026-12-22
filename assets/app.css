@@ -13792,3 +13792,18 @@ button.lf-coin:active{transform:scale(.99)}
 .lf-lp-receive div{display:flex;justify-content:space-between;gap:10px;color:#aeb6c9;font-size:12px}
 .lf-lp-receive b{color:#fff;font-size:13px;text-align:right}
 .lf-lp-remove-btn:disabled{opacity:.45}
+
+/* lf-emote-naga-23des (Bos 23 Des 01:36): emot naga chibi tanpa
+   frame lingkaran — picker grid gambar+label, bubble gambar besar
+   transparan tanpa kotak/frame, preview toko gambar emot. */
+.cosgrid .cosprev.emoteprev{flex-direction:row;flex-wrap:wrap;gap:4px;padding:8px}
+.cosgrid .cosprev.emoteprev img{width:52px;height:52px;object-fit:contain}
+.lf-emote-picker{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(92vw,360px);padding:14px}
+.lf-emote-picker button{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid rgba(201,162,74,.45);border-radius:14px;background:rgba(30,38,70,.55);color:#f3d98b;padding:8px 4px 6px;font-size:13px;font-weight:800;min-height:0}
+.lf-emote-picker button img{width:72px;height:72px;object-fit:contain;pointer-events:none}
+.lf-emote-picker .lf-emote-close{grid-column:1/-1;min-height:38px;font-size:15px}
+.lf-emote-bubble{display:flex;flex-direction:column;align-items:center;gap:0;background:transparent;border:none;border-radius:0;padding:0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+.lf-emote-bubble img{width:104px;height:104px;object-fit:contain}
+.lf-emote-bubble span{background:rgba(10,14,30,.9);border:1px solid #c9a24a;color:#f3d98b;border-radius:999px;padding:2px 14px;font-size:14px;font-weight:900;margin-top:-8px}
+
+.lf-emote-bubble.me{bottom:196px}

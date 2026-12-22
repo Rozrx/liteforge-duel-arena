@@ -70,7 +70,7 @@ async function main() {
   ck("belum punya pack ditolak 403", r.status === 403);
   r = await A("pvp/emote", "POST", { matchId: mid, emote: "gg" });
   ck("A kirim emote gg", r.status === 200, JSON.stringify(r.data));
-  r = await A("pvp/emote", "POST", { matchId: mid, emote: "thanks" });
+  r = await A("pvp/emote", "POST", { matchId: mid, emote: "nice" });
   ck("spam ditahan limit 429", r.status === 429);
   r = await A("pvp/emote", "POST", { matchId: mid, emote: "heart" });
   ck("emote ngawur ditolak 400", r.status === 400);

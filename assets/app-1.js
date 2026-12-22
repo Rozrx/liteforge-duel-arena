@@ -4196,12 +4196,17 @@ const COSMETICS={
  "frame-prismatic":{cat:"frame",name:"Prismatic Avatar Frame",price:200,sub:"Rainbow prismatic ring"},
  "emote-pack":{cat:"emote",name:"Duel Emote Pack",price:100,sub:"Send emotes to your opponent in duels"},
 };
-const EMOTES=[["gg","★ GG"],["well-played","⚔ Well played"],["nice-move","◆ Nice move"],["thanks","✦ Thanks"],["sorry","… Sorry"],["lets-duel","▲ Let's duel"]];
-function emoteLabel(id){const e=EMOTES.find(x=>x[0]===id);return e?e[1]:id}
+/* lf-emote-naga-23des (Bos 23 Des 01:36 "nah kayak gini"):
+   emot naga chibi tanpa frame lingkaran, transparan. */
+const EMOTES=[["gg","GG"],["nice","Nice"],["oops","Oops"],["angry","Angry"],["laugh","Laugh"],["sleep","Sleep"]];
+const EMOTE_LEGACY={"well-played":"nice","nice-move":"nice","thanks":"nice","sorry":"oops","lets-duel":"gg"};
+function emoteId(id){return EMOTES.some(x=>x[0]===id)?id:(EMOTE_LEGACY[id]||"gg")}
+function emoteLabel(id){const e=EMOTES.find(x=>x[0]===emoteId(id));return e?e[1]:id}
+function emoteImg(id){return "assets/emotes/"+emoteId(id)+".webp"}
 function showEmoteBubble(side,id){
  document.querySelectorAll(".lf-emote-bubble."+side).forEach(x=>x.remove());
  const b=document.createElement("div");b.className="lf-emote-bubble "+side;
- b.textContent=emoteLabel(id);document.body.appendChild(b);
+ b.innerHTML=`<img src="${emoteImg(id)}" alt=""><span>${emoteLabel(id)}</span>`;document.body.appendChild(b);
  setTimeout(()=>b.classList.add("on"),30);
  setTimeout(()=>{b.classList.remove("on");setTimeout(()=>b.remove(),300)},2600)}
 let _emoteLastSent=0;
@@ -4210,7 +4215,7 @@ function openEmotePicker(){
   toast("Buy the Duel Emote Pack in Shop → Item first (100 Gems).",4000);return}
  document.querySelectorAll(".lf-emote-picker").forEach(x=>x.remove());
  const o=document.createElement("div");o.className="lf-emote-picker";
- o.innerHTML=EMOTES.map(e=>`<button data-lf-onclick="h273" data-lf-args-click="${encodeURIComponent(JSON.stringify([e[0]]))}">${e[1]}</button>`).join("")
+ o.innerHTML=EMOTES.map(e=>`<button data-lf-onclick="h273" data-lf-args-click="${encodeURIComponent(JSON.stringify([e[0]]))}" aria-label="${e[1]}"><img src="${emoteImg(e[0])}" alt=""><span>${e[1]}</span></button>`).join("")
   +`<button class="lf-emote-close" data-lf-onclick="h274">✕</button>`;
  document.body.appendChild(o)}
 async function sendEmote(id){
@@ -4240,7 +4245,7 @@ function cosmeticPreviewHTML(item){
  if(item.startsWith("sleeve-"))return `<div class="cosprev sleeveprev"><div class="cardback sleeve-${item.replace("sleeve-","")}"></div></div>`;
  if(item.startsWith("arena-"))return `<div class="cosprev arenaprev ${item}"></div>`;
  if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="assets/icon-game-192.webp" alt=""></span></div>`;
- if(item.startsWith("emote-"))return `<div class="cosprev emoteprev"><span>★ GG</span><span>⚔ Well played</span><span>◆ Nice move</span></div>`;
+ if(item.startsWith("emote-"))return `<div class="cosprev emoteprev">${EMOTES.map(e=>`<img src="${emoteImg(e[0])}" alt="${e[1]}">`).join("")}</div>`;
  return `<div class="cosprev"></div>`}
 function cosmeticsShopHTML(){
  const owned=(S.cosmetics&&S.cosmetics.owned)||[];
