@@ -2818,6 +2818,33 @@ async function cosmeticState(db, userId) {
     return { owned, equipped };
   } catch (e) { return { owned: [], equipped: {} }; } // pre-v33 database
 }
+/* lf-sleeve-pamer-pvp-22des (Bos 22 Des 19:17): kosmetik terpasang
+   tiap pemain di-snapshot saat match dibuat dan dikirim di view PvP
+   (hanya id kosmetik) supaya lawan lihat sleeve/arena/frame-nya —
+   kalau lawan tidak lihat, tidak pamer. Bot sleeve/frame acak. */
+async function cosmeticEquipped(db, userId) {
+  if (!userId || userId <= 0) {
+    const pick = (arr) => arr[Math.floor(rand01() * arr.length)];
+    return { sleeve: pick([null, "sleeve-cosmic", "sleeve-aegis",
+        "sleeve-dragonforge"]),
+      arena: null,
+      frame: pick([null, "frame-silver", "frame-gold",
+        "frame-prismatic"]) };
+  }
+  const eq = (await cosmeticState(db, userId)).equipped;
+  return { sleeve: eq.sleeve || null, arena: eq.arena || null,
+    frame: eq.frame || null };
+}
+function cosmeticView(raw) {
+  const out = { sleeve: null, arena: null, frame: null };
+  if (!raw || typeof raw !== "object") return out;
+  for (const cat of ["sleeve", "arena", "frame"]) {
+    const id = raw[cat];
+    if (id && Object.hasOwn(COSMETICS, id) &&
+        COSMETICS[id].cat === cat) out[cat] = id;
+  }
+  return out;
+}
 
 /* lf-gems-extras-22des: slot deck + ganti nama, limit server. */
 const DECK_SLOT_PRICE = 300;
@@ -7374,6 +7401,8 @@ async function pvpCreateMatch(db, a, b, mode, opts) {
     foeMeta: opts.foeMeta || null, missionCounts: {},
     mats: { [a.userId]: await playmatEquipped(db, a.userId),
             [b.userId]: await playmatEquipped(db, b.userId) },
+    cosmetics: { [a.userId]: await cosmeticEquipped(db, a.userId),
+                 [b.userId]: await cosmeticEquipped(db, b.userId) },
   };
   const id = "pvp_" + randomHex(10);
   /* Satu match aktif per user, klaim atomik (audit 21 Des): bersihkan
@@ -8122,6 +8151,7 @@ function pvpView(match, userId) {
     instantSurrender: state.rewards ? !!state.rewards.instantSurrender : false,
     me: {
       mat: (state.mats || {})[userId] || null,
+      cosmetics: cosmeticView((state.cosmetics || {})[userId]),
       lp: Math.max(0, me.lp || 0), /* lf-pred-lp-clamp: LP finished tidak negatif di respons */
       hand: me.hand, deckCount: me.deck.length, grave: me.grave,
       graveCards: [...me.graveCards], banished: [...(me.banished||[])],
@@ -8142,6 +8172,7 @@ function pvpView(match, userId) {
     },
     foe: {
       mat: (state.foeMeta || {}).mat || (state.mats || {})[foeId] || null,
+      cosmetics: cosmeticView((state.cosmetics || {})[foeId]),
       name: pvpDisplayName(state.names[foeId], match.id), isBot: foeId === PVP_BOT_ID,
       title: ((state.foeMeta || {}).title || "").replace(/\s*·\s*BOT\b/gi, " Duelist") || null,
       img: (state.foeMeta || {}).img || null,

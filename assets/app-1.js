@@ -633,7 +633,13 @@ function toggleMusic(){S.music=!S.music;if(S.music)bgmStarted=true;sfx("click");
 function toggleSfx(){S.sound=!S.sound;if(S.sound)bgmStarted=true;syncSoundBtns();bgmApply();renderProfile();if(S.sound)sfx("click");toast(S.sound?"Sound effects on":"Sound effects off")}
 function syncSoundBtns(){document.querySelectorAll(".soundbtn").forEach(e=>e.textContent=S.sound?"♪":"—")}
 /* card html */
-function backHTML(cls,side){const sl=side!=="ai"&&typeof myCosmetic==="function"?myCosmetic("sleeve"):null;
+/* lf-sleeve-pamer-pvp-22des (Bos 19:17): sleeve lawan terlihat
+   pemain dan sebaliknya — belakang kartu sisi ai memakai sleeve
+   terpasang lawan dari view PvP server. */
+function foeCosmetic(cat){const id=D&&D.foe&&D.foe.cosmetics&&D.foe.cosmetics[cat];
+ return id&&typeof COSMETICS!=="undefined"&&COSMETICS[id]&&COSMETICS[id].cat===cat?id:null}
+function backHTML(cls,side){const sl=side==="ai"?foeCosmetic("sleeve")
+  :typeof myCosmetic==="function"?myCosmetic("sleeve"):null;
  return `<div class="cardback ${cls||""}${sl?" sleeve-"+sl.replace("sleeve-",""):""}" aria-label="LiteForge Duel Arena card back"></div>`}
 
 /* efek hidup di dalam gambar NFT: hujan/salju/aurora/bintang/kabut per dewa.
@@ -3374,8 +3380,9 @@ const FOE_MATS={Veyra:"forge",Fenrir:"cosmic",Seraphine:"marble",Nyxara:"cosmic"
 function myMat(){return (S.playmats&&S.playmats.equipped)||null}
 function foeMat(){return (D&&D.foe&&D.foe.mat)||null}
 function matHalfHTML(side){
- const skin=side!=="ai"&&typeof myCosmetic==="function"?myCosmetic("arena"):null;
- if(skin)return `<div class="mat-half bot arena-skin ${skin}" aria-hidden="true"></div>`;
+ const skin=side==="ai"?foeCosmetic("arena")
+  :typeof myCosmetic==="function"?myCosmetic("arena"):null;
+ if(skin)return `<div class="mat-half ${side==="ai"?"top":"bot"} arena-skin ${skin}" aria-hidden="true"></div>`;
  const mat=side==="ai"?foeMat():myMat();
  if(!mat||!PLAYMATS[mat])return "";
  const pos=side==="ai"?"top":"bot";
@@ -6259,7 +6266,7 @@ function pickStSlot(p){ /* back-row slot behind a monster first, centre preferre
 function pileHTML(label,count,grave,side){
  /* lf-grave-tap-view: tap tumpukan grave = lihat kartu yang sudah dipakai */
  if(grave&&side)return `<div class="pile grave" role="button" tabindex="0" aria-label="View ${side==="me"?"your":"opponent"} used cards, ${count} in Graveyard" data-grave="${side}" data-lf-onclick="h159" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side)]))}">${backHTML("",side)}<span class="pilecount">${count}</span></div>`;
- return `<div class="pile ${grave?"grave":""}" role="img" aria-label="${label} ${count}">${backHTML()}<span class="pilecount">${count}</span></div>`;
+ return `<div class="pile ${grave?"grave":""}" role="img" aria-label="${label} ${count}">${backHTML("",side)}<span class="pilecount">${count}</span></div>`;
 }
 function graveTap(side){
  if(!D||!D[side])return;
@@ -6294,7 +6301,7 @@ function hudHTML(side){
  const p=D[side],me=side==="me";
  const mid=me?`<span data-lf-style="flex:1"></span><div class="phases" aria-label="Turn ${duelTurnSeq()}, ${D.phase} phase"><span>DP</span><span class="${D.phase==="main"?"on":""}">MP</span><span class="${D.phase==="battle"?"on":""}">BP</span><span>EP</span></div>`
   :`<span class="opp-hand" aria-label="Opponent hand: ${D.ai.hand.length} cards">${D.ai.hand.map(()=>backHTML("","ai")).join("")}</span>`;
- return `<div class="hud ${me?"me":""}${me&&myCosmetic("frame")?" "+myCosmetic("frame"):""}" ${!me?'data-lf-onclick="h163"':""}>
+ return `<div class="hud ${me?"me":""}${(me?myCosmetic("frame"):foeCosmetic("frame"))?" "+(me?myCosmetic("frame"):foeCosmetic("frame")):""}" ${!me?'data-lf-onclick="h163"':""}>
   <img class="hava" data-lf-av="${me?"me":"ai"}" alt="" decoding="async">
   <div class="hid"><div class="hname" ${!me&&D.pvpServer?`role="button" tabindex="0" title="View profile" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(D.foe.name)]))}"`:""}>${me?esc(S.name.toUpperCase()):esc(D.foe.name.toUpperCase())}</div><div class="hsub">${me?`TURN ${duelTurnSeq()} · DUELIST<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`:esc(D.foe.title.toUpperCase())+(D.foe.style?`<span class="lf-pad-only"> · ${esc(D.foe.style.toUpperCase())}</span>`:"")}</div></div>
   ${mid}
@@ -6550,8 +6557,8 @@ function renderDuel(){
   ["hudai",hudHTML("ai")],
   ["mat",`<div class="matwrap">${matHalfHTML("ai")}${matHalfHTML("me")}<div class="mat-divider" aria-hidden="true"></div></div>`],
   ["stai",`<div class="zrow st opp">${extraHTML("ai")}${[0,1,2].map(i=>stHTML("ai",i)).join("")}${pileHTML("GRAVE",D.ai.grave,true,"ai")}</div>`],
-  ["monai",`<div class="zrow opp">${fieldHTML("ai")}${[0,1,2].map(i=>zoneHTML("ai",i)).join("")}${pileHTML("DECK",D.ai.deck.length)}</div>`],
-  ["monme",`<div class="zrow">${fieldHTML("me")}${[0,1,2].map(i=>zoneHTML("me",i)).join("")}${pileHTML("DECK",D.me.deck.length)}</div>`],
+  ["monai",`<div class="zrow opp">${fieldHTML("ai")}${[0,1,2].map(i=>zoneHTML("ai",i)).join("")}${pileHTML("DECK",D.ai.deck.length,false,"ai")}</div>`],
+  ["monme",`<div class="zrow">${fieldHTML("me")}${[0,1,2].map(i=>zoneHTML("me",i)).join("")}${pileHTML("DECK",D.me.deck.length,false,"me")}</div>`],
   ["stme",`<div class="zrow st">${extraHTML("me")}${[0,1,2].map(i=>stHTML("me",i)).join("")}${pileHTML("GRAVE",D.me.grave,true,"me")}</div>`],
   ["hudme",hudHTML("me")],
   ["hand",`<div class="handrow" data-lf-style="--n:${Math.max(1,D.me.hand.length)}">${D.me.hand.map((h,i)=>`<div class="handcard" data-lf-style="--r:${((i-(D.me.hand.length-1)/2)*2.4).toFixed(1)}deg" data-lf-onclick="h171" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">${cardHTML(h.id,{small:true})}</div>`).join("")}</div>`],
@@ -10441,7 +10448,7 @@ async function pvpApplyView(view,animate){
     busy:false,over:view.status==="finished"&&!(animate&&(view.events||[]).some(e=>e.seq>PVP.lastEventSeq)),justSet:null,trapFx:null,
     log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
     deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).filter(e=>e.seq<=(PVP.lastEventSeq||0)).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
-    foe:{mat:view.foe.mat||null,name:view.foe.name,
+    foe:{mat:view.foe.mat||null,cosmetics:view.foe.cosmetics||null,name:view.foe.name,
      title:view.foe.title||(view.foe.isBot?"Normal · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
      style:view.foe.style||null,img:view.foe.img||"hades",avatar:null}};
  ["me","ai"].forEach(sd=>{let _tn=0;D[sd].monsters.forEach((m,z)=>{
