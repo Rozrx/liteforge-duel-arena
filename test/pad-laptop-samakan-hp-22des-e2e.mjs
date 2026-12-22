@@ -17,17 +17,18 @@ const css=fs.readFileSync(path.join(root,"assets/app.css"),"utf8");
 ck("blok lf-pad-laptop-samakan-hp ada, khusus min-width:768px",
   css.includes("lf-pad-laptop-samakan-hp-22des") &&
   css.indexOf("lf-pad-laptop-samakan-hp-22des")<css.lastIndexOf("@media(min-width:768px)"));
-let server=null;
-try{await fetch("http://localhost:8798/")}catch{
-  server=spawn("node",["test/local-server.mjs"],
-    {cwd:root,env:{...process.env,PORT:"8798"},stdio:"ignore"});
-  await sleep(1500)}
+/* Port unik per run: server/Chrome sisa run lama yang memegang
+   port tetap membuat tes nyangkut ke kode basi (flaky 20/22). */
+const PORT=20000+(process.pid%20000), CDP=PORT+1;
+const server=spawn("node",["test/local-server.mjs"],
+  {cwd:root,env:{...process.env,PORT:String(PORT)},stdio:"ignore"});
+await sleep(1500);
 const chrome=spawn(process.env.HOME+"/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell",
-  ["--remote-debugging-port=9290","--no-sandbox","--window-size=1400,1000","about:blank"],{stdio:"ignore"});
+  ["--remote-debugging-port="+CDP,"--no-sandbox","--window-size=1400,1000","about:blank"],{stdio:"ignore"});
 try{
   let targets=null;
   for(let k=0;k<20&&!targets;k++){await sleep(500);
-    try{targets=await(await fetch("http://localhost:9290/json")).json()}catch{}}
+    try{targets=await(await fetch("http://localhost:"+CDP+"/json")).json()}catch{}}
   if(!targets)throw new Error("chrome CDP tidak siap");
   const ws=new WebSocket(targets[0].webSocketDebuggerUrl);
   await new Promise(r=>ws.addEventListener("open",r,{once:true}));
@@ -47,7 +48,7 @@ try{
   const setVP=(w,h,mob)=>cdp("Emulation.setDeviceMetricsOverride",
     {width:w,height:h,deviceScaleFactor:1,mobile:!!mob});
   await setVP(768,1024,true);
-  await cdp("Page.navigate",{url:"http://localhost:8798/"});
+  await cdp("Page.navigate",{url:"http://localhost:"+PORT+"/"});
   await sleep(3500);
   const reg=await ev(`(async()=>{
     const u="padlap"+Date.now().toString(36);
@@ -55,7 +56,7 @@ try{
       body:JSON.stringify({username:u,email:u+"@test.local",password:"testpass123"})});
     return r.status})()`);
   ck("register akun tes",reg===201,String(reg));
-  await cdp("Page.navigate",{url:"http://localhost:8798/"});
+  await cdp("Page.navigate",{url:"http://localhost:"+PORT+"/"});
   await sleep(4500);
   ck("login sesi aktif",await ev(`typeof lfAuthed!=="undefined"&&!!lfAuthed`)===true);
   await ev(`(async()=>{await serverBotDuel("casual")})()`);
@@ -65,12 +66,26 @@ try{
   // sampler ngilang-ngilang selama 2x end turn
   await ev(`(()=>{
     window.__f={samples:[]};
+    /* lf-pad-holo-age-22des: hologram baru fade-in 0,8 detik —
+       opacity rendah sesaat sesudah summon itu normal, bukan
+       ngilang. Lacak umur tiap elemen: yang dihitung vanish
+       hanya hologram berumur >1,8 detik tapi tetap tak terlihat. */
+    const seen=new WeakMap();
     window.__ft=setInterval(()=>{
+      const now=performance.now();
       const holos=[...document.querySelectorAll("#scr-duel .zone .holo")];
+      for(const h of holos)if(!seen.has(h))seen.set(h,now);
       const broken=[...document.querySelectorAll("#scr-duel img")]
         .filter(i=>i.complete&&i.naturalWidth===0).length;
       window.__f.samples.push({holo:holos.length,
         holoVis:holos.filter(h=>+getComputedStyle(h).opacity>0.05).length,
+        /* justsummoned = fade summon masih jalan (elemen bisa
+           sudah ada di DOM sebelum fade mulai); atkfx-dim =
+           hologram penyerang sengaja disembunyikan selama ghost
+           serangan terbang. Dua-duanya bukan ngilang-ngilang. */
+        vanishOld:holos.filter(h=>now-seen.get(h)>1800&&
+          +getComputedStyle(h).opacity<=0.05&&
+          !h.closest(".zone.justsummoned,.zone.atkfx-dim")).length,
         mini:document.querySelectorAll("#scr-duel .zone .mini").length,
         hand:document.querySelectorAll("#scr-duel .handcard").length,
         broken});
@@ -82,11 +97,10 @@ try{
     await sleep(9000);
   }
   const flick=await ev(`(()=>{clearInterval(window.__ft);const s=window.__f.samples;
-    const settled=s.slice(25); // lewati fade summon awal
     return {n:s.length,
       holoMax:Math.max(...s.map(x=>x.holo)),
-      // sesudah settle, hologram yang ada harus terlihat (fade selesai)
-      vanish:settled.filter(x=>x.holo>0&&x.holoVis===0).length,
+      // hologram tua (>1,8 dtk, fade 0,8 dtk sudah lewat) tak terlihat
+      vanish:s.filter(x=>x.vanishOld>0).length,
       brokenMax:Math.max(...s.map(x=>x.broken)),
       handMin:Math.min(...s.map(x=>x.hand))}})()`);
   ck("duel 2 giliran: hologram tidak hilang permanen sesudah fade",

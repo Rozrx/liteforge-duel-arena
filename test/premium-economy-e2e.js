@@ -35,6 +35,31 @@ function makeDb() {
 }
 
 async function main() {
+  /* lf-combine-precheck-22des: handler menandatangani voucher v2
+     hanya bila signer on-chain == SIGNER_ADDRESS. Harness ini
+     mengganti SIGNER_ADDRESS ke kunci tes, jadi RPC v2 wajib
+     di-stub menjawab signer tes yang sama — dulu RPC live
+     menjawab signer produksi, roll sukses selalu 503 dan Combine
+     terlihat mati padahal live sehat. */
+  const realFetch = globalThis.fetch;
+  const word = (v) => BigInt(v).toString(16).padStart(64, "0");
+  globalThis.fetch = async (url, opts) => {
+    if (!String(url).includes("rpc.testnet.liteforge")) return realFetch(url, opts);
+    const body = JSON.parse(opts.body);
+    let result = "0x" + word(0);
+    if (body.method === "eth_chainId") result = "0x1159";
+    else if (body.method === "eth_call") {
+      const data = String(body.params[0].data || "");
+      if (data.startsWith("0x238ac933")) // signer()
+        result = "0x" + word("0x7e5f4552091a69125d5dfcb7b8c2659029395bdf");
+      else if (data.startsWith("0x5b814063")) // signerEpoch()
+        result = "0x" + word(1);
+      else if (data.startsWith("0x8f14bf30")) // cardSupplyInfo: valid,cap,?,minted
+        result = "0x" + word(1) + word(100) + word(0) + word(0);
+    }
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }),
+      { headers: { "content-type": "application/json" } });
+  };
   const handlerSrc = fs.readFileSync(
     path.join(__dirname, "..", "functions", "api", "[[route]].js"), "utf8")
     .replace(/const SIGNER_ADDRESS = "[^"]+";/, 'const SIGNER_ADDRESS = "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf";');
@@ -271,6 +296,28 @@ async function main() {
   ck("combine required tetap 10 (9 kopi ditolak, saldo utuh)",
     r.status === 400 && bal("prem_a").coin === 100 && bal("prem_a").token_tenths === 100);
 
+  /* Combine sukses ujung-ke-ujung: ulangi sampai roll 35% sukses,
+     voucher v2 harus terbit + tercatat pending di mint_vouchers. */
+  let combineOk = null;
+  for (let i = 0; i < 15 && !combineOk; i++) {
+    setHydra(10); setBal("prem_a", 100, 10);
+    r = await A("combine", "POST", { cardId: "hydra" });
+    if (r.status === 200 && r.data.success) combineOk = r.data;
+    else if (r.status !== 200) break;
+  }
+  ck("combine sukses: voucher v2 terbit bertanda tangan",
+    !!combineOk && !!combineOk.voucher &&
+    /^0x[0-9a-f]{130}$/i.test(combineOk.voucher.signature || "") &&
+    combineOk.voucher.contractAddress === "0xB6ba8fbCDEaB7e076c7672DBfF7C120Ff96fa211",
+    JSON.stringify(combineOk).slice(0, 220));
+  const vrow = combineOk && sql.prepare(
+    "SELECT status, contract_address FROM mint_vouchers WHERE nonce = ?")
+    .get(String(combineOk.voucher.nonce));
+  ck("combine sukses: voucher tercatat pending kontrak v2",
+    !!vrow && vrow.status === "pending" &&
+    vrow.contract_address === "0xB6ba8fbCDEaB7e076c7672DBfF7C120Ff96fa211",
+    JSON.stringify(vrow));
+
   /* ---- Tukar Coin->AEGIS cap gratis 50/hari + anti-arbitrase ---- */
   const B = client();
   r = await B("register", "POST", { username: "prem_b", email: "prem_b@test.local", password: "testpass123" });
@@ -300,7 +347,11 @@ async function main() {
     bal("prem_b").coin === 937 && bal("prem_b").token_tenths === 0,
     JSON.stringify(bal("prem_b")));
   r = await B("econ/exchange", "POST", { kind: "aegis" });
-  ck("jual tanpa AEGIS ditolak 400", r.status === 400);
+  /* Cap jual 50/hari (poin 3, 22 Des) sudah habis di 5x jual di
+     atas, jadi penolakan benarnya 429 cap, saldo tetap utuh. */
+  ck("jual lewat cap 50/hari ditolak 429, saldo utuh",
+    r.status === 429 && bal("prem_b").coin === 937 &&
+    bal("prem_b").token_tenths === 0, "status " + r.status);
 
   /* ---- Riwayat shop membawa bagian AEGIS ---- */
   r = await A("me", "GET");

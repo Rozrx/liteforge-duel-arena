@@ -12147,6 +12147,24 @@ export async function onRequest(context) {
         return json({ ...req.replay, voucher, duplicate: true,
           state: await syncMirror(db, user) });
       }
+      /* lf-combine-precheck-22des: syarat dicek SEBELUM roll +
+         tanda tangan voucher. Dulu roll sukses + signer sesaat
+         tidak tersedia menutupi saldo/kartu kurang sebagai 503,
+         padahal jawaban benarnya 400 syarat belum cukup. Cek ini
+         hanya pintu awal; gerbang atomik batch di bawah tetap
+         penentu akhir (changes=1 semua) sebelum voucher keluar. */
+      const prereq = await db.prepare(
+        `SELECT (SELECT qty FROM cards_owned
+            WHERE user_id = ? AND card_id = ?) AS qty,
+          (SELECT coin FROM economy WHERE user_id = ?) AS coin,
+          (SELECT token_tenths FROM economy WHERE user_id = ?) AS tenths`)
+        .bind(user.id, cardId, user.id, user.id).first();
+      if (!prereq || (prereq.qty || 0) < COMBINE_REQUIRED ||
+          (prereq.coin || 0) < COMBINE_COST ||
+          (prereq.tenths || 0) < COMBINE_AEGIS_COST_TENTHS) {
+        await econRequestAbort(db, user.id, req);
+        return json({ error: `Need ${COMBINE_REQUIRED} copies + ${COMBINE_COST} Coin + ${COMBINE_AEGIS_COST} AEGIS to combine.` }, 400);
+      }
       let plan = req.plan;
       if (!plan) {
         const roll = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * 100;

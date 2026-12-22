@@ -13318,3 +13318,12 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 .deckslot.on{background:linear-gradient(180deg,#ffc95e,#ff8a1e 55%,#f25400);border-color:#ffd28a;color:#fff}
 .deckslot.locked{color:#7d9cc9}
 .deckslotnote{font-size:11px;color:#7d9cc9;font-weight:700}
+
+/* lf-victory-btn-22des (audit 22 Des 19:39): tombol aksi popup
+   VICTORY/DEFEAT (REMATCH/HOME) jangan ikut mengecil 40px dari
+   ronde Close kecil — ini tombol utama akhir duel, target tap
+   HP 44px, pad/laptop 50px. Popup lain tidak berubah. */
+#result .resultbox .actbtn{min-height:44px}
+@media(min-width:768px){
+ #result .resultbox .actbtn{min-height:50px}
+}
