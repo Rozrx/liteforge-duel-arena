@@ -13539,3 +13539,25 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 }
 #scr-home .hAnav{padding-bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 #scr-home .hAnav button{line-height:1.15}
+
+/* lf-swap-max-saldo-23des (Bos 23 Des 00:03): MAX+persen Swap,
+   saldo wallet on-chain vs in-game label terpisah jelas. */
+.wx-bal-label{grid-column:1/-1;text-align:center;font-size:10px;font-weight:800;letter-spacing:2px;color:#9aa3cc;padding-bottom:6px}
+.lf-swap-balances{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
+.lf-balbox{border:1px solid rgba(140,160,255,.25);background:rgba(6,8,30,.45);border-radius:12px;padding:9px 10px;min-width:0}
+.lf-balbox.wallet{border-color:rgba(94,200,255,.5)}
+.lf-balbox.game{border-color:rgba(255,215,106,.45)}
+.lf-balhead{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-bottom:6px}
+.lf-balhead span{font-size:10px;font-weight:800;letter-spacing:1.2px;color:#7fd4ff;white-space:nowrap}
+.lf-balbox.game .lf-balhead span{color:#ffd76a}
+.lf-balhead b{font-size:10.5px;color:#9aa3cc;font-weight:700;white-space:nowrap}
+.lf-balrow{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:12px;color:#aab3dd;padding:2px 0}
+.lf-balrow b{color:#fff;font-size:13px;font-weight:800;white-space:nowrap}
+.lf-balbox small{display:block;font-size:10px;color:#8f97c4;margin-top:5px;line-height:1.35}
+.lf-swap-pcts{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:8px}
+.lf-swap-pcts .lf-pct{height:36px}
+.lf-swap-pcts .lf-pct.is-max{background:rgba(232,169,28,.16)}
+.lf-swap-pcts .lf-pct:disabled{opacity:.4;cursor:default}
+#lf-swap-bal-note{margin-top:6px}
+#lf-swap-card .lf-flip{width:100%;margin-top:8px;height:36px}
+@media(max-width:380px){.lf-balrow{font-size:11px}.lf-balrow b{font-size:12px}.lf-balhead span{font-size:9.5px;letter-spacing:.8px}}

@@ -285,6 +285,7 @@ h285:function(event,__a){lfLpAdd()},
 h286:function(event,__a){lfLpRemove()},
 h287:function(event,__a){go('exchange')},
 h288:function(event,__a){lfExchMainTabSet(''+__a[0]+'')},
+h289:function(event,__a){lfSwapSetPct(Number(__a[0]))},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){

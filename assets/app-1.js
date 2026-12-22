@@ -2471,6 +2471,7 @@ function walletInGameHTML(){
  const copies=Object.values(S.owned||{}).reduce((a,b)=>a+(Number(b)||0),0);
  const kinds=Object.keys(S.owned||{}).filter(id=>S.owned[id]>0).length;
  return `<div class="wx-card wx-bal" aria-label="In-game balances">
+   <div class="wx-bal-label">IN-GAME BALANCE</div>
    <div class="wx-b"><img src="assets/gems-logo.webp" alt="Gems"><small>GEMS</small><b class="gemnum">${S.gems.toLocaleString("en-US")}</b></div>
    <div class="wx-b"><img src="assets/coin-logo.webp" alt="Coin"><small>COIN</small><b class="coinnum">${S.coin.toLocaleString("en-US")}</b></div>
    <div class="wx-b"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"><small>AEGIS</small><b class="tokennum">${fmtLedgerAegis(S.token)}</b></div>
@@ -2547,7 +2548,7 @@ function renderExchange(){
   ${t==="swap"?lfSwapCardHTML():t==="pool"?lfPoolCardHTML():`<div id="exchange-coin">${walletExchangeHTML()}</div>`}`;
  if(t==="coin"){try{lfExchPreview()}catch(e){}}
  if(t==="pool"){loadHolderPool();lfPoolListLoad()}
- if(t==="swap")lfSwapQuoteUpdate();
+ if(t==="swap"){lfSwapQuoteUpdate();lfSwapBalancesLoad(false)}
 }
 /* lf-boxpack-ref: wajah pack foil + display box gaya referensi Bos */
 function packFace(pk,ribbon){return `<img src="${A}${pk.img}.webp" alt="${pk.name} booster pack"><span class="shine"></span><span class="fp-wrap"></span>
@@ -2925,6 +2926,90 @@ function lfExchangeTierCaps(){
 const LF_DEX="0x3cc6c5ecfd2b6decc58e0d44e077e64e75a72445"; // LiteForgeDEX live testnet 4441, seed separuh hasil cabut LitVMSwap 22 Des 23:52
 const LF_WZK="0x315374AA9b5536037Cc1Efeea2439CCC0913A77e";
 let lfSwapFrom="zkLTC",lfSwapTo="AEGIS",lfSwapQuote=null,lfSwapBusy=false;
+/* lf-swap-max-saldo-23des (Bos 23 Des 00:03 swap lancar tapi tidak
+   ada MAX, saldo game tidak kebaca): saldo wallet on-chain dan
+   saldo in-game ditampilkan terpisah labelnya; persen/MAX dihitung
+   dari saldo wallet token FROM. MAX zkLTC menyisakan gas. */
+let lfSwapBal={addr:null,loading:false,error:null,zkltc:null,aegis:null,at:0};
+const LF_SWAP_GAS_RESERVE=50000000000000n; // 0.00005 zkLTC buat gas
+function lfUnitsInput(v){v=BigInt(v);const base=10n**18n;
+ const f=(v%base).toString().padStart(18,"0").replace(/0+$/,"");
+ return (v/base).toString()+(f?"."+f:"")}
+function lfSwapWalletBal(){return lfSwapFrom==="AEGIS"?lfSwapBal.aegis:lfSwapBal.zkltc}
+function lfSwapUsable(){const b=lfSwapWalletBal();if(b===null)return null;
+ if(lfSwapFrom!=="zkLTC")return b;
+ return b>LF_SWAP_GAS_RESERVE?b-LF_SWAP_GAS_RESERVE:0n}
+function lfSwapBalancesHTML(){
+ const b=lfSwapBal;
+ const wv=v=>b.loading?"Loading…":v===null?"—":lfFmtUnits(v,18,8);
+ const wnote=b.error?esc(b.error)
+  :b.addr?"Swap uses this wallet balance":"Connect wallet to load on-chain balance";
+ return `<div class="lf-balbox wallet">
+   <div class="lf-balhead"><span>WALLET · ON-CHAIN</span><b>${b.addr?esc(shortAddr(b.addr)):""}</b></div>
+   <div class="lf-balrow"><span>zkLTC</span><b>${wv(b.zkltc)}</b></div>
+   <div class="lf-balrow"><span>AEGIS</span><b>${wv(b.aegis)}</b></div>
+   <small>${wnote}</small></div>
+  <div class="lf-balbox game">
+   <div class="lf-balhead"><span>IN-GAME BALANCE</span></div>
+   <div class="lf-balrow"><span>Coin</span><b>${S.coin.toLocaleString("en-US")}</b></div>
+   <div class="lf-balrow"><span>Gems</span><b>${S.gems.toLocaleString("en-US")}</b></div>
+   <div class="lf-balrow"><span>AEGIS (in-game)</span><b>${fmtLedgerAegis(S.token)}</b></div>
+   <small>Not used in Swap</small></div>`;
+}
+function lfSwapPctsHTML(){
+ const usable=lfSwapUsable(),off=usable===null||usable<=0n;
+ return [25,50,75,100].map(pct=>`<button type="button" class="wx-max lf-pct${pct===100?" is-max":""}"
+   data-lf-onclick="h289" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(pct)]))}"
+   ${off?"disabled":""} aria-label="Use ${pct===100?"max":pct+" percent"} of wallet ${lfSwapFrom} balance">${pct===100?"MAX":pct+"%"}</button>`).join("");
+}
+function lfSwapPaintBalances(){
+ const bal=document.getElementById("lf-swap-balances");
+ if(bal)bal.innerHTML=lfSwapBalancesHTML();
+ const pcts=document.getElementById("lf-swap-pcts");
+ if(pcts)pcts.innerHTML=lfSwapPctsHTML();
+ const note=document.getElementById("lf-swap-bal-note");
+ if(note){const b=lfSwapWalletBal();
+  note.textContent=b===null?"Percent / MAX uses your wallet (on-chain) "+lfSwapFrom+" balance."
+   :"Available in wallet: "+lfFmtUnits(b,18,8)+" "+lfSwapFrom+
+    (lfSwapFrom==="zkLTC"?" · MAX leaves 0.00005 zkLTC for gas":"");}
+}
+async function lfSwapBalancesLoad(force){
+ let addr=null;
+ try{if(window.ethereum){
+  const acc=await window.ethereum.request({method:"eth_accounts"});
+  if(acc&&acc[0])addr=acc[0];}}catch(e){}
+ if(!addr&&S.wallet&&S.wallet.linked)addr=S.wallet.addr;
+ if(!addr){lfSwapBal={addr:null,loading:false,error:null,zkltc:null,aegis:null,at:0};
+  lfSwapPaintBalances();return}
+ addr=addr.toLowerCase();
+ if(lfSwapBal.loading&&lfSwapBal.addr===addr)return;
+ if(!force&&lfSwapBal.addr===addr&&lfSwapBal.at&&Date.now()-lfSwapBal.at<15000){
+  lfSwapPaintBalances();return}
+ lfSwapBal={addr,loading:true,error:null,zkltc:null,aegis:null,at:0};
+ lfSwapPaintBalances();
+ try{
+  const[zkHex,aegisHex]=await Promise.all([
+   lfRpc("eth_getBalance",[addr,"latest"]),
+   lfRpc("eth_call",[{to:AEGIS_TOKEN_ADDRESS,data:"0x70a08231"+lfPadAddr(addr)},"latest"])]);
+  lfSwapBal={addr,loading:false,error:null,
+   zkltc:BigInt(zkHex),aegis:BigInt(aegisHex),at:Date.now()};
+ }catch(e){
+  lfSwapBal={addr,loading:false,error:"Wallet balance unavailable — reopen Swap to retry",
+   zkltc:null,aegis:null,at:0};
+ }
+ lfSwapPaintBalances();
+}
+function lfSwapSetPct(pct){
+ pct=Number(pct);const bal=lfSwapWalletBal(),usable=lfSwapUsable();
+ const err=document.getElementById("lf-swap-err");
+ if(bal===null||usable===null){lfSwapBalancesLoad(true);
+  if(err)err.textContent="Loading wallet balance… tap again in a moment.";return}
+ const amt=pct>=100?usable:bal*BigInt(pct)/100n;
+ if(amt<=0n){if(err)err.textContent=lfSwapFrom==="zkLTC"
+  ?"Not enough zkLTC in wallet (MAX keeps 0.00005 for gas).":"No "+lfSwapFrom+" in wallet to swap.";return}
+ const el=document.getElementById("lf-swap-amount");if(!el)return;
+ el.value=lfUnitsInput(amt);sfx("click");lfSwapQuoteUpdate();
+}
 function lfWord(v){let n=BigInt(v);if(n<0n)n=(1n<<256n)+n;return n.toString(16).padStart(64,"0")}
 function lfParseUnits(str,dec){str=String(str||"").trim();if(!/^\d+(\.\d+)?$/.test(str))return null;
  const[a,b=""]=str.split(".");const frac=(b+"0".repeat(dec)).slice(0,dec);
@@ -2937,10 +3022,13 @@ function lfDexLive(){return !/^0x0+$/.test(LF_DEX)}
 function lfSwapCardHTML(){
  const opts=sel=>["zkLTC","AEGIS"].map(s=>`<option value="${s}" ${s===sel?"selected":""}>${s}</option>`).join("");
  return `<div class="wx-sec">SWAP · LiteForge DEX</div><div class="wx-card" id="lf-swap-card">
+  <div class="lf-swap-balances" id="lf-swap-balances">${lfSwapBalancesHTML()}</div>
   <div class="wx-labrow"><label>FROM</label><span class="wx-out" id="lf-swap-rate"></span></div>
   <div class="wx-inrow"><input id="lf-swap-amount" type="number" inputmode="decimal" min="0" step="any" value="0.001" aria-label="Swap amount" data-lf-oninput="h280">
    <select id="lf-swap-from" aria-label="From token" data-lf-onchange="h281">${opts(lfSwapFrom)}</select></div>
-  <button type="button" class="wx-max" data-lf-onclick="h282" aria-label="Flip swap direction">⇅ FLIP</button>
+  <div class="lf-swap-pcts" id="lf-swap-pcts">${lfSwapPctsHTML()}</div>
+  <p class="wx-limit" id="lf-swap-bal-note"></p>
+  <button type="button" class="wx-max lf-flip" data-lf-onclick="h282" aria-label="Flip swap direction">⇅ FLIP</button>
   <div class="wx-labrow"><label>TO (estimated)</label><span class="wx-out" id="lf-swap-out">—</span></div>
   <div class="wx-inrow"><input id="lf-swap-toamount" type="text" readonly value="" aria-label="Estimated receive">
    <select id="lf-swap-to" aria-label="To token" data-lf-onchange="h283">${opts(lfSwapTo)}</select></div>
@@ -2974,6 +3062,7 @@ async function lfDexCall(data){
 function lfDexWords(hex){const out=[];for(let i=2;i+64<=hex.length;i+=64)out.push(BigInt("0x"+hex.slice(i,i+64)));return out}
 async function lfSwapQuoteUpdate(){
  const amtEl=document.getElementById("lf-swap-amount");if(!amtEl)return;
+ lfSwapPaintBalances();
  const outEl=document.getElementById("lf-swap-out"),toEl=document.getElementById("lf-swap-toamount"),
   info=document.getElementById("lf-swap-info"),rate=document.getElementById("lf-swap-rate");
  lfSwapQuote=null;
@@ -3025,7 +3114,7 @@ async function lfSwapExec(){
   const tx=await lfDexSend(me,data,q.aegisIn?"0x0":"0x"+q.amt.toString(16));
   toast("Swap done ✓ "+shortAddr(tx));sfx("confirm");
   err.textContent="Swap confirmed: "+tx;
-  lfSwapQuoteUpdate();
+  lfSwapQuoteUpdate();lfSwapBalancesLoad(true);
   if(S.wallet&&S.wallet.linked)loadWalletChain(false);
  }catch(e){err.textContent=(e&&e.code===4001)?"Cancelled in wallet.":("Swap failed: "+(e.message||e));sfx("error")}
  lfSwapBusy=false;btn.disabled=false;btn.textContent="SWAP";
