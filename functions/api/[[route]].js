@@ -2816,6 +2816,93 @@ async function poolSeed(db) {
 
 
 
+/* One-shot (Bos 23 Des 00:27): balikin pool LiteForgeDEX seperti
+   sebelum dua swap treasury 2x7.000 AEGIS (salah wallet connect).
+   Reserve sebelum swap: 13.434,056761268781 AEGIS + 0,19280612 zkLTC,
+   harga 69.676,505918 AEGIS/zkLTC. Treasury swap balik
+   0,098897483687237184 zkLTC (hasil swap 0,097849625317673077 +
+   tambahan 0,001047858369564107 dari treasury) ke AEGIS supaya harga
+   kembali persis; reserve akhir sedikit di atas awal karena fee LP.
+   Fixed-purpose, token sekali pakai (hash saja di kode), reserve
+   harus persis keadaan sesudah dua swap, simulasi sebelum broadcast.
+   Rute dicabut sesudah jalan. */
+const DEX_RESTORE_TOKEN_HASH = "031e6bdb658673b943844588417162b8fb5043f73cf11a68fc2c6d3ee10c31fe";
+const DEX_RESTORE_ADDRESS = "0x3cc6c5ecfd2b6decc58e0d44e077e64e75a72445";
+const DEX_RESTORE_ZK_WEI = 98897483687237184n;
+const DEX_RESTORE_PRE_A = 13434056761268781099244n;
+const DEX_RESTORE_PRE_W = 192806120000000001n;
+const DEX_RESTORE_CUR_A = 27392056761268781099244n;
+const DEX_RESTORE_CUR_W = 94956494682326924n;
+async function dexRestorePool(db) {
+  const treasury = await treasuryWallet(db);
+  if (!treasury) throw new Error("Treasury signer is not configured.");
+  const wdOwner = await wdLock(db);
+  if (!wdOwner) throw new Error("Treasury is busy; try again shortly.");
+  const txs = [];
+  try {
+    if (parseInt(await rpcCall("eth_chainId", []), 16) !== CHAIN_ID)
+      throw new Error("RPC is on the wrong chain.");
+    const done = await db.prepare(
+      "SELECT detail FROM transactions WHERE kind = 'liteforge_dex_restore' ORDER BY id DESC LIMIT 1")
+      .first().catch(() => null);
+    if (done) return { ...JSON.parse(done.detail), alreadyRecorded: true };
+    const code = await rpcCall("eth_getCode", [DEX_RESTORE_ADDRESS, "latest"]);
+    if (!code || code === "0x") throw new Error("DEX has no code on chain.");
+    const [cAegis, cWzk, cTreasury] = await Promise.all([
+      poolCall(DEX_RESTORE_ADDRESS, "0xa10d1dcd"),
+      poolCall(DEX_RESTORE_ADDRESS, "0x6d70b252"),
+      poolCall(DEX_RESTORE_ADDRESS, "0x61d027b3")]);
+    if (poolRetAddr(cAegis) !== AEGIS_TOKEN_ADDRESS.toLowerCase() ||
+        poolRetAddr(cWzk) !== POOL_WZKLTC.toLowerCase() ||
+        poolRetAddr(cTreasury) !== TREASURY_ADDRESS.toLowerCase())
+      throw new Error("DEX config mismatch; refusing to restore.");
+    let reserves = await poolCall(DEX_RESTORE_ADDRESS, "0x0902f1ac");
+    let rA = poolRetBig(reserves, 0) || 0n, rW = poolRetBig(reserves, 1) || 0n;
+    const quote = await poolCall(DEX_RESTORE_ADDRESS,
+      "0x4df60b01" + poolWord(0) + poolWord(DEX_RESTORE_ZK_WEI));
+    const quoteOut = poolRetBig(quote, 0) || 0n;
+    const quoteFee = poolRetBig(quote, 1) || 0n;
+    if (rA === DEX_RESTORE_CUR_A && rW === DEX_RESTORE_CUR_W) {
+      const native = BigInt(await rpcCall("eth_getBalance", [treasury.address, "latest"]));
+      if (native < DEX_RESTORE_ZK_WEI + (10n ** 16n))
+        throw new Error("Treasury zkLTC balance is too low for restore + gas.");
+      if (quoteOut <= 0n) throw new Error("Restore quote returned zero.");
+      const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
+      await poolSendStep(treasury, txs, "restore pool swap zkLTC to AEGIS",
+        DEX_RESTORE_ADDRESS,
+        "0x59542ca9" + poolWord(0) + poolWord(DEX_RESTORE_ZK_WEI) +
+        poolWord(quoteOut * 995n / 1000n) + poolWord(deadline),
+        DEX_RESTORE_ZK_WEI);
+    } else if (!(rA > DEX_RESTORE_PRE_A && rA < DEX_RESTORE_CUR_A &&
+                 rW > DEX_RESTORE_CUR_W)) {
+      throw new Error("DEX reserves unexpected; refusing. rA=" + String(rA) +
+        " rW=" + String(rW));
+    }
+    reserves = await poolCall(DEX_RESTORE_ADDRESS, "0x0902f1ac");
+    rA = poolRetBig(reserves, 0) || 0n; rW = poolRetBig(reserves, 1) || 0n;
+    const expectedA = DEX_RESTORE_CUR_A - quoteOut;
+    const expectedW = DEX_RESTORE_CUR_W + DEX_RESTORE_ZK_WEI - quoteFee;
+    if (txs.length && (rA !== expectedA || rW !== expectedW))
+      throw new Error("Restore reserves mismatch after swap. rA=" + String(rA) +
+        " rW=" + String(rW));
+    const priceWei = poolRetBig(await poolCall(DEX_RESTORE_ADDRESS, "0xe97403bf")) || 0n;
+    const prePriceWei = DEX_RESTORE_PRE_A * (10n ** 18n) / DEX_RESTORE_PRE_W;
+    const result = { ok: true, dex: DEX_RESTORE_ADDRESS, chainId: CHAIN_ID, txs,
+      swapZkWei: String(DEX_RESTORE_ZK_WEI),
+      quoteAegisOutWei: String(quoteOut), treasuryFeeWzkWei: String(quoteFee),
+      reserveBeforeAegisWei: String(DEX_RESTORE_CUR_A),
+      reserveBeforeWzkWei: String(DEX_RESTORE_CUR_W),
+      reservePreSwapAegisWei: String(DEX_RESTORE_PRE_A),
+      reservePreSwapWzkWei: String(DEX_RESTORE_PRE_W),
+      reserveAfterAegisWei: String(rA), reserveAfterWzkWei: String(rW),
+      pricePreSwapWei: String(prePriceWei), priceAfterWei: String(priceWei) };
+    await ledger(db, 0, "liteforge_dex_restore", result);
+    return result;
+  } finally {
+    await wdUnlock(db, wdOwner);
+  }
+}
+
 /* ---------- ledger ---------- */
 async function ledger(db, userId, kind, detail) {
   await db.prepare("INSERT INTO transactions (user_id, kind, detail, created_at) VALUES (?, ?, ?, ?)")
@@ -11696,6 +11783,12 @@ export async function onRequest(context) {
 
     if (route === "pool/status" && method === "GET") {
       return json(await poolStatus());
+    }
+    if (route === "pool/dex-restore-oneshot" && method === "POST") {
+      const tok = request.headers.get("x-lf-oneshot") || "";
+      if (!tok || (await sha256(tok)) !== DEX_RESTORE_TOKEN_HASH)
+        return json({ error: "Not found." }, 404);
+      return json(await dexRestorePool(db));
     }
     if (route === "register" && method === "POST") {
       const { username, email: rawEmail, password } = await request.json().catch(() => ({}));
