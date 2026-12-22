@@ -1590,7 +1590,7 @@ function showDetail(id,acts,opt){
  let _acts=acts||"";
  if(CARDS[id]&&CARDS[id].fusion&&!(opt&&opt.nft)){
   const o=fusionOddsText();
-  _acts+=`<span class="nftnote">${fusionUnlocked(id)?"✓ ":""}<b>${fusionStatusText(id)}</b><br>Ordinary Fusion card: NFT Gacha Box only — ${o.box}% per Box for 1 random Fusion of the 4 (not in Shop packs). A Fusion NFT of this monster also unlocks it. Fusion Summon needs ${fusionSummonNeed(id)} face-up on your field. Extra Deck holds 1 copy; duplicates above 1 burn for 500 Gems.</span>`;
+  _acts+=`<span class="nftnote">${fusionUnlocked(id)?"✓ ":""}<b>${fusionStatusText(id)}</b><br>Ordinary Fusion card: NFT Gacha Box only — ${o.box}% per Box for 1 random Fusion of the 4 (not in Shop packs). A Fusion NFT of this monster also unlocks it. Fusion Summon needs ${fusionSummonNeed(id)} face-up on your field. Extra Deck holds 1 copy; duplicates above 1 burn for 1,000 Gems.</span>`;
  }
  $("#detailacts").innerHTML=_acts+`<button class="actbtn ghost" data-lf-onclick="h44">Close</button>`;
  $("#detail").classList.add("on");
@@ -3533,7 +3533,7 @@ function lfRewardsCapsHTML(){
   ${row("Exchange Gems",used(r&&r.exchangeGemsUsed,cap.gems)+" Gems","20 Gems = 1 Coin · 10% fee included, no extra charge")}
   ${row("Buy AEGIS",used(r&&r.buyAegisUsed,cap.buyAegis)+" AEGIS","50 Coin = 8 AEGIS · smaller amounts round Coin up")}
   ${row("Sell AEGIS",used(r&&r.sellAegisUsed,cap.sellAegis)+" AEGIS","1 AEGIS = 5 Coin · daily cap by tier")}
-  ${row("Duplicate burn",used(r&&r.dupeBurnUsed,(r&&r.dupeBurnCap)||1000)+" Gems","Above keep limit: R 20 · SR 100 · UR/Fusion 500 Gems")}
+  ${row("Duplicate burn",used(r&&r.dupeBurnUsed,(r&&r.dupeBurnCap)||1500)+" Gems","Above keep limit: R 20 · SR 100 · UR 500 · Fusion 1,000 Gems")}
   <p class="rc-note">Welcome once: 1,000 Gems + 50 Coin. First confirmed NFT: 500 AEGIS once. Story first-clear: 200 / 250 / 300 / 400 / 500 / 800 Gems.</p>
  </div>`;
 }
@@ -3727,7 +3727,7 @@ function renderShop(){
   ${(()=>{const o=fusionOddsText();return `<div class="panel premium shopfusion"><h3>◈ Ordinary Fusion Cards — Extra Deck</h3>
    <p>Not free and not in the main deck: ordinary Fusion cards drop <b>only from the NFT Gacha Box</b> (0.10 zkLTC) — <b>${o.box}% per Box</b> for 1 random Fusion of the 4, on top of the guaranteed NFT + 15 bonus cards. Shop packs never contain Fusion. Then Fusion Summon it with 1 named UR material + 2 Level 4 monsters face-up on your field. Locked Fusion cards stay visible in Collection, Deck Builder and your Extra Deck, but cannot be summoned until you own the card.</p>
    <div class="shopfusion-recipes">${FUSION_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>NFT Gacha Box ${o.box}% · Summon: ${fusionSummonNeed(id)}</span><em>${fusionStatusText(id)}</em></div>`).join("")}</div>
-   <p>Extra Deck holds <b>1 copy</b>. Duplicates above 1 burn for <b>500 Gems</b> each under the daily duplicate cap. Owning the matching <b>Fusion NFT</b> also unlocks the ordinary card.</p></div>`})()}
+   <p>Extra Deck holds <b>1 copy</b>. Duplicates above 1 burn for <b>1,000 Gems</b> each under the daily duplicate cap. Owning the matching <b>Fusion NFT</b> also unlocks the ordinary card.</p></div>`})()}
   <div class="panel premium shopfusion"><h3>◈ NFT Fusion — 4x Prediction Gems</h3>
    <p>Burn 2 material UR NFTs + <b>${AEGIS_IC} 1,000 AEGIS</b> → 1 Fusion NFT, <b>100% success</b>. Fusion holders win Prediction Gems <b>4x</b> (UR NFT 2x).</p>
    <div class="shopfusion-recipes">${FUSION_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>${fusionMatNames(id)}</span><em>ATK ${CARDS[id].atk.toLocaleString("en-US")}</em></div>`).join("")}</div>
@@ -4320,7 +4320,7 @@ setTimeout(async()=>{
 function dupeExcess(){
  const cfg=LF_CFG.dupeBurn;if(!cfg)return null;
  const keep=cfg.keep,rates=cfg.rates;
- const fusionRate=(LF_CFG.fusionPack&&LF_CFG.fusionPack.duplicateBurnGems)||500;
+ const fusionRate=(LF_CFG.fusionPack&&LF_CFG.fusionPack.duplicateBurnGems)||1000;
  const rows=[
   ...BASE_CARD_IDS.filter(id=>(S.owned[id]||0)>keep)
    .map(id=>{const k=keep;return{id,rar:CARDS[id].rar,have:S.owned[id],keep:k,
@@ -4331,7 +4331,7 @@ function dupeExcess(){
               excess:fusionOrdinaryQty(id)-1,
               gems:(fusionOrdinaryQty(id)-1)*fusionRate})),
  ].sort((a,b)=>({FUSION:0,UR:1,SR:2,R:3}[a.rar]-{FUSION:0,UR:1,SR:2,R:3}[b.rar])||b.excess-a.excess);
- return {keep,rates,fusionRate,rows,dailyCap:cfg.dailyCap??1000,
+ return {keep,rates,fusionRate,rows,dailyCap:cfg.dailyCap??1500,
          totalCards:rows.reduce((a,r)=>a+r.excess,0),
          totalGems:rows.reduce((a,r)=>a+r.gems,0)};
 }
@@ -4706,7 +4706,7 @@ function renderCollection(){
    +cardHTML(id,{small:true})+`</div>`
    +`<div class="colextrainfo"><div><b>${unlocked?"In your Extra Deck":"Locked — visible, not summonable"}</b> \u2014 ordinary Fusion cards drop <b>only from the NFT Gacha Box</b> (0.10 zkLTC, ${o.box}% per Box, 1 random Fusion of the 4). Shop packs never contain Fusion. The matching Fusion NFT also unlocks it.</div>`
    +`<div>Fusion Summon materials face-up on your field: ${mats}</div>`
-   +`<div>ATK ${c.atk.toLocaleString("en-US")} / DEF ${c.def.toLocaleString("en-US")} \u00b7 Fusion NFT forge: burn both material NFTs + 1,000 AEGIS in the <b>Fusion NFT</b> tab \u00b7 4x Prediction Gems. Duplicates above 1 ordinary copy burn for 500 Gems.</div></div>`;
+   +`<div>ATK ${c.atk.toLocaleString("en-US")} / DEF ${c.def.toLocaleString("en-US")} \u00b7 Fusion NFT forge: burn both material NFTs + 1,000 AEGIS in the <b>Fusion NFT</b> tab \u00b7 4x Prediction Gems. Duplicates above 1 ordinary copy burn for 1,000 Gems.</div></div>`;
  };
  lfSetHTML($("#colgrid"),Object.keys(PACKS).map(pk=>{
   const list=ids.filter(id=>CARDS[id].pack===pk);

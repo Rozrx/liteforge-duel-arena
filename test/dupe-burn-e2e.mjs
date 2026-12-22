@@ -1,6 +1,7 @@
 /* Duplicate burn E2E (Bos 18 Des): excess copies above 3 burn for
    GEMS ONLY, server-authoritative, ledger recorded. Rates raised
-   Bos 22 Des: R20/SR100/UR500 (Fusion 500), daily cap 1,000
+   Bos 22 Des: R20/SR100/UR500/Fusion1000, daily cap 1,500
+   (cap naik supaya satu Fusion 1,000 tidak mengunci burn lain)
    Gems/day, atomic reservation, partial burn.
      node test/dupe-burn-e2e.mjs */
 import fs from "fs";
@@ -53,12 +54,12 @@ async function call(route, method, body) {
 }
 
 let r = await call("config", "GET");
-ck("config dupeBurn keep=3 rates R20/SR100/UR500 dailyCap=1000 gems",
+ck("config dupeBurn keep=3 rates R20/SR100/UR500 dailyCap=1500 gems",
   r.data.dupeBurn && r.data.dupeBurn.keep === 3 &&
   r.data.dupeBurn.rates.R === 20 && r.data.dupeBurn.rates.SR === 100 &&
-  r.data.dupeBurn.rates.UR === 500 && r.data.dupeBurn.dailyCap === 1000);
-ck("config fusionPack duplicateBurnGems=500",
-  r.data.fusionPack && r.data.fusionPack.duplicateBurnGems === 500);
+  r.data.dupeBurn.rates.UR === 500 && r.data.dupeBurn.dailyCap === 1500);
+ck("config fusionPack duplicateBurnGems=1000",
+  r.data.fusionPack && r.data.fusionPack.duplicateBurnGems === 1000);
 
 r = await call("register", "POST", { username: "dupe_a", email: "dupe_a@test.local", password: "testpass123" });
 ck("register", r.status === 201);
@@ -96,24 +97,32 @@ ck("medusa/zeus/harpy all at 3",
     sqlite.prepare("SELECT qty FROM cards_owned WHERE user_id=? AND card_id=?").get(uid, id).qty === 3));
 ck("gems total +780",
   sqlite.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems === gems0 + 780);
-ck("burnedToday 780 remaining 220",
-  r.data.burnedToday === 780 && r.data.remainingToday === 220 &&
-  r.data.dailyCap === 1000);
+ck("burnedToday 780 remaining 720",
+  r.data.burnedToday === 780 && r.data.remainingToday === 720 &&
+  r.data.dailyCap === 1500);
 
-// Daily cap 1,000: seed harpy R excess 5 (100), medusa SR excess 2
-// (200), zeus UR excess 2 (1,000). Remaining cap 220 -> partial burn
-// R first: harpy 5x20 + medusa 1x100 = 200, zeus untouched (UR last).
+// Daily cap 1,500: seed harpy R excess 5 (100), medusa SR excess 2
+// (200), zeus UR excess 2 (1,000). Remaining cap 720 -> partial burn
+// R/SR first: harpy 5x20 + medusa 2x100 = 300, zeus untouched (UR last).
 for (const [id, q] of [["harpy", 8], ["medusa", 5], ["zeus", 5]])
   sqlite.prepare("UPDATE cards_owned SET qty=? WHERE user_id=? AND card_id=?")
     .run(q, uid, id);
 r = await call("econ/burn-duplicates", "POST", { currency: "gems" });
-ck("partial burn to cap -> 6 cards +200 Gems",
-  r.status === 200 && r.data.totalBurned === 6 && r.data.payout === 200 &&
-  r.data.burnedToday === 980 && r.data.remainingToday === 20);
-ck("partial burn kept zeus excess, medusa excess partly left",
+ck("partial burn to cap -> 7 cards +300 Gems",
+  r.status === 200 && r.data.totalBurned === 7 && r.data.payout === 300 &&
+  r.data.burnedToday === 1080 && r.data.remainingToday === 420);
+ck("partial burn kept zeus excess, medusa/harpy at keep",
   sqlite.prepare("SELECT qty FROM cards_owned WHERE user_id=? AND card_id='zeus'").get(uid).qty === 5 &&
-  sqlite.prepare("SELECT qty FROM cards_owned WHERE user_id=? AND card_id='medusa'").get(uid).qty === 4 &&
+  sqlite.prepare("SELECT qty FROM cards_owned WHERE user_id=? AND card_id='medusa'").get(uid).qty === 3 &&
   sqlite.prepare("SELECT qty FROM cards_owned WHERE user_id=? AND card_id='harpy'").get(uid).qty === 3);
+
+// Seed medusa excess 5: only 4 fit remaining 420 -> +400, left 20.
+sqlite.prepare("UPDATE cards_owned SET qty=8 WHERE user_id=? AND card_id='medusa'").run(uid);
+r = await call("econ/burn-duplicates", "POST", { cardId: "medusa", currency: "gems" });
+ck("medusa partial -> 4 cards +400 Gems, remaining 20",
+  r.status === 200 && r.data.totalBurned === 4 && r.data.payout === 400 &&
+  r.data.burnedToday === 1480 && r.data.remainingToday === 20 &&
+  sqlite.prepare("SELECT qty FROM cards_owned WHERE user_id=? AND card_id='medusa'").get(uid).qty === 4);
 
 // Remaining 20 < SR rate 100: single SR burn rejected, nothing burned.
 r = await call("econ/burn-duplicates", "POST", { cardId: "medusa", currency: "gems" });
@@ -125,11 +134,11 @@ ck("medusa unchanged after cap reject",
 // One R excess (20) exactly fills the cap.
 sqlite.prepare("UPDATE cards_owned SET qty=4 WHERE user_id=? AND card_id='pegasus'").run(uid);
 r = await call("econ/burn-duplicates", "POST", { cardId: "pegasus", currency: "gems" });
-ck("last R burn fills cap 1000",
-  r.status === 200 && r.data.payout === 20 && r.data.burnedToday === 1000 &&
+ck("last R burn fills cap 1500",
+  r.status === 200 && r.data.payout === 20 && r.data.burnedToday === 1500 &&
   r.data.remainingToday === 0);
-ck("gems total +1000 exactly",
-  sqlite.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems === gems0 + 1000);
+ck("gems total +1500 exactly",
+  sqlite.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems === gems0 + 1500);
 
 // Cap full: further burn rejected 429, cards stay.
 sqlite.prepare("UPDATE cards_owned SET qty=4 WHERE user_id=? AND card_id='harpy'").run(uid);
@@ -145,13 +154,13 @@ ck("invalid card rejected 400", r.status === 400);
 // Ledger recorded both burns.
 const led = sqlite.prepare(
   "SELECT detail FROM transactions WHERE user_id=? AND kind='dupe_burn' ORDER BY id").all(uid);
-ck("ledger has 4 dupe_burn rows", led.length === 4);
+ck("ledger has 5 dupe_burn rows", led.length === 5);
 const d0 = JSON.parse(led[0].detail), d1 = JSON.parse(led[1].detail);
-const dLast = JSON.parse(led[3].detail);
+const dLast = JSON.parse(led[4].detail);
 ck("ledger details payout/currency",
   d0.payout === 80 && d0.currency === "gems" && d1.payout === 700 &&
-  d1.details.length === 2 && dLast.burnedToday === 1000 &&
-  dLast.dailyCap === 1000);
+  d1.details.length === 2 && dLast.burnedToday === 1500 &&
+  dLast.dailyCap === 1500);
 
 // History mirror shows burn entries.
 r = await call("me", "GET");
@@ -159,7 +168,7 @@ const hist = (r.data.state && r.data.state.history) || [];
 ck("history shows dupe burn", hist.some((h) => h.kind === "dupe_burn"));
 
 // Concurrency: 5 simultaneous burn-all on a fresh account with
-// 100 excess R copies (2,000 Gems worth) must pay exactly 1,000 total.
+// 100 excess R copies (2,000 Gems worth) must pay exactly 1,500 total.
 r = await call("register", "POST", { username: "dupe_b", email: "dupe_b@test.local", password: "testpass123" });
 ck("register dupe_b", r.status === 201);
 const uidB = sqlite.prepare("SELECT id FROM users WHERE username='dupe_b'").get().id;
@@ -168,13 +177,14 @@ sqlite.prepare(`INSERT INTO cards_owned (user_id, card_id, qty) VALUES (?,?,?)
 const race = await Promise.all(Array.from({ length: 5 }, () =>
   call("econ/burn-duplicates", "POST", { currency: "gems" })));
 const racePayout = race.reduce((a, x) => a + (x.data.payout || 0), 0);
-ck("5 concurrent burn-all pay exactly 1000 total", racePayout === 1000);
-ck("concurrent burn removed exactly 50 copies",
-  sqlite.prepare("SELECT qty FROM cards_owned WHERE user_id=? AND card_id='pegasus'").get(uidB).qty === 53);
+ck("5 concurrent burn-all pay exactly 1500 total", racePayout === 1500);
+ck("concurrent burn removed exactly 75 copies",
+  sqlite.prepare("SELECT qty FROM cards_owned WHERE user_id=? AND card_id='pegasus'").get(uidB).qty === 28);
 
-// Fusion duplicates burn at the UR rate (500), same daily cap:
-// qty 4 (excess 3) -> only 2 burn for exactly 1,000, qty left 2,
-// next burn rejected 429 with the excess copy untouched.
+// Fusion duplicates burn 1,000 each (above UR 500), cap 1,500:
+// qty 4 (excess 3) -> only 1 burns for 1,000, qty left 3, remaining
+// 500; second Fusion rejected 429, but a UR burn still fits the
+// remaining 500 (Fusion does not lock the whole day).
 r = await call("register", "POST", { username: "dupe_c", email: "dupe_c@test.local", password: "testpass123" });
 ck("register dupe_c", r.status === 201);
 const uidC = sqlite.prepare("SELECT id FROM users WHERE username='dupe_c'").get().id;
@@ -183,14 +193,22 @@ sqlite.prepare(`INSERT INTO fusion_cards_owned
   ON CONFLICT(user_id, card_id) DO UPDATE SET qty=excluded.qty`)
   .run(uidC, "typhon", 4, Date.now(), Date.now());
 r = await call("econ/burn-duplicates", "POST", { cardId: "typhon", currency: "gems" });
-ck("burn Fusion excess -> 2 copies +1000 Gems (500 each, cap)",
-  r.status === 200 && r.data.totalBurned === 2 && r.data.payout === 1000 &&
-  r.data.burnedToday === 1000 && r.data.remainingToday === 0 &&
-  sqlite.prepare("SELECT qty FROM fusion_cards_owned WHERE user_id=? AND card_id='typhon'").get(uidC).qty === 2);
+ck("burn Fusion excess -> 1 copy +1000 Gems, remaining 500",
+  r.status === 200 && r.data.totalBurned === 1 && r.data.payout === 1000 &&
+  r.data.burnedToday === 1000 && r.data.remainingToday === 500 &&
+  r.data.details[0].rate === 1000 &&
+  sqlite.prepare("SELECT qty FROM fusion_cards_owned WHERE user_id=? AND card_id='typhon'").get(uidC).qty === 3);
 r = await call("econ/burn-duplicates", "POST", { cardId: "typhon", currency: "gems" });
-ck("burn Fusion at full cap rejected 429, qty utuh",
-  r.status === 429 && r.data.remainingToday === 0 &&
-  sqlite.prepare("SELECT qty FROM fusion_cards_owned WHERE user_id=? AND card_id='typhon'").get(uidC).qty === 2);
+ck("burn Fusion kedua ditolak 429 (sisa 500 < 1000), qty utuh",
+  r.status === 429 && r.data.remainingToday === 500 &&
+  sqlite.prepare("SELECT qty FROM fusion_cards_owned WHERE user_id=? AND card_id='typhon'").get(uidC).qty === 3);
+// Sisa cap masih bisa dipakai burn UR 500 -> cap 1,500 penuh persis.
+sqlite.prepare(`INSERT INTO cards_owned (user_id, card_id, qty) VALUES (?,?,?)
+  ON CONFLICT(user_id, card_id) DO UPDATE SET qty=?`).run(uidC, "zeus", 4, 4);
+r = await call("econ/burn-duplicates", "POST", { cardId: "zeus", currency: "gems" });
+ck("burn UR sesudah Fusion -> +500, cap 1500 penuh",
+  r.status === 200 && r.data.payout === 500 &&
+  r.data.burnedToday === 1500 && r.data.remainingToday === 0);
 
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

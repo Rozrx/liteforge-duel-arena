@@ -106,7 +106,7 @@ const FUSION_SERIES = { typhon: "myth", allfather: "gods",
 const FUSION_BY_SERIES = { myth: "typhon", gods: "allfather",
   dragon: "eclipsedragon", mecha: "omegaforge" };
 const FUSION_GACHA_BOX_ODDS = 10; // % per NFT Gacha Box (Bos 20 Des)
-const FUSION_DUPE_BURN_GEMS = 500; // excess above the 1 Extra Deck copy (= UR rate, Bos 22 Des)
+const FUSION_DUPE_BURN_GEMS = 1000; // excess above the 1 Extra Deck copy (di atas UR 500, Fusion lebih langka, Bos 22 Des 21:14)
 const FUSION_RECIPES = {
   typhon: ["hydra", "cerberus"],
   allfather: ["zeus", "odin"],
@@ -3481,11 +3481,12 @@ async function sweepUrCardListings(db) {
 }
 /* Duplicate burn (Bos 18 Des): copies ABOVE DUPE_KEEP burn for GEMS
    ONLY (owner simplified Coin-or-Gems to Gems only, dedicated Burn
-   menu). Rates raised Bos 22 Des: R20/SR100/UR500 Gems (Fusion 500).
+   menu). Rates raised Bos 22 Des: R20/SR100/UR500/Fusion1000 Gems; cap harian
+   1,500 supaya satu Fusion (1,000) tidak mengunci burn lain seharian.
    NFT burn is separate and pays 1,000 AEGIS (Fusion 2,500). */
 const DUPE_KEEP = 3;
 const DUPE_BURN_RATES = { R: 20, SR: 100, UR: 500 }; // Gems per excess copy (Bos 22 Des)
-const DUPE_BURN_DAILY_CAP = 1000; // max Gems/day from duplicate burn (Bos 22 Des)
+const DUPE_BURN_DAILY_CAP = 1500; // max Gems/day duplicate burn (Bos 22 Des; Fusion 1,000 + ruang burn lain)
 /* Exchange (owner decision 2026-12-19): Coin must stay scarce for
    premium gacha. 100 Gems = 5 Coin, 10% fee burned,
    max 1,000 Gems/day/account (= max 50 Coin/day). AEGIS->Coin: 10 = 50 Coin. */
