@@ -10470,8 +10470,10 @@ async function pvpRoute(db, request, route, method) {
         }
         const sState = JSON.parse(match.state);
         if (sState.winner) {
-          if (await pvpPersist(db, match, sState))
+          if (await pvpPersist(db, match, sState)) {
+            await pvpSurrenderBotDuplicates(db, user.id, match.id);
             return json({ ok: true, view: pvpView(match, user.id) });
+          }
         } else {
           const sErr = pvpApplyAction(sState, user.id, { type: "surrender" });
           if (sErr) return json({ error: sErr, view: pvpView(match, user.id) }, 400);

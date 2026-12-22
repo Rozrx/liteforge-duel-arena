@@ -34,6 +34,19 @@ async function main() {
     idx.includes('"Surrender this duel?') && idx.includes('"Yes","No"') &&
     css.includes(".surrenderbtn") && css.includes("@media(max-width:480px)") &&
     css.includes("@media(min-width:768px)"));
+  /* Bos 22 Des 17:05: surrender -> cari lawan Casual -> tap
+     DUEL NOW -> dapat match langsung TAPI popup Resume muncul di
+     atas papan duel vs Seraphine. Akar: tombol #matchbot punya
+     DUA handler (data-lf-onclick h43=pvpPlayBot mode Instant +
+     onclick dinamis casualBotFallback mode Casual) — satu tap
+     menjalankan dua alur mulai-duel yang balapan. */
+  ck("tombol matchbot satu handler saja (tanpa h43 dobel)",
+    !idx.includes('id="matchbot" data-lf-onclick="h43"'));
+  ck("alur mulai duel single-flight (guard balapan)",
+    idx.includes("lf-duel-start-singleflight-22des"));
+  ck("popup Resume tidak muncul untuk match yang sedang dimainkan",
+    idx.includes("lf-resume-match-sendiri-22des"));
+
   const src = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "[[route]].js"), "utf8");
   const tmpFile = path.join(os.tmpdir(), "lf-route-surrender-test.mjs");
   fs.writeFileSync(tmpFile, src);
