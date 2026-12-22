@@ -14193,3 +14193,92 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
  #scr-predict .pm-cats button .lfic{width:11px;height:11px;flex:none}
  #scr-predict .pm-cats .live-dot{display:none}
 }
+
+/* lf-home-panel-watermark-23des (Bos 23 Des 04:18 ok preview Shop NFT):
+   panel Home 2x2 watermark sesuai isi, tanpa bulat-bulat, solid navy-emas.
+   Shop NFT Omega · Missions bintang · Prediction AEGIS+BTC/LTC/chart ·
+   Leaderboard rank asli. HP patokan, pad/laptop ikut lebar Home. */
+#scr-home .hAgrid{align-items:stretch}
+#scr-home .hApanel{display:block;height:88px;min-height:88px;padding:11px 12px;
+ border-radius:15px;overflow:hidden;isolation:isolate;text-align:left;
+ background:linear-gradient(145deg,rgba(15,25,64,.98),rgba(7,11,34,.98));
+ border:1px solid rgba(140,170,255,.36);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+#scr-home .hApanel-pred{background:linear-gradient(150deg,#12204e,#070d2c 70%);
+ border-color:rgba(83,224,138,.4)}
+#scr-home .hApanel-lb{background:linear-gradient(135deg,#1a2458,#0a102f 62%);
+ border-color:rgba(240,201,94,.58)}
+#scr-home .hApwm{position:absolute;right:-10px;top:50%;width:82px;height:82px;
+ transform:translateY(-50%) rotate(8deg);opacity:.15;z-index:0;pointer-events:none}
+#scr-home .hApwm-nft{width:64px;height:92px;right:-7px;opacity:.42;border-radius:8px;
+ object-fit:cover;object-position:center;transform:translateY(-50%) rotate(7deg);
+ filter:drop-shadow(0 0 10px rgba(83,224,255,.35))}
+#scr-home .hApwm-aegis{width:88px;height:88px;right:-14px;opacity:.22;object-fit:contain}
+#scr-home .hAprankwm{position:absolute;right:-5px;top:-9px;width:96px;height:96px;
+ opacity:.32;transform:rotate(7deg);z-index:0;pointer-events:none;
+ filter:drop-shadow(0 0 10px rgba(255,201,77,.35))}
+#scr-home .hAprankwm svg{display:block;width:96px;height:96px}
+#scr-home .hAphead{position:relative;z-index:2;display:flex;align-items:center;gap:7px;min-width:0}
+#scr-home .hAphead>b{font-size:12.5px;font-weight:900;letter-spacing:.4px;white-space:nowrap;color:#fff}
+#scr-home .hApanel .hAic{width:29px;height:29px;flex:0 0 29px;border-radius:8px;
+ background:rgba(70,110,220,.25);color:#a9c6ff;font-size:16px;font-weight:900}
+#scr-home .hApanel .hAic svg{width:17px;height:17px}
+#scr-home .hAptag{margin-left:auto;color:#53e08a;font-size:9.5px;font-weight:900;white-space:nowrap}
+#scr-home .hAptag.gold{color:#f0c95e}
+#scr-home .hApdesc{position:relative;z-index:2;display:block;color:#aebadd;
+ font-size:10.5px;font-weight:600;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-home .hApdesc.goldish{color:#d8c58a}
+#scr-home .hApmini{position:relative;z-index:2;display:flex;gap:5px;margin-top:5px}
+#scr-home .hApchip{display:inline-flex;align-items:center;gap:3px;background:#111b45;
+ border:1px solid #3d4f88;border-radius:7px;padding:2px 6px;font-size:9.5px;font-weight:800;color:#fff}
+#scr-home .hApchip img{width:13px;height:13px;object-fit:contain}
+#scr-home .hApsegs{position:relative;z-index:2;display:flex;gap:3px;margin-top:10px;width:82%}
+#scr-home .hApsegs i{height:5px;flex:1;border-radius:3px;background:#26345f}
+#scr-home .hApsegs i.done{background:#f0c95e}
+#scr-home .hApsegs i.ready{background:#53e08a}
+#scr-home .hApanel .nbadge{display:none!important}
+#scr-home .hAplive{margin-left:auto;display:inline-flex;align-items:center;gap:4px;
+ background:rgba(53,208,127,.16);border:1px solid rgba(83,224,138,.55);color:#53e08a;
+ font-size:9px;font-weight:900;letter-spacing:.6px;padding:2.5px 7px;border-radius:20px;white-space:nowrap}
+#scr-home .hAplive i{width:6px;height:6px;border-radius:50%;background:#8fa3c8}
+#scr-home .hAplive.fresh i{background:#53e08a;box-shadow:0 0 7px #53e08a}
+#scr-home .hApprow{position:relative;z-index:2;display:flex;align-items:center;gap:6px;margin-top:7px;min-width:0}
+#scr-home .hApprow+.hApprow{margin-top:5px}
+#scr-home .hAptile{width:21px;height:21px;flex:0 0 21px;border-radius:6px;display:grid;
+ place-items:center;font-weight:900;font-size:12.5px;color:#fff}
+#scr-home .hAptile.btc{background:linear-gradient(145deg,#f9a83c,#f7931a);
+ box-shadow:0 2px 8px rgba(247,147,26,.45)}
+#scr-home .hAptile.ltc{background:linear-gradient(145deg,#4a7bc0,#345d9d);
+ box-shadow:0 2px 8px rgba(52,93,157,.5)}
+#scr-home .hApsym{font-size:10px;font-weight:900;color:#cdd9ff;letter-spacing:.4px}
+#scr-home .hApprice{font-size:13.5px;font-weight:900;letter-spacing:.2px;color:#fff;
+ text-shadow:0 1px 6px rgba(0,0,0,.7);white-space:nowrap}
+#scr-home .hApprice.small{font-size:11.5px;color:#e6ecff}
+#scr-home .hApchg{margin-left:auto;font-size:9.5px;font-weight:900;padding:2px 5px;
+ border-radius:5px;white-space:nowrap}
+#scr-home .hApchg.up{color:#53e08a;background:rgba(53,208,127,.14)}
+#scr-home .hApchg.down{color:#ff7a6e;background:rgba(255,90,78,.13)}
+#scr-home .hApchart{position:absolute;left:0;right:0;bottom:0;width:100%;height:24px;
+ z-index:0;opacity:.85;pointer-events:none}
+#scr-home .hApchart polyline{fill:none;stroke:#35d07f;stroke-width:2.2;
+ stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(53,208,127,.65))}
+#scr-home .hAprp{position:relative;z-index:2;display:block;height:5px;width:78%;
+ background:#26345f;border-radius:3px;margin-top:11px;overflow:hidden}
+#scr-home .hAprp i{display:block;width:4%;height:100%;
+ background:linear-gradient(90deg,#f0c95e,#53e08a)}
+@media(max-width:380px){
+ #scr-home .hApanel{padding:10px}
+ #scr-home .hAphead>b{font-size:11.5px;letter-spacing:.1px}
+ #scr-home .hApprice{font-size:12px}
+ #scr-home .hApprice.small{font-size:10.5px}
+ #scr-home .hApchg{font-size:8.5px;padding:2px 3px}
+}
+@media(max-height:740px){
+ #scr-home .hApanel{height:82px;min-height:82px;padding-top:8px;padding-bottom:8px}
+ #scr-home .hApanel .hAic{width:27px;height:27px;flex-basis:27px}
+ #scr-home .hApdesc{margin-top:2px}
+ #scr-home .hApmini{margin-top:3px}
+ #scr-home .hApprow{margin-top:5px}
+ #scr-home .hApsegs{margin-top:8px}
+ #scr-home .hAprp{margin-top:9px}
+}

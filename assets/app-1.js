@@ -1270,7 +1270,47 @@ async function serverBotDuel(body){
  finally{if(_ownStart)PVP._startBusy=false}
 }
 function foeName(){return D&&D.foe?D.foe.name:"Veyra"}
-function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch(e){}
+/* lf-home-panel-watermark-23des (Bos 23 Des 04:18 ok preview):
+   panel Home Shop/Missions/Prediction/Leaderboard watermark sesuai
+   isi. Harga Prediction dari market live asli (bukan contoh preview),
+   fetch hemat maks 1x/menit hanya saat Home tampil + akun login. */
+let lfHomePredAt=0;
+function lfHomePredPanel(){
+ const ms=(typeof PRED!=="undefined"&&PRED.live&&PRED.live.markets)||[];
+ const pick=a=>ms.filter(m=>m.asset===a&&m.kind==="price"&&m.livePrice>0)
+   .sort((x,y)=>((x.meta&&x.meta.label==="5 min"?0:1)-(y.meta&&y.meta.label==="5 min"?0:1))||x.closeAt-y.closeAt)[0];
+ const fmt=(id,m)=>{
+  const p=document.getElementById(id+"-price"),c=document.getElementById(id+"-chg");
+  if(p)p.textContent=m?(id==="home-btc"?"$"+Math.round(m.livePrice).toLocaleString("en-US"):lmUsd(m.livePrice)):"—";
+  if(c){const ch=m?lmChange(m):null;
+   c.textContent=ch==null?"":(ch>=0?"▲":"▼")+Math.abs(ch).toFixed(2)+"%";
+   c.className="hApchg "+(ch==null?"":ch>=0?"up":"down")}};
+ const btc=pick("BTC"),ltc=pick("LTC");fmt("home-btc",btc);fmt("home-ltc",ltc);
+ const pill=document.getElementById("home-pred-live");
+ if(pill){const fresh=!!(btc&&btc.priceAt&&Date.now()-btc.priceAt<=120000&&!btc.priceStale);
+  pill.classList.toggle("fresh",fresh);
+  pill.innerHTML="<i></i>"+(fresh?"LIVE":"MARKETS")}
+ const line=document.getElementById("home-pred-line"),area=document.getElementById("home-pred-area");
+ if(line&&area){
+  let pts=btc?(((PRED.live.hist||{}).BTC)||[]).slice(-24):[];
+  if(pts.length<2&&btc&&btc.strike>0)pts=[btc.strike,btc.livePrice];
+  if(pts.length>1){
+   let min=Math.min(...pts),max=Math.max(...pts);
+   if(max-min<max*0.0005){max*=1.0005;min*=0.9995}
+   const xy=pts.map((v,i)=>((i/(pts.length-1))*176).toFixed(1)+","+(29-((v-min)/(max-min))*13).toFixed(1)).join(" ");
+   line.setAttribute("points",xy);area.setAttribute("points","0,34 "+xy+" 176,34");
+   const up=pts[pts.length-1]>=pts[0];
+   line.style.stroke=up?"#35d07f":"#f2545b"}}
+}
+function lfHomePredRefresh(){
+ lfHomePredPanel();
+ const scr=document.getElementById("scr-home");
+ if(!scr||!scr.classList.contains("on")||typeof lfAuthed==="undefined"||!lfAuthed)return;
+ if(Date.now()-lfHomePredAt<60000||typeof lmFetch!=="function")return;
+ lfHomePredAt=Date.now();
+ Promise.resolve(lmFetch(false)).then(()=>lfHomePredPanel()).catch(()=>{});
+}
+function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch(e){}try{lfHomePredRefresh()}catch(e){}
  try{if(typeof loadLeaderboard==="function")loadLeaderboard()}catch(e){}
  const set=(id,txt)=>{const e=document.getElementById(id);if(e)e.textContent=txt};
  const owned=BASE_CARD_IDS.filter(id=>S.owned[id]>0).length;
@@ -1278,11 +1318,15 @@ function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch
  set("sub-deck","("+deckTotal()+"/30)");
  set("sub-story","▶ STORY · "+(S.story>=CHAPTERS.length?"DONE ✓":"ACT "+(S.story+1)+"/"+CHAPTERS.length));
  const m=initMissions(),claimed=MISSIONS.filter(x=>m.claimed[x.id]).length,ready=claimableMissions().length;
- set("sub-missions",ready?ready+"\u00A0ready!":claimed+"/"+MISSIONS.length+"\u00A0CLAIMED");const ms=document.getElementById("missionsegs");if(ms)ms.innerHTML=MISSIONS.map(x=>`<i class="${m.claimed[x.id]?"done":(m.prog[x.id]||0)>=x.goal?"ready":""}"></i>`).join("");
+ set("sub-missions",ready?ready+"\u00A0reward ready!":"Daily rewards");set("home-mission-count",claimed+"/"+MISSIONS.length);const ms=document.getElementById("missionsegs");if(ms)ms.innerHTML=activeMissions().map(x=>`<i class="${m.claimed[x.id]?"done":(m.prog[x.id]||0)>=x.goal?"ready":""}"></i>`).join("");
  const b=document.getElementById("badge-missions");
  if(b){b.style.display=ready?"grid":"none";b.textContent=ready||""}
  const t=tierOf(S.rp);
  const sr=document.getElementById("sub-rank");if(sr)sr.innerHTML=(typeof lfStatsPending==="function"&&lfStatsPending())?"…":tierLogo(t,17)+" "+t.name;
+ const lbSub=document.getElementById("home-lb-sub");if(lbSub)lbSub.textContent="Season 1 · "+t.name;
+ const lbWm=document.getElementById("home-lb-wm");if(lbWm)lbWm.innerHTML=tierLogo(t,96);
+ const lbBar=document.getElementById("home-lb-bar"),_next=TIERS[TIERS.indexOf(t)+1];
+ if(lbBar)lbBar.style.width=(_next?Math.max(4,Math.min(100,(S.rp-t.rp)/(_next.rp-t.rp)*100)):100)+"%";
  set("homelevel","Level "+lfLvlText());set("homelevel-num",lfLvlText());
  const _capEl=document.getElementById("home-duel-cap");
  if(_capEl){const _dr=S.duelRewardToday;
@@ -1378,10 +1422,10 @@ function buildScreens(){
    </div>
    <div class="lf-home-cap" id="home-duel-cap" role="status"></div>
    <div class="hAgrid">
-    <button class="hApanel" data-lf-onclick="h25"><span class="hAic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l1.5-3h13L20 7M4 7h16v3a3 3 0 0 1-6 0 3 3 0 0 1-4 0 3 3 0 0 1-6 0z"/><path d="M5.5 12.5V20h13v-7.5"/></svg></span><span class="hAtxt"><b>SHOP</b><small>Packs · Market</small></span></button>
-    <button class="hApanel" data-lf-onclick="h27"><span class="hAic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span><span class="hAtxt"><b>MISSIONS</b><small id="sub-missions">Daily</small></span><span class="nbadge" id="badge-missions" data-lf-style="display:none"></span></button>
-    <button class="hApanel" data-lf-onclick="h28"><span class="hAic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16l5-6 4 3 5-7"/><path d="M15 6h4v4"/></svg></span><span class="hAtxt"><b>PREDICTION</b><small>Live markets</small></span></button>
-    <button class="hApanel" data-lf-onclick="h29"><span class="hAic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5.5a2.5 2.5 0 0 0 2.6 4.4M16 5h2.5a2.5 2.5 0 0 1-2.6 4.4"/><path d="M12 13v3M8.5 20h7M10 16h4l.7 4H9.3z"/></svg></span><span class="hAtxt"><b>LEADERBOARD</b><small>Season 1</small></span></button>
+    <button class="hApanel hApanel-shop" data-lf-onclick="h25" aria-label="Shop"><img class="hApwm hApwm-nft" src="assets/omegaforge.webp" alt="" aria-hidden="true"><span class="hAphead"><span class="hAic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l1.5-3h13L20 7M4 7h16v3a3 3 0 0 1-6 0 3 3 0 0 1-4 0 3 3 0 0 1-6 0z"/><path d="M5.5 12.5V20h13v-7.5"/></svg></span><b>SHOP</b><span class="hAptag gold">NEW</span></span><small class="hApdesc">Packs · Market</small><span class="hApmini"><span class="hApchip"><img src="assets/coin-logo.webp" alt="">Coin</span><span class="hApchip"><img src="assets/gems-logo.webp" alt="">Gems</span></span></button>
+    <button class="hApanel hApanel-missions" data-lf-onclick="h27" aria-label="Missions"><svg class="hApwm" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 L54 12 V30 C54 45 45 54 32 60 C19 54 10 45 10 30 V12 Z" fill="none" stroke="#f0c95e" stroke-width="4"/><path d="M32 16 l4.6 9.4 10.4 1.5 -7.5 7.3 1.8 10.3 L32 39.6 l-9.3 4.9 1.8-10.3 -7.5-7.3 10.4-1.5 Z" fill="#f0c95e"/></svg><span class="hAphead"><span class="hAic">✓</span><b>MISSIONS</b><span class="hAptag" id="home-mission-count">0/6</span></span><small class="hApdesc" id="sub-missions">Daily rewards</small><span class="hApsegs" id="missionsegs" aria-hidden="true"></span><span class="nbadge" id="badge-missions" data-lf-style="display:none"></span></button>
+    <button class="hApanel hApanel-pred" data-lf-onclick="h28" aria-label="Prediction"><img class="hApwm hApwm-aegis" src="assets/aegis-watermark.webp" alt="" aria-hidden="true"><svg class="hApchart" viewBox="0 0 176 34" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="homePredGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(53,208,127,.34)"/><stop offset="1" stop-color="rgba(53,208,127,0)"/></linearGradient></defs><polygon id="home-pred-area" points="" fill="url(#homePredGrad)"/><polyline id="home-pred-line" points=""/></svg><span class="hAphead"><b>PREDICTION</b><span class="hAplive" id="home-pred-live"><i></i>MARKETS</span></span><span class="hApprow"><span class="hAptile btc">₿</span><span class="hApsym">BTC</span><b class="hApprice" id="home-btc-price">—</b><span class="hApchg" id="home-btc-chg"></span></span><span class="hApprow"><span class="hAptile ltc">Ł</span><span class="hApsym">LTC</span><b class="hApprice small" id="home-ltc-price">—</b><span class="hApchg" id="home-ltc-chg"></span></span></button>
+    <button class="hApanel hApanel-lb" data-lf-onclick="h29" aria-label="Leaderboard"><span class="hAprankwm" id="home-lb-wm" aria-hidden="true"></span><span class="hAphead"><b>LEADERBOARD</b></span><small class="hApdesc goldish" id="home-lb-sub">Season 1</small><span class="hAprp" aria-hidden="true"><i id="home-lb-bar"></i></span></button>
    </div>
    <button class="hAstory" id="sub-story" data-lf-onclick="h26" aria-label="Play Story"></button>
    <nav class="hAnav" aria-label="Main menu">
