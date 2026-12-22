@@ -5946,7 +5946,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "aurelion":"aurelion-solid1",
  "voidragon-v2":"voidragon-bulky1", /* lf-vexalith-bulky (Bos 21 Des 02:05 ok): kartu background void beraksi + hologram bulky transparan, badan utuh */
  "voltragon-v8":"voltragon-v8-solid1",
- "aurorawing-bidadari1":"aurorawing-bidadari3" /* lf-aurorawing-holo-solid (Bos 22 Des 23:18 bagus tapi banyak bolongnya): bolong transparan tengah coil/sayap/surai diisi, badan solid utuh tepi bersih, latar luar tetap transparan */ /* lf-aurorawing-holo-utuh (Bos 22 Des 23:13 jelek kepotong): hologram cutout ulang naga melingkar utuh surai+ekor, margin semua sisi, skala 740/1024 alas di atas nameplate tidak nutup kartu sebelah */,
+ "aurorawing-bidadari1":"aurorawing-bidadari4" /* lf-aurorawing-holo-solid2 (Bos 22 Des 23:24 masih bolong): semua lubang transparan+area semi di dalam siluet ditambal kabut aurora prismatik solid alpha penuh, terverifikasi hitung alpha lubang tertutup 0, latar luar transparan */ /* lf-aurorawing-holo-utuh (Bos 22 Des 23:13 jelek kepotong): hologram cutout ulang naga melingkar utuh surai+ekor, margin semua sisi, skala 740/1024 alas di atas nameplate tidak nutup kartu sebelah */,
  "nerion":"nerion-solid1",
  "thornwyrm":"thornwyrm-solid1",
  "dunefang":"dunefang-solid1",
