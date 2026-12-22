@@ -4910,10 +4910,11 @@ function combineHTML(){
   </div>`}).join("");
  const w=S.wallet;
  return `<div class="combinepanel">
-  <h3>◈ Combine&nbsp;${req}&nbsp;copies → NFT — Hard Mode</h3>
-  <p>Burn <b>${req} copies of the same UR card</b> + <b><span class="coinic">C</span> ${cost} Coin + ${AEGIS_IC} ${aegisCost} AEGIS</b> for a <b>${odds}%</b> chance to forge its NFT on the LitVM LiteForge testnet. Fail and the ${req} cards, Coin and AEGIS are gone (AEGIS spent: 20% burned, 60% treasury, 20% Holder Pool). Balance: <b><span class="coinic">C</span> ${S.coin.toLocaleString("en-US")} Coin · ${AEGIS_IC} ${fmtLedgerAegis(S.token)} AEGIS</b>. Premium Gacha (Coin + AEGIS, UR 15%) is the fastest way to farm copies; exchange Coin for AEGIS in Exchange (50 Coin = 8 AEGIS, max ${lfExchangeTierCaps().buyAegis}/day).</p>
-  <p>${w&&w.linked?`Wallet linked: <b>${esc(w.addr)}</b> · mint is free, you only pay testnet gas (zkLTC).`
-      :`A linked LitVM wallet is required to combine and mint. <button class="walletbtn" data-lf-onclick="h117">Connect Wallet</button>`}</p>
+  <h3>◈ Combine ${req} copies → NFT</h3>
+  <p class="cbsum"><b>${req}× same UR</b> + <b><span class="coinic">C</span> ${cost}</b> + <b>${AEGIS_IC} ${aegisCost}</b> · <b>${odds}%</b> chance</p>
+  <p class="cbnote">Fail = cards + Coin + AEGIS gone.</p>
+  <p class="cbmeta"><span>Balance <b><span class="coinic">C</span> ${S.coin.toLocaleString("en-US")} · ${AEGIS_IC} ${fmtLedgerAegis(S.token)}</b></span>${w&&w.linked?`<span>Wallet <b>${shortAddr(w.addr)}</b> · gas only</span>`:`<span>Wallet required</span>`}</p>
+  ${w&&w.linked?"":`<p><button class="walletbtn" data-lf-onclick="h117">Connect Wallet</button></p>`}
   ${pendingVoucherHTML()}<div class="cbgrid">${rows}</div></div>`;
 }
 /* SERVER-AUTHORITATIVE ECONOMY: every balance/card change goes through
