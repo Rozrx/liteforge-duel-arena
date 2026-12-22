@@ -7730,6 +7730,7 @@ function pvpDiscardToLimit(state, userId) {
   }
 }
 function pvpEndTurn(state) {
+  delete state.endTurnIntent;
   pvpDiscardToLimit(state, state.turnUser);
   /* atkMod expires end of THIS turn for BOTH sides: a defensive boost
      played on the opponent's turn must not carry into the next turn. */
@@ -8214,6 +8215,13 @@ async function pvpApplyTimeout(db, match) {
   if (state.turnUser === PVP_BOT_ID) return pvpRunBotTurn(db, match);
   if (PVP_NO_TIMER_MODES.has(state.mode)) return match;
   if (Date.now() <= state.deadline) return match;
+  /* lf-mat-endturn-intent-23des: klik END TURN saat timer 2 dtk tapi
+     animasi/replay masih jalan tidak boleh berubah jadi timeout.
+     Intent tercatat server menahan timeout maks 30 dtk. */
+  const _eti = state.endTurnIntent;
+  if (_eti && _eti.userId === state.turnUser &&
+      _eti.turnCount === state.turnCount &&
+      Date.now() <= (_eti.at || 0) + 30000) return match;
   const idle = state.players[state.turnUser];
   idle.timeouts = (idle.timeouts || 0) + 1;
   if (idle.timeouts >= PVP_MAX_TIMEOUTS) {
@@ -11368,6 +11376,42 @@ async function pvpRoute(db, request, route, method) {
        baca kartu, animasi): terapkan ke state TERSEGAR dengan
        retry CAS, idempoten bila match sudah finished, reward
        tetap tepat sekali lewat batch pvpPersist. */
+    if (["endTurnIntent", "cancelEndTurnIntent"].includes(
+        String((body.action || {}).type || ""))) {
+      const want = String(body.action.type) === "endTurnIntent";
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (match.status !== "active")
+          return json({ ok: true, version: match.version });
+        const iState = JSON.parse(match.state);
+        if (iState.winner || iState.turnUser !== user.id)
+          return json({ ok: true, version: match.version });
+        if (want) {
+          if (Date.now() > iState.deadline + 3000)
+            return json({ error: "Turn timer already expired.", version: match.version }, 409);
+          const prev = iState.endTurnIntent;
+          const remaining = prev && prev.userId === user.id &&
+            prev.turnCount === iState.turnCount
+            ? prev.remainingMs : Math.max(0, iState.deadline - Date.now());
+          iState.endTurnIntent = { userId: user.id,
+            turnCount: iState.turnCount, at: Date.now(), remainingMs: remaining };
+          iState.deadline = Math.max(iState.deadline, Date.now() + 30000);
+        } else {
+          const prev = iState.endTurnIntent;
+          if (prev && prev.userId === user.id &&
+              prev.turnCount === iState.turnCount)
+            iState.deadline = Date.now() +
+              Math.min(PVP_TURN_MS, Math.max(1000, prev.remainingMs || 1000));
+          delete iState.endTurnIntent;
+        }
+        if (await pvpPersist(db, match, iState))
+          return json({ ok: true, version: match.version });
+        const freshI = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+          .bind(match.id).first().catch(() => null);
+        if (!freshI) return json({ error: "Match not found." }, 404);
+        match = freshI;
+      }
+      return json({ error: "End Turn intent could not be recorded.", version: match.version }, 409);
+    }
     if (String((body.action || {}).type || "") === "surrender") {
       for (let attempt = 0; attempt < 6; attempt++) {
         match = await pvpApplyTimeout(db, match);
@@ -11401,7 +11445,12 @@ async function pvpRoute(db, request, route, method) {
       return json({ error: "Surrender could not be recorded — try again.",
                     view: pvpView(match, user.id) }, 409);
     }
-    match = await pvpApplyTimeout(db, match);
+    const _preState = JSON.parse(match.state);
+    const _endGrace = String((body.action || {}).type || "") === "endTurn" &&
+      match.status === "active" && !_preState.winner && !_preState.pending &&
+      _preState.turnUser === user.id &&
+      Date.now() <= (_preState.deadline || 0) + 15000;
+    if (!_endGrace) match = await pvpApplyTimeout(db, match);
     if (match.status !== "active")
       return json({ error: "This duel is already finished.", view: pvpView(match, user.id) }, 409);
     const state = JSON.parse(match.state);

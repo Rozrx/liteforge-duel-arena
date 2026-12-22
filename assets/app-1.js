@@ -4191,10 +4191,10 @@ function playmatShopHTML(){
    harga murah total 2.250, permanen, murni visual. Harga server
    yang berlaku; katalog ini hanya tampilan. */
 const COSMETICS={
- "sleeve-cosmic":{cat:"sleeve",name:"Cosmic Purple Sleeve",price:150,sub:"Mythic Legends · Typhon Fusion card back"},
- "sleeve-aegis":{cat:"sleeve",name:"AEGIS Gold Sleeve",price:200,sub:"Pantheon of Gods · Allfather Fusion card back"},
- "sleeve-litvm":{cat:"sleeve",name:"LitVM White Sleeve",price:250,sub:"Mecha Forge · Omega Forge Fusion card back"},
- "sleeve-dragonforge":{cat:"sleeve",name:"Dragonforge Flame Sleeve",price:300,sub:"Dragonforge · Eclipse Dragon Fusion card back"},
+ "sleeve-cosmic":{cat:"sleeve",name:"Cosmic · Typhon",price:150,sub:"Mythic Legends"},
+ "sleeve-aegis":{cat:"sleeve",name:"AEGIS · Allfather",price:200,sub:"Pantheon of Gods"},
+ "sleeve-litvm":{cat:"sleeve",name:"LitVM · Omega",price:250,sub:"Mecha Forge"},
+ "sleeve-dragonforge":{cat:"sleeve",name:"Eclipse Dragon",price:300,sub:"Dragonforge"},
  "arena-nebula":{cat:"arena",name:"Nebula Arena",price:400,sub:"Cosmic nebula on your half"},
  "arena-obsidian":{cat:"arena",name:"Obsidian Gold Arena",price:600,sub:"Black obsidian, gold veins"},
  "frame-silver":{cat:"frame",name:"Silver Avatar Frame",price:100,sub:"Clean silver ring"},
@@ -4268,10 +4268,10 @@ function cosmeticsShopHTML(){
   const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item;
    const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
     :own?`<button class="bigbtn matbtn" data-lf-onclick="h267" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">EQUIP</button>`
-    :`<button class="bigbtn matbtn ${S.gems<c.price?"cant":""}" data-lf-onclick="h266" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">BUY · <span class="dia">◆</span> ${c.price.toLocaleString("en-US")} GEMS</button>`;
+    :`<button class="bigbtn matbtn ${S.gems<c.price?"cant":""}" data-lf-onclick="h266" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">BUY · <span class="dia">◆</span> ${c.price.toLocaleString("en-US")}</button>`;
    return `<div class="matcard coscard">${cosmeticPreviewHTML(item)}
     <div class="matrow"><div><div class="matname">${c.name}</div>
-    <div class="matsub">${c.sub} · permanent</div></div>${btn}</div></div>`};
+    <div class="matsub">${c.sub}${cat==="sleeve"?"":" · permanent"}</div></div>${btn}</div></div>`};
   return `<div class="shopsec2"><span class="secic"><span class="dia">◆</span></span><div><div class="secname">${title}</div>
    <div class="secsub">${sub}</div></div></div>
    <div class="cosgrid">${items.map(card).join("")}</div>
@@ -4285,7 +4285,7 @@ function cosmeticsShopHTML(){
   ["themes","Themes","assets/arena.webp"]];
  const main=cat==="themes"?playmatShopHTML()
   :sec(cat,{emote:"Duel Emotes",sleeve:"Card Sleeves",arena:"Arena Skins",frame:"Avatar Frames"}[cat],
-   {emote:"LitVM & Dragon packs — max 1 per 5 seconds",sleeve:"Your card backs — set cards, deck and Extra Deck",arena:"Your half of the duel table",frame:"Profile and duel HUD ring"}[cat]);
+   {emote:"LitVM & Dragon packs — max 1 per 5 seconds",sleeve:"",arena:"Your half of the duel table",frame:"Profile and duel HUD ring"}[cat]);
  return `<div class="lf-item-layout">
   <nav class="lf-item-rail" aria-label="Item categories">${rail.map(([k,l,ic])=>
    `<button class="lf-item-tab ${cat===k?"on":""}" data-lf-onclick="h315" data-lf-args-click="${encodeURIComponent(JSON.stringify([k]))}" aria-label="${l}"><img src="${ic}" alt=""><span>${l}</span></button>`).join("")}
@@ -7130,6 +7130,9 @@ function extraHTML(side){
  /* Sam pad: Extra Deck tidak pernah kosong x0 — selalu 4 Fusion
     locked/owned terlihat, owned dari server. */
  return `<div class="extrazone ${ready?"ready":""} ${p.extraUsed?"used":""}" data-extra="${side}" ${side==="me"?`data-lf-onclick="h162"`:""} aria-label="Extra Deck 4 Fusion cards, ${owned} owned">${backHTML("",side)}<span class="excount">4</span></div>`}
+function lfSyncPhaseHud(){if(!D)return;const ph=document.querySelector("#scr-duel .phases");if(!ph)return;
+ ph.setAttribute("aria-label",`Turn ${duelTurnSeq()}, ${D.phase} phase`);
+ [...ph.children].forEach(x=>x.classList.toggle("on",(x.textContent==="MP"&&D.phase==="main")||(x.textContent==="BP"&&D.phase==="battle")))}
 function hudHTML(side){
  const p=D[side],me=side==="me";
  const mid=me?`<span data-lf-style="flex:1"></span><div class="phases" aria-label="Turn ${duelTurnSeq()}, ${D.phase} phase"><span>DP</span><span class="${D.phase==="main"?"on":""}">MP</span><span class="${D.phase==="battle"?"on":""}">BP</span><span>EP</span></div>`
@@ -7366,13 +7369,14 @@ function renderDuel(){
  const logBtn=`<button class="phasebtn logbtn" data-lf-onclick="h169" aria-label="Duel log" title="Duel log"><svg class="logicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h10.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H7z"/><path d="M7 3.5A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5"/><path d="M9.5 8h6M9.5 12h6M9.5 16h4"/></svg></button>`;
  const _shortMon=n=>{const b=n.split(",")[0].split(" of ")[0].trim();return b.length>16?b.split(" ")[0]:b};
  const _directBtnHTML=(fn,full)=>`<button class="phasebtn battle directbtn" data-lf-onclick="h170" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fn)]))}" aria-label="Direct attack with ${esc(full)}"><span class="db1">DIRECT ATTACK</span><span class="db2">⚔ ${esc(_shortMon(full))}</span></button>`;
- const directBtn=!D.over&&!D.busy&&D.myTurn&&D.phase==="battle"&&D.attacker!==null&&!D.ai.monsters.some(Boolean)&&D.me.monsters[D.attacker]
+ const _selAtk=D.attacker!==null?D.me.monsters[D.attacker]:null;
+ const directBtn=!D.over&&!D.busy&&D.myTurn&&D.phase==="battle"&&_selAtk&&_selAtk.faceup&&_selAtk.pos==="atk"&&!_selAtk.attacked&&_selAtk.noAttackTurn!==duelTurnSeq()&&!D.ai.monsters.some(Boolean)
   ?_directBtnHTML("directTap()",CARDS[D.me.monsters[D.attacker].id].name):"";
  const foeEmpty=!D.ai.monsters.some(Boolean);
  const canDirect=D.myTurn&&!D.over&&!D.busy&&D.phase==="battle"&&foeEmpty&&
   D.me.monsters.some(m=>m&&m.faceup&&m.pos==="atk"&&!m.attacked);
  const _directReady=D.me.monsters.find(m=>m&&m.faceup&&m.pos==="atk"&&!m.attacked);
- const directBtn2=canDirect&&D.attacker===null&&_directReady
+ const directBtn2=canDirect&&!(_selAtk&&_selAtk.faceup&&_selAtk.pos==="atk"&&!_selAtk.attacked&&_selAtk.noAttackTurn!==duelTurnSeq())&&_directReady
   ?_directBtnHTML("directAttackPick()",CARDS[_directReady.id].name):"";
  const hint=duelHint();
  /* anti glitch: simpan node hologram lama per zona+kartu, pasang lagi
@@ -7419,7 +7423,7 @@ function renderDuel(){
   /* lf-battle-instan-hp: papan sama = nol kerja DOM tambahan */
   if(D.pendingPops&&D.pendingPops.length){const pops=D.pendingPops;D.pendingPops=[];
    requestAnimationFrame(()=>pops.forEach(p=>hudPop(p.side,p.txt,p.heal)))}
-  return} /* papan sama: jangan gambar ulang */
+  lfSyncPhaseHud();return} /* papan sama: jangan gambar ulang */
  renderDuel._last=_duelHtml;
  /* Bos 20 Des: kena Trap jadi Defense kartu terlempar ke depan
     (punya Bos) / ke belakang (musuh). Akar: node mini dipindah
@@ -7573,6 +7577,7 @@ function renderDuel(){
  }
  renderDuel._sec=_secs.map(x=>x[1]);renderDuel._defSig=_defSig;
  renderDuel._sig=_lfSig;
+ lfSyncPhaseHud();
  _lfSetAvatars();
  try{if(_defChanged&&!reducedMotion())document.querySelectorAll(
    "#scr-duel .zone[data-zone]").forEach(z=>{
@@ -8608,7 +8613,7 @@ async function summonFromHand(uid,pos){
  let tributeZones=null;
  if(need){
   const cands=D.me.monsters.map((m,j)=>m?{key:"field:"+j,zone:j,id:m.id,
-   meta:(m.faceup?(m.pos==="atk"?"ATK ":"DEF ")+atkOf(m):"Face-down")+" · Field"
+   meta:(m.faceup?(m.pos==="atk"?"ATK "+atkOf(m):"DEF "+defOf(m)):"Face-down")+" · Field"
     +(oathDouble?" · counts as 2 Tributes (Oath)":"")}:null).filter(Boolean);
   const weakest=[...cands].sort((a,b)=>atkOf(D.me.monsters[a.zone])-atkOf(D.me.monsters[b.zone]))
    .slice(0,need).map(x=>x.key);
@@ -8690,7 +8695,7 @@ async function ritualSummon(side,spellUid,targetUid){
    ...p.hand.filter(h=>CARDS[h.id].kind==="monster"&&h.uid!==spellUid&&h.uid!==targetUid)
     .map(h=>({key:"hand:"+h.uid,src:"hand",uid:h.uid,id:h.id,lv:CARDS[h.id].lv,meta:"Hand"})),
    ...p.monsters.map((m,i)=>m?{key:"field:"+i,src:"field",zone:i,id:m.id,
-    lv:CARDS[m.id].lv,meta:(m.faceup?(m.pos==="atk"?"ATK ":"DEF ")+atkOf(m):"Face-down")+" · Field"}:null)
+    lv:CARDS[m.id].lv,meta:(m.faceup?(m.pos==="atk"?"ATK "+atkOf(m):"DEF "+defOf(m)):"Face-down")+" · Field"}:null)
     .filter(Boolean)];
   const preselect=plan.sel.map(m=>m.src==="hand"?"hand:"+m.uid:"field:"+m.i);
   const freeZone=p.monsters.some(m=>!m);
@@ -9387,6 +9392,12 @@ async function directTap(){
  if(D.phase!=="battle"){toast("Enter Battle Phase first, then DIRECT ATTACK");return}
  if(D.ai.monsters.some(Boolean)){toast("Enemy monsters block direct attacks — attack a monster first");return}
  if(D.attacker===null){directAttackPick();return}
+ const _da=D.me.monsters[D.attacker];
+ if(!_da||!_da.faceup||_da.pos!=="atk"||_da.attacked||_da.noAttackTurn===duelTurnSeq()){
+  D.attacker=null;renderDuel();
+  if(D.me.monsters.some(m=>m&&m.faceup&&m.pos==="atk"&&!m.attacked&&m.noAttackTurn!==duelTurnSeq()))directAttackPick();
+  else toast("That monster already attacked — no monster ready for a direct attack.");
+  return}
  if(D.busy){D.directQueued=true;toast("Direct attack queued — fires when the animation finishes…");return}
  if(D.pvpServer){const a=D.attacker;D.attacker=null;pvpAction({type:"attack",attacker:a,target:null});return}
  await resolveAttack("me",D.attacker,null);
@@ -10303,7 +10314,12 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
     per-anak mengganti zona hancur saja, tetangga tidak repaint. */
  busyDone(true) /* render sudah sekali di atas, jangan dobel */
 }
-function toBattle(){if(D&&D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)return;if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
+function toBattle(){if(D&&D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy){
+  if(window._pvpQueuedBattle===PVP.matchId+":"+duelTurnSeq())return;
+  window._pvpQueuedBattle=PVP.matchId+":"+duelTurnSeq();
+  toast("Battle Phase queued — starts as soon as the animation finishes…");
+  pvpAction({type:"battle"}).finally(()=>{if(window._pvpQueuedBattle===PVP.matchId+":"+duelTurnSeq())window._pvpQueuedBattle=null});
+  return}if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
  if(D&&!D.pvpServer&&(D.pending||D.busy)){toast("Finish the current card activation first.");return}
  if(D.pvpServer){if(D.firstTurn){toast("No attacks on the first turn");return}pvpAction({type:"battle"});return}
  if((D.turnSeq||1)<=1){toast("No attacks on the first turn");return}D.phase="battle";D.log="Battle Phase!";banner("BATTLE PHASE");sfx("bong");renderDuel()}
@@ -10322,6 +10338,12 @@ function flushEndQueued(){
  if(D&&D.directQueued&&!D.busy&&D.myTurn&&!D.over&&D.phase==="battle"&&!D.ai.monsters.some(Boolean)){
   D.directQueued=false;directTap();return}
  if(D&&D.endQueued&&!D.busy&&D.myTurn&&!D.over){D.endQueued=false;endMyTurn()}}
+async function pvpEndTurnIntent(on){
+ if(!PVP.matchId)return;const mid=PVP.matchId;
+ try{const d=await pvpApi("/api/pvp/action","POST",{matchId:mid,version:PVP.version,
+   action:{type:on?"endTurnIntent":"cancelEndTurnIntent"}});
+  if(PVP.matchId===mid&&d.version>PVP.version)PVP.version=d.version;
+ }catch(e){/* intent gagal: grace server di aksi endTurn tetap menjaga */}}
 async function endMyTurn(){
  if(!D||D.over||!D.myTurn)return;
  if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
@@ -10330,8 +10352,8 @@ async function endMyTurn(){
  if(D.pvpServer){if(typeof PVP!=="undefined"&&PVP.busy){
    /* lf-mat-endturn-antre: klik END TURN kedua saat antre = batal,
       antrean tidak boleh terbawa ke giliran berikutnya. */
-   if(window._pvpQueuedEnd===PVP.matchId){window._pvpQueuedEnd=null;toast("End Turn cancelled — your turn continues.");return}
-   window._pvpQueuedEnd=PVP.matchId;toast("Ending turn as soon as the animation finishes… Tap END TURN again to cancel.");return}
+   if(window._pvpQueuedEnd===PVP.matchId){window._pvpQueuedEnd=null;pvpEndTurnIntent(false);toast("End Turn cancelled — your turn continues.");return}
+   window._pvpQueuedEnd=PVP.matchId;pvpEndTurnIntent(true);toast("Ending turn as soon as the animation finishes… Tap END TURN again to cancel.");return}
   window._pvpQueuedEnd=null;D.attacker=null;D.pending=null;pvpAction({type:"endTurn"});return}
  D.endQueued=false;closeDetail();D.attacker=null;
  if(D.pending&&D.pending.card)D.me.hand.push(D.pending.card);

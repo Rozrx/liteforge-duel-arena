@@ -13945,3 +13945,21 @@ button.lf-coin:active{transform:scale(.99)}
  .lf-item-tab img{width:22px;height:22px}
  .lf-item-gems{display:none}
 }
+
+/* lf-toko-sleeve-rapi-logo-tengah-23des (Bos): gambar sleeve besar,
+   deskripsi satu baris; logo aset sudah pas tengah vertikal. */
+.lf-item-main .cosgrid .cosprev.sleeveprev{height:198px}
+.lf-item-main .cosgrid .cosprev.sleeveprev .cardback{width:122px}
+.lf-item-main .cosgrid .matname{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lf-item-main .cosgrid .matsub{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lf-item-main .cosgrid .matrow{gap:7px;padding:9px}
+@media(min-width:768px){.lf-item-main .cosgrid .cosprev.sleeveprev{height:216px}
+ .lf-item-main .cosgrid .cosprev.sleeveprev .cardback{width:132px}}
+
+/* lf-emote-bubble-kecil-23des (Bos): bubble duel tidak menutup zona. */
+.lf-emote-bubble{left:10px}
+.lf-emote-bubble img{width:clamp(54px,14vw,68px);height:clamp(54px,14vw,68px)}
+.lf-emote-bubble span{padding:1px 9px;font-size:11px;margin-top:-5px}
+.lf-emote-bubble.foe{top:96px}
+.lf-emote-bubble.me{bottom:178px}
+@media(min-width:768px){.lf-emote-bubble{left:18px}.lf-emote-bubble.foe{top:112px}.lf-emote-bubble.me{bottom:190px}}
