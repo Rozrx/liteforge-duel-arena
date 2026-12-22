@@ -3281,11 +3281,11 @@ function repairRitualDeck(deck, owned) {
   }
   return deck;
 }
-/* Bos 20 Des 2026 premium Coin+AEGIS: Premium Pack 20 Coin + 3 AEGIS,
-   Premium Box 250 Coin + 25 AEGIS (was 30 / 400 Coin only). Normal
-   Single/Booster stay Coin-only 17 / 150. Odds/pity/Fusion unchanged. */
-const PACK_COST = { normal: { 1: 17, 10: 150 }, premium: { 1: 20, 10: 250 } }; // Coin part
-const PACK_AEGIS_COST = { normal: { 1: 0, 10: 0 }, premium: { 1: 3, 10: 25 } }; // AEGIS part
+/* Bos 22 Des 2026 poin 2 Pack vs Box no 2: Normal Box 150 -> 100 Coin,
+   Premium Box 250 Coin + 25 AEGIS -> 130 Coin + 18 AEGIS. Pack tetap:
+   Normal 17 Coin, Premium 20 Coin + 3 AEGIS. Isi/jaminan/pity/odds sama. */
+const PACK_COST = { normal: { 1: 17, 10: 100 }, premium: { 1: 20, 10: 130 } }; // Coin part
+const PACK_AEGIS_COST = { normal: { 1: 0, 10: 0 }, premium: { 1: 3, 10: 18 } }; // AEGIS part
 const PITY_LIMIT = 30; // Coin packs without UR -> next Coin pack/box guarantees UR (Bos 18 Des)
 /* Bos 19 Des: Gems/Coin terlalu gampang — misi total 300 Gems +
    10 Coin/hari (200 dari 6 misi + bonus 100 Gems/10 Coin). */

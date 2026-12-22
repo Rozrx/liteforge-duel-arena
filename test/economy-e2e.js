@@ -94,7 +94,7 @@ async function main() {
   const ownedTotal = Object.values(r.data.state.owned).reduce((a, b) => a + b, 0);
   ck("pack: kartu server masuk owned", ownedTotal >= 12);
   r = await A("econ/pack", "POST", { pack: "myth", n: 10, premium: false });
-  ck("pack box normal: coin 71 < 150 ditolak", r.status === 400);
+  ck("pack box normal: coin 71 < 100 ditolak", r.status === 400);
   r = await A("econ/pack", "POST", { pack: "gods", n: 10, premium: true });
   ck("pack premium box: coin 88 < 400 ditolak", r.status === 400);
 

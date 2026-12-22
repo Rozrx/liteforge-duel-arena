@@ -3622,8 +3622,8 @@ function renderShop(){
        <div class="stage"><div class="boosterbox" data-lf-onclick="h100" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" role="button" aria-label="Open ${pk.name} booster box">${boxFace(pk,"15 CARDS","IN EVERY BOX","TRADING CARD GAME")}</div></div>
        <div class="nameplate2">${pk.name}<small>Booster Box</small></div>
        <div class="metachips oneline"><span>15 Cards · SR+ guaranteed</span></div>
-       <button class="pricebtn gold" data-lf-onclick="h100" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}"><span class="coinic">C</span> 150 Coin</button>
-       ${S.coin<150?`<div class="needmore">Need ${150-S.coin} more Coin — win duels or exchange Gems!</div>`:""}
+       <button class="pricebtn gold" data-lf-onclick="h100" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}"><span class="coinic">C</span> 100 Coin</button>
+       ${S.coin<100?`<div class="needmore">Need ${100-S.coin} more Coin — win duels or exchange Gems!</div>`:""}
      </div>`;
   const packProd=([k,pk])=>`<div class="product packprod" data-lf-style="--acc:${pk.acc}">
        <div class="stage"><div class="foilpack" data-lf-onclick="h101" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" role="button" aria-label="Open ${pk.name} single pack">${packFace(pk,"TRADING CARD GAME")}</div></div>
@@ -3648,9 +3648,9 @@ function renderShop(){
     <div class="stage"><div class="boosterbox" data-lf-onclick="h106" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" role="button" aria-label="Open ${pk.name} premium box">${boxFace(pk,"30 CARDS","PREMIUM BOX","1 UR GUARANTEED")}</div></div>
     <div class="nameplate2">${pk.name}<small>Premium Box · Coin + AEGIS</small></div>
     <div class="metachips oneline"><span>30 Cards · 1 UR guaranteed</span></div>
-    <button class="pricebtn gold premprice" data-lf-onclick="h106" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Box for 250 Coin plus 25 AEGIS"><span class="premline"><span class="coinic">C</span> 250 Coin +</span><span class="premline">${AEGIS_IC} 25 AEGIS</span></button>
+    <button class="pricebtn gold premprice" data-lf-onclick="h106" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Box for 130 Coin plus 18 AEGIS"><span class="premline"><span class="coinic">C</span> 130 Coin +</span><span class="premline">${AEGIS_IC} 18 AEGIS</span></button>
     <button class="pricebtn violet zkpricebtn" data-lf-onclick="h107" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Box for 0.001 zkLTC, max 1 per day">0.001 zkLTC</button>
-    ${S.coin<250?`<div class="needmore">Need ${250-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<25?`<div class="needmore">Need ${fmtLedgerAegis(25-S.token)} more AEGIS — exchange Coin in Wallet!</div>`:""}
+    ${S.coin<130?`<div class="needmore">Need ${130-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<18?`<div class="needmore">Need ${fmtLedgerAegis(18-S.token)} more AEGIS — exchange Coin in Wallet!</div>`:""}
    </div>`;
   body=`
   <div class="herobanner" data-lf-style="--acc:${bp.acc}">
@@ -3677,13 +3677,13 @@ function renderShop(){
     <span class="ribbon">SR+ GUARANTEED</span></div>
   <div class="products">${Object.entries(PACKS).map(boxProd).join("")}</div>
   <div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 7.5h12M9.5 17.5h5"/><path d="m12 9.2.9 1.9 2.1.3-1.5 1.5.35 2.1L12 14l-1.85 1 .35-2.1L9 11.4l2.1-.3Z" fill="currentColor" stroke="none"/></svg></span>
-    <div><div class="secname">Single Pack</div><div class="secsub">3 cards · UR 2% · SR 25% · Qty 10 = Box (150 Coin, 15 cards)</div></div>
+    <div><div class="secname">Single Pack</div><div class="secsub">3 cards · UR 2% · SR 25% · Qty 10 = Box (100 Coin, 15 cards)</div></div>
     <span class="urchance">★ UR CARD<br>CHANCE!</span></div>
   <div class="products">${Object.entries(PACKS).map(packProd).join("")}</div>
   <div class="shopsec2 premsec"><span class="secic"><img class="cursecic" src="assets/coin-logo.webp" alt="Coin"></span>
     <div><div class="secname">Premium Gacha — Coin + AEGIS or zkLTC</div><div class="secsub">UR 15% · SR 45% · Box: 1 UR guaranteed · AEGIS spent: 20% burned, 60% treasury, 20% Holder Pool · zkLTC caps apply</div></div>
     <span class="urchance">★ UR 15%<br>PREMIUM!</span></div>
-  <div class="shopsec premsec"><span>Premium Box — all series</span><small>250 Coin + 25 AEGIS or 0.001 zkLTC (max 1/day) · 30 cards · 1 UR guaranteed</small></div>
+  <div class="shopsec premsec"><span>Premium Box — all series</span><small>130 Coin + 18 AEGIS or 0.001 zkLTC (max 1/day) · 30 cards · 1 UR guaranteed</small></div>
   <div class="products">${Object.entries(PACKS).map(premBoxProd).join("")}</div>
   <div class="shopsec premsec"><span>Premium Pack — all series</span><small>20 Coin + 3 AEGIS or 0.0001 zkLTC (max 10/day) · 3 cards · UR 15% · SR 45%</small></div>
   <div class="products">${Object.entries(PACKS).map(premPackProd).join("")}</div>
@@ -3755,8 +3755,8 @@ let buyPackBusy=false;
 function packQtyLabel(k,premium){const inp=document.getElementById((premium?"prempackqty-":"packqty-")+k);
  const btn=document.getElementById((premium?"pricebtn-prempack-":"pricebtn-pack-")+k);if(!inp||!btn)return;
  let q=Math.floor(Number(inp.value));if(!(q>=1))q=1;if(q>10)q=10;
- const cost=q===10?(premium?250:150):(premium?20:17)*q;
- const aeg=q===10?(premium?25:0):(premium?3:0)*q;
+ const cost=q===10?(premium?130:100):(premium?20:17)*q;
+ const aeg=q===10?(premium?18:0):(premium?3:0)*q;
  btn.innerHTML=premium?'<span class="premline"><span class="coinic">C</span> '+cost+' Coin +</span><span class="premline">'+AEGIS_IC+' '+aeg+' AEGIS</span>':'<span class="coinic">C</span> '+cost+' Coin'}
 async function buyPack(pack,n,premium){
  if(n===1){const inp=document.getElementById((premium?"prempackqty-":"packqty-")+pack);
@@ -3767,8 +3767,8 @@ async function buyPack(pack,n,premium){
  if(buyPackBusy){toast("Purchase in progress — please wait");return}
  /* lf-premium-coin-aegis (Bos 20 Des): premium = Coin + AEGIS sekaligus,
     biasa Coin saja. Server yang memutuskan; ini hanya label/cek awal. */
- const cost=n===10?(premium?250:150):(premium?20:17)*n;
- const aegisCost=n===10?(premium?25:0):(premium?3:0)*n;
+ const cost=n===10?(premium?130:100):(premium?20:17)*n;
+ const aegisCost=n===10?(premium?18:0):(premium?3:0)*n;
  const priceTxt=cost+" Coin"+(aegisCost?" + "+aegisCost+" AEGIS":"");
  if(S.coin<cost){
   toast("Not enough Coin: "+(premium?(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; ":"")+"need "+cost+" Coin, you have "+S.coin+". Win Casual/Ranked duels (+3 Coin; Instant +2), claim the daily mission chest, or exchange Gems in Wallet.",6000);
