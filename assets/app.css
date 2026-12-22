@@ -13745,3 +13745,18 @@ button.lf-coin:active{transform:scale(.99)}
 .lf-addlp-panel .wx-max{height:36px}
 .lf-addlp-panel .wx-primary{height:40px;margin-top:8px}
 .lf-addlp-panel .wx-limit{font-size:11px;line-height:1.4}
+
+/* lf-pool-accordion-23des (Bos 23 Des 01:07): Add LP accordion inline
+   di bawah kartu pool, bukan popup; tab LitVMSwap dihapus (3 tab). */
+.lf-liq-tabs{grid-template-columns:repeat(3,1fr)}
+.lf-liq-pool{cursor:default;padding:0;overflow:hidden}
+.lf-liq-poolmain{cursor:pointer;padding:11px 12px}
+.lf-liq-poolmain:active{transform:scale(.998)}
+.lf-liq-list.grid .lf-liq-pool.open{grid-column:1/-1}
+.lf-addlp-accordion{border-top:1px solid rgba(255,215,106,.28);background:rgba(9,14,30,.42);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:11px 12px 12px}
+.lf-addlp-accordion .wx-inrow input{height:38px;font-size:14px}
+.lf-addlp-accordion .lf-swap-pcts{gap:6px;margin-top:6px}
+.lf-addlp-accordion .lf-swap-pcts .lf-pct{height:30px;font-size:11px}
+.lf-addlp-accordion .wx-max{height:36px}
+.lf-addlp-accordion .wx-primary{height:40px;margin-top:8px}
+.lf-addlp-accordion .wx-limit{font-size:11px;line-height:1.4}

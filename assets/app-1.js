@@ -3301,62 +3301,81 @@ function lfPoolDefs(){
    tvl:lfPoolTvlText(),tvlNum:r?Number(r.rW)/1e18*2:0,
    detail:r?"Reserves "+lfFmtUnits(r.rA,18,2)+" AEGIS + "+lfFmtUnits(r.rW,18,6)+" zkLTC"+
      (price?" · "+price.toLocaleString("en-US",{maximumFractionDigits:2})+" AEGIS / zkLTC":"")
-     :"Loading LiteForge DEX pool…"},
-  {id:"zkltc-zkusdc",pair:"zkLTC / ZKUSDC",sub:"LitVMSwap · CL "+(lfCoinZkUsdc.fee!=null?(lfCoinZkUsdc.fee/10000).toFixed(2)+"%":"—"),
-   fee:lfCoinZkUsdc.fee!=null?lfCoinZkUsdc.fee/10000:null,source:"external",addable:false,
-   logos:'<img src="assets/coin-litvm.webp" alt="zkLTC"><span class="lf-coin-ini">$</span>',
-   tvl:lfCoinZkUsdc.tvlZk!=null?lfCoinZkUsdc.tvlZk.toLocaleString("en-US",{maximumFractionDigits:4})+" zkLTC":"—",
-   tvlNum:lfCoinZkUsdc.tvlZk||0,
-   detail:lfCoinZkUsdc.resUsdc!=null
-     ?"Reserves "+lfCoinZkUsdc.resWzk.toLocaleString("en-US",{maximumFractionDigits:4})+" wzkLTC + "+
-      lfCoinZkUsdc.resUsdc.toLocaleString("en-US",{maximumFractionDigits:2})+" ZKUSDC · pool on LitVMSwap"
-     :"Pool on LitVMSwap — no LiteForge ZKUSDC pool yet"}];
+     :"Loading LiteForge DEX pool…"}];
 }
 function lfPoolVisible(){
  const q=lfPoolSearch.trim().toLowerCase();
  let list=lfPoolDefs().filter(p=>
-  (lfPoolTab==="all"||lfPoolTab==="crypto"||
-   (lfPoolTab==="ours"&&p.source==="ours")||
-   (lfPoolTab==="external"&&p.source==="external"))&&
+  (lfPoolTab==="all"||lfPoolTab==="crypto"||lfPoolTab==="ours")&&
   (!lfPoolOnlyAddable||p.addable)&&
   (!q||p.pair.toLowerCase().includes(q)||p.sub.toLowerCase().includes(q)));
  if(lfPoolSort==="tvl")list=list.slice().sort((a,b)=>b.tvlNum-a.tvlNum);
  if(lfPoolSort==="fee")list=list.slice().sort((a,b)=>(a.fee??99)-(b.fee??99));
  return list;
 }
+function lfAddLpHTML(){
+ const opts=sel=>["AEGIS","zkLTC"].map(x=>`<option value="${x}" ${x===sel?"selected":""}>${x}</option>`).join("");
+ return `<div class="lf-addlp-accordion" id="lf-addlp-card" role="region" aria-label="Add liquidity AEGIS zkLTC">
+  <div class="lf-addlp-head"><div><h3>Add Liquidity</h3><small>AEGIS / zkLTC · LiteForge DEX · fee 1%</small></div>
+   <button type="button" class="lf-addlp-close" data-lf-onclick="h311" aria-label="Close add liquidity">✕</button></div>
+  <div class="wx-labrow"><label>TOP</label><span class="wx-out" id="lf-lp-top-bal">${esc(lfLpBalText(lfLpTop))}</span></div>
+  <div class="wx-inrow lf-lp-inrow"><input id="lf-lp-top-amount" type="number" inputmode="decimal" min="0" step="any" placeholder="${lfLpTop} amount" aria-label="Top liquidity amount" data-lf-oninput="h294">
+   <select id="lf-lp-top-token" aria-label="Top token" data-lf-onchange="h295">${opts(lfLpTop)}</select></div>
+  <div class="lf-swap-pcts" id="lf-lp-pcts">${lfLpPctsHTML()}</div>
+  <p class="wx-limit" id="lf-lp-bal-note"></p>
+  <button type="button" class="wx-max lf-flip lf-lp-flip" data-lf-onclick="h296" aria-label="Switch liquidity tokens">⇅ SWITCH</button>
+  <div class="wx-labrow"><label>BOTTOM (auto · pool ratio)</label><span class="wx-out" id="lf-lp-bottom-bal">${esc(lfLpBalText(lfLpBottom()))}</span></div>
+  <div class="wx-inrow lf-lp-inrow"><input id="lf-lp-bottom-amount" type="text" readonly placeholder="${lfLpBottom()} amount" aria-label="Bottom liquidity amount">
+   <select id="lf-lp-bottom-token" aria-label="Bottom token" disabled>${opts(lfLpBottom())}</select></div>
+  <p class="wx-limit">Fee 1% shared with LP · LP shares in the DEX contract · remove anytime · your own wallet signs</p>
+  <button class="wx-primary" data-lf-onclick="h285">ADD LIQUIDITY</button>
+  <button type="button" class="wx-max lf-pool-remove" data-lf-style="width:100%;margin-top:8px" data-lf-onclick="h286">REMOVE MY LIQUIDITY</button>
+  <p class="wx-err" id="lf-lp-err" role="alert"></p></div>`;
+}
 function lfPoolListHTML(){
  const list=lfPoolVisible();
  if(!list.length)return `<p class="lf-liq-empty">No pools match — try another search or filter.</p>`;
- return list.map(p=>`<div class="lf-liq-pool${lfPoolSelected===p.id?" on":""}" role="button" tabindex="0"
+ return list.map(p=>`<div class="lf-liq-pool${lfPoolSelected===p.id&&lfPoolAddOpen?" on open":""}">
+   <div class="lf-liq-poolmain" role="button" tabindex="0" aria-expanded="${lfPoolSelected===p.id&&lfPoolAddOpen}"
    data-lf-onclick="h301" data-lf-args-click="${encodeURIComponent(JSON.stringify([p.id]))}"
-   aria-label="Open ${p.pair} pool">
+   aria-label="${lfPoolSelected===p.id&&lfPoolAddOpen?"Close":"Open"} ${p.pair} add liquidity">
    <div class="lf-liq-poolhead">
     <div class="lf-pool-logos">${p.logos}</div>
     <div class="lf-liq-pair"><h3>${p.pair}</h3><small>${p.sub}</small></div>
     <button type="button" class="lf-liq-plus" data-lf-onclick="h302"
      data-lf-args-click="${encodeURIComponent(JSON.stringify([p.id]))}"
-     aria-label="Add liquidity to ${p.pair}">+</button>
+     aria-label="Add liquidity to ${p.pair}">${lfPoolSelected===p.id&&lfPoolAddOpen?"−":"+"}</button>
    </div>
    <div class="lf-liq-poolgrid">
     <div><small>TVL</small><b>${p.tvl}</b></div>
     <div><small>Rewards</small><b>—</b></div>
-    <div><small>${lfPoolApr==="max"?"Max APR":"Avg APR"}</small><b>—</b></div>
+    <div><small>${lfPoolApr==="max"?"Max APR":"Avg APR"}</b><b>—</b></div>
    </div>
    <p class="lf-liq-detail">${p.detail}</p>
-   ${lfPoolSelected===p.id&&p.source==="external"
-     ?`<a class="lf-liq-open" href="https://www.litvmswap.com/swap" target="_blank" rel="noopener">OPEN POOL · LITVMSWAP ↗</a>`:""}
+   </div>
+   ${lfPoolSelected===p.id&&lfPoolAddOpen?lfAddLpHTML():""}
   </div>`).join("");
 }
 function lfPoolPaintList(){
  const el=document.getElementById("lf-liq-list");
+ const amtEl=document.getElementById("lf-lp-top-amount");
+ const amt=amtEl?amtEl.value:"";
+ const errEl=document.getElementById("lf-lp-err");
+ const err=errEl?errEl.textContent:"";
  if(el)el.innerHTML=lfPoolListHTML();
+ const amt2=document.getElementById("lf-lp-top-amount");
+ if(amt2&&amt){amt2.value=amt;lfLpAutoAmount()}
+ const err2=document.getElementById("lf-lp-err");
+ if(err2&&err)err2.textContent=err;
  const tvl=document.getElementById("lf-liq-tvl");
  if(tvl)tvl.textContent=lfPoolTvlText();
 }
 function lfPoolSelect(id){
- lfPoolSelected=id;sfx("click");
- if(id==="aegis-zkltc"){lfPoolPaintList();lfLpOpenAdd();return}
- lfPoolPaintList();lfCoinZkUsdcLoad();
+ sfx("click");
+ if(lfPoolSelected===id&&lfPoolAddOpen){lfPoolAddOpen=false;lfPoolPaintList();return}
+ lfPoolSelected=id;lfPoolAddOpen=true;lfPoolPaintList();lfLpPaint();
+ const el=document.getElementById("lf-lp-top-amount");
+ if(el)setTimeout(()=>el.focus({preventScroll:true}),80);
 }
 function lfPoolPlus(id,ev){
  if(ev)ev.stopPropagation();
@@ -3364,8 +3383,7 @@ function lfPoolPlus(id,ev){
 }
 function lfPoolTabSet(t){lfPoolTab=t;sfx("click");renderExchange()}
 function lfPoolCardHTML(){
- const opts=sel=>["AEGIS","zkLTC"].map(x=>`<option value="${x}" ${x===sel?"selected":""}>${x}</option>`).join("");
- const tabs=[["all","All"],["crypto","Crypto"],["ours","Our DEX"],["external","LitVMSwap"]]
+ const tabs=[["all","All"],["crypto","Crypto"],["ours","Our DEX"]]
   .map(([k,l])=>`<button type="button" class="${lfPoolTab===k?"on":""}" data-lf-onclick="h303"
    data-lf-args-click="${encodeURIComponent(JSON.stringify([k]))}" aria-pressed="${lfPoolTab===k}">${l}</button>`).join("");
  return `<div class="lf-liq" id="lf-pool-card">
@@ -3421,23 +3439,6 @@ function lfPoolCardHTML(){
   <div class="lf-liq-list ${lfPoolView}" id="lf-liq-list">${lfPoolListHTML()}</div>
   <p class="wx-limit" id="lf-lp-mine">Your LP shares load when wallet connected.</p>
  </div>
- <div class="lf-addlp-overlay${lfPoolAddOpen?" on":""}" id="lf-addlp-overlay" aria-hidden="${!lfPoolAddOpen}">
- <div class="wx-card lf-addlp-panel" id="lf-addlp-card" role="dialog" aria-modal="true" aria-label="Add liquidity AEGIS zkLTC">
-  <div class="lf-addlp-head"><div><h3>Add Liquidity</h3><small>AEGIS / zkLTC · LiteForge DEX · fee 1%</small></div>
-   <button type="button" class="lf-addlp-close" data-lf-onclick="h311" aria-label="Close add liquidity">✕</button></div>
-  <div class="wx-labrow"><label>TOP</label><span class="wx-out" id="lf-lp-top-bal">${esc(lfLpBalText(lfLpTop))}</span></div>
-  <div class="wx-inrow lf-lp-inrow"><input id="lf-lp-top-amount" type="number" inputmode="decimal" min="0" step="any" placeholder="${lfLpTop} amount" aria-label="Top liquidity amount" data-lf-oninput="h294">
-   <select id="lf-lp-top-token" aria-label="Top token" data-lf-onchange="h295">${opts(lfLpTop)}</select></div>
-  <div class="lf-swap-pcts" id="lf-lp-pcts">${lfLpPctsHTML()}</div>
-  <p class="wx-limit" id="lf-lp-bal-note"></p>
-  <button type="button" class="wx-max lf-flip lf-lp-flip" data-lf-onclick="h296" aria-label="Switch liquidity tokens">⇅ SWITCH</button>
-  <div class="wx-labrow"><label>BOTTOM (auto · pool ratio)</label><span class="wx-out" id="lf-lp-bottom-bal">${esc(lfLpBalText(lfLpBottom()))}</span></div>
-  <div class="wx-inrow lf-lp-inrow"><input id="lf-lp-bottom-amount" type="text" readonly placeholder="${lfLpBottom()} amount" aria-label="Bottom liquidity amount">
-   <select id="lf-lp-bottom-token" aria-label="Bottom token" disabled>${opts(lfLpBottom())}</select></div>
-  <p class="wx-limit">Fee 1% shared with LP · LP shares in the DEX contract · remove anytime · your own wallet signs</p>
-  <button class="wx-primary" data-lf-onclick="h285">ADD LIQUIDITY</button>
-  <button type="button" class="wx-max lf-pool-remove" data-lf-style="width:100%;margin-top:8px" data-lf-onclick="h286">REMOVE MY LIQUIDITY</button>
-  <p class="wx-err" id="lf-lp-err" role="alert"></p></div></div>
  <div class="wx-sec">HOLDER POOL · SEASON 1</div>
   <div class="wx-card wx-poolcard">
    ${lfHolderPoolHTML()}
@@ -3472,14 +3473,14 @@ function lfCoinDetailHTML(){
   :sym==="zkLTC"?'<img src="assets/coin-litvm.webp" alt="zkLTC">'
   :'<div class="lf-coin-ini">$</div>';
  const name=sym==="AEGIS"?"Aegis · LiteForge token"
-  :sym==="zkLTC"?"LitVM LiteForge · gas coin":"USD Coin · LitVMSwap token";
+  :sym==="zkLTC"?"LitVM LiteForge · gas coin":"USD Coin";
  const pool=sym==="ZKUSDC"
-  ?"ZKUSDC / zkLTC pool on LitVMSwap"+(lfCoinZkUsdc.pool?" · "+shortAddr(lfCoinZkUsdc.pool):"")+" — no LiteForge ZKUSDC pool yet"
+  ?"No LiteForge ZKUSDC pool yet"
   :"AEGIS / zkLTC · LiteForge DEX fee 1%"+(r?" · reserves "+lfFmtUnits(r.rA,18,2)+" AEGIS + "+lfFmtUnits(r.rW,18,6)+" zkLTC":"");
  const act=(a,l)=>`<button type="button" class="wx-max lf-coin-act" data-lf-onclick="h300" data-lf-args-click="${encodeURIComponent(JSON.stringify([sym,a]))}">${l}</button>`;
  const btns=sym==="AEGIS"?act("swap","SWAP")+act("addlp","ADD LP")+act("transfer","TRANSFER")
   :sym==="zkLTC"?act("swap","SWAP")+act("addlp","ADD LP")
-  :`<a class="wx-max lf-coin-act" href="https://www.litvmswap.com/swap" target="_blank" rel="noopener">SWAP · LITVMSWAP</a><a class="wx-max lf-coin-act" href="https://www.litvmswap.com/swap" target="_blank" rel="noopener">POOL · LITVMSWAP</a>`;
+  :`<span class="wx-max lf-coin-act" aria-disabled="true">NO POOL YET</span>`;
  return `<div class="wx-card lf-coin-detail-card" aria-label="${sym} coin detail">
   <div class="lf-coin-detail-head">${logo}
    <div><h3>${sym}</h3><small>${name}</small></div>
@@ -3506,29 +3507,7 @@ function lfCoinSelect(sym){
   if(el)el.scrollIntoView({behavior:"smooth",block:"center"});
  }
 }
-async function lfCoinZkUsdcLoad(){
- if(lfCoinZkUsdc.loading)return;
- if(lfCoinZkUsdc.at&&Date.now()-lfCoinZkUsdc.at<60000){lfCoinDetailPaint();return}
- lfCoinZkUsdc.loading=true;
- try{
-  const u="https://www.litvmswap.com/api/partner/quote?fromToken="+LF_ZKUSDC+
-   "&toToken=0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE&amount=1&partnerFeeBps=0";
-  const r=await fetch(u,{signal:AbortSignal.timeout(10000)});const d=await r.json();
-  if(r.ok&&d.exchangeRate){const pool=d.route&&d.route.poolAddress||null;
-   lfCoinZkUsdc={...lfCoinZkUsdc,price:d.exchangeRate,pool,at:Date.now(),loading:false};
-   if(pool){try{
-    const[feeHex,usdcHex,wzkHex]=await Promise.all([
-     lfRpc("eth_call",[{to:pool,data:"0xddca3f43"},"latest"]),
-     lfRpc("eth_call",[{to:LF_ZKUSDC,data:"0x70a08231"+lfPadAddr(pool)},"latest"]),
-     lfRpc("eth_call",[{to:LF_WZK,data:"0x70a08231"+lfPadAddr(pool)},"latest"])]);
-    const resWzk=Number(BigInt(wzkHex))/1e18;
-    lfCoinZkUsdc={...lfCoinZkUsdc,fee:Number(BigInt(feeHex)),
-     resUsdc:Number(BigInt(usdcHex))/1e18,resWzk,tvlZk:resWzk*2};
-   }catch(e){}}}
-  else lfCoinZkUsdc.loading=false;
- }catch(e){lfCoinZkUsdc.loading=false}
- lfCoinDetailPaint();lfPoolPaintList();
-}
+async function lfCoinZkUsdcLoad(){lfCoinDetailPaint()}
 function lfCoinAction(sym,act){
  sfx("click");
  if(act==="swap"){
@@ -3544,21 +3523,19 @@ function lfCoinAction(sym,act){
   if(c)c.scrollIntoView({behavior:"smooth",block:"center"});
  }
 }
-/* lf-pool-ringkas-transparan-23des (Bos 23 Des 00:56 pencet pool
-   tidak usah scroll ke bawah buat Add LP, terlalu besar dan tidak
-   transparan): Add LP panel kaca ringkas muncul di tempat. */
+/* lf-pool-accordion-23des (Bos 23 Des 01:07 Add LP kok kayak popup
+   bukan di bawahnya + LitVMSwap tidak usah): Add LP mengembang
+   accordion inline di bawah kartu pool itu sendiri, bukan popup;
+   pool/tab/tautan LitVMSwap dihapus dari Pool, tinggal DEX kita
+   AEGIS/zkLTC. */
 function lfLpOpenAdd(){
- lfPoolAddOpen=true;sfx("click");
- const ov=document.getElementById("lf-addlp-overlay");
- if(ov){ov.classList.add("on");ov.setAttribute("aria-hidden","false")}
- lfLpPaint();
+ lfPoolSelected="aegis-zkltc";lfPoolAddOpen=true;sfx("click");
+ lfPoolPaintList();lfLpPaint();
  const el=document.getElementById("lf-lp-top-amount");
  if(el)setTimeout(()=>el.focus({preventScroll:true}),80);
 }
 function lfLpCloseAdd(){
- lfPoolAddOpen=false;sfx("click");
- const ov=document.getElementById("lf-addlp-overlay");
- if(ov){ov.classList.remove("on");ov.setAttribute("aria-hidden","true")}
+ lfPoolAddOpen=false;sfx("click");lfPoolPaintList();
 }
 async function lfDexCall(data){
  return lfRpc("eth_call",[{to:LF_DEX,data},"latest"]);}
@@ -3651,7 +3628,7 @@ async function lfPoolListLoad(){
   lfLpReserves={rA,rW};
   const price=rW>0n?Number(rA)/Number(rW):0;
   const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};
-  lfPoolPaintList();lfCoinZkUsdcLoad();
+  lfPoolPaintList();
   lfLpPaint();
  }catch(e){lfPoolPaintList()}
  lfLpMineLoad();lfSwapBalancesLoad(false);
