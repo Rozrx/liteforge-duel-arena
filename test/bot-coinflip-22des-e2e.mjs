@@ -66,10 +66,17 @@ try {
     r = await ev(`new Promise(res => { const iv = setInterval(() => {
       const el = document.querySelector(".lf-cf-result");
       if (el && +getComputedStyle(el).opacity > 0.9) { clearInterval(iv);
+        const c=document.querySelector(".lf-cf-coin"),cs=c?getComputedStyle(c):{};
+        const fin=document.querySelector(".lf-cf-final");
         res({ intro: !!document.querySelector(".lf-duel-intro:not(.out)"),
           elapsed: Math.round(performance.now() - window.__t0),
+          anim: cs.animationName, transform: cs.transform,
+          finalSrc: fin?.getAttribute("src"), finalOpacity: fin?+getComputedStyle(fin).opacity:0,
           banner: (window.__banners||[])[0] || null }); } }, 50); })`);
     await shot(label + "-you-first.png");
+    ck(label + " wajah akhir pemain AEGIS (animasi You, rotateY kelipatan 360)",
+      r.anim === "lfCfFlipYou" && /^matrix(3d)?\(1,/.test(r.transform || "") &&
+      (r.finalSrc || "").includes("coin-aegis") && r.finalOpacity > 0.9, JSON.stringify(r));
     ck(label + " coin flip 3 dtk: hasil terbaca sebelum selesai",
       r.elapsed > 2100 && r.elapsed < 3400 /* drift timer headless */,
       JSON.stringify(r));
@@ -104,7 +111,26 @@ try {
         myTurn: D.myTurn }; })()`);
     ck(label + " coin mendarat LitVM bot duluan", r.landsFoe === true && r.myTurn === false, JSON.stringify(r));
     ck(label + " hasil BRAM GOES FIRST", r.result === "BRAM GOES FIRST", JSON.stringify(r));
-    await sleep(4300); await shot(label + "-bot-first.png");
+    const faceFoe = await ev(`new Promise(res => { const iv=setInterval(() => {
+      const c=document.querySelector(".lf-cf-coin");
+      if (!c) { clearInterval(iv); res({gone:true}); return; }
+      const cs=getComputedStyle(c);
+      const fin=document.querySelector(".lf-cf-final");
+      const finOp=fin?+getComputedStyle(fin).opacity:0;
+      if (performance.now()-window.__t0>1950 && finOp>0.9) { clearInterval(iv);
+        res({anim:cs.animationName,transform:cs.transform,
+          finalSrc:fin?.getAttribute("src"),finalOpacity:finOp,
+          elapsed:Math.round(performance.now()-window.__t0)}); }
+      if (performance.now()-window.__t0>2800) { clearInterval(iv);
+        res({anim:cs.animationName,transform:cs.transform,
+          finalSrc:fin?.getAttribute("src"),finalOpacity:finOp,timeout:true}); }
+    }, 50); })`);
+    await shot(label + "-bot-first-coin.png");
+    ck(label + " wajah akhir musuh LitVM (animasi Foe, rotateY 180 mod 360)",
+      faceFoe.anim === "lfCfFlipFoe" && /matrix3d\(-1,/.test(faceFoe.transform || "") &&
+      (faceFoe.finalSrc || "").includes("coin-litvm") && faceFoe.finalOpacity > 0.9,
+      JSON.stringify(faceFoe));
+    await sleep(2100); await shot(label + "-bot-first.png");
     await sleep(2400);
     r = await ev(`(() => ({ banner: document.querySelector(".banner div")?.textContent,
       log: D.log, phase: D.phase, turnSeq: D.turnSeq }))()`);

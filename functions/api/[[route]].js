@@ -823,6 +823,8 @@ function publicConfig() {
     botNormal22des: "lf-bot-normal-22des",
     botFirstChance: 0.55, playerFirstChance: 0.45,
     botCoinFlip55_22des: "lf-bot-coinflip-55-22des",
+    coinFlipWajahAkhir22des: "lf-coinflip-wajah-akhir-22des",
+    targetPopupTerlihat22des: "lf-target-popup-terlihat-22des",
     graveEventSync22des: "lf-grave-event-sync-22des",
     botCoinFlip22des: "lf-bot-coinflip-22des",
     coinFlip5s22des: "lf-coinflip-5s-22des",

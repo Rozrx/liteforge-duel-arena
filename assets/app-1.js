@@ -5611,7 +5611,9 @@ function lfDuelIntro(txt,enemy,onDone,coin){
     <div class="lf-cf-coin${coin.meFirst?"":" lands-foe"}">
      <div class="lf-cf-face"><img src="assets/coin-aegis.webp" alt=""></div>
      <div class="lf-cf-face back"><img src="assets/coin-litvm.webp" alt=""></div>
-    </div></div>
+    </div>
+    <img class="lf-cf-final" src="assets/${coin.meFirst?"coin-aegis":"coin-litvm"}.webp" alt="">
+   </div>
    <div class="lf-cf-shadow"></div>
    <div class="lf-cf-result"><div class="line"></div><b>${coin.meFirst?"YOU GO FIRST":esc(foeName||"BOT")+" GOES FIRST"}</b><span>The coin has decided</span></div>
   </div>`
@@ -7003,6 +7005,13 @@ async function pvpReadingPauseCall(kind,eventSeq,cardId){
 /* lf-activation-queue-22des: popup aktivasi bersamaan (mis. Spell
    pemain + Trap lawan dari event server) dulu saling menimpa stage,
    popup pertama hilang dan promise-nya menggantung. Antrekan. */
+/* Sisi target event server untuk clone target popup. */
+function lfEventTargetSide(ev){
+ if(!ev||!Number.isInteger(ev.targetZone))return null;
+ if(ev.targetMine===true)return ev.mine?"me":"ai";
+ if(ev.targetMine===false)return ev.mine?"ai":"me";
+ const fx=ev.cardId&&CARDS[ev.cardId]?CARDS[ev.cardId].fx:null;
+ return ["boost","equip"].includes(fx)?(ev.mine?"me":"ai"):(ev.mine?"ai":"me")}
 let _activationQueue=Promise.resolve();
 function activationPopup(id,opts){
  const gen=(typeof _duelGen!=="undefined")?_duelGen:0;
@@ -7020,6 +7029,33 @@ function activationPopupInner(id,opts,gen){
  const stage=$("#spellstage"),fx=$("#spellfx");
  const kind=activationKind(c),label=activationLabel(c);
  const tok=stage._lfTok=(stage._lfTok||0)+1;
+ /* lf-target-popup-terlihat-22des (Bos: target hilang lagi ketika
+    popup): target memang masih di DOM, tetapi kartu popup besar
+    di tengah menutupinya. Clone zona target persis di posisi
+    aslinya DI ATAS overlay selama popup terbuka, dengan glow —
+    target selalu terlihat berdiri sampai Close + efek jalan. */
+ let _targetClone=null;
+ if(opts.targetSide&&(Number.isInteger(opts.targetZone)||opts.targetKind==="field")){
+  const _sel=opts.targetKind==="st"
+   ?`[data-st="${opts.targetSide}-${opts.targetZone}"]`
+   :opts.targetKind==="field"
+   ?`[data-field="${opts.targetSide}"]`
+   :`[data-zone="${opts.targetSide}-${opts.targetZone}"]`;
+  const _el=document.querySelector(_sel);
+  if(_el){const _r=_el.getBoundingClientRect();
+   _targetClone=_el.cloneNode(true);
+   _targetClone.removeAttribute("id");
+   _targetClone.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));
+   _targetClone.classList.add("lf-act-target-clone");
+   _targetClone.setAttribute("aria-hidden","true");
+   _targetClone.style.left=_r.left+"px";
+   _targetClone.style.top=_r.top+"px";
+   _targetClone.style.width=_r.width+"px";
+   _targetClone.style.height=_r.height+"px";
+   document.body.appendChild(_targetClone);
+   /* Popup digeser menjauhi kolom target supaya kartu popup dan
+      target tidak saling menimpa di tengah layar HP. */
+   fx.classList.add(opts.targetZone===0?"lf-act-shift-right":"lf-act-shift-left")}}
  stage.innerHTML=`
   <div class="lf-act-label ${kind}">${label}</div>
   <div class="${c.field?"fieldcardfx":"spellcard"} ${kind==="trap"?"trapcard":""} ${kind==="spell"?"spellcard-kind":""}"
@@ -7052,6 +7088,8 @@ function activationPopupInner(id,opts,gen){
   const onKey=e=>{if(e.key==="Escape")finish(true)};
   const finish=async byUser=>{
    if(done)return;done=true;
+   if(_targetClone){_targetClone.remove();_targetClone=null;
+    fx.classList.remove("lf-act-shift-left","lf-act-shift-right")}
    _activationPopupFinishers.delete(finish);
    document.removeEventListener("keydown",onKey);
    if(btn)btn.disabled=true;
@@ -7686,7 +7724,7 @@ async function activateField(i){
  const _ctr=D.ai.st.findIndex(x=>x&&CARDS[x.id].fx==="fieldcounter"&&(x.setTurn===undefined||x.setTurn<(D.turnSeq||1)));
  if(_ctr>=0){
   const ctr=D.ai.st[_ctr];
-  await spellCastFx(ctr.id,null,{side:"ai",zone:_ctr,fromSet:true});
+  await spellCastFx(ctr.id,null,{side:"ai",zone:_ctr,fromSet:true,targetSide:"me",targetZone:0,targetKind:"field"});
   /* Field Counter AI bisa dibalas Counter Trap/Allfather pemain,
      sama seperti Field Counter manual (chain tidak 1 lapis). */
   const _countered=await trapNegateCheck("ai",ctr.id);
@@ -8135,7 +8173,7 @@ async function activateFieldCounter(z){
  if(D.pvpServer){pvpAction({type:"fieldCounter",setZone:z,cardId:s.id});return}
  if(D.busy||D.over)return;
  D.busy=true;D._snapHold=true;renderDuel();
- await spellCastFx(s.id,null,{side:"me",zone:z,fromSet:true});
+ await spellCastFx(s.id,null,{side:"me",zone:z,fromSet:true,targetSide:"ai",targetZone:0,targetKind:"field"});
  /* Musuh boleh membalas Counter Trap/Allfather (Bos 19 Des);
     snapshot ditahan selama chain belum tuntas supaya refresh
     kembali ke keadaan sebelum aktivasi, kartu utuh. */
@@ -8170,7 +8208,7 @@ async function zoneTap(side,i){
   if(p.fx==="destroy"&&side==="ai"&&D.ai.monsters[i]){
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
    if(await allfatherNegateCheck("me",p.id,CARDS[D.ai.monsters[i].id].name)){sendToGrave(D.me,p.id);busyDone();return}
-   await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
+   await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined,targetSide:"ai",targetZone:i});
    sendToGrave(D.me,p.id);missionTrack("spell");renderDuel();
    await divineFx(zoneEl("ai",i));
    await destroyMonster("ai",i,`${CARDS[p.id].name} destroys ${CARDS[D.ai.monsters[i].id].name}!`);busyDone();checkEnd();return}
@@ -8178,13 +8216,13 @@ async function zoneTap(side,i){
    const _bn=CARDS[D.ai.monsters[i].id].name;
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
    if(await allfatherNegateCheck("me",p.id,_bn)){sendToGrave(D.me,p.id);busyDone();return}
-   await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
+   await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined,targetSide:"ai",targetZone:i});
    sendToGrave(D.me,p.id);missionTrack("spell");renderDuel();
    await banishFx("ai",i,`${CARDS[p.id].name} banishes ${_bn}!`);busyDone();checkEnd();return}
   if(p.fx==="boost"&&side==="me"&&D.me.monsters[i]){
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
    if(await allfatherNegateCheck("me",p.id,CARDS[D.me.monsters[i].id].name)){sendToGrave(D.me,p.id);busyDone();return}
-   await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
+   await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined,targetSide:"me",targetZone:i});
    sendToGrave(D.me,p.id);missionTrack("spell");renderDuel();
    await shieldFx(zoneEl("me",i));
    D.me.monsters[i].atkMod+=500;D.log=`${CARDS[p.id].name}: ${CARDS[D.me.monsters[i].id].name} gains 500 ATK!`;
@@ -8194,7 +8232,7 @@ async function zoneTap(side,i){
    const _targetName=CARDS[D.ai.monsters[i].id].name;
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
    if(await allfatherNegateCheck("me",p.id,_targetName)){sendToGrave(D.me,p.id);busyDone();return}
-   await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
+   await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined,targetSide:"ai",targetZone:i});
    sendToGrave(D.me,p.id);missionTrack("spell");renderDuel();
    await divineFx(zoneEl("ai",i));
    flipMonsterFaceDown("ai",i);
@@ -8207,7 +8245,7 @@ async function zoneTap(side,i){
    if(_slot<0){toast("Spell/Trap Zones are full — Equip cannot attach");return}
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
    if(await allfatherNegateCheck("me",p.id,_targetName)){sendToGrave(D.me,p.id);busyDone();return}
-   await spellCastFx(p.id,null,{side:"me",zone:_slot,stay:true});
+   await spellCastFx(p.id,null,{side:"me",zone:_slot,stay:true,targetSide:"me",targetZone:i});
    D.me.st[_slot]={id:p.id,equip:true,equipZone:i,setTurn:D.turnSeq||1};
    missionTrack("spell");
    D.log=`${CARDS[p.id].name} equips ${_targetName}: +400 ATK and piercing battle damage!`;
@@ -8250,7 +8288,7 @@ async function stTap(i){
  const p=D.pending,dead=D.ai.st[i];
  D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
  if(await allfatherNegateCheck("me",p.id,i===3?CARDS[fieldOf("ai").id].name:"a Set card")){sendToGrave(D.me,p.id);busyDone();return}
- await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
+ await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined,targetSide:"ai",targetZone:i,targetKind:i===3?"field":"st"});
  sendToGrave(D.me,p.id);missionTrack("spell");renderDuel();
  const el=document.querySelector(i===3?`[data-field="ai"]`:`[data-st="ai-${i}"]`);
  if(el){el.classList.add("dying");fxDestroyParticles(el,i===3?fieldOf("ai").id:(dead&&dead.id));const d=document.createElement("div");d.className="dmgpop";d.textContent=i===3?"FIELD DESTROYED":"TRAP DESTROYED";el.appendChild(d)}
@@ -8440,7 +8478,7 @@ async function veilCheck(summonSide,zone,id){
  D.log=(defSide==="me"?"You discard":""+foeName()+" discards")+
   " Veil of the Fallen Star — "+CARDS[id].name+"'s effects are negated this turn!";
  renderDuel();
- await spellCastFx("veilfallenstar",null,{side:defSide});
+ await spellCastFx("veilfallenstar",null,{side:defSide,targetSide:summonSide,targetZone:zone});
  if(await trapNegateCheck(defSide,"veilfallenstar")){
   D.log="Veil of the Fallen Star is negated — "+CARDS[id].name+"'s effects apply!";
   renderDuel();await sleep(420);return false}
@@ -9015,7 +9053,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
   await chargeFx(attSide,attIdx);
   D.log=CARDS[trap.id].kind==="trap"?"A Trap Card springs from behind the monsters!":"A Set Quick-Play Spell activates!";renderDuel();sfx("trap");
   fxImpact(document.querySelector(`[data-st="${defSide}-${trapIdx}"]`),"#d9a6ff");fxShake(false);
-  await spellCastFx(trap.id,1050,{side:defSide,zone:trapIdx,fromSet:true,deferFade:true}); /* flip meja -> popup -> tetap di meja */
+  await spellCastFx(trap.id,1050,{side:defSide,zone:trapIdx,fromSet:true,deferFade:true,targetSide:CARDS[trap.id].fx==="boost"?defSide:attSide,targetZone:CARDS[trap.id].fx==="boost"?defIdx:attIdx}); /* flip meja -> popup -> tetap di meja */
   sendStToGrave(B,trapIdx);renderDuel();
   /* Allfather / Counter Trap: attacker side may negate this Spell/Trap */
   let ctrIdx=CARDS[trap.id].kind==="trap"?A.st.findIndex(s=>s&&CARDS[s.id].fx==="counter"&&(s.setTurn===undefined||s.setTurn<(D.turnSeq||1))):-1;
@@ -9039,7 +9077,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
    D.log=`Counter Trap! ${CARDS[ctr.id].name} springs!`;
    renderDuel();sfx("spell");
    fxImpact(document.querySelector(`[data-st="${attSide}-${ctrIdx}"]`),"#7dffce");fxShake(false);
-   await spellCastFx(ctr.id,1050,{side:attSide,zone:ctrIdx,fromSet:true,deferFade:true});
+   await spellCastFx(ctr.id,1050,{side:attSide,zone:ctrIdx,fromSet:true,deferFade:true,targetSide:attSide,targetZone:attIdx});
    /* Chain lapis 3 (Bos 19 Des): defender boleh membalas Counter
       penyerang dengan Allfather / Counter Trap legal. Bila dibalas,
       Counter penyerang gugur dan trap asli tetap resolve di bawah. */
@@ -9280,12 +9318,12 @@ async function aiCoreSpells(phase){
     kartu mati, Moonlit untuk monster kuat, Warhorn untuk penyerang. */
  if(!D||D.over)return;
  const handIdx=fx=>D.ai.hand.findIndex(h=>CARDS[h.id].fx===fx);
- const consume=async(si,keepOnField)=>{
+ const consume=async(si,keepOnField,targetOpts)=>{
   const h=D.ai.hand[si];
   if(await allfatherNegateCheck("ai",h.id)){
    D.ai.hand.splice(si,1);sendToGrave(D.ai,h.id);renderDuel();await sleep(400);return null}
   const sp=D.ai.hand.splice(si,1)[0];if(!keepOnField)sendToGrave(D.ai,sp.id);
-  renderDuel();await spellCastFx(sp.id);return sp};
+  renderDuel();await spellCastFx(sp.id,null,Object.assign({side:"ai"},targetOpts||{}));return sp};
  if(phase==="main"){
   /* Oath AI: hanya bila membuka/menghemat Tribute Summon Lv.7+
      yang nyata (1 monster di field, atau 2 dengan satu kuat yang
@@ -9371,7 +9409,7 @@ async function aiCoreSpells(phase){
    .sort((a,b)=>atkOf(D.me.monsters[b])-atkOf(D.me.monsters[a]))[0];
   if(si>=0&&strong!==undefined&&(atkOf(D.me.monsters[strong])>=2000||CARDS[D.me.monsters[strong].id].fusion)){
    const targetName=CARDS[D.me.monsters[strong].id].name;
-   if(await consume(si)){
+   if(await consume(si,false,{targetSide:"me",targetZone:strong})){
     await divineFx(zoneEl("me",strong));
     flipMonsterFaceDown("me",strong);
     D.log=foeName()+"'s Moonlit Shackles flips your "+targetName+" face-down in Defense Position!";
@@ -9382,7 +9420,7 @@ async function aiCoreSpells(phase){
   const slot=D.ai.st.findIndex(x=>!x);
   const foeDef=D.me.monsters.some(m=>m&&m.pos==="def");
   if(si>=0&&attacker!==undefined&&slot>=0&&(foeDef||D.me.monsters.some(Boolean)||atkOf(D.ai.monsters[attacker])+400>=D.me.lp)){
-   if(await consume(si,true)){
+   if(await consume(si,true,{targetSide:"ai",targetZone:attacker})){
     D.ai.st[slot]={id:"piercingwarhorn",equip:true,equipZone:attacker,setTurn:D.turnSeq||1};
     D.log=foeName()+" equips Piercing Warhorn to "+CARDS[D.ai.monsters[attacker].id].name+": +400 ATK and piercing!";
     renderDuel();dmgPop("ai","+400 ATK");await sleep(500)}}
@@ -9419,7 +9457,7 @@ async function aiTurnInner(){
  if(_st()<=1){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
  {const ci=D.ai.st.findIndex(x=>x&&CARDS[x.id].fx==="fieldcounter"&&(x.setTurn===undefined||x.setTurn<(D.turnSeq||1)));
   /* Pemain boleh membalas Counter Trap/Allfather (Bos 19 Des) */
-  if(ci>=0&&fieldOf("me"))await spellCastFx(D.ai.st[ci].id,null,{side:"ai",zone:ci,fromSet:true});
+  if(ci>=0&&fieldOf("me"))await spellCastFx(D.ai.st[ci].id,null,{side:"ai",zone:ci,fromSet:true,targetSide:"me",targetZone:0,targetKind:"field"});
   if(ci>=0&&fieldOf("me")&&await trapNegateCheck("ai",D.ai.st[ci].id)){
    sendStToGrave(D.ai,ci);renderDuel();await sleep(400);if(D.over)return}
   else if(ci>=0&&fieldOf("me")){const ctr=D.ai.st[ci];sendStToGrave(D.ai,ci);
@@ -9446,7 +9484,7 @@ async function aiTurnInner(){
     const pick=await trapPrompt(copts[0].id,foeName(),true,copts,CARDS[fh.id].name);
     if(!duelAlive(_genF))return;
     if(pick){const ctr=D.me.st[pick.zone];
-     await spellCastFx(ctr.id,null,{side:"me",zone:pick.zone,fromSet:true});
+     await spellCastFx(ctr.id,null,{side:"me",zone:pick.zone,fromSet:true,targetSide:"ai",targetZone:0,targetKind:"field"});
      /* AI boleh membalas Field Counter pemain dengan Counter
         Trap/Allfather-nya (chain tidak 1 lapis). */
      if(await trapNegateCheck("me",ctr.id)){
@@ -9480,7 +9518,7 @@ async function aiTurnInner(){
  if(si>=0&&strong!==undefined&&atkOf(D.me.monsters[strong])>=1900&&await allfatherNegateCheck("ai",D.ai.hand[si].id,CARDS[D.me.monsters[strong].id].name)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
  else if(si>=0&&strong!==undefined&&atkOf(D.me.monsters[strong])>=1900){
-  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai",targetSide:"me",targetZone:strong});
   await divineFx(zoneEl("me",strong));
   await destroyMonster("me",strong,`${foeName()}'s ${CARDS[sp.id].name} destroys your monster!`);renderDuel();if(checkEnd())return;await sleep(500)}
  si=D.ai.hand.findIndex(h=>CARDS[h.id].fx==="banish");
@@ -9488,7 +9526,7 @@ async function aiTurnInner(){
  if(si>=0&&bStrong!==undefined&&atkOf(D.me.monsters[bStrong])>=1700&&await allfatherNegateCheck("ai",D.ai.hand[si].id,CARDS[D.me.monsters[bStrong].id].name)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
  else if(si>=0&&bStrong!==undefined&&atkOf(D.me.monsters[bStrong])>=1700){
-  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai",targetSide:"me",targetZone:bStrong});
   await banishFx("me",bStrong,`${foeName()}'s ${CARDS[sp.id].name} banishes your monster!`);renderDuel();if(checkEnd())return;await sleep(500)}
  _go(5);renderDuel()}
  /* trap-breaker spell on player's Set card */
@@ -9498,7 +9536,7 @@ async function aiTurnInner(){
  if(si>=0&&fieldOf("me")&&await allfatherNegateCheck("ai",D.ai.hand[si].id,CARDS[fieldOf("me").id].name)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
  else if(si>=0&&fieldOf("me")){
-  const sp=D.ai.hand.splice(si,1)[0],dead=fieldOf("me");sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0],dead=fieldOf("me");sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai",targetSide:"me",targetZone:0,targetKind:"field"});
   const el=document.querySelector(`[data-field="me"]`);
   if(el){el.classList.add("dying");fxDestroyParticles(el,dead.id)}
   fxShake(false);sfx("destroy");D.log=`${foeName()}'s ${CARDS[sp.id].name} destroys your Field Spell ${CARDS[dead.id].name}!`;
@@ -9506,7 +9544,7 @@ async function aiTurnInner(){
  else if(si>=0&&setIdx>=0&&await allfatherNegateCheck("ai",D.ai.hand[si].id,"your Set card")){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
  else if(si>=0&&setIdx>=0){
-  const sp=D.ai.hand.splice(si,1)[0],dead=D.me.st[setIdx];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0],dead=D.me.st[setIdx];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai",targetSide:"me",targetZone:setIdx,targetKind:"st"});
   const el=document.querySelector(`[data-st="me-${setIdx}"]`);
   if(el){el.classList.add("dying");fxDestroyParticles(el,dead&&dead.id);const d=document.createElement("div");d.className="dmgpop";d.textContent="TRAP DESTROYED";el.appendChild(d)}
   fxShake(false);sfx("destroy");D.log=`${foeName()}'s ${CARDS[sp.id].name} destroys your Set card!`;
@@ -9612,7 +9650,7 @@ async function aiTurnInner(){
  if(si>=0&&myBest!==undefined&&await allfatherNegateCheck("ai",D.ai.hand[si].id,CARDS[D.ai.monsters[myBest].id].name)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
  else if(si>=0&&myBest!==undefined&&(D.me.monsters.some(Boolean)||!D.me.monsters.some(Boolean))){
-  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai",targetSide:"ai",targetZone:myBest});
   await shieldFx(zoneEl("ai",myBest));
   D.ai.monsters[myBest].atkMod+=500;
   D.log=`${CARDS[sp.id].name}: ${CARDS[D.ai.monsters[myBest].id].name} +500 ATK (not LP)!`;renderDuel();dmgPop("ai","+500 ATK");await sleep(500)}
@@ -10723,13 +10761,13 @@ async function pvpApplyView(view,animate){
       if(z>=0){D.justSummoned={side:sd,i:z};const ze=zoneEl(sd,z);
        if(ze)ze.classList.add("justsummoned");
        summonLanded(sd,z,ev.mine?"#8fe3ff":"#ff9ec0")}}
-    }else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="banish"&&/banishes/.test(ev.msg||"")){sfx("spell");await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0});renderDuel()}
+    }else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="banish"&&/banishes/.test(ev.msg||"")){sfx("spell");await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0,targetSide:lfEventTargetSide(ev),targetZone:ev.targetZone,targetKind:CARDS[ev.cardId].fx==="stkill"?(ev.targetZone===3?"field":"st"):undefined});renderDuel()}
     else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="destroy"&&/destroys|survives by its effect/.test(ev.msg||"")){
      /* Quick-Play penghancur saat serangan: korban hancur di tempat,
         tidak meluncur menyerang (Bos 19 Des 20:26) */
      window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
     }else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]){
-     await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0});renderDuel();
+     await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0,targetSide:lfEventTargetSide(ev),targetZone:ev.targetZone,targetKind:CARDS[ev.cardId].fx==="stkill"?(ev.targetZone===3?"field":"st"):undefined});renderDuel();
      if(ev.cardId==="twinemberservants"&&Array.isArray(ev.zones)&&ev.zones.length){
       const _sd=ev.mine?"me":"ai";
       ev.zones.forEach(z=>{const hi=_hiddenSummon.findIndex(h=>h.sd===_sd&&h.i===z);
@@ -10762,7 +10800,7 @@ async function pvpApplyView(view,animate){
       if(_botPace&&!ev.mine)await _pace(1900);
      }
     }else if((ev.type==="handtrap"||ev.type==="effect")&&ev.cardId&&CARDS[ev.cardId]){
-     await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",deferFade:_killHere.length>0});renderDuel();
+     await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",deferFade:_killHere.length>0,targetSide:lfEventTargetSide(ev),targetZone:ev.targetZone});renderDuel();
     }else if(ev.type==="trap"&&ev.cardId&&CARDS[ev.cardId]){
      window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
     }else if(ev.type==="attack"){
@@ -10938,7 +10976,7 @@ async function pvpAttackFx(ev,sim){
 async function pvpTrapFx(ev,next,sim,view,opts){
  const trap=CARDS[ev.cardId];
  if(!sim||trap.fx==="counter"||trap.fx==="fieldcounter"||ev.cardId==="allfather"){
-  await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:ev.cardId!=="allfather",deferFade:!!(opts&&opts.deferFade)});return false}
+  await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:ev.cardId!=="allfather",deferFade:!!(opts&&opts.deferFade),targetSide:CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="fieldcounter"?(ev.mine?"ai":"me"):lfEventTargetSide(ev),targetZone:ev.targetZone,targetKind:CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="fieldcounter"?"field":undefined});return false}
  const defSide=ev.mine?"me":"ai",attSide=ev.mine?"ai":"me";
  const countered=/negates it|survives by its effect/.test(ev.msg||"");
  const mayCounter=/may Counter/.test(ev.msg||"");
@@ -10967,7 +11005,7 @@ async function pvpTrapFx(ev,next,sim,view,opts){
  }
  const defIdx=sim[defSide].monsters.findIndex(Boolean);
  await chargeFx(attSide,attIdx);
- await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:defSide,zone:ev.stZone,fromSet:true,deferFade:!!(opts&&opts.deferFade)});
+ await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:defSide,zone:ev.stZone,fromSet:true,deferFade:!!(opts&&opts.deferFade),targetSide:trap.fx==="boost"?defSide:attSide,targetZone:trap.fx==="boost"?defIdx:attIdx});
  if(mayCounter||trap.fx==="counter")return false; /* chain belum resolve / Counter tampil saja — hasil di event berikutnya */
  if(countered||trap.fx==="weaken"||trap.fx==="boost"||trap.fx==="stkill"||trap.fx==="facedown"){
   if(trap.fx==="weaken"&&sim[attSide].monsters[attIdx])
