@@ -1,8 +1,8 @@
 // Bos 22 Des: target hilang ketika popup Spell/Trap.
 // Audit frame semua jalur utama: Spell musuh, Trap musuh, Spell
 // sendiri. Target zona tengah (paling tertutup kartu popup):
-// popup tetap tengah, target ASLI di top layer selama popup
-// (tanpa clone), berdiri selama efek, hilang sesudah destroy.
+// clone target wajib terlihat di atas overlay selama popup,
+// target asli berdiri selama efek, baru hilang sesudah destroy.
 import { spawn } from "child_process";
 import fs from "fs";
 let pass=0,fail=0;
@@ -34,7 +34,6 @@ try{
  const view=(o)=>`(()=>{const fd={id:"pyrewing",pos:"def",faceup:false,atkMod:0,attacked:false};
   const har={id:"harpy",pos:"atk",faceup:true,atkMod:0,attacked:false};
   const gri={id:"griffin",pos:"atk",faceup:true,atkMod:0,attacked:false};
-  const tho={id:"thornwyrm",pos:"atk",faceup:true,atkMod:0,attacked:false};
   return{matchId:${JSON.stringify(o.match)},version:${o.ver||2},status:"active",mode:"casual",storyIdx:null,
    turn:2,turnCount:2,phase:"main",myTurn:${!!o.myTurn},summonUsed:false,firstTurn:false,
    fields:{mine:null,foe:null},field:null,deadline:Date.now()+180000,
@@ -53,39 +52,21 @@ try{
   await ev(`window.__s=[];window.__si=setInterval(()=>{
     const z=document.querySelector('[data-zone="${o.targetSide}-1"]');
     const clone=document.querySelector(".lf-act-target-clone");
-    const zr=z?z.getBoundingClientRect():null;
-    const holo=z?z.querySelector(".holo"):null;
-    const hr=holo?holo.getBoundingClientRect():null;
-    const name=z?z.querySelector(".nameplate"):null;
-    const nr=name?name.getBoundingClientRect():null;
-    const set=document.querySelector('[data-st="ai-1"]');
-    const sr=set?set.getBoundingClientRect():null;
-    const inside=(r,tol=1)=>!!(r&&zr&&r.left>=zr.left-tol&&r.right<=zr.right+tol&&
-      r.top>=zr.top-tol&&r.bottom<=zr.bottom+tol);
-    const overlaps=(a,b)=>!!(a&&b&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top);
-    const topEls=zr?document.elementsFromPoint(zr.left+zr.width/2,zr.top+zr.height/2):[];
+    const zr=z?z.getBoundingClientRect():null,cr=clone?clone.getBoundingClientRect():null;
     window.__s.push({popup:!!document.querySelector(".lf-act-close"),
      smoke:!!document.querySelector(".fx-black-smoke"),
-     clone:!!clone,
-     targetRaised:!!(z&&z.classList.contains("lf-act-target-original")),
-     targetPopoverOpen:!!(z&&z.matches(":popover-open")),
-     targetOnTop:!!(z&&z.matches(":popover-open")&&zr&&Math.abs(zr.left+zr.width/2-195)<40),
+     clone:!!clone,cloneOpacity:clone?+getComputedStyle(clone).opacity:0,
+     cloneZ:clone?getComputedStyle(clone).zIndex:null,
+     cloneOverlaps:!!(zr&&cr&&Math.abs(zr.left-cr.left)<2&&Math.abs(zr.top-cr.top)<2),
      targetDom:!!(z&&z.querySelector(".mini,.holo,.setcard")),
      targetState:!!(D&&D["${o.targetSide}"].monsters[1]),
-     targetRect:zr?{left:zr.left,top:zr.top,right:zr.right,bottom:zr.bottom}:null,
-     holoRect:hr?{left:hr.left,top:hr.top,right:hr.right,bottom:hr.bottom}:null,
-     nameRect:nr?{left:nr.left,top:nr.top,right:nr.right,bottom:nr.bottom}:null,
-     setRect:sr?{left:sr.left,top:sr.top,right:sr.right,bottom:sr.bottom}:null,
-     holoInside:inside(hr),nameInside:inside(nr),
-     holoSetOverlap:overlaps(hr,sr),
      overlayBg:getComputedStyle(document.querySelector('#spellfx')).backgroundColor,
      fxClass:document.querySelector('#spellfx').className,stageAnim:getComputedStyle(document.querySelector('#spellstage')).animationName,
-     stageCenter:(()=>{const r=document.querySelector('#spellstage').getBoundingClientRect();return r.left+r.width/2})()});
+     stageCenter:(()=>{const r=document.querySelector('#spellstage').getBoundingClientRect();return r.left+r.width/2})(),cloneCenter:cr?cr.left+cr.width/2:null});
    },80);true`);
   await ev(`window.__p=pvpApplyView(${view({...o,ver:3,myMon:o.finMy,foeMon:o.finFoe,foeSt:o.finSt})},true);true`);
   for(let i=0;i<60;i++){await sleep(250);
    if(await ev(`!!document.querySelector(".lf-act-close")`))break}
-  await sleep(450); /* animasi pop selesai: audit screenshot HP */
   await shot(name+"-popup.png");
   await ev(`document.querySelector(".lf-act-close")?.click();true`);
   await sleep(9000);
@@ -95,18 +76,12 @@ try{
         iGone=idx((x,i)=>i>iPopup&&!x.targetState);
   console.log(name,JSON.stringify({iPopup,iSmoke,iGone,n:(s||[]).length}));
   ck(name+" popup tampil",iPopup>=0,JSON.stringify(s&&s.slice(0,5)));
-  ck(name+" popup tengah, target asli top layer, tanpa clone",
-     iPopup>=0&&!s[iPopup].clone&&s[iPopup].targetRaised&&
-     s[iPopup].targetPopoverOpen&&s[iPopup].targetOnTop&&
-     !/lf-act-shift-/.test(s[iPopup].fxClass||"")&&
-     Math.abs(s[iPopup].stageCenter-195)<3,
+  ck(name+" clone target terlihat di atas overlay selama popup",
+     iPopup>=0&&s[iPopup].clone&&s[iPopup].cloneOpacity>0.9&&
+     s[iPopup].cloneOverlaps&&+s[iPopup].cloneZ>=461&&/lf-act-shift-/.test(s[iPopup].fxClass||"")&&Math.abs(s[iPopup].stageCenter-s[iPopup].cloneCenter)>40,
      JSON.stringify(s&&s[iPopup]));
   ck(name+" target asli berdiri selama popup",
      iPopup>=0&&s[iPopup].targetDom&&s[iPopup].targetState,
-     JSON.stringify(s&&s[iPopup]));
-  if(o.checkContained)ck(name+" hologram+nameplate rapi di zona, tidak menimpa Set Card",
-     iPopup>=0&&s[iPopup].holoInside&&s[iPopup].nameInside&&
-     !s[iPopup].holoSetOverlap,
      JSON.stringify(s&&s[iPopup]));
   ck(name+" overlay popup transparan",
      iPopup>=0&&/rgba\(2, 6, 23, 0\.28\)/.test(s[iPopup].overlayBg||""),
@@ -132,13 +107,6 @@ try{
   initMy:"[har,null,null]",initFoe:"[har,gri,null]",
   finMy:"[har,null,null]",finFoe:"[har,null,null]",
   events:'[{seq:1,type:"spell",mine:true,cardId:"wratholympus",targetZone:1,targetMine:false,msg:"Wrath of Olympus destroys Griffin of the Marble Cliffs!"}]'});
- await scenario("thornwyrm-setcard",{match:"target-thornwyrm",targetSide:"ai",myTurn:true,
-  checkContained:true,
-  initMy:"[har,null,null]",initFoe:"[har,tho,null]",
-  initSt:'[null,{set:true},null]',
-  finMy:"[har,null,null]",finFoe:"[har,null,null]",
-  finSt:'[null,{set:true},null]',
-  events:'[{seq:1,type:"spell",mine:true,cardId:"wratholympus",targetZone:1,targetMine:false,msg:"Wrath of Olympus destroys Thornwyrm of the Deepwood!"}]'});
 }finally{chrome.kill();server.kill()}
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);

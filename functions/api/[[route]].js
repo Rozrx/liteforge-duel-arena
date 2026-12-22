@@ -825,7 +825,6 @@ function publicConfig() {
     botCoinFlip50_22des: "lf-bot-coinflip-50-22des",
     coinFlipWajahAkhir22des: "lf-coinflip-wajah-akhir-22des",
     targetPopupTerlihat22des: "lf-target-popup-terlihat-22des",
-    targetPopupRapi22des: "lf-target-popup-rapi-22des",
     graveEventSync22des: "lf-grave-event-sync-22des",
     botCoinFlip22des: "lf-bot-coinflip-22des",
     coinFlip5s22des: "lf-coinflip-5s-22des",
