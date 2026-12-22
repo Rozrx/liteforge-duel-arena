@@ -7005,7 +7005,7 @@ async function pvpReadingPauseCall(kind,eventSeq,cardId){
 /* lf-activation-queue-22des: popup aktivasi bersamaan (mis. Spell
    pemain + Trap lawan dari event server) dulu saling menimpa stage,
    popup pertama hilang dan promise-nya menggantung. Antrekan. */
-/* Sisi target event server untuk clone target popup. */
+/* Sisi target event server untuk target asli popup. */
 function lfEventTargetSide(ev){
  if(!ev||!Number.isInteger(ev.targetZone))return null;
  if(ev.targetMine===true)return ev.mine?"me":"ai";
@@ -7029,12 +7029,14 @@ function activationPopupInner(id,opts,gen){
  const stage=$("#spellstage"),fx=$("#spellfx");
  const kind=activationKind(c),label=activationLabel(c);
  const tok=stage._lfTok=(stage._lfTok||0)+1;
- /* lf-target-popup-terlihat-22des (Bos: target hilang lagi ketika
-    popup): target memang masih di DOM, tetapi kartu popup besar
-    di tengah menutupinya. Clone zona target persis di posisi
-    aslinya DI ATAS overlay selama popup terbuka, dengan glow —
-    target selalu terlihat berdiri sampai Close + efek jalan. */
- let _targetClone=null;
+ /* lf-target-asli-popup-22des (Bos: popup Trap di pinggir kanan,
+    clone target kosong biru): clone keluar dari #scr-duel sehingga
+    gaya zona/mini/hologram hilang, dan popup digeser dari tengah.
+    Sekarang TIDAK ada clone dan popup tetap di tengah: zona target
+    ASLI diangkat ke top layer (popover manual) di posisi persisnya
+    selama popup terbuka, lalu dikembalikan apa adanya saat Close.
+    Node tidak pindah parent, jadi render/morph tetap mengenalnya. */
+ let _targetRaise=null;
  if(opts.targetSide&&(Number.isInteger(opts.targetZone)||opts.targetKind==="field")){
   const _sel=opts.targetKind==="st"
    ?`[data-st="${opts.targetSide}-${opts.targetZone}"]`
@@ -7043,19 +7045,11 @@ function activationPopupInner(id,opts,gen){
    :`[data-zone="${opts.targetSide}-${opts.targetZone}"]`;
   const _el=document.querySelector(_sel);
   if(_el){const _r=_el.getBoundingClientRect();
-   _targetClone=_el.cloneNode(true);
-   _targetClone.removeAttribute("id");
-   _targetClone.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));
-   _targetClone.classList.add("lf-act-target-clone");
-   _targetClone.setAttribute("aria-hidden","true");
-   _targetClone.style.left=_r.left+"px";
-   _targetClone.style.top=_r.top+"px";
-   _targetClone.style.width=_r.width+"px";
-   _targetClone.style.height=_r.height+"px";
-   document.body.appendChild(_targetClone);
-   /* Popup digeser menjauhi kolom target supaya kartu popup dan
-      target tidak saling menimpa di tengah layar HP. */
-   fx.classList.add(opts.targetZone===0?"lf-act-shift-right":"lf-act-shift-left")}}
+   _targetRaise={el:_el,style:_el.getAttribute("style")};
+   _el.classList.add("lf-act-target-original");
+   _el.style.left=_r.left+"px";_el.style.top=_r.top+"px";
+   _el.style.width=_r.width+"px";_el.style.height=_r.height+"px";
+   try{_el.setAttribute("popover","manual");_el.showPopover()}catch(e){}}}
  stage.innerHTML=`
   <div class="lf-act-label ${kind}">${label}</div>
   <div class="${c.field?"fieldcardfx":"spellcard"} ${kind==="trap"?"trapcard":""} ${kind==="spell"?"spellcard-kind":""}"
@@ -7088,8 +7082,13 @@ function activationPopupInner(id,opts,gen){
   const onKey=e=>{if(e.key==="Escape")finish(true)};
   const finish=async byUser=>{
    if(done)return;done=true;
-   if(_targetClone){_targetClone.remove();_targetClone=null;
-    fx.classList.remove("lf-act-shift-left","lf-act-shift-right")}
+   if(_targetRaise){const _el=_targetRaise.el;
+    try{if(_el.matches(":popover-open"))_el.hidePopover()}catch(e){}
+    _el.removeAttribute("popover");
+    _el.classList.remove("lf-act-target-original");
+    if(_targetRaise.style===null)_el.removeAttribute("style");
+    else _el.setAttribute("style",_targetRaise.style);
+    _targetRaise=null}
    _activationPopupFinishers.delete(finish);
    document.removeEventListener("keydown",onKey);
    if(btn)btn.disabled=true;

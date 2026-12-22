@@ -1,8 +1,8 @@
 // Bos 22 Des: target hilang ketika popup Spell/Trap.
 // Audit frame semua jalur utama: Spell musuh, Trap musuh, Spell
 // sendiri. Target zona tengah (paling tertutup kartu popup):
-// clone target wajib terlihat di atas overlay selama popup,
-// target asli berdiri selama efek, baru hilang sesudah destroy.
+// popup tetap tengah, target ASLI di top layer selama popup
+// (tanpa clone), berdiri selama efek, hilang sesudah destroy.
 import { spawn } from "child_process";
 import fs from "fs";
 let pass=0,fail=0;
@@ -52,21 +52,24 @@ try{
   await ev(`window.__s=[];window.__si=setInterval(()=>{
     const z=document.querySelector('[data-zone="${o.targetSide}-1"]');
     const clone=document.querySelector(".lf-act-target-clone");
-    const zr=z?z.getBoundingClientRect():null,cr=clone?clone.getBoundingClientRect():null;
+    const zr=z?z.getBoundingClientRect():null;
+    const topEls=zr?document.elementsFromPoint(zr.left+zr.width/2,zr.top+zr.height/2):[];
     window.__s.push({popup:!!document.querySelector(".lf-act-close"),
      smoke:!!document.querySelector(".fx-black-smoke"),
-     clone:!!clone,cloneOpacity:clone?+getComputedStyle(clone).opacity:0,
-     cloneZ:clone?getComputedStyle(clone).zIndex:null,
-     cloneOverlaps:!!(zr&&cr&&Math.abs(zr.left-cr.left)<2&&Math.abs(zr.top-cr.top)<2),
+     clone:!!clone,
+     targetRaised:!!(z&&z.classList.contains("lf-act-target-original")),
+     targetPopoverOpen:!!(z&&z.matches(":popover-open")),
+     targetOnTop:!!(z&&z.matches(":popover-open")&&zr&&Math.abs(zr.left+zr.width/2-195)<40),
      targetDom:!!(z&&z.querySelector(".mini,.holo,.setcard")),
      targetState:!!(D&&D["${o.targetSide}"].monsters[1]),
      overlayBg:getComputedStyle(document.querySelector('#spellfx')).backgroundColor,
      fxClass:document.querySelector('#spellfx').className,stageAnim:getComputedStyle(document.querySelector('#spellstage')).animationName,
-     stageCenter:(()=>{const r=document.querySelector('#spellstage').getBoundingClientRect();return r.left+r.width/2})(),cloneCenter:cr?cr.left+cr.width/2:null});
+     stageCenter:(()=>{const r=document.querySelector('#spellstage').getBoundingClientRect();return r.left+r.width/2})()});
    },80);true`);
   await ev(`window.__p=pvpApplyView(${view({...o,ver:3,myMon:o.finMy,foeMon:o.finFoe,foeSt:o.finSt})},true);true`);
   for(let i=0;i<60;i++){await sleep(250);
    if(await ev(`!!document.querySelector(".lf-act-close")`))break}
+  await sleep(450); /* animasi pop selesai: audit screenshot HP */
   await shot(name+"-popup.png");
   await ev(`document.querySelector(".lf-act-close")?.click();true`);
   await sleep(9000);
@@ -76,9 +79,11 @@ try{
         iGone=idx((x,i)=>i>iPopup&&!x.targetState);
   console.log(name,JSON.stringify({iPopup,iSmoke,iGone,n:(s||[]).length}));
   ck(name+" popup tampil",iPopup>=0,JSON.stringify(s&&s.slice(0,5)));
-  ck(name+" clone target terlihat di atas overlay selama popup",
-     iPopup>=0&&s[iPopup].clone&&s[iPopup].cloneOpacity>0.9&&
-     s[iPopup].cloneOverlaps&&+s[iPopup].cloneZ>=461&&/lf-act-shift-/.test(s[iPopup].fxClass||"")&&Math.abs(s[iPopup].stageCenter-s[iPopup].cloneCenter)>40,
+  ck(name+" popup tengah, target asli top layer, tanpa clone",
+     iPopup>=0&&!s[iPopup].clone&&s[iPopup].targetRaised&&
+     s[iPopup].targetPopoverOpen&&s[iPopup].targetOnTop&&
+     !/lf-act-shift-/.test(s[iPopup].fxClass||"")&&
+     Math.abs(s[iPopup].stageCenter-195)<3,
      JSON.stringify(s&&s[iPopup]));
   ck(name+" target asli berdiri selama popup",
      iPopup>=0&&s[iPopup].targetDom&&s[iPopup].targetState,

@@ -10567,12 +10567,6 @@ body.fx-low .profborderwrap .profborder{animation-duration:7s}
  animation:lf-act-pop .28s cubic-bezier(.2,1.25,.35,1) both}
 @keyframes lf-act-pop{from{opacity:0;transform:translateY(14px) scale(.97)}
  to{opacity:1;transform:none}}
-#spellfx.lf-activation-popup.lf-act-shift-left .spellstage{animation-name:lf-act-pop-left;margin-left:-104px}
-#spellfx.lf-activation-popup.lf-act-shift-right .spellstage{animation-name:lf-act-pop-right;margin-left:104px}
-@keyframes lf-act-pop-left{from{opacity:0;transform:translate(-52px,14px) scale(.97)}
- to{opacity:1;transform:translateX(-52px)}}
-@keyframes lf-act-pop-right{from{opacity:0;transform:translate(52px,14px) scale(.97)}
- to{opacity:1;transform:translateX(52px)}}
 #spellfx .lf-act-label{font-family:Cinzel,serif;font-weight:900;
  font-size:clamp(17px,5vw,23px);letter-spacing:5px;text-align:center;
  color:#ffb340;text-shadow:0 2px 14px rgba(255,120,0,.55)}
@@ -13061,10 +13055,12 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 #spellfx.lf-activation-popup{background:rgba(2,6,23,.28)!important}
 #spellfx.lf-activation-popup .spellcard,
 #spellfx.lf-activation-popup .fieldcardfx{width:min(46vw,190px)}
-/* lf-target-popup-terlihat-22des: clone target di atas overlay
-   popup, persis posisi zona aslinya + glow cyan. */
-.lf-act-target-clone{position:fixed!important;z-index:461!important;
- margin:0!important;pointer-events:none!important;
+/* lf-target-asli-popup-22des: zona target ASLI di top layer selama
+   popup aktivasi, posisi persis zona + glow cyan. Popup tetap
+   tengah, tidak ada clone. Reset gaya bawaan [popover]. */
+#scr-duel .lf-act-target-original{position:fixed!important;
+ right:auto!important;bottom:auto!important;margin:0!important;padding:0!important;pointer-events:none!important;
+ overflow:visible!important;color:inherit!important;
  box-shadow:0 0 0 2px rgba(125,211,252,.95),
   0 0 22px rgba(56,189,248,.75)!important}
 
