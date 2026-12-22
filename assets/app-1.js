@@ -2937,7 +2937,16 @@ let lfLpTop="AEGIS",lfLpReserves=null;
    ZKUSDC 0xdf69970B2fE416339187aA41D39882e864984CE9 (18 des, pool
    LitVMSwap terverifikasi 22 Des), harga quote partner resmi. */
 const LF_ZKUSDC="0xdf69970B2fE416339187aA41D39882e864984CE9";
-let lfCoinDetail=null,lfCoinZkUsdc={price:null,pool:null,at:0,loading:false};
+let lfCoinDetail=null,lfCoinZkUsdc={price:null,pool:null,at:0,loading:false,fee:null,tvlZk:null,resUsdc:null,resWzk:null};
+/* lf-pool-argent-23des (Bos 23 Des 00:48 screenshot Liquidity
+   ArgentDEX): Pool gaya Liquidity — statistik atas, search+filters,
+   tab, sort, create pool, daftar pool kartu dipencet satu-satu.
+   Pool nyata saja: AEGIS/zkLTC DEX kita + zkLTC/ZKUSDC LitVMSwap
+   (fee 0,05% terverifikasi on-chain). AEGIS/ZKUSDC belum ada pool,
+   tidak ditampilkan. Volume/fees/rewards/APR tanpa indexer = —. */
+let lfPoolSearch="",lfPoolTab="all",lfPoolSort="rewards",lfPoolApr="max",
+ lfPoolView="list",lfPoolFiltersOpen=false,lfPoolOnlyAddable=false,
+ lfPoolCreateOpen=false,lfPoolSelected="aegis-zkltc";
 /* lf-swap-max-saldo-23des (Bos 23 Des 00:03 swap lancar tapi tidak
    ada MAX, saldo game tidak kebaca): saldo wallet on-chain dan
    saldo in-game ditampilkan terpisah labelnya; persen/MAX dihitung
@@ -3281,49 +3290,139 @@ function lfLpFlip(){
  const card=document.getElementById("lf-addlp-card");
  if(card)card.scrollIntoView({block:"center"});
 }
+function lfPoolTvlText(){
+ const r=lfLpReserves;
+ return r&&r.rW>0n?(Number(r.rW)/1e18*2).toLocaleString("en-US",{maximumFractionDigits:4})+" zkLTC":"—"}
+function lfPoolDefs(){
+ const r=lfLpReserves;
+ const price=r&&r.rW>0n?Number(r.rA)/Number(r.rW):0;
+ return [
+  {id:"aegis-zkltc",pair:"AEGIS / zkLTC",sub:"LiteForge DEX · Classic 1.00%",
+   fee:1,source:"ours",addable:true,
+   logos:'<img src="assets/aegis-logo.png" alt="AEGIS"><img src="assets/coin-litvm.webp" alt="zkLTC">',
+   tvl:lfPoolTvlText(),tvlNum:r?Number(r.rW)/1e18*2:0,
+   detail:r?"Reserves "+lfFmtUnits(r.rA,18,2)+" AEGIS + "+lfFmtUnits(r.rW,18,6)+" zkLTC"+
+     (price?" · "+price.toLocaleString("en-US",{maximumFractionDigits:2})+" AEGIS / zkLTC":"")
+     :"Loading LiteForge DEX pool…"},
+  {id:"zkltc-zkusdc",pair:"zkLTC / ZKUSDC",sub:"LitVMSwap · CL "+(lfCoinZkUsdc.fee!=null?(lfCoinZkUsdc.fee/10000).toFixed(2)+"%":"—"),
+   fee:lfCoinZkUsdc.fee!=null?lfCoinZkUsdc.fee/10000:null,source:"external",addable:false,
+   logos:'<img src="assets/coin-litvm.webp" alt="zkLTC"><span class="lf-coin-ini">$</span>',
+   tvl:lfCoinZkUsdc.tvlZk!=null?lfCoinZkUsdc.tvlZk.toLocaleString("en-US",{maximumFractionDigits:4})+" zkLTC":"—",
+   tvlNum:lfCoinZkUsdc.tvlZk||0,
+   detail:lfCoinZkUsdc.resUsdc!=null
+     ?"Reserves "+lfCoinZkUsdc.resWzk.toLocaleString("en-US",{maximumFractionDigits:4})+" wzkLTC + "+
+      lfCoinZkUsdc.resUsdc.toLocaleString("en-US",{maximumFractionDigits:2})+" ZKUSDC · pool on LitVMSwap"
+     :"Pool on LitVMSwap — no LiteForge ZKUSDC pool yet"}];
+}
+function lfPoolVisible(){
+ const q=lfPoolSearch.trim().toLowerCase();
+ let list=lfPoolDefs().filter(p=>
+  (lfPoolTab==="all"||lfPoolTab==="crypto"||
+   (lfPoolTab==="ours"&&p.source==="ours")||
+   (lfPoolTab==="external"&&p.source==="external"))&&
+  (!lfPoolOnlyAddable||p.addable)&&
+  (!q||p.pair.toLowerCase().includes(q)||p.sub.toLowerCase().includes(q)));
+ if(lfPoolSort==="tvl")list=list.slice().sort((a,b)=>b.tvlNum-a.tvlNum);
+ if(lfPoolSort==="fee")list=list.slice().sort((a,b)=>(a.fee??99)-(b.fee??99));
+ return list;
+}
+function lfPoolListHTML(){
+ const list=lfPoolVisible();
+ if(!list.length)return `<p class="lf-liq-empty">No pools match — try another search or filter.</p>`;
+ return list.map(p=>`<div class="lf-liq-pool${lfPoolSelected===p.id?" on":""}" role="button" tabindex="0"
+   data-lf-onclick="h301" data-lf-args-click="${encodeURIComponent(JSON.stringify([p.id]))}"
+   aria-label="Open ${p.pair} pool">
+   <div class="lf-liq-poolhead">
+    <div class="lf-pool-logos">${p.logos}</div>
+    <div class="lf-liq-pair"><h3>${p.pair}</h3><small>${p.sub}</small></div>
+    <button type="button" class="lf-liq-plus" data-lf-onclick="h302"
+     data-lf-args-click="${encodeURIComponent(JSON.stringify([p.id]))}"
+     aria-label="Add liquidity to ${p.pair}">+</button>
+   </div>
+   <div class="lf-liq-poolgrid">
+    <div><small>TVL</small><b>${p.tvl}</b></div>
+    <div><small>Rewards</small><b>—</b></div>
+    <div><small>${lfPoolApr==="max"?"Max APR":"Avg APR"}</small><b>—</b></div>
+   </div>
+   <p class="lf-liq-detail">${p.detail}</p>
+   ${lfPoolSelected===p.id&&p.source==="external"
+     ?`<a class="lf-liq-open" href="https://www.litvmswap.com/swap" target="_blank" rel="noopener">OPEN POOL · LITVMSWAP ↗</a>`:""}
+  </div>`).join("");
+}
+function lfPoolPaintList(){
+ const el=document.getElementById("lf-liq-list");
+ if(el)el.innerHTML=lfPoolListHTML();
+ const tvl=document.getElementById("lf-liq-tvl");
+ if(tvl)tvl.textContent=lfPoolTvlText();
+}
+function lfPoolSelect(id){
+ lfPoolSelected=id;sfx("click");
+ if(id==="aegis-zkltc"){lfPoolPaintList();lfLpScrollAdd();return}
+ lfPoolPaintList();lfCoinZkUsdcLoad();
+}
+function lfPoolPlus(id,ev){
+ if(ev)ev.stopPropagation();
+ lfPoolSelect(id);
+}
+function lfPoolTabSet(t){lfPoolTab=t;sfx("click");renderExchange()}
 function lfPoolCardHTML(){
  const opts=sel=>["AEGIS","zkLTC"].map(x=>`<option value="${x}" ${x===sel?"selected":""}>${x}</option>`).join("");
- return `<div class="wx-sec">HOLDER POOL · SEASON 1</div>
-  <div class="wx-card wx-poolcard">
-   ${lfHolderPoolHTML()}
-   <p class="wx-poolnote">Spent AEGIS: <b>20% burned</b> · 60% treasury · 20% Holder Pool</p>
-   <div class="wx-poolbtns">
-    <button class="wx-faucet" data-lf-onclick="h72">zkLTC FAUCET</button>
+ const tabs=[["all","All"],["crypto","Crypto"],["ours","Our DEX"],["external","LitVMSwap"]]
+  .map(([k,l])=>`<button type="button" class="${lfPoolTab===k?"on":""}" data-lf-onclick="h303"
+   data-lf-args-click="${encodeURIComponent(JSON.stringify([k]))}" aria-pressed="${lfPoolTab===k}">${l}</button>`).join("");
+ return `<div class="lf-liq" id="lf-pool-card">
+  <h2 class="lf-liq-title">Liquidity</h2>
+  <p class="lf-liq-sub">Provide liquidity to LiteForge pools and earn trading fees.</p>
+  <div class="lf-liq-stats">
+   <div><small>TVL</small><b id="lf-liq-tvl">${lfPoolTvlText()}</b></div>
+   <div><small>24h volume</small><b>—</b></div>
+   <div><small>24h fees</small><b>—</b></div>
+  </div>
+  <div class="lf-liq-searchrow">
+   <label class="lf-liq-search"><span aria-hidden="true">⌕</span>
+    <input id="lf-liq-search" type="search" placeholder="Search pools or tokens"
+     value="${esc(lfPoolSearch)}" aria-label="Search pools or tokens" data-lf-oninput="h308"></label>
+   <button type="button" class="lf-liq-filters${lfPoolFiltersOpen?" on":""}" data-lf-onclick="h309"
+    aria-expanded="${lfPoolFiltersOpen}">⛃ Filters</button>
+  </div>
+  ${lfPoolFiltersOpen?`<div class="lf-liq-filterpanel">
+    <button type="button" class="lf-liq-chip${lfPoolOnlyAddable?" on":""}" data-lf-onclick="h310"
+     aria-pressed="${lfPoolOnlyAddable}">Only pools I can add to here</button>
+    <small>Volume, fees, rewards and APR show “—” until an indexer exists — nothing is estimated.</small>
+   </div>`:""}
+  <div class="lf-liq-tabs" role="tablist" aria-label="Pool categories">${tabs}</div>
+  <div class="lf-liq-sortrow">
+   <label class="lf-liq-sort"><span>Sort</span>
+    <select id="lf-liq-sort" aria-label="Sort pools" data-lf-onchange="h304">
+     <option value="rewards" ${lfPoolSort==="rewards"?"selected":""}>24h rewards</option>
+     <option value="tvl" ${lfPoolSort==="tvl"?"selected":""}>TVL</option>
+     <option value="fee" ${lfPoolSort==="fee"?"selected":""}>Fee · lowest</option>
+    </select></label>
+   <div class="lf-liq-apr" role="group" aria-label="APR mode">
+    <button type="button" class="${lfPoolApr==="max"?"on":""}" data-lf-onclick="h305"
+     data-lf-args-click="${encodeURIComponent(JSON.stringify(["max"]))}" aria-pressed="${lfPoolApr==="max"}">Max APR</button>
+    <button type="button" class="${lfPoolApr==="avg"?"on":""}" data-lf-onclick="h305"
+     data-lf-args-click="${encodeURIComponent(JSON.stringify(["avg"]))}" aria-pressed="${lfPoolApr==="avg"}">Avg APR</button>
    </div>
   </div>
- <div class="wx-sec">POOLS · LiteForge DEX</div><div class="wx-card lf-pool-litvm" id="lf-pool-card">
-  <div class="lf-pool-pair">
-   <div class="lf-pool-logos"><img src="assets/aegis-logo.png" alt="AEGIS"><img src="assets/coin-litvm.webp" alt="zkLTC"></div>
-   <div class="lf-pool-pairname"><h3>AEGIS / zkLTC</h3><small>LiteForge DEX · fee 1%</small></div>
-   <div class="lf-pool-badge"><i>OUR POOL</i><span>● Live</span></div>
+  <div class="lf-liq-viewrow">
+   <div class="lf-liq-view" role="group" aria-label="Pool layout">
+    <button type="button" class="${lfPoolView==="list"?"on":""}" data-lf-onclick="h306"
+     data-lf-args-click="${encodeURIComponent(JSON.stringify(["list"]))}" aria-label="List view">☰</button>
+    <button type="button" class="${lfPoolView==="grid"?"on":""}" data-lf-onclick="h306"
+     data-lf-args-click="${encodeURIComponent(JSON.stringify(["grid"]))}" aria-label="Grid view">▦</button>
+   </div>
+   <button type="button" class="lf-liq-create" data-lf-onclick="h307"
+    aria-expanded="${lfPoolCreateOpen}">+ Create pool</button>
   </div>
-  <div class="lf-pool-price"><b id="lf-pool-price">—</b><span>AEGIS per 1 zkLTC</span></div>
-  <div class="lf-pool-grid">
-   <div class="lf-pool-stat"><small>TVL</small><b id="lf-pool-tvl">—</b></div>
-   <div class="lf-pool-stat"><small>VOLUME 24H</small><b>—</b></div>
-   <div class="lf-pool-stat"><small>APR LP</small><b>—</b></div>
-  </div>
-  <p class="lf-pool-res" id="lf-pool-list">${lfDexLive()?"Loading LiteForge DEX pool…":"LiteForge DEX pool is being deployed on testnet."}</p>
+  ${lfPoolCreateOpen?`<div class="lf-liq-createpanel">
+    <p>LiteForge DEX runs one pool today: <b>AEGIS / zkLTC</b>. There is no AEGIS / ZKUSDC pool yet,
+     and new-pair creation is not open — add to the live pool below instead.</p>
+    <button type="button" class="lf-liq-open" data-lf-onclick="h298">ADD TO AEGIS / zkLTC</button>
+   </div>`:""}
+  <div class="lf-liq-list ${lfPoolView}" id="lf-liq-list">${lfPoolListHTML()}</div>
   <p class="wx-limit" id="lf-lp-mine">Your LP shares load when wallet connected.</p>
-  <div class="lf-pool-btns">
-   <button type="button" class="wx-primary" data-lf-onclick="h298">+ ADD LIQUIDITY</button>
-   <button type="button" class="wx-max lf-pool-remove" data-lf-onclick="h286">REMOVE</button>
-  </div>
  </div>
- <div class="wx-sec">COINS</div>
- <div class="lf-coin-list">
-  <button type="button" class="lf-coin${lfCoinDetail==="AEGIS"?" on":""}" data-lf-onclick="h299" data-lf-args-click="${encodeURIComponent(JSON.stringify(["AEGIS"]))}" aria-expanded="${lfCoinDetail==="AEGIS"}" aria-label="Open AEGIS coin detail"><img src="assets/aegis-logo.png" alt="AEGIS">
-   <div><h4>AEGIS</h4><small>Aegis · pool AEGIS/zkLTC · tap for detail</small></div>
-   <div class="lf-coin-r"><b id="lf-coin-aegis-price">—</b><span>OUR POOL ›</span></div></button>
-  <button type="button" class="lf-coin${lfCoinDetail==="zkLTC"?" on":""}" data-lf-onclick="h299" data-lf-args-click="${encodeURIComponent(JSON.stringify(["zkLTC"]))}" aria-expanded="${lfCoinDetail==="zkLTC"}" aria-label="Open zkLTC coin detail"><img src="assets/coin-litvm.webp" alt="zkLTC">
-   <div><h4>zkLTC</h4><small>LitVM LiteForge · gas coin · tap for detail</small></div>
-   <div class="lf-coin-r"><b id="lf-coin-zk-price">—</b><span>OUR POOL ›</span></div></button>
-  <button type="button" class="lf-coin${lfCoinDetail==="ZKUSDC"?" on":""}" data-lf-onclick="h299" data-lf-args-click="${encodeURIComponent(JSON.stringify(["ZKUSDC"]))}" aria-expanded="${lfCoinDetail==="ZKUSDC"}" aria-label="Open ZKUSDC coin detail"><div class="lf-coin-ini">$</div>
-   <div><h4>ZKUSDC</h4><small>USD Coin · pool on LitVMSwap · tap for detail</small></div>
-   <div class="lf-coin-r"><b id="lf-coin-zkusdc-price">—</b><span class="off">LITVMSWAP POOL ›</span></div></button>
- </div>
- <div id="lf-coin-detail">${lfCoinDetailHTML()}</div>
- <p class="wx-limit lf-pool-note">ZKUSDC is listed here only — its pool is on LitVMSwap, there is no LiteForge ZKUSDC pool yet, so Add Liquidity below is AEGIS / zkLTC only. Volume/APR show “—” until an indexer exists.</p>
  <div class="wx-sec">ADD LIQUIDITY · AEGIS / zkLTC</div><div class="wx-card" id="lf-addlp-card">
   <div class="wx-labrow"><label>TOP</label><span class="wx-out" id="lf-lp-top-bal">${esc(lfLpBalText(lfLpTop))}</span></div>
   <div class="wx-inrow lf-lp-inrow"><input id="lf-lp-top-amount" type="number" inputmode="decimal" min="0" step="any" placeholder="${lfLpTop} amount" aria-label="Top liquidity amount" data-lf-oninput="h294">
@@ -3336,7 +3435,16 @@ function lfPoolCardHTML(){
    <select id="lf-lp-bottom-token" aria-label="Bottom token" disabled>${opts(lfLpBottom())}</select></div>
   <p class="wx-limit">Fee 1% shared with LP · LP shares in the DEX contract · remove anytime · your own wallet signs</p>
   <button class="wx-primary" data-lf-onclick="h285">ADD LIQUIDITY</button>
-  <p class="wx-err" id="lf-lp-err" role="alert"></p></div>`;
+  <button type="button" class="wx-max lf-pool-remove" data-lf-style="width:100%;margin-top:8px" data-lf-onclick="h286">REMOVE MY LIQUIDITY</button>
+  <p class="wx-err" id="lf-lp-err" role="alert"></p></div>
+ <div class="wx-sec">HOLDER POOL · SEASON 1</div>
+  <div class="wx-card wx-poolcard">
+   ${lfHolderPoolHTML()}
+   <p class="wx-poolnote">Spent AEGIS: <b>20% burned</b> · 60% treasury · 20% Holder Pool</p>
+   <div class="wx-poolbtns">
+    <button class="wx-faucet" data-lf-onclick="h72">zkLTC FAUCET</button>
+   </div>
+  </div>`;
 }
 
 function lfCoinPriceText(sym){
@@ -3405,11 +3513,20 @@ async function lfCoinZkUsdcLoad(){
   const u="https://www.litvmswap.com/api/partner/quote?fromToken="+LF_ZKUSDC+
    "&toToken=0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE&amount=1&partnerFeeBps=0";
   const r=await fetch(u,{signal:AbortSignal.timeout(10000)});const d=await r.json();
-  if(r.ok&&d.exchangeRate)lfCoinZkUsdc={price:d.exchangeRate,
-   pool:d.route&&d.route.poolAddress||null,at:Date.now(),loading:false};
+  if(r.ok&&d.exchangeRate){const pool=d.route&&d.route.poolAddress||null;
+   lfCoinZkUsdc={...lfCoinZkUsdc,price:d.exchangeRate,pool,at:Date.now(),loading:false};
+   if(pool){try{
+    const[feeHex,usdcHex,wzkHex]=await Promise.all([
+     lfRpc("eth_call",[{to:pool,data:"0xddca3f43"},"latest"]),
+     lfRpc("eth_call",[{to:LF_ZKUSDC,data:"0x70a08231"+lfPadAddr(pool)},"latest"]),
+     lfRpc("eth_call",[{to:LF_WZK,data:"0x70a08231"+lfPadAddr(pool)},"latest"])]);
+    const resWzk=Number(BigInt(wzkHex))/1e18;
+    lfCoinZkUsdc={...lfCoinZkUsdc,fee:Number(BigInt(feeHex)),
+     resUsdc:Number(BigInt(usdcHex))/1e18,resWzk,tvlZk:resWzk*2};
+   }catch(e){}}}
   else lfCoinZkUsdc.loading=false;
  }catch(e){lfCoinZkUsdc.loading=false}
- lfCoinDetailPaint();
+ lfCoinDetailPaint();lfPoolPaintList();
 }
 function lfCoinAction(sym,act){
  sfx("click");
@@ -3516,22 +3633,16 @@ async function lfSwapExec(){
  lfSwapBusy=false;btn.disabled=false;btn.textContent="SWAP";
 }
 async function lfPoolListLoad(){
- const el=document.getElementById("lf-pool-list");if(!el)return;
- if(!lfDexLive()){el.textContent="LiteForge DEX pool is being deployed on testnet.";return}
+ const el=document.getElementById("lf-liq-list");if(!el)return;
+ if(!lfDexLive())return;
  try{
   const[rA,rW]=lfDexWords(await lfDexCall("0x0902f1ac")); // getReserves()
   lfLpReserves={rA,rW};
   const price=rW>0n?Number(rA)/Number(rW):0;
   const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};
-  set("lf-pool-price",price?price.toLocaleString("en-US",{maximumFractionDigits:2}):"—");
-  set("lf-pool-tvl",(Number(rW)/1e18*2).toLocaleString("en-US",{maximumFractionDigits:4})+" zkLTC");
-  set("lf-coin-zk-price",price?price.toLocaleString("en-US",{maximumFractionDigits:2})+" AEGIS":"—");
-  set("lf-coin-aegis-price",price?(1/price).toLocaleString("en-US",{maximumFractionDigits:8})+" zkLTC":"—");
-  lfCoinDetailPaint();lfCoinZkUsdcLoad();
-  el.innerHTML=`Reserves <b>${lfFmtUnits(rA,18,2)} AEGIS</b> + <b>${lfFmtUnits(rW,18,6)} zkLTC</b><br>`+
-   `Fee 1%: 0.3% treasury · 0.7% for LP<br><small>DEX ${LF_DEX}</small>`;
+  lfPoolPaintList();lfCoinZkUsdcLoad();
   lfLpPaint();
- }catch(e){el.textContent="Pool status unavailable right now."}
+ }catch(e){lfPoolPaintList()}
  lfLpMineLoad();lfSwapBalancesLoad(false);
 }
 async function lfLpMineLoad(){
