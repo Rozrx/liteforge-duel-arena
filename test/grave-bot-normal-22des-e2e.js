@@ -25,7 +25,7 @@ async function main() {
   const app = fs.readFileSync(path.join(__dirname, "..", "assets", "app-1.js"), "utf8");
   ck("difficulty config Normal", route.includes('botDifficulty: "normal"') &&
     route.includes("lf-bot-normal-22des"));
-  ck("label BOT Normal", app.includes("BOT Normal") && app.includes("DUEL BOT · NORMAL"));
+  ck("label Normal tanpa kata Bot", app.includes("DUEL NOW · NORMAL") && !app.includes("DUEL BOT") && !app.includes("[BOT]"));
   ck("tidak ada tahan Trap acak 8%", !route.includes("rand01() >= 0.92") &&
     !app.includes("Math.random()<0.92"));
   const botFn = route.slice(route.indexOf("function pvpBotAction"),

@@ -226,7 +226,7 @@ function toastClear(){const t=$("#toast");if(t){clearTimeout(t._h);t._tok=(t._to
 /* In-game confirm modal. Native confirm() is silently blocked in some
    embedded/pad browsers, which made Shop price buttons look dead
    (Mat 18 Des). Every purchase/destructive confirm goes through here. */
-function lfConfirm(msg,okLabel){
+function lfConfirm(msg,okLabel,noLabel){
  return new Promise(resolve=>{
   let ov=document.getElementById("lfconfirm");
   if(!ov){ov=document.createElement("div");ov.id="lfconfirm";ov.className="overlay lfconfirm-ov";document.body.appendChild(ov)}
@@ -253,7 +253,7 @@ function lfConfirm(msg,okLabel){
    +'<p class="lfmodal-msg"></p>'
    +(detail.length?'<div class="lfmodal-detail"></div>':"")
    +'<div class="lfmodal-row"><button class="lfmodal-ok" id="lfconfirm-ok"></button>'
-   +'<button class="lfmodal-no" id="lfconfirm-no">Cancel</button></div></div>';
+   +'<button class="lfmodal-no" id="lfconfirm-no"></button></div></div>';
   const curHtml=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
    .replace(/([\d][\d,.]*)\s+(\$?AEGIS)\b/g,'<span class="lfcur-amt"><img class="lfcur-logo" src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"> $1 $2</span>')
    .replace(/([\d][\d,.]*)\s+(Coin)\b/g,'<span class="lfcur-amt"><img class="lfcur-logo" src="assets/coin-logo.webp" alt="Coin"> $1 $2</span>')
@@ -261,6 +261,7 @@ function lfConfirm(msg,okLabel){
   ov.querySelector(".lfmodal-msg").innerHTML=curHtml(body);
   if(detail.length)ov.querySelector(".lfmodal-detail").innerHTML=curHtml(detail.join(" · "));
   const okEl=ov.querySelector("#lfconfirm-ok"),okTxt=okLabel||"CONFIRM";
+  ov.querySelector("#lfconfirm-no").textContent=noLabel||"Cancel";
   if(/AEGIS/i.test(okTxt)){const h=curHtml(okTxt);okEl.innerHTML=h.includes("lfcur-logo")?h:h.replace(/(\$?AEGIS)\b/i,'<img class="lfcur-logo" src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"> $1')}
   else if(/COIN/i.test(okTxt)){const h=curHtml(okTxt);okEl.innerHTML=h.includes("lfcur-logo")?h:h.replace(/(COIN)\b/i,'<img class="lfcur-logo" src="assets/coin-logo.webp" alt="Coin"> $1')}
   else if(/GEMS/i.test(okTxt)){const h=curHtml(okTxt);okEl.innerHTML=h.includes("lfcur-logo")?h:h.replace(/(GEMS)\b/i,'<img class="lfcur-logo" src="assets/gems-logo.webp" alt="Gems"> $1')}
@@ -746,11 +747,9 @@ window.addEventListener("popstate",()=>{
   /* Back saat popup aktivasi terbuka = tutup popup (sama seperti
      Close), bukan surrender. */
   if(typeof activationPopupCloseTop==="function"&&activationPopupCloseTop())return;
-  if(typeof quitArmed!=="undefined"&&quitArmed){quitDuel();return}
-  quitArmed=true;
-  toast("Press Back again to surrender — you lose, opponent wins. Duel mission still counts, win mission does not.",5000);
-  setTimeout(()=>{quitArmed=false},2600);
-  return}
+  /* lf-surrender-button-22des: Back membuka popup Are you sure?
+     Yes/No yang sama dengan tombol Surrender. */
+  quitDuel();return}
  let prev=_lfNavStack.pop()||"home";
  while(prev==="duel")prev=_lfNavStack.pop()||"home"; /* duel lama tidak pernah tujuan tombol kembali HP (Bos 19 Des) */
  _lfNavBack=true;go(prev,true);_lfNavBack=false});
@@ -1066,14 +1065,14 @@ function renderRank(){
   <div class="rankhero" data-lf-style="--tc:${t.color}">
    <div class="rankemblem">${tierLogo(t,54)}</div>
    <div class="rhbody"><div class="rhtier">${t.name.toUpperCase()}</div>
-    <div class="rhsub">${esc(S.name)} · Arena Ladder #${pos} (incl. BOT) · ${S.rp.toLocaleString("en-US")} RP · ${S.wins}W / ${S.losses}L</div>
+    <div class="rhsub">${esc(S.name)} · Arena Ladder #${pos} · ${S.rp.toLocaleString("en-US")} RP · ${S.wins}W / ${S.losses}L</div>
     <div class="mbar"><i data-lf-style="width:${pct}%"></i></div>
     <div class="rhsub">${next?(next.rp-S.rp)+" RP to "+next.name:"Highest tier reached — Mythic Duelist!"}</div>
    </div></div>
   <div class="tierpath">${TIERS.map(x=>`<div class="tp ${x===t?"on":""}">${tierLogo(x,42)}<b data-lf-style="color:${x.color}">${x.name}</b><small>${x.rp.toLocaleString("en-US")} RP</small></div>`).join("")}</div>`
  +`<div class="panel" data-lf-style="margin:10px 0"><h3>★ Season 1 Rewards</h3>
    <p>Climb the Arena Ladder: every tier you reach earns its <b>season tier badge</b> on your profile.
-   Ranked Victory <b>+40 RP</b> · Ranked Defeat <b>+10 RP</b> · Casual, Story and BOT duels earn no RP.
+   Ranked Victory <b>+40 RP</b> · Ranked Defeat <b>+10 RP</b> · Casual, Story and Instant duels earn no RP.
    Season prize pool (Gems/Coin/$AEGIS from the ecosystem pool) is announced before the season ends —
    testnet season, no real-money prize is promised.</p>
    <p>${TIERS.map(x=>`<span class="tierchip" data-lf-style="--tc:${x.color}">${tierLogo(x,15)}${x.name.toUpperCase()} ${x.rp.toLocaleString("en-US")} RP</span>`).join(" ")}</p></div>`
@@ -1082,7 +1081,7 @@ function renderRank(){
    return `<div class="lrow ${x.me?"me":""} ${i<3?"top"+(i+1):""}" ${x.bot?"":`role="button" tabindex="0" title="View profile" data-lf-onclick="h9" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.name)]))}"`} data-lf-style="animation-delay:${(Math.min(i,10)*.05).toFixed(2)}s">
     <div class="lpos">${i+1}</div>
     <img class="lava" src="${x.me?esc(S.avatar):x.img?A+x.img+".webp":A+"zeus.webp"}" alt="">
-    <div class="lbody"><b>${esc(x.name)}${x.me?" (You)":x.bot?" [BOT]":""}</b>
+    <div class="lbody"><b>${esc(x.name)}${x.me?" (You)":""}</b>
      <span class="tierchip" data-lf-style="--tc:${xt.color}">${tierLogo(xt,15)}${xt.name.toUpperCase()}</span></div>
     <div class="lrp"><b>${x.rp.toLocaleString("en-US")}</b><small>RP</small></div></div>`;
   }).join("")
@@ -1185,12 +1184,20 @@ async function serverBotDuel(body){
   if(d.view&&(d.view.status==="finished"||d.view.winner)&&!(body&&body._retryFinished))return serverBotDuel({...(body||{}),_retryFinished:true});
   if(d.resumeMismatch){
    const m=d.resumeMismatch;
-   const modeName=x=>x==="story"?"Story":x==="casual"?"Casual":x==="bot"?"Duel Bot":x==="private"?"Private Duel":"Ranked";
+   const modeName=x=>x==="story"?"Story":x==="casual"?"Casual":x==="bot"?"Instant Duel":x==="private"?"Private Duel":"Ranked";
    const resume=await lfConfirm("You already have an active "+modeName(m.activeMode)+
     " duel vs "+(m.opponent||"your opponent")+".\n\nResume that duel, or surrender it and start the "+modeName(m.wantMode)+" duel you tapped?","RESUME ACTIVE DUEL");
    if(resume){pvpEnter(d.view);return}
-   PVP.matchId=d.view.matchId;PVP.version=d.view.version;
-   await pvpApi("/api/pvp/action","POST",{matchId:d.view.matchId,version:d.view.version,action:{type:"surrender"}}).catch(()=>null);
+   /* lf-surrender-langsung-22des: surrender lama WAJIB terbukti
+      finished di server sebelum duel baru dimulai. Dulu error
+      ditelan catch lalu serverBotDuel diulang -> prompt Resume
+      yang sama muncul lagi (Bos: sudah surrender masuk lagi
+      masih disuruh Resume). */
+   PVP.surrenderedMatchId=d.view.matchId;PVP.resumeView=null;
+   const sur=await pvpApi("/api/pvp/action","POST",
+    {matchId:d.view.matchId,version:d.view.version,action:{type:"surrender"}});
+   if(!sur.view||sur.view.status!=="finished")
+    throw new Error("Surrender could not be recorded — the old duel is still active. Try again.");
    PVP.matchId=null;PVP.version=0;PVP.resultShown=false;
    return serverBotDuel(body);
   }
@@ -1222,7 +1229,7 @@ function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch
  if(xp)xp.style.width=Math.round(playerXPInLevel()/10)+"%";set("homexptext","XP "+playerXPInLevel()+" / 1000");
 }
 let homePlayMode="duel";
-function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'Ranked · real duelist':'Casual · player first · BOT Normal fallback';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 RP':'PLAYER FIRST · BOT NORMAL FALLBACK'}
+function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'Ranked · real duelist':'Casual · player first · Normal opponent fallback';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 RP':'PLAYER FIRST · NORMAL OPPONENT FALLBACK'}
 /* lf-casual-player-first (Bos 20 Des): Casual Home TIDAK lagi AI —
    akun login antre mencari player asli dulu (10 dtk), bot hanya
    fallback bila tidak ada player. Guest tanpa akun tidak bisa antre
@@ -1312,7 +1319,7 @@ function buildScreens(){
      <button data-lf-onclick="h21"><span class="rankic">III</span> RANKED</button>
      <button class="tourney-locked" data-lf-onclick="h22" aria-label="Tournament, locked, coming soon">🔒 TOURNAMENT</button>
     </div>
-    <button class="eabattle" data-lf-onclick="h23"><span class="easwords" aria-hidden="true"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1M14.5 14.5l3 3M9.5 14.5l-3 3"/></svg></span></span><span class="eaduel"><b>DUEL</b><small id="ea-sub1">Casual · player first · BOT Normal fallback</small></span></button>
+    <button class="eabattle" data-lf-onclick="h23"><span class="easwords" aria-hidden="true"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1M14.5 14.5l3 3M9.5 14.5l-3 3"/></svg></span></span><span class="eaduel"><b>DUEL</b><small id="ea-sub1">Casual · player first · Normal opponent fallback</small></span></button>
    </div>
    <div class="lf-home-cap" id="home-duel-cap" role="status"></div>
    <div class="homepanels">
@@ -1403,11 +1410,11 @@ function buildScreens(){
    ${topbar(true)}<h2 class="screentitle">DAILY MISSIONS</h2><p class="sub" id="missionsub"></p>
    <div class="scroll"><div class="mwrap" id="missionwrap"></div></div></section>
  <section class="screen" id="scr-rank">
-   ${topbar(true)}<h2 class="screentitle">RANKING</h2><p class="sub">Season 1 · Arena Ladder — Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/BOT: no RP.</p>
+   ${topbar(true)}<h2 class="screentitle">RANKING</h2><p class="sub">Season 1 · Arena Ladder — Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/Instant: no RP.</p>
    <div class="scroll"><div class="rwrap" id="rankwrap"></div></div></section>
  <section class="screen" id="scr-pvp">
    ${topbar(true)}<h2 class="screentitle">PVP RANKED</h2>
-   <p class="sub">Face a real duelist near your rank. Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/BOT: no RP.</p>
+   <p class="sub">Face a real duelist near your rank. Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/Instant: no RP.</p>
    <div class="scroll"><div class="pvpwrap">
     <div class="rankhero" id="pvprank"></div>
     <div class="pvpstatus" id="pvpstatus"><span class="pvpdot"></span><span id="pvpstatustext">Ready when you are, Duelist.</span></div>
@@ -1418,9 +1425,9 @@ function buildScreens(){
      <div class="pvprow">
       <button class="claimbtn" id="rankedfind" data-lf-onclick="h41">FIND RANKED MATCH</button>
       <button class="claimbtn blue" id="rankedcancel" data-lf-onclick="h42" data-lf-style="display:none">CANCEL SEARCH</button>
-      <button class="claimbtn blue" id="botduel" data-lf-onclick="h43">DUEL BOT · NORMAL · NO RP</button>
+      <button class="claimbtn blue" id="botduel" data-lf-onclick="h43">DUEL NOW · NORMAL · NO RP</button>
      </div>
-     <p class="rankednote" id="botnote">No opponent? Duel the&nbsp;<b>BOT</b> — win <span class="dia">◆</span> +50 Gems · Coin +2, lose <span class="dia">◆</span> +15 · Coin +0, <b>no RP</b>, max 5 rewarded/day. Instant surrender pays 0.</p>
+     <p class="rankednote" id="botnote">No opponent? Duel a <b>challenger</b> now — win <span class="dia">◆</span> +50 Gems · Coin +2, lose <span class="dia">◆</span> +15 · Coin +0, <b>no RP</b>, max 5 rewarded/day. Instant surrender pays 0.</p>
      <p class="rankednote">90s turns · disconnect? Resume the same duel.</p>
     </div>
     <div class="pvpcard tourneycard" id="lf-tournament-locked">
@@ -1465,7 +1472,7 @@ function buildScreens(){
    </div>
    <div class="matchbar" aria-hidden="true"><i id="matchfill"></i></div>
    <div class="matchactions">
-    <button class="matchbot" id="matchbot" data-lf-onclick="h43" data-lf-style="display:none">DUEL BOT · NORMAL · NO RP</button>
+    <button class="matchbot" id="matchbot" data-lf-onclick="h43" data-lf-style="display:none">DUEL NOW · NORMAL · NO RP</button>
     <button class="matchcancel" id="matchcancel" data-lf-onclick="h45">CANCEL</button>
    </div>
   </div></div>`;
@@ -3371,7 +3378,7 @@ function lfRewardsCapsHTML(){
   <p class="rc-reset">${r?"Today · "+esc(r.day)+" · ":""}Resets 00:00 WIB · ${cap.label} tier${r?"":" · login to see your usage"}</p>
   ${row("Casual / Story duel",used(r&&r.duelUsed,15)+" rewarded","Win 100 Gems + 3 Coin · lose 30 + 1 · 30s cooldown")}
   ${row("Ranked / Casual PvP","max 15/day · pair max 3","Win 100 + 3 Coin + 40 RP ranked · lose 30 + 1 + 10 RP ranked")}
-  ${row("Server BOT duel","max 5 rewarded/day","Win 50 Gems + 2 Coin · lose 15 + 0 · no RP")}
+  ${row("Instant duel","max 5 rewarded/day","Win 50 Gems + 2 Coin · lose 15 + 0 · no RP")}
   ${row("Daily missions",used(r&&r.missionGemsClaimed,300)+" Gems claimed","6 missions 200 Gems + chest 100 Gems / 10 Coin")}
   ${row("Prediction holder bonus",bonusCap?used(r&&r.predBonusUsed,bonusCap)+" Gems":"NFT/rental only","UR NFT 2x cap 1,000/day · Fusion 4x cap 2,000/day · bonus from real profit (smaller of stake/profit); no opposing pool = no bonus")}
   ${row("Free Coin",used(r&&r.freeCoinUsed,freeCoinCap)+" Coin","Duel + mission chest + legacy Prediction bonus; Exchange &amp; AEGIS sell do not use this cap")}
@@ -3652,7 +3659,7 @@ async function buyPack(pack,n,premium){
  const aegisCost=n===10?(premium?25:0):(premium?3:0)*n;
  const priceTxt=cost+" Coin"+(aegisCost?" + "+aegisCost+" AEGIS":"");
  if(S.coin<cost){
-  toast("Not enough Coin: "+(premium?(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; ":"")+"need "+cost+" Coin, you have "+S.coin+". Win Casual/Ranked duels (+3 Coin; BOT +2), claim the daily mission chest, or exchange Gems in Wallet.",6000);
+  toast("Not enough Coin: "+(premium?(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; ":"")+"need "+cost+" Coin, you have "+S.coin+". Win Casual/Ranked duels (+3 Coin; Instant +2), claim the daily mission chest, or exchange Gems in Wallet.",6000);
   sfx("error");return}
  if(S.token<aegisCost){
   toast("Not enough AEGIS: "+(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; you have "+fmtLedgerAegis(S.token)+" AEGIS. Exchange Coin for AEGIS in Wallet (50 Coin = 8 AEGIS, max "+lfExchangeTierCaps().buyAegis+"/day).",6000);
@@ -5441,26 +5448,26 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 function expandDeck(obj){const a=[];Object.entries(obj).forEach(([id,n])=>{for(let i=0;i<n;i++)a.push(id)});return shuffle(a)}
 const AI_DECK={harpy:2,pegasus:3,amaterasu:2,pyrewing:2,emberwhelp:2,pyrejet:1,griffin:2,minotaur:1,medusa:1,cerberus:1,hydra:1,athena:2,ares:2,poseidon:1,odin:1,ritepantheon:1,divinethunderbolt:1,mirroraegis:1,oathdoubleoffering:1,banishingrift:1,eternalbanner:1}; /* deck cadangan 30 kartu */
 /* lf-casual-ai-roster: Casual tidak lagi selalu Veyra/deck yang sama.
-   8 lawan AI [BOT], 2 per series, deck 30 kartu seimbang, gaya berbeda
+   8 lawan acak, 2 per series, deck 30 kartu seimbang, gaya berbeda
    dari komposisi deck. Pemilihan memakai kantong acak persisten:
    semua lawan muncul dulu sebelum kantong diisi ulang, dan lawan yang
    sama tidak pernah muncul dua duel berturut-turut. */
 const CASUAL_AI=[
- {name:"Veyra",title:"Mythic · BOT",style:"Labyrinth Control",img:"hades",mat:"cosmic",
+ {name:"Veyra",title:"Mythic Duelist",style:"Labyrinth Control",img:"hades",mat:"cosmic",
   deck:{harpy:1,flipwoodtrickster:1,gravelanternwisp:1,pegasus:2,callancestors:1,griffin:3,fieldmyth:1,counterfieldmyth:1,sphinx:1,minotaur:1,medusa:1,cerberus:1,hydra:1,fenrir:1,ritelabyrinth:1,wratholympus:1,ambrosia:1,mirrormedusa:1,webarachne:1,curselabyrinth:1,shattersnare:1,amaterasu:2,pyrewing:2,emberwhelp:2}},
- {name:"Bram",title:"Mythic · BOT",style:"Marble Defense",img:"griffin",mat:"forge",
+ {name:"Bram",title:"Mythic Duelist",style:"Marble Defense",img:"griffin",mat:"forge",
   deck:{harpy:2,pegasus:2,callancestors:1,griffin:2,gravelanternwisp:1,sphinx:2,fieldmyth:1,counterfieldmyth:1,minotaur:2,medusa:1,cerberus:1,hydra:1,ambrosia:1,mirrormedusa:1,sealfates:1,webarachne:3,curselabyrinth:1,shattersnare:1,amaterasu:2,emberwhelp:2,pyrewing:1}},
- {name:"Seraphine",title:"Pantheon · BOT",style:"Olympus Ritual",img:"athena-v2",mat:"marble",
+ {name:"Seraphine",title:"Pantheon Duelist",style:"Olympus Ritual",img:"athena-v2",mat:"marble",
   deck:{amaterasu:2,artemis:2,veilfallenstar:1,anubis:1,fieldgods:1,counterfieldgods:1,athena:2,ares:2,hades:1,poseidon:1,zeus:1,odin:1,ritepantheon:1,divinethunderbolt:1,blessingathena:1,nectargods:1,mirroraegis:1,chainshades:1,banishomen:1,harpy:1,pegasus:2,pyrewing:1,moonlitshackles:1,eternalbanner:1,emberwhelp:1}},
- {name:"Theron",title:"Pantheon · BOT",style:"War Rush",img:"zeus-v2",mat:"forge",
+ {name:"Theron",title:"Pantheon Duelist",style:"War Rush",img:"zeus-v2",mat:"forge",
   deck:{amaterasu:2,artemis:2,veilfallenstar:1,ares:2,fieldgods:1,counterfieldgods:1,athena:1,anubis:1,hades:1,poseidon:1,zeus:1,divinethunderbolt:2,blessingathena:2,nectargods:1,mirroraegis:1,cursetartarus:1,banishomen:1,harpy:2,griffin:2,pyrewing:1,moonlitshackles:1,eternalbanner:1,emberwhelp:1}},
- {name:"Kaida",title:"Dragonforge · BOT",style:"Dawn Ritual",img:"aurelion",mat:"forge",
+ {name:"Kaida",title:"Dragonforge Duelist",style:"Dawn Ritual",img:"aurelion",mat:"forge",
   deck:{emberwhelp:2,pyrewing:2,dunefang:1,piercingwarhorn:1,fielddragon:1,counterfielddragon:2,thornwyrm:1,nerion:1,twinemberservants:1,aurorawing:1,voltragon:1,voidragon:1,aurelion:1,riteofdawn:1,dragonfirejudgment:1,scaleancients:1,calldragonwood:1,mirrordragonglass:1,lotussnare:1,fallingstarcurse:1,shatterthechain:1,harpy:1,oathdoubleoffering:1,pegasus:2,amaterasu:2}},
- {name:"Nerys",title:"Dragonforge · BOT",style:"Void Control",img:"voidragon-v2",mat:"cosmic",
+ {name:"Nerys",title:"Dragonforge Duelist",style:"Void Control",img:"voidragon-v2",mat:"cosmic",
   deck:{emberwhelp:2,pyrewing:2,piercingwarhorn:1,dunefang:2,fielddragon:1,thornwyrm:2,nerion:1,twinemberservants:1,aurorawing:2,voltragon:1,voidragon:1,dragonfirejudgment:2,scaleancients:1,mirrordragonglass:1,voidscaledecree:1,lotussnare:2,fallingstarcurse:1,shatterthechain:1,harpy:1,oathdoubleoffering:1,amaterasu:2,pegasus:1}},
- {name:"Rook",title:"Mecha · BOT",style:"Forgeheart Ritual",img:"aegisprime",mat:"marble",
+ {name:"Rook",title:"Mecha Duelist",style:"Forgeheart Ritual",img:"aegisprime",mat:"marble",
   deck:{emberbot:2,pyrejet:2,fieldmecha:1,counterfieldmecha:2,dunestriker:2,sealedtome:1,thornmech:1,hydrojuggernaut:1,mirrorbackgolem:1,prismara:1,stormtitan:1,voidreaper:1,aegisprime:1,riteofforge:1,orbitaljudgment:1,titanplating:1,callforge:1,mirrormech:1,magnetsnare:1,orbitalcurse:1,shattercircuit:1,harpy:2,amaterasu:2,pegasus:1}},
- {name:"Vex",title:"Mecha · BOT",style:"Eclipse Control",img:"voidreaper",mat:"cosmic",
+ {name:"Vex",title:"Mecha Duelist",style:"Eclipse Control",img:"voidreaper",mat:"cosmic",
   deck:{emberbot:2,pyrejet:2,sealedtome:1,dunestriker:2,fieldmecha:1,thornmech:2,hydrojuggernaut:1,mirrorbackgolem:1,prismara:2,stormtitan:1,voidreaper:1,orbitaljudgment:2,titanplating:1,mirrormech:1,voidcircuitdecree:1,magnetsnare:2,orbitalcurse:1,shattercircuit:1,harpy:2,amaterasu:2,pegasus:1}}];
 let lfCasualLast=null;
 function pickCasualAI(){
@@ -5502,18 +5509,18 @@ function startDuel(){
  const _mb=$("#matchbot");if(_mb)_mb.style.display="none";
  if(foeImg)foeImg.src="assets/card-back-v3.webp";
  title.textContent="DUEL ARENA";
- const _ms=$("#matchsub");if(_ms)_ms.textContent="Casual duel · BOT Normal opponent";
+ const _ms=$("#matchsub");if(_ms)_ms.textContent="Casual duel · Normal opponent";
  fx.classList.add("on");sfx("spell");
  const opp=pickCasualAI();
  const silhouettes=shuffle(CASUAL_AI.map(o=>o.img));
  const dots='<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
  D=null;toastClear();const _sd2=document.getElementById("scr-duel");if(_sd2)_sd2.innerHTML="";
- const steps=[[0,"Searching for opponent",16],[520,"A challenger approaches the arena",44],[1040,"The challenger steps into the light",72],[1560,"Challenger found — "+opp.name+" [BOT] · "+opp.style+"!",100]];
+ const steps=[[0,"Searching for opponent",16],[520,"A challenger approaches the arena",44],[1040,"The challenger steps into the light",72],[1560,"Challenger found — "+opp.name+" · "+opp.style+"!",100]];
  matchTimers=steps.map(([t,msg,w],k)=>setTimeout(()=>{
   st.innerHTML=w===100?msg:msg+dots;fill.style.width=w+"%";
   if(foeImg&&w<100){foeImg.src=A+silhouettes[k%silhouettes.length]+".webp";
    foeImg.classList.remove("cycle");void foeImg.offsetWidth;foeImg.classList.add("cycle")}
-  if(w===100){vs.classList.add("found");foe.textContent=opp.name.toUpperCase()+" [BOT]";cancel.style.display="none";
+  if(w===100){vs.classList.add("found");foe.textContent=opp.name.toUpperCase();cancel.style.display="none";
    title.textContent="DUEL ARENA";if(foeImg)foeImg.src=A+opp.img+".webp";sfx("summon")}},t));
  matchTimers.push(setTimeout(()=>{fx.classList.remove("on");
   beginDuel({deck:opp.deck,foe:{name:opp.name,title:opp.title,style:opp.style,img:opp.img,mat:opp.mat}})},2420));
@@ -5557,7 +5564,7 @@ function beginDuel(cfg){
  const _meFirst=Math.random()<0.5;
  D={fields:{me:null,ai:null},me:newPlayer(myDeck,null,fusionUnlockedIds()),
     ai:newPlayer(cfg.deck||AI_DECK,cfg.lp,cfg.extra||fusionForDeck(cfg.deck||AI_DECK)),turn:1,turnSeq:1,phase:"main",myTurn:_meFirst,summonUsed:false,attacker:null,pending:null,busy:false,over:false,justSet:null,trapFx:null,aiStage:0,aiStageTurn:0,aiSetsDone:0,aiSummoned:false,aiSafe:true,log:_meFirst?"Coin flip — you go first. Your move, Duelist.":"Coin flip — opponent goes first.",
-    foe:Object.assign({mat:FOE_MATS[(cfg.foe||{}).name||"Veyra"]||"forge"},cfg.foe||{name:"Veyra",title:"BOT",img:"hades"}),story:(cfg.story===undefined?null:cfg.story),
+    foe:Object.assign({mat:FOE_MATS[(cfg.foe||{}).name||"Veyra"]||"forge"},cfg.foe||{name:"Veyra",title:"Normal Duelist",img:"hades"}),story:(cfg.story===undefined?null:cfg.story),
     pvp:!!cfg.pvp,pvpHost:!!cfg.pvpHost,mode:cfg.mode||(cfg.story!==undefined&&cfg.story!==null?"story":"casual")};
  for(let i=0;i<4;i++){drawCard(D.me);drawCard(D.ai)}
  lfPreloadDeckHolos([...D.me.hand.map(h=>h.id),
@@ -5606,7 +5613,7 @@ function lfDuelIntro(txt,enemy,onDone,coin){
    <div class="lf-cf-names">
     <div class="lf-cf-duelist you"><div class="who">${esc(String(S.name||"YOU").toUpperCase())}</div><div class="side aegis">AEGIS</div><div class="rule"></div></div>
     <div class="lf-cf-vs">vs</div>
-    <div class="lf-cf-duelist foe"><div class="who">${esc(foeName||"BOT")}</div><div class="side litvm">LITVM</div><div class="rule"></div></div>
+    <div class="lf-cf-duelist foe"><div class="who">${esc(foeName||"OPPONENT")}</div><div class="side litvm">LITVM</div><div class="rule"></div></div>
    </div>
    <div class="lf-cf-stage"><div class="lf-cf-halo"></div>
     <div class="lf-cf-coin${coin.meFirst?"":" lands-foe"}">
@@ -5616,7 +5623,7 @@ function lfDuelIntro(txt,enemy,onDone,coin){
     <img class="lf-cf-final" src="assets/${coin.meFirst?"coin-aegis":"coin-litvm"}.webp" alt="">
    </div>
    <div class="lf-cf-shadow"></div>
-   <div class="lf-cf-result"><div class="line"></div><b>${coin.meFirst?"YOU GO FIRST":esc(foeName||"BOT")+" GOES FIRST"}</b><span>The coin has decided</span></div>
+   <div class="lf-cf-result"><div class="line"></div><b>${coin.meFirst?"YOU GO FIRST":esc(foeName||"OPPONENT")+" GOES FIRST"}</b><span>The coin has decided</span></div>
   </div>`
   :`<div class="lf-intro-vs"><b>VS</b>${foeName?`<span>${esc(foeName)}</span>`:""}</div>`;
  document.body.appendChild(o);renderDuel();
@@ -6396,7 +6403,9 @@ function renderDuel(){
   ["stme",`<div class="zrow st">${extraHTML("me")}${[0,1,2].map(i=>stHTML("me",i)).join("")}${pileHTML("GRAVE",D.me.grave,true,"me")}</div>`],
   ["hudme",hudHTML("me")],
   ["hand",`<div class="handrow" data-lf-style="--n:${Math.max(1,D.me.hand.length)}">${D.me.hand.map((h,i)=>`<div class="handcard" data-lf-style="--r:${((i-(D.me.hand.length-1)/2)*2.4).toFixed(1)}deg" data-lf-onclick="h171" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">${cardHTML(h.id,{small:true})}</div>`).join("")}</div>`],
-  ["action",`<div class="actionbar"><button class="quitbtn" data-lf-onclick="h172" aria-label="Quit duel">✕</button>
+  ["action",`<div class="actionbar">${D.over
+   ?`<button class="quitbtn" data-lf-onclick="h172" aria-label="Leave duel">✕</button>`
+   :`<button class="surrenderbtn" data-lf-onclick="h172" aria-label="Surrender duel">Surrender</button>`}
    <div class="hint"><span class="hintline">${D.over?"Duel finished.":(D.myTurn||D.pending)?hint:esc(foeName())+" is making a move…"}${D.pvpServer?' <span id="pvptimer" class="pvptimer"></span>':""}</span></div>${logBtn}${cancelBtn}${directBtn}${directBtn2}${phaseBtn}</div>`]];
  const _duelHtml=`<div class="duelwrap">${_secs[0][1]}<div class="board">${_secs.slice(1,6).map(x=>x[1]).join("")}</div>${_secs.slice(6).map(x=>x[1]).join("")}</div>`;
  const _lfSetAvatars=()=>{document.querySelectorAll("#scr-duel img[data-lf-av]").forEach(im=>{
@@ -6606,17 +6615,27 @@ function renderDuel(){
  if(D.pendingPops&&D.pendingPops.length){const pops=D.pendingPops;D.pendingPops=[];
   requestAnimationFrame(()=>pops.forEach(p=>hudPop(p.side,p.txt,p.heal)))}
 }
-function quitDuel(){
- if(D&&D.pvpServer&&!D.over){if(!confirmQuit())return;clearDuelPrompts();pvpAction({type:"surrender"});return}
- if(D&&!D.over){if(!confirmQuit())return;clearDuelPrompts();
+let quitArmed=false,_surrenderConfirmOpen=false;
+async function quitDuel(){
+ /* lf-surrender-button-22des (Bos): tombol Surrender -> popup
+    Are you sure? Yes/No. Yes = match langsung finished di server
+    (tanpa Resume), No = duel lanjut apa adanya. */
+ if(D&&!D.over){
+  if(_surrenderConfirmOpen)return;
+  _surrenderConfirmOpen=true;
+  let yes=false;
+  try{yes=await lfConfirm(
+   "Surrender this duel?\nYou lose and your opponent wins. Duel mission still counts, win mission does not.",
+   "Yes","No")}finally{_surrenderConfirmOpen=false}
+  if(!yes||!D||D.over)return;
+  clearDuelPrompts();
+  if(D.pvpServer){pvpAction({type:"surrender"});return}
   if(typeof _duelGen!=="undefined")_duelGen++;
-  D.busy=false;D.deckOut=null;D.me.lp=0;checkEnd();return} /* surrender = kalah tercatat + reward kalah, bukan hilang diam-diam */
+  D.busy=false;D.deckOut=null;D.me.lp=0;checkEnd();return}
  clearDuelPrompts();
  try{const _u=(typeof lfUsername!=="undefined"&&lfUsername?lfUsername.toLowerCase():"guest");
   localStorage.removeItem("lf_duel_snapshot_"+_u);localStorage.removeItem("lf_casual_duel_"+_u)}catch(e){}
  D=null;go("home")}
-let quitArmed=false;
-function confirmQuit(){if(quitArmed){quitArmed=false;return true}quitArmed=true;toast("Tap ✕ again to surrender — you lose, opponent wins. Duel mission still counts, win mission does not.",5000);setTimeout(()=>quitArmed=false,2600);return false}
 function tributeNeeded(c){return c.lv>=7?2:c.lv>=5?1:0}
 /* Oath of the Double Offering: aktivasi 1x/giliran/pemain; sesudah
    resolve, giliran itu 1 monster Tribute dihitung 2 (Lv.7+ cukup 1
@@ -9782,7 +9801,7 @@ function checkEnd(){
    Disconnects are harmless: reopening PvP offers Resume and the duel
    continues from the stored state. */
 const PVP={matchId:null,version:0,lastEventSeq:0,queueTimer:null,pollTimer:null,
- tickTimer:null,searchingSince:0,busy:false,resultShown:false,clockOffset:0,foeName:null,queueMode:"ranked",casualFallback:false};
+ tickTimer:null,searchingSince:0,busy:false,resultShown:false,clockOffset:0,foeName:null,queueMode:"ranked",casualFallback:false,surrenderedMatchId:null};
 function pvpStatus(msg,cls){const b=$("#pvpstatus"),t=$("#pvpstatustext");
  if(b)b.className="pvpstatus"+(cls?" "+cls:"");if(t)t.textContent=msg}
 function pvpCleanAvatar(a){
@@ -9836,7 +9855,7 @@ async function pvpLoadHistory(){
  try{
   const d=await pvpApi("/api/pvp/history");
   if(!d.history.length){el.innerHTML="";return}
-  el.innerHTML=`<h3 class="pvphisttitle">Recent duels (ranked · BOT · casual · story)</h3>`+d.history.slice(0,5).map(h=>
+  el.innerHTML=`<h3 class="pvphisttitle">Recent duels (ranked · instant · casual · story)</h3>`+d.history.slice(0,5).map(h=>
    `<div class="pvphistrow"><span class="${h.win?"win":"lose"}">${h.win?"VICTORY":"DEFEAT"}</span>
     <span>vs ${esc(h.opponent)}${h.mode==="private"?" · PRIVATE":""}</span><span>${h.turns?h.turns+" turns":""}</span>
     <span>${h.reward?rewardText(h.mode==="ranked"?h.reward:{...h.reward,rp:0}):""}</span></div>`).join("");
@@ -9865,10 +9884,10 @@ function pvpMatchSearchUi(searching,mode){
  if(foeImg)foeImg.src="assets/card-back-v3.webp";
  if(title)title.textContent="DUEL ARENA";
  if(st)st.innerHTML='Searching for opponent<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
- if(sub)sub.textContent=mode==="casual"?"Casual · searching player first · BOT in 10s":"Ranked · "+S.rp.toLocaleString("en-US")+" RP · 0s";
+ if(sub)sub.textContent=mode==="casual"?"Casual · searching player first · opponent in 10s":"Ranked · "+S.rp.toLocaleString("en-US")+" RP · 0s";
  if(fill)fill.style.width="12%";
  if(bot){bot.style.display="none";
-  bot.textContent=mode==="casual"?"DUEL BOT NOW":"DUEL BOT · NORMAL · NO RP";
+  bot.textContent=mode==="casual"?"DUEL NOW":"DUEL NOW · NORMAL · NO RP";
   bot.onclick=mode==="casual"?casualBotFallback:pvpPlayBot}
  if(cancel)cancel.style.display="";
  fx.classList.add("on");
@@ -9880,7 +9899,7 @@ function pvpQueueUi(searching,mode){
  if(cancel)cancel.style.display=searching?"":"none";
  const title=$("#rankedtitle"),sub=$("#rankedsub");
  if(title)title.textContent=searching?"Searching for Opponent":"Ranked Match";
- if(sub&&!searching)sub.textContent="Server queue: you will be paired with a duelist near your RP. Decks hold 20–30 cards — yours is "+deckTotal()+"/30, the BOT and Story foes use full 30-card decks. Every move is validated by the server.";
+ if(sub&&!searching)sub.textContent="Server queue: you will be paired with a duelist near your RP. Decks hold 20–30 cards — yours is "+deckTotal()+"/30, instant opponents and Story foes use full 30-card decks. Every move is validated by the server.";
  pvpMatchSearchUi(searching,mode);
 }
 async function pvpFindMatch(modeArg){
@@ -9903,8 +9922,8 @@ async function pvpFindMatch(modeArg){
    pvpEnter(d.view);return}
   PVP.searchingSince=Date.now();PVP.botOffered=false;PVP.searching=true;
   pvpStatus(mode==="casual"
-   ?"Searching for a real duelist first… 0s · BOT fallback in 10s"
-   :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… 0s · BOT duel available in 15s","wait");
+   ?"Searching for a real duelist first… 0s · opponent in 10s"
+   :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… 0s · instant duel available in 15s","wait");
   PVP.queueTimer=setInterval(pvpQueueTick,500);
   pvpQueueLoop();
  }catch(e){
@@ -9920,24 +9939,24 @@ function pvpQueueTick(){
   /* lf-casual-player-first: player asli didahulukan 10 dtk penuh;
      lewat itu baru fallback BOT (otomatis, tanpa tap). */
   if(sec>=10){casualBotFallback();return}
-  pvpStatus("Searching for a real duelist first… "+sec+"s · BOT fallback in "+(10-sec)+"s","wait");
+  pvpStatus("Searching for a real duelist first… "+sec+"s · opponent in "+(10-sec)+"s","wait");
   const _st=$("#matchstatus"),_sub=$("#matchsub"),_fill=$("#matchfill"),_bot=$("#matchbot");
   if(_st)_st.innerHTML='Searching for a real duelist<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
-  if(_sub)_sub.textContent="Casual · player first · "+sec+"s · BOT in "+(10-sec)+"s";
+  if(_sub)_sub.textContent="Casual · player first · "+sec+"s · opponent in "+(10-sec)+"s";
   if(_fill)_fill.style.width=Math.min(92,12+sec*8)+"%";
   if(_bot)_bot.style.display=sec>=3?"":"none";
   return;
  }
  if(sec>=15&&!PVP.botOffered){PVP.botOffered=true;sfx("confirm");
-  const b=$("#botduel");if(b)b.textContent="DUEL BOT NOW"}
+  const b=$("#botduel");if(b)b.textContent="DUEL NOW"}
  pvpStatus(sec>=15
-  ?"No human opponent yet ("+sec+"s). Keep waiting, or tap DUEL BOT for an instant duel."
-  :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… "+sec+"s · BOT duel available in "+(15-sec)+"s","wait");
+  ?"No human opponent yet ("+sec+"s). Keep waiting, or tap DUEL NOW for an instant duel."
+  :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… "+sec+"s · instant duel available in "+(15-sec)+"s","wait");
  const _st=$("#matchstatus"),_sub=$("#matchsub"),_fill=$("#matchfill"),_bot=$("#matchbot");
  if(_st)_st.innerHTML=(sec>=15?"Still searching for opponent":"Searching for opponent")+'<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
  if(_sub)_sub.textContent=sec>=15
-  ?"Ranked · "+sec+"s · BOT available"
-   :"Ranked · "+S.rp.toLocaleString("en-US")+" RP · "+sec+"s · BOT in "+(15-sec)+"s";
+  ?"Ranked · "+sec+"s · instant duel available"
+   :"Ranked · "+S.rp.toLocaleString("en-US")+" RP · "+sec+"s · instant duel in "+(15-sec)+"s";
  if(_fill)_fill.style.width=Math.min(92,12+sec*5)+"%";
  if(_bot)_bot.style.display=sec>=15?"":"none";
 }
@@ -9981,15 +10000,15 @@ async function casualBotFallback(){
    toast("Connection hiccup — still searching for a duelist…");return}
  }
  pvpQueueUi(false);PVP.queueMode="ranked";
- toast("No duelist found — BOT opponent instead");
+ toast("No duelist found — a challenger steps in");
  serverBotDuel({mode:"casual"});
 }
 async function pvpPlayBot(){
- if(!lfAuthed){pvpStatus("Log in with your account to duel the BOT — guests cannot play server duels.","err");return}
+ if(!lfAuthed){pvpStatus("Log in with your account to duel instantly — guests cannot play server duels.","err");return}
  PVP.searching=false;
  if(PVP.queueTimer){clearInterval(PVP.queueTimer);PVP.queueTimer=null}
  pvpInviteStop();pvpMatchSearchUi(false);sfx("spell");
- pvpStatus("Starting instant duel vs AEGIS Bot [BOT]…","wait");
+ pvpStatus("Starting instant duel…","wait");
  try{
   const d=await pvpApi("/api/pvp/bot","POST",{});
   pvpQueueUi(false);pvpEnter(d.view);
@@ -10089,6 +10108,8 @@ function pvpEnter(view,opts){lfClearHeavyGrids();D=null;closeDetail();toastClear
     lewat giliran ke-2 atau pemain sudah pernah beraksi. Duel
     yang benar-benar baru (giliran 1-2, pemain belum beraksi)
     tetap intro + animasi bot pertama seperti sebelumnya. */
+ if(PVP.surrenderedMatchId&&PVP.surrenderedMatchId!==view.matchId)
+  PVP.surrenderedMatchId=null;
  const _evs=view.events||[];
  const _resume=!!(opts&&opts.resume)||(view.turnCount||1)>2||
   _evs.some(e=>e.mine&&["summon","set","spell","trap","attack","position","discard"].includes(e.type));
@@ -10172,7 +10193,11 @@ function pvpTick(){
 }
 async function pvpApplyView(view,animate){
  lfBusyReset(); /* view/giliran baru terpasang: Processing lama basi */
- if(view.status==="finished")clearDuelPrompts();
+ /* lf-surrender-langsung-22des: view active basi dari replay/poll
+    match yang sudah di-surrender tidak boleh menghidupkan duel. */
+ if(PVP.surrenderedMatchId&&view.matchId===PVP.surrenderedMatchId&&
+    view.status==="active")return;
+ if(view.status==="finished"){clearDuelPrompts();PVP.resumeView=null}
  if(PVP.matchId&&view.matchId===PVP.matchId&&view.version<=PVP.version)return;
  PVP.version=view.version;PVP.foeName=view.foe.name;PVP.mode=view.mode||"ranked";
  PVP.clockOffset=(view.serverNow||Date.now())-Date.now();
@@ -10231,7 +10256,7 @@ async function pvpApplyView(view,animate){
     log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
     deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).filter(e=>e.seq<=(PVP.lastEventSeq||0)).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
     foe:{mat:view.foe.mat||null,name:view.foe.name,
-     title:view.foe.title||(view.foe.isBot?"BOT Normal · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
+     title:view.foe.title||(view.foe.isBot?"Normal · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
      style:view.foe.style||null,img:view.foe.img||"hades",avatar:null}};
  ["me","ai"].forEach(sd=>{let _tn=0;D[sd].monsters.forEach((m,z)=>{
    if(!m||m.id!=="embertoken")return;
@@ -10860,7 +10885,9 @@ async function pvpApplyView(view,animate){
      await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?1600:1300);
    }
   }finally{PVP.busy=false;
-   if(D&&D.pvpServer&&D.matchId===view.matchId){
+   if(PVP.surrenderedMatchId===view.matchId&&view.status==="active"){
+    /* surrender di tengah replay: jangan pulihkan papan aktif */
+   }else if(D&&D.pvpServer&&D.matchId===view.matchId){
     /* Replay selesai: pulihkan state final persis dari server. */
     D.phase=_fin.phase;D.myTurn=_fin.myTurn;D.log=_fin.log;
     D.me.lp=_fin.meLp;D.ai.lp=_fin.aiLp;
@@ -11103,6 +11130,28 @@ async function pvpPendingPrompt(view){
 }
 async function pvpAction(action){
  if(!PVP.matchId)return;
+ /* lf-surrender-langsung-22des (Bos: sudah surrender lalu masuk
+    lagi masih disuruh Resume): surrender dikirim SEKETIKA, tidak
+    antre di belakang replay animasi bot (antrean bisa hilang saat
+    Bos keluar/refresh sebelum terkirim, match tetap active).
+    Server menerima surrender versi berapa pun dan idempoten. */
+ if(action.type==="surrender"){
+  const _mid=PVP.matchId;
+  PVP.surrenderedMatchId=_mid;PVP.resumeView=null;
+  clearDuelPrompts();closeDetail();sfx("click");lfBusy(true);
+  try{
+   const d=await pvpApi("/api/pvp/action","POST",
+    {matchId:_mid,version:PVP.version,action});
+   lfBusy(false);
+   if(d.view&&d.view.status==="finished")await pvpApplyView(d.view,false);
+   else throw new Error("Surrender could not be recorded — try again.");
+  }catch(e){
+   lfBusy(false);
+   if(e.data&&e.data.view&&e.data.view.status==="finished")
+    await pvpApplyView(e.data.view,false);
+   else{PVP.surrenderedMatchId=null;toast(e.message);sfx("error")}
+  }
+  return}
  if(PVP.busy){
   /* Jawaban prompt tidak boleh dibuang diam-diam saat animasi:
      antre dan kirim begitu bebas (audit gameplay 20 Des). */
@@ -11191,9 +11240,9 @@ async function pvpShowResult(view){
       :view.mode==="casual"
       ?(view.rewardCapped?(view.foe.isBot?"Daily duel reward cap reached — no Gems/Coin for this duel.":"Daily PvP reward cap reached — no Gems/Coin for this duel."):"Casual duel — no ranked RP.")
       :view.mode==="bot"
-      ?(view.instantSurrender?"Instant surrender — no BOT reward."
-        :view.rewardCapped?"Daily BOT reward cap reached (5/day) — no Gems/Coin for this duel."
-        :"BOT duel — no ranked RP, max 5 rewarded BOT duels/day.")
+      ?(view.instantSurrender?"Instant surrender — no reward."
+        :view.rewardCapped?"Daily instant-duel reward cap reached (5/day) — no Gems/Coin for this duel."
+        :"Instant duel — no ranked RP, max 5 rewarded instant duels/day.")
       :view.rewardCapped?"Daily PvP reward cap reached — RP only.":"",
   acts:chap
    ?(win
@@ -11209,7 +11258,7 @@ async function pvpShowResult(view){
    :view.mode==="casual"
    ?`<button class="actbtn" data-lf-onclick="h189">REMATCH CASUAL</button>
      <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`
-   :`<button class="actbtn" data-lf-onclick="h191" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.mode)]))}">${view.mode==="bot"?"REMATCH BOT":"PVP REMATCH"}</button>
+   :`<button class="actbtn" data-lf-onclick="h191" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.mode)]))}">${view.mode==="bot"?"REMATCH":"PVP REMATCH"}</button>
     <button class="actbtn blue" data-lf-onclick="h187">RANKED LOBBY</button>
     <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`});
  setBgm("menu");$("#result").classList.add("on");sfx(win?"win":"lose");
@@ -12233,7 +12282,7 @@ async function lmBet(pick){
    Server enforces: participants cannot bet, betting only in the first
    two turns / 5 minutes / both LP > 2500, pari-mutuel pool, 5% fee,
    result from server duel state, early surrender/timeout voids+refunds.
-   Bot duels are never listed here. */
+   Instant duels are never listed here. */
 PRED.player={duels:[],recent:[],queueCount:0,at:0,loading:false,err:"",sel:{},stake:0,holder:false};
 async function pdFetch(force){
  if(PRED.player.loading){if(force)PRED.player.needForce=true;return}
@@ -12321,7 +12370,7 @@ function pdMainHTML(){
  const live=P.duels.length?P.duels.map(pdCardHTML).join("")
   :`<div class="pm-card"><h3>No live player duels right now</h3>
     <p>${P.queueCount>0?P.queueCount+" player"+(P.queueCount===1?" is":"s are")+" in the ranked queue — a duel will appear here as soon as two players are matched."
-      :"Nobody is in the ranked queue yet. When two real players start a ranked duel, it appears here for predictions. Bot duels are never listed."}</p>
+      :"Nobody is in the ranked queue yet. When two real players start a ranked duel, it appears here for predictions. Instant duels are never listed."}</p>
     <button class="pm-cta" data-lf-onclick="h212">Play ranked PvP ›</button></div>`;
  const recent=P.recent.length?`<div class="pm-sec"><h4>Recently finished player duels</h4>${P.recent.map(pdCardHTML).join("")}</div>`:"";
  return `<div class="pm-main" data-lf-style="display:block">${live}${recent}</div>`;
@@ -12621,7 +12670,7 @@ function renderProfile(){
   <div><b>${ownedCount}/${BASE_CARD_IDS.length}</b><small>CARDS</small></div>
   <div class="nftstat"><b>◈ ${S.nfts.length}</b><small>NFT UR</small></div>
  </div>
- <p class="profrecnote" data-lf-style="margin:4px 2px 0;font-size:12px;opacity:.75">Record covers all modes (Casual, Story, Duel Bot, Ranked) · RP comes from Ranked only.</p>`;
+ <p class="profrecnote" data-lf-style="margin:4px 2px 0;font-size:12px;opacity:.75">Record covers all modes (Casual, Story, Instant, Ranked) · RP comes from Ranked only.</p>`;
  const nftCase=feat?`<div class="nftcase lfshow"><div class="af-in">
   <div class="lfshow-head"><span>THE MYTHIC SHOWCASE \u00b7 HALL OF LEGENDS</span></div>
   <div class="lfshow-main">
@@ -12673,7 +12722,7 @@ function renderProfile(){
   :`<button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h231">Connect Wallet</button>`}</div>`;
  }else if(S.profTab==="progress"){
   body=stats+`<div class="panel"><h3>Ranking — ${t.name} · ${S.rp.toLocaleString("en-US")} RP</h3>
-  <p>Rank #${myRankPos()} on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat +10 RP. Casual, Story and BOT duels earn no RP.</p>
+  <p>Rank #${myRankPos()} on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat +10 RP. Casual, Story and Instant duels earn no RP.</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h29">View Ranking</button></div>
  <div class="panel"><h3>Daily Missions — ${claimed}/${MISSIONS.length} claimed</h3>
   <p>Finish today's missions and claim Gems, plus a <span class="dia">◆</span> ${MISSION_BONUS} bonus chest for claiming them all.</p>

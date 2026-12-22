@@ -826,6 +826,9 @@ function publicConfig() {
     coinFlipWajahAkhir22des: "lf-coinflip-wajah-akhir-22des",
     resumeMatchLogin22des: "lf-resume-match-login-22des",
     matchSelesaiBukanAktif22des: "lf-match-selesai-bukan-aktif-22des",
+    surrenderLangsung22des: "lf-surrender-langsung-22des",
+    surrenderButton22des: "lf-surrender-button-22des",
+    namaAcakTanpaBot22des: "lf-nama-acak-tanpa-bot-22des",
     popupTargetRapi3Device22des: "lf-popup-target-rapi-3device-22des",
     graveEventSync22des: "lf-grave-event-sync-22des",
     botCoinFlip22des: "lf-bot-coinflip-22des",
@@ -2747,7 +2750,7 @@ async function playmatState(db, userId) {
   } catch (e) { return { owned: [], equipped: null }; } // pre-v12 database
 }
 async function playmatEquipped(db, userId) {
-  if (!userId || userId <= 0) return "cosmic"; // AEGIS Bot wears Cosmic Void
+  if (!userId || userId <= 0) return "cosmic"; // lawan instan memakai Cosmic Void
   return (await playmatState(db, userId)).equipped;
 }
 
@@ -6606,7 +6609,16 @@ const PVP_DAILY_FULL = 15;
    same same-pair anti-farming cap (round2). Mode lives in the match state
    JSON, so no schema migration version is needed for bot/private. */
 const PVP_BOT_ID = -1;
-const PVP_BOT_NAME = "AEGIS Bot [BOT]";
+/* lf-nama-acak-tanpa-bot-22des (Bos): nama lawan instan acak dari
+   roster duelist, tanpa kata Bot di tampilan mana pun. */
+const PVP_BOT_NAMES = ["Veyra","Bram","Seraphine","Theron","Kaida","Nerys","Rook","Vex"];
+function pvpDisplayName(name, seed) {
+  const n = String(name || "");
+  if (!/\bbot\b/i.test(n)) return n;
+  let h = 0; const key = String(seed || n);
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return PVP_BOT_NAMES[h % PVP_BOT_NAMES.length];
+}
 const PVP_BOT_OFFER_MS = 15000;
 const CASUAL_BOT_FALLBACK_MS = 10000; /* lf-casual-player-first: cari player asli dulu 10 dtk, baru bot */
 const PVP_BOT_DAILY_FULL = 5;
@@ -6730,7 +6742,7 @@ const FUSION_PACK = FUSION_SERIES;
 const PVP_BOT_EXTRA = ["allfather", "eclipsedragon"]; // named UR + Lv.4 materials are in PVP_BOT_DECK
 /* lf-server-casual-story: roster/deck Casual BOT + Story persis klien lama,
    kini hanya server yang memilih lawan, mengocok, dan menjalankan AI. */
-const CASUAL_BOTS = [{"name":"Veyra","title":"Mythic · BOT","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Bram","title":"Mythic · BOT","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"Seraphine","title":"Pantheon · BOT","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","nectargods","mirroraegis","chainshades","banishomen","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"Theron","title":"Pantheon · BOT","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","banishomen","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"Kaida","title":"Dragonforge · BOT","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","counterfielddragon","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"Nerys","title":"Dragonforge · BOT","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"Rook","title":"Mecha · BOT","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"Vex","title":"Mecha · BOT","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]}];
+const CASUAL_BOTS = [{"name":"Veyra","title":"Mythic Duelist","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Bram","title":"Mythic Duelist","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"Seraphine","title":"Pantheon Duelist","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","nectargods","mirroraegis","chainshades","banishomen","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"Theron","title":"Pantheon Duelist","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","banishomen","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"Kaida","title":"Dragonforge Duelist","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","counterfielddragon","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"Nerys","title":"Dragonforge Duelist","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"Rook","title":"Mecha Duelist","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"Vex","title":"Mecha Duelist","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]}];
 const STORY_BOTS = [{"name":"Bram","title":"Gatekeeper of Ashes","img":"griffin","lp":5000,"storyIdx":0,"deck":["griffin","griffin","harpy","flipwoodtrickster","gravelanternwisp","fieldmyth","counterfieldmyth","pegasus","pegasus","callancestors","minotaur","sphinx","amaterasu","amaterasu","amaterasu","anubis","ares","ambrosia","nectargods","shattersnare","webarachne","webarachne","curselabyrinth","wratholympus","banishomen","sealfates","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Nyxara","title":"the Weaver","img":"medusa","lp":5500,"storyIdx":1,"deck":["medusa","harpy","harpy","harpy","fieldmyth","minotaur","minotaur","sphinx","griffin","pegasus","pegasus","callancestors","cerberus","athena","mirrormedusa","webarachne","webarachne","curselabyrinth","sealfates","shattersnare","wratholympus","ambrosia","banishomen","nectargods","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Dorian","title":"Houndmaster of Hades","img":"cerberus-v2","lp":6000,"storyIdx":2,"deck":["cerberus","fenrir","ritelabyrinth","medusa","minotaur","minotaur","harpy","harpy","fieldmyth","sphinx","griffin","ares","artemis","mirrormedusa","sealfates","wratholympus","shattersnare","ambrosia","banishomen","curselabyrinth","webarachne","oracledelphi","pegasus","callancestors","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Seraphine","title":"Herald of the Storm","img":"athena-v2","lp":6000,"storyIdx":3,"deck":["athena","ares","ares","artemis","veilfallenstar","anubis","amaterasu","fieldgods","counterfieldgods","poseidon","zeus","blessingathena","divinethunderbolt","nectargods","ambrosia","mirroraegis","chainshades","cursetartarus","decreefate","banishomen","wratholympus","harpy","pegasus","pegasus","pyrewing","pyrewing","emberwhelp","emberwhelp","pyrejet","moonlitshackles"]},{"name":"Veyra","title":"Queen of the Labyrinth","img":"hades","lp":6500,"storyIdx":4,"deck":["hades","odin","ritepantheon","poseidon","zeus","cerberus","medusa","athena","ares","veilfallenstar","artemis","anubis","divinethunderbolt","banishomen","blessingathena","mirroraegis","decreefate","chainshades","cursetartarus","nectargods","harpy","fieldgods","pegasus","pegasus","amaterasu","amaterasu","pyrewing","moonlitshackles","emberwhelp","emberwhelp"]},{"name":"Fenrir","title":"the World Wolf","img":"fenrir-v2","lp":7000,"storyIdx":5,"deck":["fenrir","veilfallenstar","ritelabyrinth","ritelabyrinth","hydra","cerberus","medusa","hades","zeus","odin","ritepantheon","poseidon","athena","ares","mirrormedusa","mirroraegis","sealfates","wratholympus","divinethunderbolt","decreefate","harpy","fieldmyth","pegasus","callancestors","amaterasu","amaterasu","pyrewing","oathdoubleoffering","emberwhelp","emberwhelp"]}];
 function pvpBotExtra(deckList){const lv4=deckList.filter(id=>{const c=pvpCard(id);return c&&c.kind==="monster"&&c.lv===4}).length;return lv4>=2?FUSION_IDS.filter(id=>(FUSION_MATS[id]||[]).some(m=>deckList.includes(m))):[]}
 /* lf-fusion-summon-1ur-2lv4 (Bos 19 Des 23:12): Fusion Summon di
@@ -7946,8 +7958,8 @@ function pvpView(match, userId) {
     },
     foe: {
       mat: (state.foeMeta || {}).mat || (state.mats || {})[foeId] || null,
-      name: state.names[foeId], isBot: foeId === PVP_BOT_ID,
-      title: (state.foeMeta || {}).title || null,
+      name: pvpDisplayName(state.names[foeId], match.id), isBot: foeId === PVP_BOT_ID,
+      title: ((state.foeMeta || {}).title || "").replace(/\s*·\s*BOT\b/gi, " Duelist") || null,
       img: (state.foeMeta || {}).img || null,
       style: (state.foeMeta || {}).style || null,
       lp: Math.max(0, foe.lp || 0), handCount: foe.hand.length,
@@ -10409,6 +10421,43 @@ async function pvpRoute(db, request, route, method) {
       .bind(String(body.matchId || "")).first();
     if (!match || (match.p1 !== user.id && match.p2 !== user.id))
       return json({ error: "Match not found." }, 404);
+    /* lf-surrender-langsung-22des (Bos: sudah surrender lalu masuk
+       lagi masih disuruh Resume): surrender TIDAK boleh gagal karena
+       version basi — bot/lawan bergerak menaikkan version di antara
+       tap Bos dan request sampai, dulu balas 409, klien menelan
+       error-nya, match tetap active dan prompt Resume balik lagi.
+       Surrender selalu sah kapan pun (giliran siapa pun, popup
+       baca kartu, animasi): terapkan ke state TERSEGAR dengan
+       retry CAS, idempoten bila match sudah finished, reward
+       tetap tepat sekali lewat batch pvpPersist. */
+    if (String((body.action || {}).type || "") === "surrender") {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        match = await pvpApplyTimeout(db, match);
+        if (match.status !== "active")
+          return json({ ok: true, view: pvpView(match, user.id) });
+        const sState = JSON.parse(match.state);
+        if (sState.winner) {
+          if (await pvpPersist(db, match, sState))
+            return json({ ok: true, view: pvpView(match, user.id) });
+        } else {
+          const sErr = pvpApplyAction(sState, user.id, { type: "surrender" });
+          if (sErr) return json({ error: sErr, view: pvpView(match, user.id) }, 400);
+          if (await pvpPersist(db, match, sState)) {
+            await db.prepare(`INSERT INTO pvp_actions (match_id, user_id, action, version_after, created_at)
+              VALUES (?, ?, ?, ?, ?)`)
+              .bind(match.id, user.id, JSON.stringify({ type: "surrender" }),
+                match.version, Date.now()).run().catch(() => null);
+            return json({ ok: true, view: pvpView(match, user.id) });
+          }
+        }
+        const freshS = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+          .bind(match.id).first().catch(() => null);
+        if (!freshS) return json({ error: "Match not found." }, 404);
+        match = freshS;
+      }
+      return json({ error: "Surrender could not be recorded — try again.",
+                    view: pvpView(match, user.id) }, 409);
+    }
     match = await pvpApplyTimeout(db, match);
     if (match.status !== "active")
       return json({ error: "This duel is already finished.", view: pvpView(match, user.id) }, 409);
@@ -10468,9 +10517,14 @@ async function pvpRoute(db, request, route, method) {
     await db.prepare("DELETE FROM pvp_queue WHERE user_id = ?").bind(user.id).run();
     /* lf-server-casual-story: Casual BOT fallback + Story memakai
        engine server yang sama; server memilih lawan/deck/LP. */
-    let foe = { userId: PVP_BOT_ID, username: PVP_BOT_NAME,
-      deck: [...PVP_BOT_DECK], extra: [...PVP_BOT_EXTRA] };
-    let opts = {};
+    /* lf-nama-acak-tanpa-bot-22des: duel instan lawan acak dari
+       roster (nama/deck/gaya beda tiap match), bukan nama tetap. */
+    const _rnd = CASUAL_BOTS[Math.floor(rand01() * CASUAL_BOTS.length)];
+    let foe = { userId: PVP_BOT_ID, username: _rnd.name,
+      deck: [..._rnd.deck], extra: pvpBotExtra(_rnd.deck), lp: _rnd.lp,
+      antiBrick: true };
+    let opts = { foeMeta: { title: _rnd.title, img: _rnd.img,
+      mat: _rnd.mat, style: _rnd.style } };
     if (wantMode === "casual") {
       /* lf-restorasi-22des: kantong acak persisten pickCasualAI —
          8 lawan muncul semua sebelum kantong diisi ulang, tidak
@@ -10619,7 +10673,7 @@ async function pvpRoute(db, request, route, method) {
       const state = JSON.parse(m.state);
       const foeId = state.order.find((id) => id !== user.id);
       return {
-        matchId: m.id, opponent: state.names[foeId],
+        matchId: m.id, opponent: pvpDisplayName(state.names[foeId], m.id),
         mode: state.mode || "ranked", isBot: foeId === PVP_BOT_ID,
         win: m.winner === user.id, endReason: state.endReason,
         turns: state.turnCount, finishedAt: m.finished_at,
@@ -10634,7 +10688,7 @@ async function pvpRoute(db, request, route, method) {
         let d = {}; try { d = JSON.parse(r.detail || "{}"); } catch (e) {}
         history.push({
           matchId: "local-" + r.created_at,
-          opponent: d.storyIdx != null ? "Story Chapter " + (d.storyIdx + 1) : "Casual [BOT]",
+          opponent: d.storyIdx != null ? "Story Chapter " + (d.storyIdx + 1) : "Casual Duelist",
           mode: d.storyIdx != null ? "story" : "casual", isBot: true,
           win: !!d.win, endReason: null, turns: null, finishedAt: r.created_at,
           reward: { gems: (d.gems || 0) + (d.storyBonus || 0), coin: d.coin || 0, rp: 0, /* Casual/Story tidak pernah RP, termasuk catatan lama */
@@ -13882,7 +13936,7 @@ export async function onRequest(context) {
       match = await pvpApplyTimeout(db, match);
       const state = JSON.parse(match.state);
       if (match.p1 <= 0 || match.p2 <= 0 || (state.mode || "ranked") !== "ranked")
-        return json({ error: "Only ranked duels between two real players can be predicted. Bot duels are not listed." }, 400);
+        return json({ error: "Only ranked duels between two real players can be predicted. Instant duels are not listed." }, 400);
       if (user.id === match.p1 || user.id === match.p2)
         return json({ error: "You cannot bet on your own duel." }, 403);
       const betting = pvpDuelBettingState(match, state);

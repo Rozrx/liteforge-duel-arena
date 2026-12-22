@@ -97,7 +97,7 @@ async function main() {
   ck("BOT duel starts instantly", r.data.status === "matched" && !!r.data.view.matchId);
   let view = r.data.view;
   ck("mode is bot", view.mode === "bot");
-  ck("opponent labelled BOT", view.foe.isBot === true && /\[BOT\]/.test(view.foe.name));
+  ck("opponent nama acak tanpa kata Bot", view.foe.isBot === true && !/\bbot\b/i.test(view.foe.name));
   ck("bot hand hidden (count only)", !("hand" in view.foe) && typeof view.foe.handCount === "number");
   const matchId = view.matchId;
 
@@ -172,8 +172,8 @@ async function main() {
   ck("BOT reward gems within bot table",
     [0, 15, 50].includes(view.myReward.gems));
   const hist = (await A("pvp/history", "GET")).data.history;
-  ck("history labels BOT match", hist.length >= 1 && hist[0].isBot === true &&
-     hist[0].mode === "bot" && /\[BOT\]/.test(hist[0].opponent));
+  ck("history nama lawan tanpa kata Bot", hist.length >= 1 && hist[0].isBot === true &&
+     hist[0].mode === "bot" && !/\bbot\b/i.test(hist[0].opponent));
   const ledgerRows = db._sqlite.prepare(
     "SELECT detail FROM transactions WHERE kind = 'pvp_reward'").all();
   ck("ledger records bot mode + rp 0", ledgerRows.some((x) => {

@@ -13079,3 +13079,19 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
  #spellfx.lf-activation-popup .spellcard,
  #spellfx.lf-activation-popup .fieldcardfx{width:min(30vw,220px)}
 }
+
+/* lf-surrender-button-22des (Bos): tombol Surrender berlabel jelas
+   di actionbar HP/pad/laptop, popup Are you sure? Yes/No. */
+#scr-duel .surrenderbtn{flex:none;min-height:42px;padding:10px 14px;
+ border-radius:12px;font-family:Cinzel,serif;font-weight:900;font-size:14px;
+ letter-spacing:.4px;color:#ffd7d7;white-space:nowrap;cursor:pointer;
+ background:linear-gradient(180deg,rgba(90,16,28,.92),rgba(48,6,16,.94));
+ border:1.5px solid rgba(255,110,130,.8);
+ box-shadow:0 4px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.18)}
+#scr-duel .surrenderbtn:active{transform:scale(.96)}
+@media(max-width:480px){
+ #scr-duel .surrenderbtn{min-height:38px;padding:8px 10px;font-size:13px}
+}
+@media(min-width:768px){
+ #scr-duel .surrenderbtn{min-height:44px;padding:11px 18px;font-size:15px}
+}

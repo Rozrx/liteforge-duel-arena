@@ -43,7 +43,7 @@ async function main() {
     !idx.includes("Casual · AI opponent") && !idx.includes("DUEL AI"));
   ck("Casual player-first + fallback bot di klien",
     idx.includes("lf-casual-player-first") &&
-    idx.includes("player first · BOT fallback") &&
+    idx.includes("player first · Normal opponent fallback") &&
     idx.includes("casualBotFallback") && idx.includes("sec>=10"));
 
   const handlerSrc = fs.readFileSync(
