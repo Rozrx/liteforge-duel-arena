@@ -12184,6 +12184,25 @@ async function pvpApplyView(view,animate){
     if(mon){mon.atkMod=(mon.atkMod||0)+_atkDelta;renderDuel();
      dmgPop(sd,(_atkDelta>0?"+":"")+_atkDelta+" ATK")}}
    if(!_stagedDead.length)return;
+   /* lf-aegis-summon-hilang-23des (Bos: sesudah summon Aegis
+      Prime kartu + hologram hilang): monster summon-lalu-hancur
+      di batch yang sama di-stage supaya berdiri sampai event
+      penghancurnya, tetapi _dropStaged jalan sesudah SETIAP
+      event dan fallback nama cocok dengan pesan summon itu
+      sendiri ("...Aegis Prime... descends!") — monster ter-drop
+      tepat sesudah kartu turun, sebelum attack/Trap terlihat.
+      Staged-dead hanya boleh di-drop event penghancur sungguhan
+      (attack/trap/spell/handtrap/effect dengan pesan kill yang
+      sama seperti staging-nya); event summon/spell Rite/phase/
+      turn/set/position tidak pernah menghilangkannya. */
+   const _killMsg=/destroy|banish|wins the clash|breaks through|returns .+ to .*hand|returns .+ to the Extra Deck|Token disappears/i
+    .test(ev.msg||"");
+   const _clashSurvives=ev.type==="attack"&&
+    /clash at equal strength/i.test(ev.msg||"")&&
+    /survives by its effect/i.test(ev.msg||"");
+   if(!["attack","trap","spell","handtrap","effect"].includes(ev.type)||
+      (!_clashSurvives&&(!_killMsg||
+       /survives by its effect/i.test(ev.msg||""))))return;
    let changed=false;
    const _drop=_stagedForEvent(ev,_stagedDead);
    for(const st of _drop){
