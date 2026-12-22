@@ -6629,12 +6629,27 @@ function oathUsed(side){return !!(D&&D[side]&&D[side].oathUsedTurn===duelTurnSeq
 function tributeMonstersNeeded(c,side){const need=tributeNeeded(c);
  return need===2&&oathActive(side||"me")?1:need}
 function handTap(i){
- if(!D||D.busy||D.over)return;
- if(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)return; /* lf-restorasi-22des: input terkunci selama replay animasi */
+ if(!D||D.over)return;
+ const h=D.me.hand[i];if(!h||!CARDS[h.id])return;
+ const c=CARDS[h.id];
+ /* lf-settrap-antre-22des: Bos tidak bisa Set Mirror Aegis saat
+    replay animasi bot. Tap kartu Set-able jangan dibuang diam-diam:
+    detail tetap dibuka dan aksi setTrap diantre pvpAction sampai
+    animasi selesai. handUid dipakai, bukan indeks tangan. */
+ const _canSet=c.fx!=="handtrap"&&(c.kind==="trap"||isQuickPlay(c)||c.continuous);
+ if(D.busy||(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)){
+  if(_canSet&&D.myTurn&&D.phase==="main"&&!D.pending){
+   sfx("click");
+   showDetail(h.id,D.me.st.some(s=>!s)
+    ?`<button class="actbtn" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${c.kind==="trap"?"SET TRAP":isQuickPlay(c)?"SET QUICK-PLAY":"SET CONTINUOUS SPELL"}</button><span class="nftnote">Animation is finishing — this Set is queued and will be sent automatically.</span>`
+    :`<span data-lf-style="font-weight:800;color:#ffd28a">Spell/Trap Zones are full</span>`);
+  }else toast("Animation is finishing — tap again in a moment.");
+  return}
  if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
  if(D.pending){toast("Choose a spell target or cancel the spell first");return}
- if(!D.myTurn)return;
- const h=D.me.hand[i],c=CARDS[h.id];sfx("click");
+ if(!D.myTurn){sfx("click");showDetail(h.id,
+  `<span data-lf-style="font-weight:800;color:#ffd28a">Opponent's turn — ${c.kind==="trap"?"Trap Cards can only be Set during your Main Phase.":"wait for your turn to use this card."}</span>`);return}
+ sfx("click");
  if(c&&c.kind==="monster")lfPreloadHolo(c.img,true,LF_PHONE());
  let acts="";
  if(D.phase==="main"){
@@ -6684,12 +6699,12 @@ function handTap(i){
     :null;
    acts=(_illegal?`<span data-lf-style="font-weight:800;color:#ffd28a">${_illegal}</span>`
     :`<button class="actbtn activatebtn" data-lf-onclick="h177" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">ACTIVATE ${c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":"SPELL"}</button>`)
-    +(isQuickPlay(c)?(D.me.st.some(s=>!s)?`<button class="actbtn blue" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">SET QUICK-PLAY</button><span class="nftnote">Set it to activate on your opponent's turn — not the turn it was Set.</span>`:`<span class="nftnote">Spell/Trap Zones are full — cannot Set this Quick-Play.</span>`):"")
-    +(c.continuous&&D.me.st.some(s=>!s)?`<button class="actbtn blue" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">SET CONTINUOUS SPELL</button><span class="nftnote">Set it face-down, then activate it in a later Main Phase.</span>`:"");
+    +(isQuickPlay(c)?(D.me.st.some(s=>!s)?`<button class="actbtn blue" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SET QUICK-PLAY</button><span class="nftnote">Set it to activate on your opponent's turn — not the turn it was Set.</span>`:`<span class="nftnote">Spell/Trap Zones are full — cannot Set this Quick-Play.</span>`):"")
+    +(c.continuous&&D.me.st.some(s=>!s)?`<button class="actbtn blue" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SET CONTINUOUS SPELL</button><span class="nftnote">Set it face-down, then activate it in a later Main Phase.</span>`:"");
   }else if(c.fx==="handtrap"){
    acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Hand Trap — keep it in hand. When your opponent Summons a Level 5+ monster, you will be asked to discard it to negate that monster's effects until the end of the turn.</span>`;
   }else{
-   acts=D.me.st.some(s=>!s)?`<button class="actbtn" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">${(c.fx==="counter"||c.fx==="fieldcounter")?"SET COUNTER TRAP":"SET TRAP"}</button>`
+   acts=D.me.st.some(s=>!s)?`<button class="actbtn" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${(c.fx==="counter"||c.fx==="fieldcounter")?"SET COUNTER TRAP":"SET TRAP"}</button>`
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Spell/Trap Zones are full</span>`;
   }
  }else if(D.phase==="battle"){
@@ -7662,11 +7677,18 @@ async function ritualSummon(side,spellUid,targetUid){
  await summonFxThenVeil(side,zi,target.id);
  D.busy=false;renderDuel();summonLanded(side,zi,"#ffd28a");checkEnd();flushEndQueued();
 }
-function setTrap(i){
- if(!D||D.busy||D.over||!D.myTurn||D.phase!=="main"||D.pending)return;
+function setTrap(uidOrIndex){
+ if(!D||D.over)return;
+ /* Tombol baru mengirim handUid. Fallback indeks hanya untuk
+    pemanggil lama; uid tidak bergeser saat replay mengubah tangan. */
+ let i=D.me.hand.findIndex(x=>x.uid===uidOrIndex);
+ if(i<0)i=uidOrIndex;
  const h=D.me.hand[i];
  if(!h||!CARDS[h.id]||CARDS[h.id].fx==="handtrap"||!(CARDS[h.id].kind==="trap"||isQuickPlay(CARDS[h.id])||CARDS[h.id].continuous))return;
+ if(!D.myTurn||D.phase!=="main"||D.pending){
+  toast(D.phase!=="main"?"Set Spell/Trap only during your Main Phase.":"Wait for your Main Phase to Set this card.");sfx("error");return}
  if(D.pvpServer){closeDetail();pvpAction({type:"setTrap",handUid:h.uid});return}
+ if(D.busy){toast("Animation is finishing — tap again in a moment.");return}
  const z=pickStSlot(D.me);
  if(z<0||D.me.st[z]){toast("Spell/Trap Zones are full (3/3) — your card stays in hand");sfx("error");return}
  closeDetail();D.me.hand.splice(i,1);D.me.st[z]={id:h.id,setTurn:(D.turnSeq||1)};
