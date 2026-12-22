@@ -13327,3 +13327,13 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 @media(min-width:768px){
  #result .resultbox .actbtn{min-height:50px}
 }
+/* lf-emote-duel-22des (Bos 22 Des 20:09): emote ganti Coin Flip Skin */
+.cosgrid .cosprev.emoteprev{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.cosgrid .cosprev.emoteprev span{background:rgba(20,26,48,.9);border:1px solid #c9a24a;border-radius:999px;padding:3px 12px;font-size:12px;color:#f3d98b}
+.emotebtn{flex:0 0 auto;width:42px;height:42px;border-radius:12px;border:1px solid #c9a24a;background:rgba(20,26,48,.9);color:#f3d98b;font-size:18px}
+.lf-emote-picker{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:9990;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:min(92vw,420px);background:rgba(10,14,30,.96);border:1px solid #c9a24a;border-radius:16px;padding:12px}
+.lf-emote-picker button{border:1px solid #c9a24a;border-radius:999px;background:rgba(30,38,70,.95);color:#f3d98b;padding:9px 14px;font-size:14px;min-height:40px}
+.lf-emote-bubble{position:fixed;z-index:9989;left:16px;background:rgba(10,14,30,.95);border:1px solid #c9a24a;color:#f3d98b;border-radius:999px;padding:8px 16px;font-size:15px;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;pointer-events:none}
+.lf-emote-bubble.foe{top:110px}
+.lf-emote-bubble.me{bottom:150px}
+.lf-emote-bubble.on{opacity:1;transform:none}

@@ -3441,7 +3441,33 @@ const COSMETICS={
  "frame-silver":{cat:"frame",name:"Silver Avatar Frame",price:100,sub:"Clean silver ring"},
  "frame-gold":{cat:"frame",name:"Gold Avatar Frame",price:150,sub:"Classic gold ring"},
  "frame-prismatic":{cat:"frame",name:"Prismatic Avatar Frame",price:200,sub:"Rainbow prismatic ring"},
+ "emote-pack":{cat:"emote",name:"Duel Emote Pack",price:100,sub:"Send emotes to your opponent in duels"},
 };
+const EMOTES=[["gg","★ GG"],["well-played","⚔ Well played"],["nice-move","◆ Nice move"],["thanks","✦ Thanks"],["sorry","… Sorry"],["lets-duel","▲ Let's duel"]];
+function emoteLabel(id){const e=EMOTES.find(x=>x[0]===id);return e?e[1]:id}
+function showEmoteBubble(side,id){
+ document.querySelectorAll(".lf-emote-bubble."+side).forEach(x=>x.remove());
+ const b=document.createElement("div");b.className="lf-emote-bubble "+side;
+ b.textContent=emoteLabel(id);document.body.appendChild(b);
+ setTimeout(()=>b.classList.add("on"),30);
+ setTimeout(()=>{b.classList.remove("on");setTimeout(()=>b.remove(),300)},2600)}
+let _emoteLastSent=0;
+function openEmotePicker(){
+ if(!(S.cosmetics&&S.cosmetics.owned||[]).includes("emote-pack")){
+  toast("Buy the Duel Emote Pack in Shop → Item first (100 Gems).",4000);return}
+ document.querySelectorAll(".lf-emote-picker").forEach(x=>x.remove());
+ const o=document.createElement("div");o.className="lf-emote-picker";
+ o.innerHTML=EMOTES.map(e=>`<button data-lf-onclick="h273" data-lf-args-click="${encodeURIComponent(JSON.stringify([e[0]]))}">${e[1]}</button>`).join("")
+  +`<button class="lf-emote-close" data-lf-onclick="h274">✕</button>`;
+ document.body.appendChild(o)}
+async function sendEmote(id){
+ document.querySelectorAll(".lf-emote-picker").forEach(x=>x.remove());
+ const now=Date.now();
+ if(now-_emoteLastSent<5000){toast("Emote cooldown — wait a few seconds.");return}
+ _emoteLastSent=now;showEmoteBubble("me",id);
+ if(D&&D.pvpServer&&PVP.matchId){
+  try{await pvpApi("/api/pvp/emote","POST",{matchId:PVP.matchId,emote:id})}
+  catch(e){toast(e.message||"Emote failed.")}}}
 function myCosmetic(cat){return (S.cosmetics&&S.cosmetics.equipped&&S.cosmetics.equipped[cat])||null}
 async function buyCosmetic(item){
  if(lfGuestBlock("buy cosmetics"))return;
@@ -3461,7 +3487,8 @@ function cosmeticPreviewHTML(item){
  if(item.startsWith("sleeve-"))return `<div class="cosprev sleeveprev"><div class="cardback sleeve-${item.replace("sleeve-","")}"></div></div>`;
  if(item.startsWith("arena-"))return `<div class="cosprev arenaprev ${item}"></div>`;
  if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="assets/icon-game-192.webp" alt=""></span></div>`;
- return `<div class="cosprev coinprev"><img src="assets/coin-aegis.webp" alt=""></div>`}
+ if(item.startsWith("emote-"))return `<div class="cosprev emoteprev"><span>★ GG</span><span>⚔ Well played</span><span>◆ Nice move</span></div>`;
+ return `<div class="cosprev"></div>`}
 function cosmeticsShopHTML(){
  const owned=(S.cosmetics&&S.cosmetics.owned)||[];
  const sec=(cat,title,sub)=>{
@@ -3483,7 +3510,8 @@ function cosmeticsShopHTML(){
   <div class="secsub">Permanent, visual only — sleeves, arena and frames. You have ◆ ${Number(S.gems||0).toLocaleString("en-US")} Gems</div></div></div>`
   +sec("sleeve","Card Sleeves","Your card backs — set cards, deck and Extra Deck")
   +sec("arena","Arena Skins","Your half of the duel table")
-  +sec("frame","Avatar Frames","Profile and duel HUD ring")}
+  +sec("frame","Avatar Frames","Profile and duel HUD ring")
+  +sec("emote","Duel Emotes","Send emotes to your opponent — max 1 per 5 seconds")}
 /* lf-holder-pool-season lf-fee-split-20-60-20 lf-holderpool-rapi lf-holderpool-share-of-pool (Bos 20 Des):
    pool holder dari fee Prediction + Marketplace + Shop, dibayar season end.
    Teks shares dipisah baris sendiri supaya tidak tumpang tindih di HP. */
@@ -6580,7 +6608,7 @@ function renderDuel(){
   ["hand",`<div class="handrow" data-lf-style="--n:${Math.max(1,D.me.hand.length)}">${D.me.hand.map((h,i)=>`<div class="handcard" data-lf-style="--r:${((i-(D.me.hand.length-1)/2)*2.4).toFixed(1)}deg" data-lf-onclick="h171" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">${cardHTML(h.id,{small:true})}</div>`).join("")}</div>`],
   ["action",`<div class="actionbar">${D.over
    ?`<button class="quitbtn" data-lf-onclick="h172" aria-label="Leave duel">✕</button>`
-   :`<button class="surrenderbtn" data-lf-onclick="h172" aria-label="Surrender duel">Surrender</button>`}
+   :`<button class="surrenderbtn" data-lf-onclick="h172" aria-label="Surrender duel">Surrender</button><button class="emotebtn" data-lf-onclick="h272" aria-label="Send emote">★</button>`}
    <div class="hint"><span class="hintline">${D.over?"Duel finished.":(D.myTurn||D.pending)?hint:esc(foeName())+" is making a move…"}${D.pvpServer?' <span id="pvptimer" class="pvptimer"></span>':""}</span></div>${logBtn}${cancelBtn}${directBtn}${directBtn2}${phaseBtn}</div>`]];
  const _duelHtml=`<div class="duelwrap">${_secs[0][1]}<div class="board">${_secs.slice(1,6).map(x=>x[1]).join("")}</div>${_secs.slice(6).map(x=>x[1]).join("")}</div>`;
  const _lfSetAvatars=()=>{document.querySelectorAll("#scr-duel img[data-lf-av]").forEach(im=>{
@@ -10408,6 +10436,9 @@ function pvpTick(){
  if(left<=0&&!PVP.busy)pvpPoll();
 }
 async function pvpApplyView(view,animate){
+ if(view.emotes&&view.emotes.foe&&view.emotes.foe.seq!==(PVP._lastFoeEmoteSeq||0)){
+  PVP._lastFoeEmoteSeq=view.emotes.foe.seq;
+  if(Date.now()-view.emotes.foe.at<15000)showEmoteBubble("foe",view.emotes.foe.id)}
  lfBusyReset(); /* view/giliran baru terpasang: Processing lama basi */
  /* lf-surrender-langsung-22des: view active basi dari replay/poll
     match yang sudah di-surrender tidak boleh menghidupkan duel. */

@@ -2799,7 +2799,8 @@ async function playmatEquipped(db, userId) {
 
 /* ---------- kosmetik Gems (Bos 22 Des 18:50, harga murah) ----------
    Murni visual, permanen sekali beli, harga server yang berlaku.
-   Total semua item 2.350 Gems. */
+   Total semua item 2.450 Gems. Coin Flip Skin TIDAK dijual
+   (Bos 22 Des 20:09) — slotnya diganti Emote Pack. */
 const COSMETICS = {
   "sleeve-cosmic": { cat: "sleeve", price: 150 },
   "sleeve-aegis": { cat: "sleeve", price: 200 },
@@ -2810,7 +2811,12 @@ const COSMETICS = {
   "frame-silver": { cat: "frame", price: 100 },
   "frame-gold": { cat: "frame", price: 150 },
   "frame-prismatic": { cat: "frame", price: 200 },
+  "emote-pack": { cat: "emote", price: 100 },
 };
+/* lf-emote-duel-22des (Bos 22 Des 20:09): emote teks/simbol
+   LiteForge, tanpa emoji hati. Kirim maks 1 per 5 detik. */
+const EMOTES = ["gg", "well-played", "nice-move", "thanks", "sorry", "lets-duel"];
+const EMOTE_COOLDOWN_MS = 5000;
 async function cosmeticState(db, userId) {
   try {
     const rows = await db.prepare(
@@ -2840,12 +2846,12 @@ async function cosmeticEquipped(db, userId) {
   }
   const eq = (await cosmeticState(db, userId)).equipped;
   return { sleeve: eq.sleeve || null, arena: eq.arena || null,
-    frame: eq.frame || null };
+    frame: eq.frame || null, emote: eq.emote || null };
 }
 function cosmeticView(raw) {
-  const out = { sleeve: null, arena: null, frame: null };
+  const out = { sleeve: null, arena: null, frame: null, emote: null };
   if (!raw || typeof raw !== "object") return out;
-  for (const cat of ["sleeve", "arena", "frame"]) {
+  for (const cat of ["sleeve", "arena", "frame", "emote"]) {
     const id = raw[cat];
     if (id && Object.hasOwn(COSMETICS, id) &&
         COSMETICS[id].cat === cat) out[cat] = id;
@@ -8121,6 +8127,8 @@ function pvpView(match, userId) {
           Object.values(pvpReadingPauses(state))[0] || {}).eventSeq || null,
       } : null,
     serverNow: Date.now(),
+    emotes: { mine: (state.emotes || {})[userId] || null,
+      foe: (state.emotes || {})[foeId] || null },
     log: state.log, events: state.events.map((e) => ({ ...e, mine: e.by === userId })),
     pending: match.status === "active" && state.pending ? {
       id: state.pending.id, stage: state.pending.stage,
@@ -10676,6 +10684,34 @@ async function pvpRoute(db, request, route, method) {
     }
     return json({ ok: true, deadline: pend.deadline,
                   serverNow: Date.now(), version: match.version });
+  }
+  if (route === "pvp/emote" && method === "POST") {
+    /* lf-emote-duel-22des: kirim emote ke lawan, pemilik Emote
+       Pack saja, maks 1 per 5 detik ditegakkan server. */
+    const emote = String(body.emote || "");
+    if (!EMOTES.includes(emote))
+      return json({ error: "Unknown emote." }, 400);
+    const st = await cosmeticState(db, user.id);
+    if (!st.owned.includes("emote-pack"))
+      return json({ error: "Buy the Emote Pack in Shop → Item first." }, 403);
+    let match = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+      .bind(String(body.matchId || "")).first();
+    if (!match || (match.p1 !== user.id && match.p2 !== user.id))
+      return json({ error: "Match not found." }, 404);
+    match = await pvpApplyTimeout(db, match);
+    if (match.status !== "active")
+      return json({ error: "This duel is already finished." }, 409);
+    const state = JSON.parse(match.state);
+    const now = Date.now();
+    const last = (state.emotes || {})[user.id];
+    if (last && now - last.at < EMOTE_COOLDOWN_MS)
+      return json({ error: "Emote cooldown — wait a few seconds.",
+        retryMs: EMOTE_COOLDOWN_MS - (now - last.at) }, 429);
+    state.emotes = state.emotes || {};
+    state.emotes[user.id] = { id: emote, at: now, seq: now };
+    if (!(await pvpPersist(db, match, state)))
+      return json({ error: "The duel state changed — try again." }, 409);
+    return json({ ok: true, emote, version: match.version });
   }
   if (route === "pvp/action" && method === "POST") {
     let match = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
@@ -15086,7 +15122,7 @@ export async function onRequest(context) {
         const item = body.item === null ? null : String(body.item || "");
         const cat = item === null ? String(body.cat || "")
           : (Object.hasOwn(COSMETICS, item) ? COSMETICS[item].cat : "");
-        if (!["sleeve", "arena", "frame"].includes(cat))
+        if (!["sleeve", "arena", "frame", "emote"].includes(cat))
           return json({ error: "Unknown cosmetic." }, 400);
         const st = await cosmeticState(db, user.id);
         if (item !== null && !st.owned.includes(item))

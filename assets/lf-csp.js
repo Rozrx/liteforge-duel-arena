@@ -274,7 +274,10 @@ h267:function(event,__a){equipCosmetic(''+__a[0]+'')},
 h268:function(event,__a){equipCosmetic(null,''+__a[0]+'')},
 h269:function(event,__a){rerollMission(''+__a[0]+'')},
 h270:function(event,__a){switchDeckSlot(Number(__a[0]))},
-h271:function(event,__a){buyDeckSlot()}
+h271:function(event,__a){buyDeckSlot()},
+h272:function(event,__a){openEmotePicker()},
+h273:function(event,__a){sendEmote(''+__a[0]+'')},
+h274:function(event,__a){document.querySelectorAll(".lf-emote-picker").forEach(function(x){x.remove()})}
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){
