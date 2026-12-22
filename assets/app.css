@@ -13760,3 +13760,19 @@ button.lf-coin:active{transform:scale(.99)}
 .lf-addlp-accordion .wx-max{height:36px}
 .lf-addlp-accordion .wx-primary{height:40px;margin-top:8px}
 .lf-addlp-accordion .wx-limit{font-size:11px;line-height:1.4}
+
+/* lf-pool-watermark-coin-23des (Bos 23 Des 01:11): watermark logo
+   coin kita AEGIS + zkLTC samar transparan di latar kartu Pool dan
+   Add LP, teks tetap di atasnya tidak terganggu. */
+.lf-liq-pool{position:relative;isolation:isolate}
+.lf-liq-pool::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:url("coin-aegis.webp") right 44px center/118px 118px no-repeat,
+            url("coin-litvm.webp") right -34px center/118px 118px no-repeat;
+ opacity:.11}
+.lf-liq-pool>*{position:relative;z-index:1}
+.lf-addlp-accordion{position:relative;isolation:isolate;overflow:hidden}
+.lf-addlp-accordion::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:url("coin-litvm.webp") left -40px bottom -46px/150px 150px no-repeat,
+            url("coin-aegis.webp") right -40px top -46px/150px 150px no-repeat;
+ opacity:.10}
+.lf-addlp-accordion>*{position:relative;z-index:1}
