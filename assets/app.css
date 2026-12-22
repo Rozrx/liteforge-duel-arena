@@ -14169,3 +14169,26 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
  #scr-home .hAarena,#scr-home .hAstory{width:calc(100% - 24px)!important;
   box-sizing:border-box}
 }
+
+/* lf-pred-tab-emas-23des (Bos 23 Des 03:56): tab Prediction
+   Global Events/AI Duel/Player Duels/Activity mentok pinggir dan
+   aktif biru. Baris tab diberi jarak aman dari tepi, label+ikon
+   dikecilkan khusus HP supaya muat utuh di tombolnya, aktif
+   kuning emas identik game teks gelap, nonaktif navy solid. */
+#scr-predict .pm-top{box-sizing:border-box}
+#scr-predict .pm-cats{box-sizing:border-box;width:100%;min-width:0}
+#scr-predict .pm-cats button{box-sizing:border-box;min-width:0;overflow:hidden;
+ background:linear-gradient(180deg,#1b2c52,#0a142e)!important;
+ border:1px solid rgba(150,190,245,.38)!important;color:#cfe0ff!important}
+#scr-predict .pm-cats button.on{
+ background:linear-gradient(180deg,#ffe08a,#e8a91c)!important;
+ border-color:#ffd76a!important;color:#231a00!important;
+ box-shadow:0 6px 16px rgba(232,169,28,.40)!important}
+#scr-predict .pm-cats button.on .lfic{color:#231a00!important}
+@media(max-width:560px){
+ #scr-predict .pm-cats{gap:5px}
+ #scr-predict .pm-cats button{padding:8px 1px;gap:2px;letter-spacing:0;
+  font-size:clamp(8px,2.4vw,10px);white-space:nowrap}
+ #scr-predict .pm-cats button .lfic{width:11px;height:11px;flex:none}
+ #scr-predict .pm-cats .live-dot{display:none}
+}
