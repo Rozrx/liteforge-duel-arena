@@ -9976,10 +9976,18 @@ async function attackFx(o){
  /* ---- siapkan SEMUA elemen sebelum animasi ---- */
  const ov=document.createElement("div");ov.className="atkfx";
  ov.style.setProperty("--atk",col);ov.style.setProperty("--atk-glow",glow);
- const ghost=lfHoloNode(lfGhostHoloImg(o.attId,o.attSide,o.attIdx),"atkfx-ghost",phone);
- ghost.style.cssText=`left:${ax-S/2}px;top:${ay-S/2}px;width:${S}px;height:${S}px`;
+ /* lf-trap-tidak-kedip-23des (Bos 23 Des 06:24: diserang pakai
+    Trap hologram kedip): jalur stay monster TIDAK bergerak, jadi
+    ghost pengganti cuma menukar hologram asli (holofloat, opacity
+    dasar) ke img statis opacity penuh lalu tukar balik/hilang =
+    pop hilang-timbul. Stay: hologram asli tetap di tempat —
+    hancur memudar sendiri sejak impact, negated diam utuh. */
+ const stayInPlace=!!o.stay;
+ const ghost=stayInPlace?null:
+  lfHoloNode(lfGhostHoloImg(o.attId,o.attSide,o.attIdx),"atkfx-ghost",phone);
+ if(ghost)ghost.style.cssText=`left:${ax-S/2}px;top:${ay-S/2}px;width:${S}px;height:${S}px`;
  let aura=null,trail=null;
- if(!phone){aura=document.createElement("div");aura.className="atkfx-aura";
+ if(!phone&&!stayInPlace){aura=document.createElement("div");aura.className="atkfx-aura";
   aura.style.cssText=`left:${ax-S*0.64}px;top:${ay-S*0.64}px;width:${S*1.28}px;height:${S*1.28}px`;
   if(!fxLow&&!o.half){trail=document.createElement("div");trail.className="atkfx-trail";
    trail.style.cssText=`left:${ax}px;top:${ay}px;width:${Math.hypot(dx,dy)*reach}px`}}
@@ -10031,7 +10039,7 @@ async function attackFx(o){
  /* satu kali insert: overlay + semua anak */
  if(trail)ov.appendChild(trail);
  if(aura)ov.appendChild(aura);
- ov.appendChild(ghost);if(flash)ov.appendChild(flash);
+ if(ghost)ov.appendChild(ghost);if(flash)ov.appendChild(flash);
  slashes.forEach(({sl})=>ov.appendChild(sl));
  if(ring)ov.appendChild(ring);
  deadNodes.forEach(({dg,shards})=>{if(dg)ov.appendChild(dg);shards.forEach(sh=>ov.appendChild(sh))});
@@ -10043,7 +10051,7 @@ async function attackFx(o){
  dmgNodes.forEach(({d,big})=>{if(big)document.body.appendChild(d);else ov.appendChild(d)});
  document.body.classList.add("lf-fx-busy");
  document.body.appendChild(ov);
- attEl.classList.add("atkfx-dim");
+ if(ghost)attEl.classList.add("atkfx-dim");
  for(const side in lpEls){const e=lpEls[side];
   if(e.b)e.b.textContent=Math.max(0,e.from);
   if(e.bar){e.bar.style.transition="none";e.bar.style.transformOrigin="0 50%";
@@ -10109,7 +10117,7 @@ async function attackFx(o){
   const drop=attDestroyed&&t>0.45?(t-0.45)*54:0;
   ghostKf.push({transform:`translate(${dx*reach*r}px,${dy*reach*r+drop}px) scale(${1+(phone?0.07:0.16)*(o.stay?0.25:1)*r}) rotate(${rot*r}deg)`,
    opacity:fade,offset:t})}
- const ghostAnim=ghost.animate(ghostKf,{duration:dur,easing:"linear",fill:"both"});
+ const ghostAnim=ghost?ghost.animate(ghostKf,{duration:dur,easing:"linear",fill:"both"}):null;
  if(aura)aura.animate(ghostKf.map(f=>({transform:f.transform,
    opacity:0.75*f.opacity,offset:f.offset})),
   {duration:dur,easing:"linear",fill:"both"});
@@ -10161,7 +10169,13 @@ async function attackFx(o){
    if(el.animate)lfTrackWaapi(el,el.animate(
     [{opacity:+getComputedStyle(el).opacity||1},{opacity:0}],
     {duration:Math.round(dur*0.36),delay:tImpact,easing:"ease-out",fill:"forwards"}))})};
- if(attDestroyed)_fadeDeadZone(attEl);
+ if(attDestroyed){_fadeDeadZone(attEl);
+  /* stay: hologram asli penyerang memudar sendiri dari opacity
+     dasarnya sejak impact, bersama mini/nameplate di atas */
+  if(stayInPlace&&attHoloEl)lfTrackWaapi(attHoloEl,attHoloEl.animate(
+   [{opacity:+getComputedStyle(attHoloEl).opacity||1},{opacity:0}],
+   {duration:Math.round(dur*0.36),delay:tImpact,
+    easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}))}
  deadNodes.forEach(({zel,hel,dg,shards,isDefTargetDead})=>{
   if(!(revealDef&&zel===tgtEl))_fadeDeadZone(zel);
   if(hel)lfTrackWaapi(hel,hel.animate(
@@ -10223,7 +10237,7 @@ async function attackFx(o){
     if(k<1)requestAnimationFrame(step)};
    requestAnimationFrame(step)}
  },tImpact);
- await Promise.race([ghostAnim.finished.catch(()=>{}),skipP,sleep(dur+150)]);
+ await Promise.race([ghostAnim?ghostAnim.finished.catch(()=>{}):sleep(dur),skipP,sleep(dur+150)]);
  clearTimeout(impactTimer);if(flipTimer)clearTimeout(flipTimer);
  document.removeEventListener("pointerdown",onSkip);
  finishLp();
@@ -10240,7 +10254,7 @@ async function attackFx(o){
     di paint yang sama (nol frame kosong, nol dobel), atkfx-show
     ditahan 2 frame supaya transition opacity tidak memudar. */
  ov.remove();dmgNodes.forEach(({d})=>d.remove());
- if(!attDestroyed){attEl.classList.add("atkfx-show");
+ if(ghost&&!attDestroyed){attEl.classList.add("atkfx-show");
   attEl.classList.remove("atkfx-dim")}
  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  attEl.classList.remove("atkfx-show");
@@ -12360,7 +12374,11 @@ async function pvpApplyView(view,animate){
     else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="destroy"&&/destroys|survives by its effect/.test(ev.msg||"")){
      /* Quick-Play penghancur saat serangan: korban hancur di tempat,
         tidak meluncur menyerang (Bos 19 Des 20:26) */
-     window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
+     window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});
+     /* drop staged dulu baru render, sama cabang Trap: render morph
+        membatalkan fade WAAPI, monster hancur timbul lagi sesaat */
+     if(_killHere.length&&window._lfKillAnimated===true)_dropStaged(ev);
+     renderDuel();
     }else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]){
      await spellCastFx(ev.cardId,null,Object.assign({pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0},lfEvTargetOpts(ev)));renderDuel();
      if(ev.cardId==="twinemberservants"&&Array.isArray(ev.zones)&&ev.zones.length){
