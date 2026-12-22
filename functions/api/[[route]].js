@@ -9019,6 +9019,8 @@ function pvpResolvePending(state, activate) {
               `Counter Trap ${pvpCard(c2.id).name} negates ${pvpCard(ctr.id).name}! The Field Spell resolves!`);
           }
           pvpSetField(state, pend.activatorId, pend.fieldId);
+          pvpEvent(state, "spell", pend.activatorId, pend.fieldId,
+            `${state.names[pend.activatorId]} activated the Field Spell ${pvpCard(pend.fieldId).name} — its Field effect is active!`);
           return;
         }
         state.pending = {
@@ -9550,6 +9552,10 @@ function pvpApplyActionInner(state, userId, action) {
       (x.setTurn === undefined || x.setTurn < state.turnCount));
     if (ctrIdx >= 0 && foeId === PVP_BOT_ID) {
       const ctr = foe.st[ctrIdx];
+      /* lf-field-counter-urutan-22des: Field Spell tampil dulu di
+         zona, baru Counter bot tampil, lalu Field hancur. */
+      pvpEvent(state, "spell", userId, h.id,
+        `${myName} activates the Field Spell ${c.name}!`);
       const af = pvpAllfather(state, userId);
       const myCtr = me.st.findIndex((x) => x &&
         pvpCard(x.id).fx === "counter" &&

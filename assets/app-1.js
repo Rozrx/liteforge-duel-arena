@@ -7923,6 +7923,18 @@ function setTrap(uidOrIndex){
  fxParticles(document.querySelector(`[data-st="me-${z}"]`),"#d9a6ff",12,52);
  setTimeout(()=>{if(D&&D.justSet&&D.justSet.side==="me"){D.justSet=null;if(!D.busy)renderDuel()}},1000);
 }
+/* lf-field-counter-urutan-22des (Bos 21:46): Field Spell tampil
+   dulu di zona, Counter tampil, baru Field hancur dengan efek. */
+async function destroyFieldFx(side){
+ const f=fieldOf(side);if(!f)return null;
+ const el=document.querySelector(`[data-field="${side}"]`);
+ if(el){el.classList.add("dying");fxDestroyParticles(el,f.id);
+  const d=document.createElement("div");d.className="dmgpop";
+  d.textContent="FIELD DESTROYED";el.appendChild(d)}
+ fxShake(false);sfx("destroy");
+ await sleep(reducedMotion()?220:760);
+ const dead=clearField(side);renderDuel();
+ return dead}
 async function activateField(i){
  const h=D.me.hand[i],id=h&&h.id;if(!id||!CARDS[id]||!CARDS[id].field)return;
  if(fieldOf("me")&&fieldOf("me").id===id){toast(CARDS[id].name+" is already active in your Field Zone");sfx("error");return}
@@ -7933,26 +7945,34 @@ async function activateField(i){
     prompt tidak menghilangkan Field Spell dari duel. */
  D.busy=true;renderDuel();
  const _takeField=()=>{const _hi=D.me.hand.findIndex(x=>x.uid===h.uid);if(_hi>=0)D.me.hand.splice(_hi,1)};
- if(await allfatherNegateCheck("me",id)){_takeField();sendToGrave(D.me,id);D.busy=false;renderDuel();flushEndQueued();return}
+ /* 1) Field Spell tampil dulu: popup aktivasi turun ke zona Field. */
+ _takeField();
+ const _oldField=fieldOf("me");
+ setField("me",id);missionTrack("spell");
+ D.log=`✦ You activated the Field Spell ${CARDS[id].name} — ${CARDS[id].desc}`;
+ renderDuel();await fieldActivateFx(id,"me");renderDuel();
+ const _negated=async()=>{
+  /* 3) Field hancur dengan efek; Field lama kembali bila ada. */
+  await destroyFieldFx("me");sendToGrave(D.me,id);
+  if(_oldField)setField("me",_oldField.id);
+  D.busy=false;renderDuel();flushEndQueued()};
+ if(await allfatherNegateCheck("me",id)){await _negated();return}
  const _ctr=D.ai.st.findIndex(x=>x&&CARDS[x.id].fx==="fieldcounter"&&(x.setTurn===undefined||x.setTurn<(D.turnSeq||1)));
  if(_ctr>=0){
   const ctr=D.ai.st[_ctr];
+  /* 2) Counter Trap lawan tampil sesudah Field terpasang. */
   await spellCastFx(ctr.id,null,{side:"ai",zone:_ctr,fromSet:true});
-  /* Field Counter AI bisa dibalas Counter Trap/Allfather pemain,
-     sama seperti Field Counter manual (chain tidak 1 lapis). */
   const _countered=await trapNegateCheck("ai",ctr.id);
   sendStToGrave(D.ai,_ctr);
-  if(!_countered){_takeField();sendToGrave(D.me,id);
+  if(!_countered){
    D.trapFx={side:"ai",i:_ctr};sfx("trap");
    D.log=`Counter Trap! ${foeName()}'s ${CARDS[ctr.id].name} negates your Field Spell ${CARDS[id].name}!`;
-   renderDuel();await sleep(650);D.trapFx=null;D.busy=false;renderDuel();flushEndQueued();return}
+   renderDuel();await sleep(650);D.trapFx=null;
+   await _negated();return}
   D.log=`${CARDS[ctr.id].name} is negated — your Field Spell resolves!`;renderDuel();await sleep(420)}
- _takeField();
- const _oldField=fieldOf("me");
  if(_oldField)sendToGrave(D.me,_oldField.id);
- setField("me",id);missionTrack("spell");
  D.log=`✦ You activated the Field Spell ${CARDS[id].name}${_oldField?" — it replaces your "+CARDS[_oldField.id].name:""}${fieldOf("ai")?" — your opponent's Field Spell stays active":""} — ${CARDS[id].desc}`;
- renderDuel();D.busy=true;await fieldActivateFx(id,"me");D.busy=false;renderDuel();flushEndQueued();
+ D.busy=false;renderDuel();flushEndQueued();
 }
 /* ===== FUSION SUMMON ===== */
 function fusionMaterialZonesValid(p,id,zones){
@@ -8392,8 +8412,8 @@ async function activateFieldCounter(z){
     kembali ke keadaan sebelum aktivasi, kartu utuh. */
  if(await trapNegateCheck("me",s.id)){sendStToGrave(D.me,z);
   D._snapHold=false;D.busy=false;renderDuel();lfFlushDuelSnapshot();flushEndQueued();return}
+ const dead=await destroyFieldFx("ai");sendStToGrave(D.me,z);sendToGrave(D.ai,dead.id);
  D.busy=false;
- const dead=clearField("ai");sendStToGrave(D.me,z);sendToGrave(D.ai,dead.id);
  D.trapFx={side:"me",i:z};sfx("trap");
  D.log=`Counter Trap! Your ${CARDS[s.id].name} destroys the Field Spell ${CARDS[dead.id].name}!`;
  renderDuel();await sleep(650);D.trapFx=null;
@@ -9674,7 +9694,7 @@ async function aiTurnInner(){
   if(ci>=0&&fieldOf("me")&&await trapNegateCheck("ai",D.ai.st[ci].id)){
    sendStToGrave(D.ai,ci);renderDuel();await sleep(400);if(D.over)return}
   else if(ci>=0&&fieldOf("me")){const ctr=D.ai.st[ci];sendStToGrave(D.ai,ci);
-   const dead=clearField("me");sendToGrave(D.me,dead.id);D.trapFx={side:"ai",i:ci};sfx("trap");
+   const dead=await destroyFieldFx("me");sendToGrave(D.me,dead.id);D.trapFx={side:"ai",i:ci};sfx("trap");
    D.log=`Counter Trap! ${foeName()}'s ${CARDS[ctr.id].name} destroys your Field Spell ${CARDS[dead.id].name}!`;
    renderDuel();await sleep(650);D.trapFx=null;renderDuel()}}
  _go(2);renderDuel()}
@@ -9684,7 +9704,11 @@ async function aiTurnInner(){
  {const fi=D.ai.hand.findIndex(h=>CARDS[h.id].field&&!(fieldOf("ai")&&fieldOf("ai").id===h.id));
   if(fi>=0&&!fieldOf("ai")){
    const fh=D.ai.hand[fi];
-   if(await allfatherNegateCheck("ai",fh.id)){{const _gid=D.ai.hand[fi].id;D.ai.hand.splice(fi,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
+   /* 1) Field Spell AI tampil dulu di zonanya. */
+   D.ai.hand.splice(fi,1);setField("ai",fh.id);
+   D.log=`${foeName()} activates the Field Spell ${CARDS[fh.id].name}!`;renderDuel();
+   await fieldActivateFx(fh.id,"ai");renderDuel();
+   if(await allfatherNegateCheck("ai",fh.id)){await destroyFieldFx("ai");sendToGrave(D.ai,fh.id);renderDuel();await sleep(400)}
    else{
    const copts=D.me.st.map((x,z)=>x&&CARDS[x.id].fx==="fieldcounter"&&(x.setTurn===undefined||x.setTurn<(D.turnSeq||1))?{id:x.id,zone:z}:null).filter(Boolean);
    /* lf-mat-uncertain-fieldcounter: Counter yang baru di-Set giliran
@@ -9704,16 +9728,15 @@ async function aiTurnInner(){
       sendStToGrave(D.me,pick.zone);
       D.log=`Your ${CARDS[ctr.id].name} is negated — the Field Spell resolves!`;
       renderDuel();await sleep(420)}
-     else{negated=true;{const _gid=D.ai.hand[fi].id;D.ai.hand.splice(fi,1);sendToGrave(D.ai,_gid)}
+     else{negated=true;
       sendStToGrave(D.me,pick.zone);
       D.trapFx={side:"me",i:pick.zone};sfx("trap");
       D.log=`Counter Trap! Your ${CARDS[ctr.id].name} negates ${CARDS[fh.id].name}!`;
-      renderDuel();await sleep(650);D.trapFx=null;renderDuel()}}}
+      renderDuel();await sleep(650);D.trapFx=null;
+      await destroyFieldFx("ai");sendToGrave(D.ai,fh.id);renderDuel()}}}
    if(!negated){
-   D.ai.hand.splice(fi,1);
-   setField("ai",fh.id);
    D.log=`${foeName()} activated the Field Spell ${CARDS[fh.id].name}${fieldOf("me")?" — your Field Spell stays active":""} — ${CARDS[fh.id].desc}${_fcLate?" Your "+CARDS[_fcLate.id].name+" was Set this turn, so it cannot respond yet — activate it next turn to destroy the Field Spell.":""}`;
-   renderDuel();await fieldActivateFx(fh.id,"ai");renderDuel()}}}}
+   renderDuel()}}}}
  _go(3);renderDuel()}
  /* set Trap / Quick-Play (Quick-Play wajib Set dulu untuk giliran lawan) */
  if(_st()<=3){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
@@ -11035,9 +11058,11 @@ async function pvpApplyView(view,animate){
         Counter baru di-Set giliran ini — jelaskan, jangan diam. */
      const _fcLate=!ev.mine&&!view.pending?D.me.st.find(x=>x&&x.id&&CARDS[x.id].fx==="fieldcounter"&&x.setTurn!==undefined&&x.setTurn>=(view.turnCount||1)):null;
      if(_fcLate){D.log=(ev.msg||"")+" Your "+CARDS[_fcLate.id].name+" was Set this turn, so it cannot respond yet — activate it next turn to destroy the Field Spell.";renderDuel()}
-     await fieldActivateFx(ev.cardId,ev.mine?"me":"ai",{pvpEventSeq:ev.seq});
      {const _fsd=ev.mine?"me":"ai";
-      D.fields[_fsd]=_fin.fields[_fsd]?{..._fin.fields[_fsd]}:null}
+      if(!(D.fields[_fsd]&&D.fields[_fsd].id===ev.cardId))
+       await fieldActivateFx(ev.cardId,_fsd,{pvpEventSeq:ev.seq});
+      D.fields[_fsd]=_fin.fields[_fsd]?{..._fin.fields[_fsd]}
+       :{id:ev.cardId,side:_fsd}}
      renderDuel()}
     else if(ev.type==="summon"&&ev.cardId&&CARDS[ev.cardId]){
      const sd0=ev.mine?"me":"ai";
@@ -11142,6 +11167,10 @@ async function pvpApplyView(view,animate){
      await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",deferFade:_killHere.length>0});renderDuel();
     }else if(ev.type==="trap"&&ev.cardId&&CARDS[ev.cardId]){
      window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
+     if(CARDS[ev.cardId].fx==="fieldcounter"&&/negates the Field Spell|destroys the Field Spell|destroys your Field Spell/.test(ev.msg||"")){
+      const _fsd=ev.mine?"ai":"me";
+      if(D.fields[_fsd])await destroyFieldFx(_fsd);
+      renderDuel()}
     }else if(ev.type==="attack"){
      await pvpAttackFx(ev,sim);renderDuel();
     }
