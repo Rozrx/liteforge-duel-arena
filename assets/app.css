@@ -13351,3 +13351,5 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 .tourneymatch span:last-child{text-align:right}
 .tourneymatch span.win{color:#8dffb0}
 .tourneymatch i{color:#8fb4e8;font-style:normal;font-size:11px;letter-spacing:1px}
+/* logo Gems asli di tombol harga (Bos 22 Des 20:37) */
+.deckslot .dia,.mktseller .dia,.rankednote .dia,.decksec .dia{width:15px!important;height:15px!important;vertical-align:-3px!important}

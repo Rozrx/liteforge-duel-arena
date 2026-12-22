@@ -254,7 +254,7 @@ function lfConfirm(msg,okLabel,noLabel){
    +(detail.length?'<div class="lfmodal-detail"></div>':"")
    +'<div class="lfmodal-row"><button class="lfmodal-ok" id="lfconfirm-ok"></button>'
    +'<button class="lfmodal-no" id="lfconfirm-no"></button></div></div>';
-  const curHtml=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+  const curHtml=s=>String(s).replace(/◆\s*/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;")
    .replace(/([\d][\d,.]*)\s+(\$?AEGIS)\b/g,'<span class="lfcur-amt"><img class="lfcur-logo" src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"> $1 $2</span>')
    .replace(/([\d][\d,.]*)\s+(Coin)\b/g,'<span class="lfcur-amt"><img class="lfcur-logo" src="assets/coin-logo.webp" alt="Coin"> $1 $2</span>')
    .replace(/([\d][\d,.]*)\s+(Gems)\b/g,'<span class="lfcur-amt"><img class="lfcur-logo" src="assets/gems-logo.webp" alt="Gems"> $1 $2</span>');
@@ -1051,7 +1051,7 @@ function renderMissions(){
       :can?`<button class="claimbtn" data-lf-onclick="h8" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.id)]))}">CLAIM</button>`
       :pending?`<button class="claimbtn" disabled title="Progress is credited when the duel finishes">FINISH DUEL</button>`
       :`<button class="claimbtn" disabled><span class="dia">◆</span> ${x.reward}</button>
-        <button class="claimbtn rerollbtn" data-lf-onclick="h269" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.id)]))}" ${(m.rerolls||0)>=(m.rerollMax||3)?"disabled":""} title="Reroll for 50 Gems (max 3/day)">REROLL ◆50</button>`}</div></div>`;
+        <button class="claimbtn rerollbtn" data-lf-onclick="h269" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.id)]))}" ${(m.rerolls||0)>=(m.rerollMax||3)?"disabled":""} title="Reroll for 50 Gems (max 3/day)">REROLL <span class="dia">◆</span>50</button>`}</div></div>`;
   }).join("");
  window._misAnimDone=true;
 }
@@ -3491,17 +3491,17 @@ function cosmeticsShopHTML(){
   const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item;
    const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
     :own?`<button class="bigbtn matbtn" data-lf-onclick="h267" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">EQUIP</button>`
-    :`<button class="bigbtn matbtn ${S.gems<c.price?"cant":""}" data-lf-onclick="h266" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">BUY · ◆ ${c.price.toLocaleString("en-US")} GEMS</button>`;
+    :`<button class="bigbtn matbtn ${S.gems<c.price?"cant":""}" data-lf-onclick="h266" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">BUY · <span class="dia">◆</span> ${c.price.toLocaleString("en-US")} GEMS</button>`;
    return `<div class="matcard coscard">${cosmeticPreviewHTML(item)}
     <div class="matrow"><div><div class="matname">${c.name}</div>
     <div class="matsub">${c.sub} · permanent</div></div>${btn}</div></div>`};
-  return `<div class="shopsec2"><span class="secic">◆</span><div><div class="secname">${title}</div>
+  return `<div class="shopsec2"><span class="secic"><span class="dia">◆</span></span><div><div class="secname">${title}</div>
    <div class="secsub">${sub}</div></div></div>
    <div class="cosgrid">${items.map(card).join("")}</div>
    <div class="panel"><h3>Default — Free</h3><p>The classic look.</p>
    <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h268" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(cat)]))}">${eq?"EQUIP DEFAULT":"EQUIPPED"}</button></div>`};
- return `<div class="shopsec2"><span class="secic">◆</span><div><div class="secname">Cosmetics · Gems</div>
-  <div class="secsub">Permanent, visual only — sleeves, arena and frames. You have ◆ ${Number(S.gems||0).toLocaleString("en-US")} Gems</div></div></div>`
+ return `<div class="shopsec2"><span class="secic"><span class="dia">◆</span></span><div><div class="secname">Cosmetics · Gems</div>
+  <div class="secsub">Permanent, visual only — sleeves, arena and frames. You have <span class="dia">◆</span> ${Number(S.gems||0).toLocaleString("en-US")} Gems</div></div></div>`
   +sec("sleeve","Card Sleeves","Your card backs — set cards, deck and Extra Deck")
   +sec("arena","Arena Skins","Your half of the duel table")
   +sec("frame","Avatar Frames","Profile and duel HUD ring")
@@ -4767,7 +4767,7 @@ function deckSlotTabsHTML(){
  for(let slot=1;slot<=4;slot++){
   const locked=slot>unlocked,active=slot===S.deckSlot;
   const n=active?deckTotal():Object.values(S.decks[String(slot)]||{}).reduce((a,b)=>a+b,0);
-  h+=`<button class="deckslot${active?" on":""}${locked?" locked":""}" data-lf-onclick="${locked?"h271":"h270"}" data-lf-args-click="${encodeURIComponent(JSON.stringify([slot]))}" aria-label="${locked?"Unlock deck slot "+slot+" for 300 Gems":"Deck "+slot}">DECK ${slot}${locked?" 🔒 ◆300":" · "+n}</button>`;
+  h+=`<button class="deckslot${active?" on":""}${locked?" locked":""}" data-lf-onclick="${locked?"h271":"h270"}" data-lf-args-click="${encodeURIComponent(JSON.stringify([slot]))}" aria-label="${locked?"Unlock deck slot "+slot+" for 300 Gems":"Deck "+slot}">DECK ${slot}${locked?' 🔒 <span class="dia">◆</span>300':" · "+n}</button>`;
  }
  return h+'<span class="deckslotnote">Max 4 decks</span></div>'}
 const KIND_ORDER={monster:0,spell:1,trap:2};
@@ -4999,12 +4999,12 @@ function renderMarket(){
   mktSetBody(status+(mktBuyBlocked()?`<div class="panel" data-lf-style="margin:0 0 10px"><h3>New account — buying opens after 24 hours</h3><p>Welcome Gems cannot be transferred right away. You can still duel, open packs and sell after 24 hours.</p></div>`:"")
   +`<p class="autosub" data-lf-style="margin:0 0 10px">Market fee <b>10% burned</b> — buyer pays the full price, seller receives 90%.</p>`
   +(MKT.connected?mktSortBar(live.length,"cards for sale"):"")
-  +(groups.length?`<div class="decksec">BUY CARDS <small>◆ Gems · lowest first</small></div>
+  +(groups.length?`<div class="decksec">BUY CARDS <small><span class="dia">◆</span> Gems · lowest first</small></div>
    <div class="mktgrid">${groups.map(({m,qty})=>`
    <div class="cell"><span class="mktqtybadge">×${qty} for sale</span>${m.price===lowest?`<span class="mktlowbadge">LOWEST</span>`:""}${S.owned[m.card]?`<span class="ownbadge">owned ×${S.owned[m.card]}</span>`:""}
     <div data-lf-onclick="h135" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.lid)]))}">${cardHTML(m.card)}</div>
     <div class="mktseller">Seller&nbsp;<b class="ppname" role="button" tabindex="0" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.seller)]))}">${esc(m.seller)}</b></div>
-    <div class="mktseller">Fee ◆ ${mktFee(m.price)} burned · seller ◆ ${mktNet(m.price)}</div>
+    <div class="mktseller">Fee <span class="dia">◆</span> ${mktFee(m.price)} burned · seller <span class="dia">◆</span> ${mktNet(m.price)}</div>
     <button class="mktbtn ${S.gems<m.price||mktBuyBlocked()?"cant":""}" ${mktBuyBlocked()?"disabled":""} data-lf-onclick="h137" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.lid)]))}">${mktBuyBlocked()?"OPENS AFTER 24H":"BUY"} <span class="dia">◆</span> ${m.price.toLocaleString("en-US")}</button>
    </div>`).join("")}</div>`
    :!MKT.connected?`<div class="panel" data-lf-style="margin:0"><h3>Loading server market…</h3><p>Please wait a moment.</p></div>`:`<div class="panel" data-lf-style="margin:0"><h3>${live.length?"No "+MKT_RAR+" cards for sale right now":"No cards for sale right now"}</h3>
@@ -5023,7 +5023,7 @@ function renderMarket(){
    <div class="cell"><span class="ownbadge">×${S.owned[id]}</span>
     <div data-lf-onclick="h138" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${cardHTML(id,{small:true})}</div>
     <div class="mktseller">${S.deck[id]?"In deck ×"+S.deck[id]:"Not in deck"}${S.deck[id]&&S.owned[id]<=(S.deck[id]||0)?' <b data-lf-style="color:#ffd28a">⚠ only deck copy</b>':""}${(S.nftRentals||[]).some(r=>r.cardId===id&&r.expiresAt>Date.now())?" · your copy — rented NFT not sellable":""}</div>
-    <div class="mktseller">Fee ◆ ${mktFee(sellPrice(id))} burned · you ◆ ${mktNet(sellPrice(id))}</div>
+    <div class="mktseller">Fee <span class="dia">◆</span> ${mktFee(sellPrice(id))} burned · you <span class="dia">◆</span> ${mktNet(sellPrice(id))}</div>
     <button class="mktbtn sell" data-lf-onclick="h139" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">SELL <span class="dia">◆</span> ${sellPrice(id)}</button>
    </div>`).join("")}</div>`);
  }
@@ -5071,14 +5071,14 @@ async function renderMyListings(){
   <div class="decksec">MY CARD LISTINGS <small>${openCards.length} live</small></div>
   ${openCards.length?`<div class="mktgrid">${openCards.map(h=>`
     <div class="cell"><div data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.card)]))}">${cardHTML(h.card)}</div>
-     <div class="mktseller">Listed for <b><span class="dia">◆</span> ${Number(h.price).toLocaleString("en-US")} Gems</b> · fee ◆ ${Number(h.fee??mktFee(h.price))} · you get ◆ ${Number(h.sellerNet??mktNet(h.price))}</div>
+     <div class="mktseller">Listed for <b><span class="dia">◆</span> ${Number(h.price).toLocaleString("en-US")} Gems</b> · fee <span class="dia">◆</span> ${Number(h.fee??mktFee(h.price))} · you get <span class="dia">◆</span> ${Number(h.sellerNet??mktNet(h.price))}</div>
      <button class="mktbtn cant" data-lf-onclick="h141" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.id)]))}">CANCEL LISTING</button>
     </div>`).join("")}</div>`
    :`<div class="panel" data-lf-style="margin:0"><h3>No live card listings</h3><p>Sell a card in <b>SELL CARDS</b> — it will appear here until it sells.</p></div>`}
   ${soldCards.length?`<div class="decksec">SOLD CARDS</div><div class="nftmkt-hist">${soldCards.map(h=>`
     <div class="nftmkt-row"><img src="${A}${CARDS[h.card]?CARDS[h.card].img:"hero"}.webp" alt="">
      <div class="hn"><b>${esc(CARDS[h.card]?CARDS[h.card].name:h.card)} — <span class="dia">◆</span> ${Number(h.price).toLocaleString("en-US")} Gems</b>
-      <small>Sold${h.buyer?" to "+esc(h.buyer):""}${h.soldAt?" · "+new Date(h.soldAt).toLocaleString():""} · fee ◆ ${Number(h.fee??mktFee(h.price))} burned · you got ◆ ${Number(h.sellerNet??mktNet(h.price))} Gems</small></div>
+      <small>Sold${h.buyer?" to "+esc(h.buyer):""}${h.soldAt?" · "+new Date(h.soldAt).toLocaleString():""} · fee <span class="dia">◆</span> ${Number(h.fee??mktFee(h.price))} burned · you got <span class="dia">◆</span> ${Number(h.sellerNet??mktNet(h.price))} Gems</small></div>
      <span class="st sold">sold</span></div>`).join("")}</div>`:""}
   <div class="decksec">MY NFT LISTINGS <small>${nftMine.length}</small></div>
   ${nftMine.length?`<div class="nftmkt-hist">${nftMine.map(h=>`
@@ -10049,7 +10049,7 @@ function resultHTML(o){
 function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gems · <span class="coinic">C</span> Coin +'+(r.coin||0)+((r.rp||0)>0?" · ★ +"+r.rp+" RP":"")}
 /* ---- TOURNAMENT (Bos 22 Des 20:31): bracket 8 Gems + AEGIS ---- */
 let _tourneyTimer=null,_tourneyBusy=false;
-function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":"◆ "+v+" Gems"}
+function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":'<span class="dia">◆</span> '+v+' Gems'}
 async function renderTournament(){
  const wrap=$("#tourneywrap");if(!wrap)return;
  if(!lfAuthed){wrap.innerHTML=`<div class="pvpcard tourneycard">
@@ -10088,7 +10088,7 @@ async function renderTournament(){
     ${entries}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
-     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":"◆ 100 GEMS"}</button>`:""}
+     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
     </div></div>`;
   }).join("");
   wrap.querySelectorAll("[data-tourney-enter]").forEach(btn=>
