@@ -427,11 +427,11 @@ async function main() {
       now, now + 3600000, now);
   const txHash = "0x" + "ab".repeat(32);
   mock.head = 1000; mock.receiptBlock = 1000;
-  r = await F("aegis-deposit/verify", "POST", { orderId: "dep-1", txHash });
+  r = await F("exchange/aegis-deposit/verify", "POST", { orderId: "dep-1", txHash });
   ck("deposit 1 konfirmasi = pending confirming, belum kredit",
     r.status === 409 && r.data.code === "confirming", JSON.stringify(r.data));
   mock.head = 1001;
-  r = await F("aegis-deposit/verify", "POST", { orderId: "dep-1", txHash });
+  r = await F("exchange/aegis-deposit/verify", "POST", { orderId: "dep-1", txHash });
   ck("deposit 2 konfirmasi kredit", r.status === 200, JSON.stringify(r.data));
 
   /* ---- fusion ownerOf unlock ---- */

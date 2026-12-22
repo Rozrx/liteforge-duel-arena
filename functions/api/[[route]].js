@@ -3089,9 +3089,11 @@ function accountPrivate(row) {
   return { email, emailSet: !!email,
     emailVerified: !!(row && row.email_verified_at),
     emailProviderConfigured: emailProviderConfigured(),
-    /* Sybil mitigation: eligibility hanya akun >=24 jam + email.
-       Verifikasi email penuh = sisa pekerjaan (butuh layanan kirim). */
-    mainnetRewardEligible: !!email && accountAgeMs(row) >= 86400000,
+    /* Sybil mitigation (lf-email-penuh-23des): eligibility hanya
+       akun >=24 jam + email TERVERIFIKASI. Email belum verified
+       tidak dihitung, walau sudah tersimpan. */
+    mainnetRewardEligible: !!email && !!(row && row.email_verified_at) &&
+      accountAgeMs(row) >= 86400000,
     lastActiveAt: row && row.last_active_at ? row.last_active_at : null };
 }
 async function currentUser(db, request) {
@@ -11743,11 +11745,15 @@ export async function onRequest(context) {
       await ledger(db, info.meta.last_row_id, "register",
         { gems: WELCOME_GEMS, coin: WELCOME_COIN, starterCards: STARTER_DECK.length });
       const cookie = await startSession(db, info.meta.last_row_id);
-      if (emailProviderConfigured())
-        await sendVerifyEmail(db,
+      let verifySent = false;
+      if (emailProviderConfigured()) {
+        const sent = await sendVerifyEmail(db,
           { id: info.meta.last_row_id, email },
           new URL(request.url).origin).catch(() => null);
-      return json({ username: name, state,
+        verifySent = !!(sent && sent.sent);
+      }
+      return json({ username: name, state, verifySent,
+        emailProviderConfigured: emailProviderConfigured(),
         account: accountPrivate({ email, created_at: Date.now(),
           last_active_at: Date.now() }) },
         201, { "set-cookie": cookie });
@@ -11978,7 +11984,7 @@ export async function onRequest(context) {
         return json({ ok: true, already: true, account: accountPrivate(user) });
       if (!emailProviderConfigured())
         return json({ ok: false, emailProviderConfigured: false,
-          error: "Email verification is not active yet — the email provider is not configured. Your email is saved and still counts for mainnet reward eligibility." }, 503);
+          error: "Email verification is not active yet — the email provider is not configured. Your email is saved; verify it once verification is active." }, 503);
       const rateKey = `emailverify|${ip}|${user.id}`;
       if (!(await claimRateSlot(db, rateKey, 5, RATE_WINDOW_MS)))
         return json({ error: "Too many verification emails. Try again in a few minutes." }, 429);
@@ -11996,6 +12002,19 @@ export async function onRequest(context) {
       const rateKey = `emailverifyconfirm|${ip}`;
       if (await rateLimited(db, rateKey))
         return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      /* lf-email-penuh-23des: cek email token masih email akun
+         SEBELUM token dibakar — dulu token hangus walau gagal
+         409 karena email sudah diganti. */
+      const peek = typeof body.token === "string" &&
+        /^[0-9a-f]{64}$/.test(body.token)
+        ? await db.prepare(`SELECT a.email AS token_email, u.email AS user_email
+             FROM auth_tokens a JOIN users u ON u.id = a.user_id
+             WHERE a.token_hash = ? AND a.kind = 'email_verify'
+               AND a.used_at IS NULL AND a.expires_at > ?`)
+            .bind(await sha256(body.token), Date.now()).first()
+        : null;
+      if (peek && peek.token_email !== peek.user_email)
+        return json({ error: "That email is no longer saved on the account. Request a new verification email." }, 409);
       const row = await consumeAuthToken(db, "email_verify", body.token);
       if (!row) {
         await recordFail(db, rateKey);
@@ -12179,6 +12198,12 @@ export async function onRequest(context) {
     if (route === "claim-legacy" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
+      /* lf-audit-23des: step-up password WAJIB rate limit seperti
+         rute sensitif lain — dulu tanpa batas = oracle tebak
+         password bila sesi dicuri. */
+      const legacyRateKey = `claimlegacy|${ip}|${user.id}`;
+      if (await rateLimited(db, legacyRateKey))
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       if (user.legacy_claimed_at)
         return json({ error: "Legacy data was already claimed for this account." }, 409);
       // Only accounts that existed before the server-economy migration
@@ -12192,8 +12217,11 @@ export async function onRequest(context) {
       /* Step-up password + batas keras (round2): save lokal bisa
          dipalsukan, jadi AEGIS/RP tidak pernah diimpor dan
          gems/coin/kartu dibatasi jauh di bawah cap lama. */
-      if (!body || !(await verifyAccountPassword(db, user.id, body.password)))
+      if (!body || !(await verifyAccountPassword(db, user.id, body.password))) {
+        await recordFail(db, legacyRateKey);
         return json({ error: "Enter your account password to import legacy data." }, 401);
+      }
+      await clearFails(db, legacyRateKey);
       if (!body || typeof body.state !== "object" || body.state === null)
         return json({ error: "Missing state." }, 400);
       const invalid = validateState(body.state);
@@ -12626,12 +12654,12 @@ export async function onRequest(context) {
       if (!user) return json({ error: "Not logged in." }, 401);
       if (accountAgeMs(user) < 86400000)
         return json({ error: "New accounts can withdraw AEGIS after 24 hours. Keep playing — your balance is safe." }, 403);
-      /* Anti-sybil round2: akun dibuat sesudah cutoff wajib email
-         terverifikasi untuk withdraw HANYA bila provider email
-         aktif (bisa verifikasi). Akun lama grandfather; tanpa
-         provider tidak ada yang dikunci. */
-      if (user.created_at >= 1797866960836 && !user.email_verified_at &&
-          emailProviderConfigured())
+      /* Anti-sybil (lf-email-penuh-23des): SEMUA akun wajib email
+         terverifikasi untuk withdraw/transfer keluar, tanpa
+         grandfather, HANYA bila provider email aktif (bisa
+         verifikasi). Tanpa provider tidak ada yang dikunci.
+         Saldo tetap aman, pemain verifikasi di Profile. */
+      if (!user.email_verified_at && emailProviderConfigured())
         return json({ error: "Verify your email in Profile → Settings before withdrawing. Your balance is safe." }, 403);
       const relink = await db.prepare(`SELECT created_at FROM claims
         WHERE user_id = ? AND claim_key = 'wallet_relink_at'`)

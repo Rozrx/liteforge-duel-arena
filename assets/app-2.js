@@ -192,8 +192,8 @@ async function lfSaveEmail(){
   AUTH.email=data.account&&data.account.email?data.account.email:email;
   AUTH.emailVerified=!!(data.account&&data.account.emailVerified);
   AUTH.emailProviderConfigured=!!data.emailProviderConfigured;
-  toast(data.verifySent?"Email saved — verification email sent."
-   :"Email saved. This account is counted for mainnet rewards.");
+  toast(data.verifySent?"Email saved — verification email sent. Verify it to count for mainnet rewards."
+   :"Email saved. Send the verification email below to count for mainnet rewards.",6000);
   renderProfile();
  }catch(e){toast("Cannot reach the account server. Email not saved.")}}
 async function lfLogout(){

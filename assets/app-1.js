@@ -13995,7 +13995,7 @@ function renderProfile(){
   ${AUTH.user&&typeof lfAuthed!=="undefined"&&lfAuthed
    ?`<p>${AUTH.email?`Private email saved: <b>${esc(AUTH.email)}</b> ${AUTH.emailVerified?"· ✓ verified":"· not verified yet"}.`:"Add your private email to count this account for mainnet reward eligibility."}
      One email can be used for one account. It is never shown on your public profile.
-     ${AUTH.emailProviderConfigured?"":"Email verification/reset by email is not active yet (provider not configured) — your saved email still counts for mainnet reward eligibility."}</p>
+     ${AUTH.emailVerified?"This account counts for mainnet reward eligibility (after 24 hours).":"Verify your email to count for mainnet rewards and to transfer AEGIS out to your wallet."}</p>
      <div class="namerow"><input id="profemail" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="${AUTH.email?"New email address":"you@example.com"}" aria-label="Email address" data-lf-onkeydown="h241"><button class="claimbtn" data-lf-onclick="h242">${AUTH.email?"Change Email":"Save Email"}</button></div>
      ${AUTH.email&&!AUTH.emailVerified?`<div class="accountactions" data-lf-style="justify-content:flex-start;margin-top:10px"><button class="logoutbtn blue" data-lf-onclick="h243">Send verification email</button></div>`:""}`
    :`<p>Guests can play free, but guest progress is not counted for mainnet rewards. Register with an email to count your account.</p>`}
