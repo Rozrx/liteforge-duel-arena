@@ -1418,7 +1418,7 @@ function buildScreens(){
      <button data-lf-onclick="h21">RANKED</button>
      <button data-lf-onclick="h22">TOURNAMENT</button>
     </div>
-    <button class="hAduel" data-lf-onclick="h23"><span class="hAswords" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1"/></svg></span><b>DUEL</b><small id="ea-sub1">Casual · real duelist</small></button>
+    <button class="hAduel" data-lf-onclick="h23"><b>DUEL</b><small id="ea-sub1">Casual · real duelist</small></button>
    </div>
    <div class="lf-home-cap" id="home-duel-cap" role="status"></div>
    <div class="hAgrid">

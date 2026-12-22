@@ -14282,3 +14282,19 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
  #scr-home .hApsegs{margin-top:8px}
  #scr-home .hAprp{margin-top:9px}
 }
+
+/* lf-duel-button-v5-23des (Bos 23 Des 04:33 ok): DUEL tengah font judul
+   Cinzel 800, tanpa logo pinggiran, tanpa partikel, emas transparan
+   sedikit, kilat emas berjalan. */
+#scr-home .hAduel{position:relative;overflow:hidden;flex-direction:column;gap:1px;
+ background:linear-gradient(180deg,rgba(255,226,122,.88),rgba(242,180,28,.82) 55%,rgba(221,149,6,.86));
+ border:1px solid rgba(255,233,168,.65);
+ box-shadow:0 10px 24px rgba(242,180,28,.28),inset 0 1px 0 rgba(255,255,255,.55)}
+#scr-home .hAduel::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-30%;width:22%;
+ background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);
+ transform:skewX(-18deg);animation:lfDuelShine 2.8s ease-in-out infinite;pointer-events:none}
+@keyframes lfDuelShine{0%{left:-30%}55%{left:115%}100%{left:115%}}
+#scr-home .hAduel b{position:relative;z-index:1;font-family:Cinzel,serif;font-weight:800;
+ font-size:25px;letter-spacing:7px;text-indent:7px;line-height:1.05}
+#scr-home .hAduel small{position:relative;z-index:1;font-size:10.5px;letter-spacing:2px;opacity:.8}
+@media (prefers-reduced-motion:reduce){#scr-home .hAduel::after{animation:none}}
