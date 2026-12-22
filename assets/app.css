@@ -13278,6 +13278,22 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 .cosframe.frame-gold{background:linear-gradient(145deg,#ffe9a8,#c9a24a 55%,#f4d67c)}
 .cosframe.frame-prismatic{background:conic-gradient(#ff6b6b,#ffd93d,#6bcb77,#4d96ff,#9d4edd,#ff6b6b)}
 .cosprev.coinprev img{width:84px;height:84px;filter:drop-shadow(0 0 18px rgba(255,201,77,.75))}
+/* lf-kosmetik-grid-menyamping (Bos 22 Des 19:11): kosmetik toko
+   disusun ke pinggir grid, bukan ke bawah memanjang. HP 2 kolom,
+   pad 3, laptop 4. Kartu ringkas preview+nama+tombol harga. */
+.cosgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:0 0 14px}
+.cosgrid .coscard{margin:0;display:flex;flex-direction:column}
+.cosgrid .cosprev{height:96px}
+.cosgrid .cosprev .cardback{width:52px}
+.cosgrid .cosframe img{width:60px;height:60px}
+.cosgrid .cosprev.coinprev img{width:68px;height:68px}
+.cosgrid .matrow{flex-direction:column;align-items:stretch;gap:8px;padding:10px;flex:1}
+.cosgrid .matname{font-size:14px;line-height:1.25}
+.cosgrid .matsub{font-size:11px}
+.cosgrid .matbtn{margin:auto 0 0;width:100%;padding:10px 6px;font-size:13px!important;text-align:center}
+@media(min-width:768px){.cosgrid{grid-template-columns:repeat(3,1fr);gap:14px}
+ .cosgrid .cosprev{height:116px}}
+@media(min-width:1181px){.cosgrid{grid-template-columns:repeat(4,1fr)}}
 .hud.me.frame-silver .hava{border-color:#cfd8e3;box-shadow:0 0 0 2px rgba(207,216,227,.55)}
 .hud.me.frame-gold .hava{border-color:#e8c15a;box-shadow:0 0 0 2px rgba(232,193,90,.6),0 0 12px rgba(232,193,90,.45)}
 .hud.me.frame-prismatic .hava{border-color:#c084fc;box-shadow:0 0 0 2px rgba(192,132,252,.6),0 0 14px rgba(77,150,255,.55)}

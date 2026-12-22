@@ -3427,7 +3427,7 @@ const COSMETICS={
  "frame-silver":{cat:"frame",name:"Silver Avatar Frame",price:100,sub:"Clean silver ring"},
  "frame-gold":{cat:"frame",name:"Gold Avatar Frame",price:150,sub:"Classic gold ring"},
  "frame-prismatic":{cat:"frame",name:"Prismatic Avatar Frame",price:200,sub:"Rainbow prismatic ring"},
- "coinflip-aegis":{cat:"coin",name:"AEGIS Coin Flip",price:150,sub:"Golden AEGIS coin flip glow"}};
+};
 function myCosmetic(cat){return (S.cosmetics&&S.cosmetics.equipped&&S.cosmetics.equipped[cat])||null}
 async function buyCosmetic(item){
  if(lfGuestBlock("buy cosmetics"))return;
@@ -3446,12 +3446,12 @@ async function equipCosmetic(item,cat){
 function cosmeticPreviewHTML(item){
  if(item.startsWith("sleeve-"))return `<div class="cosprev sleeveprev"><div class="cardback sleeve-${item.replace("sleeve-","")}"></div></div>`;
  if(item.startsWith("arena-"))return `<div class="cosprev arenaprev ${item}"></div>`;
- if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="${esc(S.avatar)}" alt=""></span></div>`;
+ if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="assets/icon-game-192.webp" alt=""></span></div>`;
  return `<div class="cosprev coinprev"><img src="assets/coin-aegis.webp" alt=""></div>`}
 function cosmeticsShopHTML(){
  const owned=(S.cosmetics&&S.cosmetics.owned)||[];
  const sec=(cat,title,sub)=>{
-  const items=Object.keys(COSMETICS).filter(k=>COSMETICS[k].cat===cat);
+  const items=Object.keys(COSMETICS).filter(k=>COSMETICS[k].cat===cat).sort((a,b)=>COSMETICS[a].price-COSMETICS[b].price);
   const eq=myCosmetic(cat);
   const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item;
    const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
@@ -3462,15 +3462,14 @@ function cosmeticsShopHTML(){
     <div class="matsub">${c.sub} · permanent</div></div>${btn}</div></div>`};
   return `<div class="shopsec2"><span class="secic">◆</span><div><div class="secname">${title}</div>
    <div class="secsub">${sub}</div></div></div>
-   ${items.map(card).join("")}
+   <div class="cosgrid">${items.map(card).join("")}</div>
    <div class="panel"><h3>Default — Free</h3><p>The classic look.</p>
    <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h268" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(cat)]))}">${eq?"EQUIP DEFAULT":"EQUIPPED"}</button></div>`};
  return `<div class="shopsec2"><span class="secic">◆</span><div><div class="secname">Cosmetics · Gems</div>
-  <div class="secsub">Permanent, visual only — sleeves, arena, frames and coin flip. You have ◆ ${Number(S.gems||0).toLocaleString("en-US")} Gems</div></div></div>`
+  <div class="secsub">Permanent, visual only — sleeves, arena and frames. You have ◆ ${Number(S.gems||0).toLocaleString("en-US")} Gems</div></div></div>`
   +sec("sleeve","Card Sleeves","Your card backs — set cards, deck and Extra Deck")
   +sec("arena","Arena Skins","Your half of the duel table")
-  +sec("frame","Avatar Frames","Profile and duel HUD ring")
-  +sec("coin","Coin Flip","Golden glow on the first-turn coin flip")}
+  +sec("frame","Avatar Frames","Profile and duel HUD ring")}
 /* lf-holder-pool-season lf-fee-split-20-60-20 lf-holderpool-rapi lf-holderpool-share-of-pool (Bos 20 Des):
    pool holder dari fee Prediction + Marketplace + Shop, dibayar season end.
    Teks shares dipisah baris sendiri supaya tidak tumpang tindih di HP. */
@@ -5756,7 +5755,7 @@ function lfDuelIntro(txt,enemy,onDone,coin){
  const tok=window._lfIntroTok=(window._lfIntroTok||0)+1;
  if(D)D.introLock=true;
  const foeName=(D&&D.foe&&D.foe.name)?String(D.foe.name).toUpperCase():"";
- const o=document.createElement("div");o.className="lf-duel-intro"+(coin?" lf-coinflip"+(myCosmetic("coin")?" lf-cf-skin-aegis":""):"");
+ const o=document.createElement("div");o.className="lf-duel-intro"+(coin?" lf-coinflip":"");
  o.setAttribute("aria-hidden","true");
  /* lf-bot-coinflip-22des: desain v2 disetujui Bos — koin kecil
     elegan tengah arena, sisi AEGIS pemain, sisi LitVM bot,

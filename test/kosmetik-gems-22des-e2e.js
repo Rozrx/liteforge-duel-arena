@@ -51,9 +51,9 @@ async function main() {
     { item: "arena-obsidian", requestId: rid() });
   ck("saldo kurang ditolak", r.status === 400 && /Not enough Gems/.test(r.data.error));
   r = await call("econ/cosmetics", "GET");
-  ck("harga server murah total 2250", r.data.prices["sleeve-cosmic"].price === 150 &&
+  ck("harga server murah total 2100 tanpa coin flip", r.data.prices["sleeve-cosmic"].price === 150 &&
     r.data.prices["arena-obsidian"].price === 600 &&
-    Object.values(r.data.prices).reduce((a, b) => a + b.price, 0) === 2250);
+    Object.values(r.data.prices).reduce((a, b) => a + b.price, 0) === 2100 && !r.data.prices["coinflip-aegis"]);
   // beri gems cukup lewat DB (simulasi pemain aktif)
   db._sqlite.prepare("UPDATE economy SET gems = 20000").run();
   r = await call("econ/cosmetic-buy", "POST",
@@ -95,19 +95,23 @@ async function main() {
     { item: "frame-gold", requestId: "bad'id" });
   ck("requestId berkutip ditolak", r.status === 400);
   // beli sisa semua kategori
-  for (const item of ["arena-nebula", "frame-prismatic", "coinflip-aegis"]) {
+  for (const item of ["arena-nebula", "frame-prismatic"]) {
     r = await call("econ/cosmetic-buy", "POST", { item, requestId: rid() });
     ck("beli " + item, r.status === 200);
   }
   ck("semua kategori terpasang", r.data.state.cosmetics.equipped.arena === "arena-nebula" &&
     r.data.state.cosmetics.equipped.frame === "frame-prismatic" &&
-    r.data.state.cosmetics.equipped.coin === "coinflip-aegis");
+    r.data.state.cosmetics.equipped.frame === "frame-prismatic");
+  r = await call("econ/cosmetic-buy", "POST",
+    { item: "coinflip-aegis", requestId: rid() });
+  ck("coin flip skin tidak dijual lagi ditolak 400", r.status === 400);
+  r = await call("me", "GET");
   ck("ledger kosmetik tercatat", r.data.state.history.some(
     (h) => h.kind === "cosmetic"));
   // reload: state dari server tetap
   r = await call("me", "GET");
   ck("reload kosmetik tersimpan", r.status === 200 &&
-    r.data.state.cosmetics.owned.length === 5 &&
+    r.data.state.cosmetics.owned.length === 4 &&
     r.data.state.cosmetics.equipped.arena === "arena-nebula");
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

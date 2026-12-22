@@ -2275,6 +2275,19 @@ const MIGRATIONS = [
       equipped INTEGER NOT NULL DEFAULT 0, bought_at INTEGER NOT NULL,
       PRIMARY KEY (user_id, item_id))`,
   ]},
+  { version: 35, statements: [
+    // lf-coinflip-skin-hapus-22des (Bos 22 Des 19:11): Coin Flip
+    // Skin tidak dijual lagi. Pemilik lama di-refund 150 Gems
+    // otomatis sekali jalan, lalu item dicabut.
+    `CREATE TABLE IF NOT EXISTS cosmetics_owned (
+      user_id INTEGER NOT NULL, item_id TEXT NOT NULL,
+      equipped INTEGER NOT NULL DEFAULT 0, bought_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, item_id))`,
+    `UPDATE economy SET gems = gems + 150
+     WHERE user_id IN (SELECT user_id FROM cosmetics_owned
+       WHERE item_id = 'coinflip-aegis')`,
+    `DELETE FROM cosmetics_owned WHERE item_id = 'coinflip-aegis'`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -2780,7 +2793,7 @@ async function playmatEquipped(db, userId) {
 
 /* ---------- kosmetik Gems (Bos 22 Des 18:50, harga murah) ----------
    Murni visual, permanen sekali beli, harga server yang berlaku.
-   Total semua item 2.250 Gems. */
+   Total semua item 2.100 Gems. */
 const COSMETICS = {
   "sleeve-cosmic": { cat: "sleeve", price: 150 },
   "sleeve-aegis": { cat: "sleeve", price: 200 },
@@ -2790,7 +2803,6 @@ const COSMETICS = {
   "frame-silver": { cat: "frame", price: 100 },
   "frame-gold": { cat: "frame", price: 150 },
   "frame-prismatic": { cat: "frame", price: 200 },
-  "coinflip-aegis": { cat: "coin", price: 150 },
 };
 async function cosmeticState(db, userId) {
   try {
@@ -14988,7 +15000,7 @@ export async function onRequest(context) {
         const item = body.item === null ? null : String(body.item || "");
         const cat = item === null ? String(body.cat || "")
           : (Object.hasOwn(COSMETICS, item) ? COSMETICS[item].cat : "");
-        if (!["sleeve", "arena", "frame", "coin"].includes(cat))
+        if (!["sleeve", "arena", "frame"].includes(cat))
           return json({ error: "Unknown cosmetic." }, 400);
         const st = await cosmeticState(db, user.id);
         if (item !== null && !st.owned.includes(item))

@@ -49,18 +49,25 @@ try{
   // pasang kosmetik langsung ke state klien untuk bukti visual
   // (beli beneran sudah dibuktikan test server 19/19)
   const shop=await ev(`(async()=>{
-    S.gems=2250;
-    S.cosmetics={owned:["sleeve-aegis","arena-nebula","frame-gold","coinflip-aegis"],
-      equipped:{sleeve:"sleeve-aegis",arena:"arena-nebula",frame:"frame-gold",coin:"coinflip-aegis"}};
+    S.gems=2100;
+    S.cosmetics={owned:["sleeve-aegis","arena-nebula","frame-gold"],
+      equipped:{sleeve:"sleeve-aegis",arena:"arena-nebula",frame:"frame-gold"}};
     go("shop"); S.shopTab="item"; renderShop(); await new Promise(r=>setTimeout(r,900));
     const t=document.body.innerText;
     return {cos:t.includes("Cosmetics · Gems"),sleeve:t.includes("150 GEMS"),
       arena:t.includes("Nebula Arena"),frame:t.includes("100 GEMS"),
-      coin:t.includes("AEGIS Coin Flip"),eq:(t.match(/EQUIPPED/g)||[]).length}})()`);
+      coin:!t.includes("AEGIS Coin Flip"),grid:getComputedStyle(document.querySelector(".cosgrid")).gridTemplateColumns.split(" ").length,framePrev:[...document.querySelectorAll(".cosframe img")].every(i=>i.src.includes("icon-game-192")),order:t.indexOf("Card Sleeves")<t.indexOf("Arena Skins")&&t.indexOf("Arena Skins")<t.indexOf("Avatar Frames"),eq:(t.match(/EQUIPPED/g)||[]).length}})()`);
   ck("toko Item kosmetik + harga murah tampil",
-    shop.cos&&shop.sleeve&&shop.arena&&shop.frame&&shop.coin,JSON.stringify(shop));
-  ck("tombol EQUIPPED tampil",shop.eq>=4,String(shop.eq));
+    shop.cos&&shop.sleeve&&shop.arena&&shop.frame&&shop.coin&&shop.grid===2&&shop.framePrev&&shop.order,JSON.stringify(shop));
+  ck("tombol EQUIPPED tampil",shop.eq>=3,String(shop.eq));
   await shot("toko-kosmetik-hp390.png");
+  await ev(`(()=>{const e=[...document.querySelectorAll(".shopsec2")].find(x=>x.innerText.includes("Avatar Frames"));if(e)e.scrollIntoView();return !!e})()`);
+  await sleep(700); await shot("toko-frame-netral-hp390.png");
+  await cdp("Emulation.setDeviceMetricsOverride",{width:768,height:1024,deviceScaleFactor:1,mobile:true});
+  await ev(`(()=>{window.scrollTo(0,0);const sc=document.querySelector("#scr-shop");if(sc)sc.scrollTop=0;return 1})()`);
+  await sleep(700); await shot("toko-kosmetik-pad768.png");
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:2,mobile:true});
+  await sleep(500);
   const duel=await ev(`(async()=>{
     beginDuel({foe:{name:"Bram",title:"Duelist",img:"hades"}});
     await new Promise(r=>setTimeout(r,3600));
