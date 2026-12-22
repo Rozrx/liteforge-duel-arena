@@ -5413,10 +5413,10 @@ function lfDuelIntro(txt,enemy,onDone,coin){
     dtk), tidak keduluan dari arena; berhenti di 2,1 dtk =
     .45 + flip 1,65, tepat koin mendarat. */
   setTimeout(()=>{if(window._lfIntroTok!==tok||!o.isConnected)return;
-   sfx("coinThrow")},400);
+   sfx("coinThrow")},350);
   setTimeout(()=>{
    if(window._lfIntroTok!==tok||!o.isConnected)return;
-   sfx("coin");sfx(coin.meFirst?"coinYou":"coinFoe")},2100)}
+   sfx("coin");sfx(coin.meFirst?"coinYou":"coinFoe")},1900)}
  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
  const blockKey=e=>{if(window._lfIntroTok===tok){e.preventDefault();e.stopPropagation()}};
  document.addEventListener("keydown",blockKey,true);
@@ -5852,6 +5852,12 @@ function zoneHTML(side,i){
   <div class="nameplate"><span class="npstars">${"★".repeat(c.lv)}</span><span class="npname">${c.name.split(",")[0]}</span><span class="npstats"><span class="a">ATK/${atkOf(m)}</span> <span class="d">DEF/${defOf(m)}</span></span></div>${pickLabel}</div>`;
 }
 function stHTML(side,i){
+ /* lf-trap-flip-popup-meja-22des (Bos 07:14): kartu Trap/Spell Set
+    yang aktivasi dibalik muka terbuka DI MEJA dulu, popup detail
+    sesudahnya, kartu tetap di meja selama efek mengenai target,
+    baru menghilang. Render tidak boleh menghapusnya di tengah. */
+ const _open=Array.isArray(D._lfStOpen)&&D._lfStOpen.find(o=>o.side===side&&o.i===i);
+ if(_open&&CARDS[_open.id])return `<div class="zone st occupied lf-st-open ${side==="ai"?"opp":"ownset"}" data-st="${side}-${i}"><div class="mini">${cardHTML(_open.id,{small:true,eager:true})}</div><div class="stplate">ACTIVATED</div></div>`;
  const s=D[side].st[i];
  if(!s)return `<div class="zone st ${side==="ai"?"opp":""}" data-st="${side}-${i}"><span class="diamond" aria-hidden="true">✧</span></div>`;
  const just=D.justSet&&D.justSet.side===side&&D.justSet.i===i?" justset":"";
@@ -6118,7 +6124,7 @@ function renderDuel(){
  try{const _av=v=>v?String(v).length+":"+String(v).slice(-24):"";
   _lfSig=JSON.stringify([D.me,D.ai,D.myTurn,D.busy,D.over,D.phase,
    D.turn,D.turnSeq,D.turnCount,D.attacker,D.pending,D.fields,
-   D.firstTurn,D.summonUsed,D.justSet,D.trapFx,D.justSummoned,
+   D.firstTurn,D.summonUsed,D.justSet,D.trapFx,D.justSummoned,D._lfStOpen,
    D.pvpServer,D.introLock,D.foe&&D.foe.name,D.foe&&D.foe.title,
    D.foe&&D.foe.img,D.foe&&D.foe.mat,D.foe&&D.foe.style,
    _av(D.foe&&D.foe.avatar),S.name,_av(S.avatar),
@@ -6865,6 +6871,53 @@ async function spellCastFx(id,ms,opts){
  const duel=$("#scr-duel"),hideCls="lf-st-flying-"+target.side+"-"+target.zone;
  document.body.classList.add("lf-fx-busy");
  try{
+  if(target.fromSet){
+   /* Urutan Bos: (1) kartu di meja dibalik muka terbuka,
+      (2) popup detail, (3) kartu tetap di meja,
+      (4) efek mengenai target, (5) kartu baru menghilang
+      (cleanup deferred dipanggil pemanggil/busyDone/server). */
+   D._lfStOpen=Array.isArray(D._lfStOpen)?D._lfStOpen:[];
+   if(!D._lfStOpen.some(o=>o.side===target.side&&o.i===target.zone&&o.id===id))
+    D._lfStOpen.push({side:target.side,i:target.zone,id});
+   renderDuel();
+   const _z=document.querySelector(`[data-st="${target.side}-${target.zone}"]`);
+   const _mini=_z&&_z.querySelector(".mini");
+   sfx("flip");
+   if(_mini&&_mini.animate){try{await _mini.animate([
+     {transform:"rotateY(88deg) scale(.82)",opacity:.35},
+     {transform:"rotateY(0deg) scale(1.06)",opacity:1,offset:.72},
+     {transform:"rotateY(0deg) scale(1)",opacity:1}],
+     {duration:560,easing:"cubic-bezier(.22,1,.36,1)",fill:"both"}).finished}catch(e){}}
+   else await sleep(320);
+   const _closedT=await activationPopup(id,Object.assign({},opts,{keepCard:true}));
+   const _stageT=$("#spellstage"),_fxT=$("#spellfx");
+   const _cardT=_stageT?_stageT.querySelector(".spellcard"):null;
+   if(_cardT){_cardT.style.animation="none";
+    try{await _cardT.animate([{opacity:1,transform:"scale(1)"},
+      {opacity:0,transform:"scale(.86)"}],
+      {duration:300,easing:"ease-out",fill:"forwards"}).finished}catch(e){}}
+   if(_stageT){_stageT._lfTok=(_stageT._lfTok||0)+1;_stageT.innerHTML=""}
+   if(_fxT)_fxT.classList.remove("on","lf-field-descend","lf-st-descend","lf-activation-popup");
+   if(target.stay){
+    D._lfStOpen=D._lfStOpen.filter(o=>!(o.side===target.side&&o.i===target.zone&&o.id===id));
+    renderDuel();return _closedT}
+   const _cleanupT=async()=>{
+    const _zz=document.querySelector(`[data-st="${target.side}-${target.zone}"]`);
+    const _mm=_zz&&_zz.querySelector(".mini,.stplate");
+    if(_zz){try{await _zz.animate([{opacity:1},{opacity:0}],
+      {duration:240,easing:"ease-out",fill:"forwards"}).finished}catch(e){}}
+    if(D&&Array.isArray(D._lfStOpen))
+     D._lfStOpen=D._lfStOpen.filter(o=>!(o.side===target.side&&o.i===target.zone&&o.id===id));
+    renderDuel()};
+   (window._lfSpellDeferredCleanups=window._lfSpellDeferredCleanups||[]).push(_cleanupT);
+   window._lfSpellDeferredCleanup=async()=>{
+    const q=window._lfSpellDeferredCleanups||[];
+    window._lfSpellDeferredCleanups=[];
+    for(const f of q)await f();
+    if(!(window._lfSpellDeferredCleanups||[]).length)
+     window._lfSpellDeferredCleanup=null};
+   return _closedT;
+  }
   if(duel)duel.classList.add(hideCls);
   const closed=await activationPopup(id,Object.assign({},opts,{keepCard:true}));
   const stage=$("#spellstage"),fx=$("#spellfx");
@@ -7765,7 +7818,9 @@ async function activateFieldCounter(z){
  const dead=clearField("ai");sendStToGrave(D.me,z);sendToGrave(D.ai,dead.id);
  D.trapFx={side:"me",i:z};sfx("trap");
  D.log=`Counter Trap! Your ${CARDS[s.id].name} destroys the Field Spell ${CARDS[dead.id].name}!`;
- renderDuel();await sleep(650);D.trapFx=null;D._snapHold=false;renderDuel();lfFlushDuelSnapshot();flushEndQueued();
+ renderDuel();await sleep(650);D.trapFx=null;
+ if(window._lfSpellDeferredCleanup)await window._lfSpellDeferredCleanup();
+ D._snapHold=false;renderDuel();lfFlushDuelSnapshot();flushEndQueued();
 }
 async function zoneTap(side,i){
  if(!D||D.busy||D.over)return;
@@ -7806,6 +7861,7 @@ async function zoneTap(side,i){
    sendToGrave(D.me,p.id);missionTrack("spell");renderDuel();
    await shieldFx(zoneEl("me",i));
    D.me.monsters[i].atkMod+=500;D.log=`${CARDS[p.id].name}: ${CARDS[D.me.monsters[i].id].name} gains 500 ATK!`;
+   if(window._lfSpellDeferredCleanup)await window._lfSpellDeferredCleanup();
    D.busy=false;D._snapHold=false;renderDuel();dmgPop("me","+500 ATK");flushEndQueued();return}
   if(p.fx==="facedown"&&side==="ai"&&D.ai.monsters[i]&&D.ai.monsters[i].faceup){
    const _targetName=CARDS[D.ai.monsters[i].id].name;
@@ -7816,6 +7872,7 @@ async function zoneTap(side,i){
    await divineFx(zoneEl("ai",i));
    flipMonsterFaceDown("ai",i);
    D.log=`${CARDS[p.id].name} flips ${_targetName} face-down in Defense Position!`;
+   if(window._lfSpellDeferredCleanup)await window._lfSpellDeferredCleanup();
    D.busy=false;D._snapHold=false;renderDuel();flushEndQueued();return}
   if(p.fx==="equip"&&side==="me"&&D.me.monsters[i]&&D.me.monsters[i].faceup){
    const _targetName=CARDS[D.me.monsters[i].id].name;
@@ -8559,13 +8616,13 @@ async function trapNegateCheck(activatorSide,cardId){
   return true}
  const ctr=D[defSide].st[ctrZone];
  if(!ctr||CARDS[ctr.id].fx!=="counter")return false;
- D.trapFx={side:defSide,i:ctrZone};
  D.log=`Counter Trap! ${defSide==="me"?"Your":foeName()+"'s"} ${CARDS[ctr.id].name} negates ${CARDS[cardId].name}!`;
  renderDuel();sfx("trap");
  fxImpact(document.querySelector(`[data-st="${defSide}-${ctrZone}"]`),"#7dffce");
- fxShake(false);await sleep(520);
- D.trapFx=null;sendStToGrave(D[defSide],ctrZone);renderDuel();
- await spellCastFx(ctr.id,820,{side:defSide,zone:ctrZone,fromSet:true});
+ fxShake(false);
+ await spellCastFx(ctr.id,820,{side:defSide,zone:ctrZone,fromSet:true,deferFade:true});
+ sendStToGrave(D[defSide],ctrZone);renderDuel();
+ if(window._lfSpellDeferredCleanup)await window._lfSpellDeferredCleanup();
  return true}
 async function resolveAttack(attSide,attIdx,defIdx){
  try{return await resolveAttackInner(attSide,attIdx,defIdx)}
@@ -8622,10 +8679,10 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
  if(trapGo){
   const trap=B.st[trapIdx];
   await chargeFx(attSide,attIdx);
-  D.trapFx={side:defSide,i:trapIdx};D.log=CARDS[trap.id].kind==="trap"?"A Trap Card springs from behind the monsters!":"A Set Quick-Play Spell activates!";renderDuel();sfx("trap");
-  fxImpact(document.querySelector(`[data-st="${defSide}-${trapIdx}"]`),"#d9a6ff");fxShake(false);await sleep(520);
-  D.trapFx=null;sendStToGrave(B,trapIdx);renderDuel();
-  await spellCastFx(trap.id,1050,{side:defSide,zone:trapIdx,fromSet:true});
+  D.log=CARDS[trap.id].kind==="trap"?"A Trap Card springs from behind the monsters!":"A Set Quick-Play Spell activates!";renderDuel();sfx("trap");
+  fxImpact(document.querySelector(`[data-st="${defSide}-${trapIdx}"]`),"#d9a6ff");fxShake(false);
+  await spellCastFx(trap.id,1050,{side:defSide,zone:trapIdx,fromSet:true,deferFade:true}); /* flip meja -> popup -> tetap di meja */
+  sendStToGrave(B,trapIdx);renderDuel();
   /* Allfather / Counter Trap: attacker side may negate this Spell/Trap */
   let ctrIdx=CARDS[trap.id].kind==="trap"?A.st.findIndex(s=>s&&CARDS[s.id].fx==="counter"&&(s.setTurn===undefined||s.setTurn<(D.turnSeq||1))):-1;
   const af=allfatherOf(attSide);let useAf=false;
@@ -8645,11 +8702,10 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
    D.log=`${CARDS[trap.id].name} is negated — the attack continues!`;renderDuel();await sleep(380);
   }else if(ctrIdx>=0){
    const ctr=A.st[ctrIdx];
-   D.trapFx={side:attSide,i:ctrIdx};D.log=`Counter Trap! ${CARDS[ctr.id].name} springs!`;
+   D.log=`Counter Trap! ${CARDS[ctr.id].name} springs!`;
    renderDuel();sfx("spell");
-   fxImpact(document.querySelector(`[data-st="${attSide}-${ctrIdx}"]`),"#7dffce");fxShake(false);await sleep(520);
-   D.trapFx=null;renderDuel();
-   await spellCastFx(ctr.id,1050,{side:attSide,zone:ctrIdx,fromSet:true});
+   fxImpact(document.querySelector(`[data-st="${attSide}-${ctrIdx}"]`),"#7dffce");fxShake(false);
+   await spellCastFx(ctr.id,1050,{side:attSide,zone:ctrIdx,fromSet:true,deferFade:true});
    /* Chain lapis 3 (Bos 19 Des): defender boleh membalas Counter
       penyerang dengan Allfather / Counter Trap legal. Bila dibalas,
       Counter penyerang gugur dan trap asli tetap resolve di bawah. */
@@ -8804,6 +8860,13 @@ function toBattle(){if(D&&D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)return
  if(D.pvpServer){if(D.firstTurn){toast("No attacks on the first turn");return}pvpAction({type:"battle"});return}
  if((D.turnSeq||1)<=1){toast("No attacks on the first turn");return}D.phase="battle";D.log="Battle Phase!";banner("BATTLE PHASE");sfx("bong");renderDuel()}
 function busyDone(skipRender){if(!D)return;D.busy=false;D._snapHold=false;if(!skipRender)renderDuel();
+ /* lf-trap-target-berdiri-22des (Bos: aktifkan Trap, detail kartu
+    muncul, kartu Trap mau muncul, monster penyerang sudah hilang
+    duluan): kartu Trap lokal dulu memudar SEBELUM asap+destroy,
+    dan lapisan hologram target dimatikan lf-fx-busy. Sekarang
+    kartu Trap tetap terpasang selama popup+turun+efek+destroy,
+    target tetap berdiri, cleanup baru di sini sesudah resolve. */
+ if(window._lfSpellDeferredCleanup)window._lfSpellDeferredCleanup();
  if(D.directQueued){D.directQueued=false;
   if(D.myTurn&&!D.over&&D.phase==="battle"&&!D.ai.monsters.some(Boolean)){directTap();return}}
  flushEndQueued()}
@@ -10305,6 +10368,8 @@ async function pvpApplyView(view,animate){
       _wd.textContent="-800 ATK";_wel.appendChild(_wd);
       setTimeout(()=>_wd.remove(),1100);await sleep(420)}}
     _dropStaged(ev);
+    if(["spell","trap","handtrap","effect"].includes(ev.type)&&window._lfSpellDeferredCleanup)
+     await window._lfSpellDeferredCleanup();
     if(["spell","handtrap","effect"].includes(ev.type)&&/gains 700 LP|damage/i.test(ev.msg||"")){
      D.me.lp=_fin.meLp;D.ai.lp=_fin.aiLp;renderDuel()}
     if(_botPace&&ev.type==="attack"){

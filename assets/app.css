@@ -5717,8 +5717,7 @@ body.fx-low .lfslab .artfx{display:none!important}
  body.lf-fx-busy #scr-duel .bigbtn::after,body.lf-fx-busy #scr-duel .phasebtn::after,
  body.lf-fx-busy #scr-duel .zone.attacker,body.lf-fx-busy #scr-duel .zone.targetable,
  body.lf-fx-busy #scr-duel .handcard .card .foil,
- body.lf-fx-busy #scr-duel .handcard .card .foilshine{animation:none!important}
- body.lf-fx-busy #scr-duel .holo .spark{opacity:0!important}
+ body.lf-fx-busy #scr-duel .handcard .card .foilshine{animation-play-state:paused!important}
  .atkfx-dmg:not(.small)::before,.atkfx-dmg:not(.small)::after{display:none}
  .atkfx-dmg,.atkfx-dmg.directdmg{text-shadow:0 2px 0 rgba(96,12,0,.66)}
  .atkfx-flash{opacity:.6}
@@ -7961,7 +7960,7 @@ body.fx-low #scr-shop .pricebtn .coin{animation-duration:7s}
 @media(prefers-reduced-motion:reduce){.lf-duel-intro .lf-intro-vs{animation:none}}
 /* lf-bot-coinflip-22des + lf-coinflip-3s-22des (koreksi Bos:
    jeda masuk arena jangan lama, coin flip 3 detik bukan 5):
-   koin mendarat 2,1 dtk, hasil tampil 2,15 dtk dan terbaca
+   lf-coinflip-kencang-22des (Bos: putaran kurang kencang): 6/6,5 putaran, koin mendarat 1,9 dtk, hasil tampil 1,95 dtk dan terbaca
    sampai overlay fade di 3 dtk. Koin 116px,
    AEGIS pemain / LitVM bot, halo emas halus, hasil jelas. */
 .lf-duel-intro.lf-coinflip{background:radial-gradient(ellipse 90% 55% at 50% 44%,rgba(10,30,70,.08) 0%,rgba(2,4,16,.55) 78%,rgba(1,2,10,.85) 100%)}
@@ -7984,15 +7983,15 @@ body.fx-low #scr-shop .pricebtn .coin{animation-duration:7s}
 .lf-cf-stage{margin-top:38px;width:116px;height:116px;position:relative;perspective:800px}
 .lf-cf-halo{position:absolute;inset:-62px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,130,.34) 0%,rgba(255,190,90,.13) 42%,transparent 68%);opacity:0;animation:lfCfHalo 2.4s ease .4s forwards}
 @keyframes lfCfHalo{0%{opacity:0;transform:scale(.8)}35%{opacity:1}75%{opacity:.85;transform:scale(1.05)}100%{opacity:.55;transform:scale(1)}}
-.lf-cf-coin{position:relative;width:100%;height:100%;transform-style:preserve-3d;opacity:0;--lf-coin-end:1080deg;animation:lfCfFlip 1.65s cubic-bezier(.22,.68,.24,1) .45s forwards;filter:drop-shadow(0 14px 20px rgba(0,0,0,.6))}
-.lf-cf-coin.lands-foe{--lf-coin-end:1260deg}
+.lf-cf-coin{position:relative;width:100%;height:100%;transform-style:preserve-3d;opacity:0;--lf-coin-end:2160deg;animation:lfCfFlip 1.5s cubic-bezier(.18,.72,.22,1) .4s forwards;filter:drop-shadow(0 14px 20px rgba(0,0,0,.6))}
+.lf-cf-coin.lands-foe{--lf-coin-end:2340deg}
 .lf-cf-face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .lf-cf-face img{width:100%;height:100%;display:block;border-radius:50%}
 .lf-cf-face.back{transform:rotateY(180deg)}
 @keyframes lfCfFlip{0%{opacity:0;transform:translateY(24px) rotateY(0deg) scale(.88)}12%{opacity:1}42%{transform:translateY(-34px) rotateY(calc(var(--lf-coin-end)*.5)) scale(1.03)}74%{transform:translateY(4px) rotateY(calc(var(--lf-coin-end)*.92)) scale(1)}88%{transform:translateY(-3px) rotateY(var(--lf-coin-end)) scale(1.01)}100%{opacity:1;transform:translateY(0) rotateY(var(--lf-coin-end)) scale(1)}}
-.lf-cf-shadow{margin-top:16px;width:78px;height:10px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.65),transparent 70%);opacity:0;animation:lfCfShadow 1.65s ease .45s forwards}
+.lf-cf-shadow{margin-top:16px;width:78px;height:10px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.65),transparent 70%);opacity:0;animation:lfCfShadow 1.5s ease .4s forwards}
 @keyframes lfCfShadow{0%{opacity:0;transform:scale(.6)}42%{opacity:.35;transform:scale(.78)}74%{opacity:.8;transform:scale(1)}100%{opacity:.75;transform:scale(.96)}}
-.lf-cf-result{margin-top:28px;text-align:center;opacity:0;transform:translateY(10px);animation:lfCfResult .4s cubic-bezier(.2,.8,.3,1) 2.15s forwards}
+.lf-cf-result{margin-top:28px;text-align:center;opacity:0;transform:translateY(10px);animation:lfCfResult .4s cubic-bezier(.2,.8,.3,1) 1.95s forwards}
 .lf-cf-result .line{width:150px;height:1px;margin:0 auto 14px;background:linear-gradient(90deg,transparent,rgba(217,185,106,.9),transparent)}
 .lf-cf-result b{display:block;font-family:Cinzel,Georgia,serif;font-size:23px;font-weight:700;letter-spacing:4px;text-indent:4px;color:#f2d894;text-shadow:0 0 20px rgba(255,200,100,.5),0 2px 4px rgba(0,0,0,.8)}
 .lf-cf-result span{display:block;margin-top:8px;font-family:Cinzel,Georgia,serif;font-style:italic;font-size:12px;letter-spacing:1.6px;color:#b9cbe4}
@@ -9052,7 +9051,7 @@ body.lf-fx-busy #scr-duel .posbadge{animation-play-state:paused}
  18%{opacity:.55}
  80%{opacity:.38}
  100%{opacity:0;transform:translate3d(0,-72px,0)}}
-body.lf-fx-busy #scr-duel .holo .spark,
+body.lf-fx-busy #scr-duel .holo .spark{animation-play-state:paused!important}
 #scr-duel .zone.justsummoned .holo .spark{opacity:0!important;animation:none}
 body.fx-low #scr-duel .holo .spark.s1,body.fx-low #scr-duel .holo .spark.s3{display:block}
 body.fx-low #scr-duel .holo .spark.s2,body.fx-low #scr-duel .holo .spark.s4{display:none}
@@ -9286,7 +9285,6 @@ body.fx-low #scr-duel .zone.urzone .holo img{
  body.lf-fx-busy #scr-duel .holo::before,
  body.lf-fx-busy #scr-duel .holo .beam,
  body.lf-fx-busy #scr-duel .holo .spark{animation-play-state:paused!important}
- body.lf-fx-busy #scr-duel .holo .spark{opacity:0!important}
  #scr-duel .zone,#scr-duel .hud,#scr-duel .handcard{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
  #scr-duel .holo{will-change:auto!important}
  .atkfx-ghost{will-change:transform,opacity!important}
@@ -12459,7 +12457,7 @@ body.lf-fx-busy #scr-duel .zone.justsummoned .holo{
  /* selama FX: aura/beam/spark hologram lain mati total */
  body.lf-fx-busy #scr-duel .zone:not(.justsummoned) .holo::before,
  body.lf-fx-busy #scr-duel .zone:not(.justsummoned) .holo .beam,
- body.lf-fx-busy #scr-duel .holo .spark{display:none!important}
+ body.lf-fx-busy #scr-duel .holo .spark{animation-play-state:paused!important}
  /* float idle hologram HP lebih pelan lagi: raster ulang jarang */
  #scr-duel .holo{animation-duration:9s}
  #scr-duel .zone.attacker .holo{animation-duration:4.4s}
@@ -12539,14 +12537,14 @@ body.lf-fx-busy #scr-duel .zone.justsummoned .holo{
     detik Bos tetap jalan halus, tidak snap) */
  body.lf-fx-busy #scr-duel .zone:not(.justsummoned) .holo::before,
  body.lf-fx-busy #scr-duel .zone:not(.justsummoned) .holo .beam,
- body.lf-fx-busy #scr-duel .holo .spark{display:none!important}
+ body.lf-fx-busy #scr-duel .holo .spark{animation-play-state:paused!important}
  body.lf-fx-busy #scr-duel .board::after,
  body.lf-fx-busy #scr-duel .phasebtn,
  body.lf-fx-busy #scr-duel .duelnow::after,
  body.lf-fx-busy #scr-duel .bigbtn::after,
  body.lf-fx-busy #scr-duel .phasebtn::after,
  body.lf-fx-busy #scr-duel .zone.attacker,
- body.lf-fx-busy #scr-duel .zone.targetable{animation:none!important}
+ body.lf-fx-busy #scr-duel .zone.targetable{animation-play-state:paused!important}
 }
 
 /* style id=lf-holo-2s-hp-ringan */
@@ -12764,7 +12762,7 @@ body.lf-fx-busy #scr-duel .zone.justsummoned .holo{
   animation-play-state:running!important}
  body.lf-fx-busy #scr-duel .zone:not(.justsummoned) .holo::before,
  body.lf-fx-busy #scr-duel .zone:not(.justsummoned) .holo .beam,
- body.lf-fx-busy #scr-duel .holo .spark{display:none!important}
+ body.lf-fx-busy #scr-duel .holo .spark{animation-play-state:paused!important}
 }
 
 /* style id=lf-battle-lag-tuntas */
@@ -13021,3 +13019,16 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 #scr-duel .zone.lf-flip-first .nameplate,
 #scr-duel .zone.lf-flip-first .posbadge{visibility:hidden!important;opacity:0!important}
 #scr-duel .zone.lf-flip-first .mini{visibility:visible!important;opacity:1!important}
+
+/* lf-kedip-cleanup-frame-22des (Bos 22 Des 07:11: kedipnya ketika
+   kartu sudah hilang): frame cleanup sesudah destroy dulu snap —
+   glow/border zona occupied langsung mati, diamond zona kosong
+   muncul mendadak, tombol fase disabled grayscale langsung terang.
+   Sekarang semua transisi halus; node papan/zona tetangga memang
+   tidak diganti (sampling frame-diff membuktikan spike 0). */
+#scr-duel .zone{transition:box-shadow .38s ease,border-color .38s ease,
+ background-color .38s ease,opacity .3s ease}
+#scr-duel .zone .diamond{animation:fadein .38s ease both}
+#scr-duel .phasebtn{transition:filter .28s ease,opacity .28s ease,
+ transform .18s ease}
+#scr-duel .pilecount{transition:opacity .28s ease}
