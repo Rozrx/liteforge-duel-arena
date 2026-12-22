@@ -131,3 +131,23 @@
   test/fusion-contract-test.js` (32/32) and `node test/fusion-e2e.js`
   (42/42: combine/burn/voucher/mint, cancel/refund, anti-replay,
   4x vs 2x prediction payout, Marketplace sale of a Fusion NFT).
+
+
+## NFT v2 + Safe multisig — LiteForge testnet (deployed 22 Dec 2026)
+
+- Safe 2-of-3 `0x2c7a661d9BE4C55965Ad293bB0036cb1cc00c92c` (canonical
+  Safe 1.4.1 singleton/factory/fallback handler already predeployed on
+  LiteForge; owners are Bos's three OKX wallets, threshold 2; create tx
+  `0xcfd4ed930f4da21c73e79ffe4a5c0665d575a64446d7ccc70290ded7f6ca9b2b`).
+- NFT v2 `0xB6ba8fbCDEaB7e076c7672DBfF7C120Ff96fa211`
+  (`LiteForgeNFTv2.sol`, name "LiteForge Duel Arena NFT", symbol
+  "LFNFT", owner = Safe, signer = server voucher signer, deploy tx
+  `0x3b896aa82e8c49050829c21673bde874ad69fe89a06bbbfc1787288ab92320da`).
+- Supply cap 1,240 total: each series 300 (3 UR x 100/card), Fusion
+  10/card; split voucher 1,230 + migration reserve 10 from the live
+  legacy snapshot at deploy (see `LITEFORGE-NFT-V2.md`).
+- NOT integrated yet: game server still mints/reads the four legacy
+  contracts. Dual-read, EIP-712 voucher issuance, migration UI, and
+  legacy mint freeze are required before players use v2.
+- Local test: `NODE_PATH=~/workspace/litvm-tools/node_modules node
+  test/liteforge-nft-v2-contract-test.js` (85/85). Source verified on explorer (solc v0.8.26, shanghai, optimizer 200).
