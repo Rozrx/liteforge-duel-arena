@@ -2548,7 +2548,7 @@ function renderExchange(){
   ${t==="swap"?lfSwapCardHTML():t==="pool"?lfPoolCardHTML():`<div id="exchange-coin">${walletExchangeHTML()}</div>`}`;
  if(t==="coin"){try{lfExchPreview()}catch(e){}}
  if(t==="pool"){loadHolderPool();lfPoolListLoad()}
- if(t==="swap"){lfSwapQuoteUpdate();lfSwapBalancesLoad(false);lfTransferLoad()}
+ if(t==="swap"){lfSwapQuoteUpdate();lfSwapBalancesLoad(false);lfTransferLoad();lfTransferBalancesLoad(false)}
 }
 /* lf-boxpack-ref: wajah pack foil + display box gaya referensi Bos */
 function packFace(pk,ribbon){return `<img src="${A}${pk.img}.webp" alt="${pk.name} booster pack"><span class="shine"></span><span class="fp-wrap"></span>
@@ -3039,36 +3039,111 @@ function lfSwapCardHTML(){
  ${lfAegisTransferHTML()}`;
 }
 /* lf-aegis-transfer-23des (Bos 23 Des 00:10): saldo AEGIS in-game
-   transfer ke wallet terhubung, lalu bisa Swap. Cap tier
-   gratis 500 / NFT 2.000 / Fusion 4.000 AEGIS per hari. */
+   transfer ke wallet terhubung, lalu bisa Swap. Cap tier hanya arah
+   KELUAR gratis 500 / NFT 2.000 / Fusion 4.000 AEGIS per hari.
+   lf-transfer-max-23des (Bos 00:23): fund wallet terhubung dibaca
+   langsung via RPC (bukan akun extension yang sedang aktif), saldo
+   tampil dua arah, tombol 25/50/75/MAX persis Swap, deposit
+   wallet->in-game tanpa cap harian. */
 let lfTransferInfo=null,lfTransferBusy=false,lfTransferDir="out";
+let lfTransferBal={addr:null,loading:false,error:null,aegis:null,at:0};
+function lfTransferWalletAddr(){
+ return S.wallet&&S.wallet.linked&&S.wallet.addr?S.wallet.addr.toLowerCase():null}
+function lfTransferWalletText(){
+ const b=lfTransferBal,addr=lfTransferWalletAddr();
+ if(!addr)return "wallet not linked";
+ if(b.loading&&b.addr===addr)return "loading wallet balance…";
+ if(b.error&&b.addr===addr)return "wallet balance unavailable";
+ if(b.aegis===null||b.addr!==addr)return "loading wallet balance…";
+ return lfFmtUnits(b.aegis,18,4)+" AEGIS in wallet "+shortAddr(addr)}
+function lfTransferFromText(){
+ return lfTransferDir==="out"
+  ?fmtLedgerAegis(S.token)+" AEGIS in-game":lfTransferWalletText()}
+function lfTransferToText(){
+ return lfTransferDir==="out"
+  ?lfTransferWalletText():fmtLedgerAegis(S.token)+" AEGIS in-game"}
+function lfTransferCapText(){
+ if(lfTransferDir==="in")
+  return "No daily limit · min 10 · max 100,000 AEGIS per transfer";
+ const info=lfTransferInfo;
+ return info?`Daily cap ${info.dailyCap.toLocaleString("en-US")} AEGIS (${info.tier} tier) · ${info.remainingToday.toLocaleString("en-US")} left today · min 10`
+  :"Daily cap: Free 500 · NFT 2,000 · Fusion 4,000 AEGIS · min 10"}
+function lfTransferUsableTenths(){
+ if(lfTransferDir==="out"){
+  const bal=Math.floor((Number(S.token)||0)*10);
+  const cap=lfTransferInfo?Math.floor(lfTransferInfo.remainingToday*10):Infinity;
+  return Math.max(0,Math.min(bal,cap))}
+ const b=lfTransferBal;
+ if(b.aegis===null||b.addr!==lfTransferWalletAddr())return null;
+ return Number(b.aegis/(10n**17n))}
+function lfTransferPctsHTML(){
+ const usable=lfTransferUsableTenths(),off=usable===null||usable<=0;
+ return [25,50,75,100].map(pct=>`<button type="button" class="wx-max lf-pct${pct===100?" is-max":""}"
+   data-lf-onclick="h293" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(pct)]))}"
+   ${off?"disabled":""} aria-label="Use ${pct===100?"max":pct+" percent"} of ${lfTransferDir==="out"?"in-game":"wallet"} AEGIS balance">${pct===100?"MAX":pct+"%"}</button>`).join("")}
+function lfTransferPaint(){
+ const from=document.getElementById("lf-transfer-from-bal");
+ if(from)from.textContent=lfTransferFromText();
+ const to=document.getElementById("lf-transfer-to-bal");
+ if(to)to.textContent=lfTransferToText();
+ const cap=document.getElementById("lf-transfer-cap");
+ if(cap)cap.textContent=lfTransferCapText();
+ const pcts=document.getElementById("lf-transfer-pcts");
+ if(pcts)pcts.innerHTML=lfTransferPctsHTML()}
+async function lfTransferBalancesLoad(force){
+ const addr=lfTransferWalletAddr();
+ if(!addr){lfTransferBal={addr:null,loading:false,error:null,aegis:null,at:0};
+  lfTransferPaint();return}
+ if(lfTransferBal.loading&&lfTransferBal.addr===addr)return;
+ if(!force&&lfTransferBal.addr===addr&&lfTransferBal.at&&
+    Date.now()-lfTransferBal.at<15000){lfTransferPaint();return}
+ lfTransferBal={addr,loading:true,error:null,
+  aegis:lfTransferBal.addr===addr?lfTransferBal.aegis:null,at:0};
+ lfTransferPaint();
+ try{
+  const hex=await lfRpc("eth_call",
+   [{to:AEGIS_TOKEN_ADDRESS,data:"0x70a08231"+lfPadAddr(addr)},"latest"]);
+  lfTransferBal={addr,loading:false,error:null,aegis:BigInt(hex),at:Date.now()};
+ }catch(e){
+  lfTransferBal={addr,loading:false,
+   error:"Wallet balance unavailable — reopen Exchange to retry",
+   aegis:null,at:0};
+ }
+ lfTransferPaint();
+}
 function lfAegisTransferHTML(){
- const info=lfTransferInfo,out=lfTransferDir==="out";
+ const out=lfTransferDir==="out";
  const from=out?"IN-GAME":"WALLET",to=out?"WALLET":"IN-GAME";
  return `<div class="wx-sec">TRANSFER AEGIS · IN-GAME ⇄ WALLET</div><div class="wx-card" id="lf-transfer-card">
-  <div class="wx-labrow"><label>FROM · ${from}</label><span class="wx-out">${out?fmtLedgerAegis(S.token)+" AEGIS in-game":"AEGIS in your linked wallet"}</span></div>
-  <div class="wx-inrow"><input id="lf-transfer-amount" type="number" inputmode="decimal" min="10" step="0.1" placeholder="AEGIS amount" aria-label="Transfer AEGIS amount">
-   <button type="button" class="wx-max" data-lf-onclick="h291">MAX</button></div>
+  <div class="wx-labrow"><label>FROM · ${from}</label><span class="wx-out" id="lf-transfer-from-bal">${esc(lfTransferFromText())}</span></div>
+  <div class="wx-inrow"><input id="lf-transfer-amount" type="number" inputmode="decimal" min="10" step="0.1" placeholder="AEGIS amount" aria-label="Transfer AEGIS amount"></div>
+  <div class="lf-swap-pcts" id="lf-transfer-pcts">${lfTransferPctsHTML()}</div>
   <button type="button" class="wx-max lf-flip" data-lf-onclick="h292" aria-label="Switch transfer direction">⇅ SWITCH</button>
-  <div class="wx-labrow"><label>TO · ${to}</label><span class="wx-out">${out?"then Swap it above":"spend it in game"}</span></div>
-  <p class="wx-limit" id="lf-transfer-cap">${info?`Daily cap ${info.dailyCap.toLocaleString("en-US")} AEGIS (${info.tier} tier) · ${info.remainingToday.toLocaleString("en-US")} left today · min 10`:"Daily cap: Free 500 · NFT 2,000 · Fusion 4,000 AEGIS · min 10"}</p>
+  <div class="wx-labrow"><label>TO · ${to}</label><span class="wx-out" id="lf-transfer-to-bal">${esc(lfTransferToText())}</span></div>
+  <p class="wx-limit" id="lf-transfer-cap">${esc(lfTransferCapText())}</p>
   <button class="wx-primary" id="lf-transfer-btn" data-lf-onclick="h290">TRANSFER ${from} → ${to}</button>
   <p class="wx-err" id="lf-transfer-err" role="alert"></p>
   <div id="lf-transfer-history"></div></div>`;
 }
 function lfTransferFlip(){lfTransferDir=lfTransferDir==="out"?"in":"out";renderExchange()}
-function lfTransferMax(){
+function lfTransferSetPct(pct){
+ pct=Number(pct);
  const el=document.getElementById("lf-transfer-amount");if(!el)return;
- const cap=lfTransferInfo?lfTransferInfo.remainingToday:Infinity;
- const bal=lfTransferDir==="out"?(Number(S.token)||0)
-  :(lfSwapBal.aegis!==null?Number(lfSwapBal.aegis)/1e18:Infinity);
- el.value=String(Math.max(0,Math.floor(Math.min(bal,cap)*10)/10));
+ const err=document.getElementById("lf-transfer-err");
+ const usable=lfTransferUsableTenths();
+ if(usable===null){lfTransferBalancesLoad(true);
+  if(err)err.textContent="Loading wallet balance… tap again in a moment.";return}
+ if(usable<=0){if(err)err.textContent=lfTransferDir==="out"
+  ?"No AEGIS available to transfer (balance or daily cap is 0)."
+  :"No AEGIS in your linked wallet to transfer.";return}
+ const tenths=pct>=100?usable:Math.floor(usable*pct/100);
+ el.value=String(tenths/10);sfx("click");
 }
+function lfTransferMax(){lfTransferSetPct(100)}
 async function lfTransferLoad(){
  try{const r=await fetch("/api/exchange/aegis-transfer");if(!r.ok)return;
   const d=await r.json();lfTransferInfo=d.info||null;
-  const cap=document.getElementById("lf-transfer-cap");
-  if(cap&&lfTransferInfo)cap.textContent=`Daily cap ${lfTransferInfo.dailyCap.toLocaleString("en-US")} AEGIS (${lfTransferInfo.tier} tier) · ${lfTransferInfo.remainingToday.toLocaleString("en-US")} left today · min 10`;
+  lfTransferPaint();
   const hist=document.getElementById("lf-transfer-history");
   if(hist&&d.withdrawals&&d.withdrawals.length)
    hist.innerHTML=d.withdrawals.slice(0,5).map(w=>`<p class="wx-limit">→ wallet ${w.amount} AEGIS · ${w.status}${w.txHash?` · <a href="https://explorer.testnet.liteforge.zeeve.net/tx/${w.txHash}" target="_blank" rel="noopener">tx</a>`:""}</p>`).join("");
@@ -3121,7 +3196,7 @@ async function lfTransferExec(){
    if(err)err.textContent=done?"Transferred into your in-game balance."
     :"Still confirming — do not send again; it credits once verified.";
   }
-  lfTransferLoad();lfSwapBalancesLoad(true);
+  lfTransferLoad();lfSwapBalancesLoad(true);lfTransferBalancesLoad(true);
  }catch(e){if(err)err.textContent=(e&&e.code===4001)?"Rejected in wallet — nothing was sent.":e.message}
  lfTransferBusy=false;if(btn)btn.disabled=false;
 }

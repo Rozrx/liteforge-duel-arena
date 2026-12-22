@@ -212,6 +212,18 @@ async function main() {
   r = await A("zkltc-shop/verify", "POST", { orderId: zkAegisOrder, txHash: depHash });
   ck("tx deposit tidak bisa dipakai beli zkLTC", r.status === 409);
   ck("saldo tetap 10.5 sesudah replay", bal("zk_a").token_tenths === 105);
+  // lf-transfer-max-23des: deposit wallet->in-game tanpa cap harian
+  // (cap tier gratis keluar 500; order 600 + 700 hari sama lolos).
+  r = await A("exchange/aegis-deposit/order", "POST", { amount: "600" });
+  ck("deposit 600 lewat cap keluar 500 tetap dibuat (tanpa cap harian)",
+    r.status === 201 && r.data.order.amount === 600, JSON.stringify(r.data).slice(0,200));
+  r = await A("exchange/aegis-deposit/order", "POST", { amount: "700" });
+  ck("deposit kedua 700 hari sama tetap dibuat",
+    r.status === 201 && r.data.order.amount === 700, JSON.stringify(r.data).slice(0,200));
+  r = await A("exchange/aegis-deposit/orders", "GET");
+  ck("limits deposit dailyCap null, min 10, maks order 100000",
+    r.data.limits.dailyCap === null && r.data.limits.min === 10 &&
+    r.data.limits.max === 100000, JSON.stringify(r.data.limits));
 
   // beli AEGIS zkLTC: salah jumlah/penerima/input/pengirim dulu
   const zkWrong = [

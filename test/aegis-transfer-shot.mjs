@@ -4,8 +4,8 @@ import fs from "fs";
 import path from "path";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-fs.mkdirSync(path.join(root, "shots-aegis-transfer-23des"), { recursive: true });
-const PORT = 8824, DBG = 9274;
+fs.mkdirSync(path.join(root, "shots-transfer-max-23des"), { recursive: true });
+const PORT = 8831, DBG = 9281;
 const server = spawn("node", ["test/local-server.mjs"], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });
 await sleep(1200);
 const chrome = spawn(process.env.HOME + "/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell",
@@ -32,14 +32,31 @@ try {
     fs.writeFileSync(path.join(root, file), Buffer.from(r.result.data, "base64"));
     console.log("shot", file);
   };
-  const mock = `lfSwapBal={addr:"0xdc907d8d2c33ee62033d6ca99c56941983d12ed9",loading:false,error:null,zkltc:250000000000000000n,aegis:1234500000000000000000n,at:Date.now()};lfSwapPaintBalances();`;
-  console.log("setup", await ev(`(()=>{const a=document.querySelector("#lfauth");if(a){a.classList.remove("on");a.style.display="none"}
-    S.coin=12345;S.gems=678;S.token=321.5;S.wallet=null;go("exchange");return document.querySelector("#exchangebody")?.innerText.slice(0,120)})()`));
-  await sleep(1500);
-  await ev(`(()=>{const c=document.getElementById("lf-transfer-card");c.scrollIntoView();return c.innerText})()`);
-  await sleep(600);
-  await shot("shots-aegis-transfer-23des/transfer-out-hp390.png");
-  console.log("flip", await ev(`(()=>{lfTransferFlip();const c=document.getElementById("lf-transfer-card");c.scrollIntoView();return c.innerText})()`));
-  await sleep(600);
-  await shot("shots-aegis-transfer-23des/transfer-in-hp390.png");
+  const setup = `(()=>{const a=document.querySelector("#lfauth");if(a){a.classList.remove("on");a.style.display="none"}
+    S.coin=12345;S.gems=678;S.token=321.5;
+    S.wallet={linked:true,addr:"0x0c27f78f003579d2ee74685652c38e70ec0aabdd"};
+    lfTransferDir="out";
+    lfTransferInfo={dailyCap:500,remainingToday:500,tier:"free"};
+    lfTransferBal={addr:S.wallet.addr,loading:false,error:null,aegis:3000000000000000000000n,at:Date.now()+60000};
+    go("exchange");lfTransferPaint();
+    const c=document.getElementById("lf-transfer-card");c.scrollIntoView();return c.innerText})()`;
+  console.log("setup", await ev(setup));
+  await sleep(800);
+  await ev(`(()=>{lfTransferPaint();document.getElementById("lf-transfer-card").scrollIntoView()})()`);
+  console.log("out pcts", await ev(`(()=>{const r={};
+    for(const p of [25,50,75,100]){lfTransferSetPct(p);
+      r[p]=document.getElementById("lf-transfer-amount").value}
+    r.text=document.getElementById("lf-transfer-card").innerText;return r})()`));
+  await shot("shots-transfer-max-23des/transfer-out-hp390.png");
+  console.log("flip", await ev(`(()=>{lfTransferFlip();
+    lfTransferBal={addr:S.wallet.addr,loading:false,error:null,aegis:3000000000000000000000n,at:Date.now()+60000};
+    lfTransferPaint();
+    const c=document.getElementById("lf-transfer-card");c.scrollIntoView();return c.innerText})()`));
+  await sleep(800);
+  await ev(`(()=>{lfTransferPaint();document.getElementById("lf-transfer-card").scrollIntoView()})()`);
+  console.log("in pcts", await ev(`(()=>{const r={};
+    for(const p of [25,50,75,100]){lfTransferSetPct(p);
+      r[p]=document.getElementById("lf-transfer-amount").value}
+    r.text=document.getElementById("lf-transfer-card").innerText;return r})()`));
+  await shot("shots-transfer-max-23des/transfer-in-hp390.png");
 } finally { chrome.kill(); server.kill(); }

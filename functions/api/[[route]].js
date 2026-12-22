@@ -14036,7 +14036,10 @@ export async function onRequest(context) {
     }
 
     /* ---------- AEGIS DEPOSIT + ZKLTC SHOP (Bos 20 Des 2026) ---------- */
-    /* lf-aegis-transfer-23des: wallet -> in-game, cap tier sama. */
+    /* lf-aegis-transfer-23des + lf-transfer-max-23des (Bos 00:23):
+       wallet -> in-game TANPA cap harian (dana pemain sendiri);
+       cap tier hanya arah keluar in-game -> wallet. Min 10,
+       maks 100.000 per order tetap sebagai pengaman kustodi. */
     if (route === "exchange/aegis-deposit/order" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Login to your game account first." }, 401);
@@ -14053,13 +14056,6 @@ export async function onRequest(context) {
       const wallet = await linkedWallet(db, user.id);
       if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
       await ensureEconomy(db, user);
-      const caps = exchangeTierCaps(await isNftHolderOnChain(db, user.id).catch(() => null));
-      const usedRow = await db.prepare(`SELECT COALESCE(SUM(amount_tenths),0) AS used
-        FROM aegis_deposits WHERE user_id = ? AND day = ?
-          AND status IN ('awaiting_payment','credited')`)
-        .bind(user.id, serverDay()).first();
-      if (tenths > caps.transferAegisTenths - (usedRow ? usedRow.used : 0))
-        return json({ error: `Daily transfer limit is ${(caps.transferAegisTenths / 10).toLocaleString("en-US")} AEGIS (${caps.tier} tier).` }, 400);
       const open = await db.prepare(`SELECT * FROM aegis_deposits
         WHERE user_id = ? AND wallet = ? AND amount_tenths = ?
           AND status = 'awaiting_payment' AND expires_at > ?
@@ -14183,7 +14179,7 @@ export async function onRequest(context) {
         .bind(user.id).all();
       return json({ orders: (rows.results || []).map(aegisDepositPublic),
         limits: { min: AEGIS_DEPOSIT_MIN_TENTHS / 10,
-          max: AEGIS_DEPOSIT_MAX_TENTHS / 10 } });
+          max: AEGIS_DEPOSIT_MAX_TENTHS / 10, dailyCap: null } });
     }
 
     if (route === "exchange/aegis-deposit/cancel" && method === "POST") {
