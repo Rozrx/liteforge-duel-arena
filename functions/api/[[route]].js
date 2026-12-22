@@ -606,6 +606,8 @@ function publicConfig() {
     coinFlipTahanBot22des: "lf-coinflip-tahan-bot-22des",
     kedipFrameDiff22des: "lf-kedip-frame-diff-22des",
     trapTargetBerdiri22des: "lf-trap-target-berdiri-22des",
+    trapFlipPopupMeja22des: "lf-trap-flip-popup-meja-22des",
+    coinflipKencang22des: "lf-coinflip-kencang-22des",
     botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
     resumeNoReplay: "lf-resume-tanpa-replay-22des",
