@@ -1085,7 +1085,7 @@ function renderRank(){
      <span class="tierchip" data-lf-style="--tc:${xt.color}">${tierLogo(xt,15)}${xt.name.toUpperCase()}</span></div>
     <div class="lrp"><b>${x.rp.toLocaleString("en-US")}</b><small>RP</small></div></div>`;
   }).join("")
- +`<button class="bigbtn" data-lf-onclick="h41">DUEL NOW · CLIMB THE LADDER</button>`;
+ +`<button class="bigbtn" data-lf-onclick="h41">FIND RANKED MATCH · CLIMB THE LADDER</button>`;
 }
 /* ---- story mode ---- */
 const CHAPTERS=[
@@ -1444,9 +1444,8 @@ function buildScreens(){
      <div class="pvprow">
       <button class="claimbtn" id="rankedfind" data-lf-onclick="h41">FIND RANKED MATCH</button>
       <button class="claimbtn blue" id="rankedcancel" data-lf-onclick="h42" data-lf-style="display:none">CANCEL SEARCH</button>
-      <button class="claimbtn blue" id="botduel" data-lf-onclick="h43">DUEL NOW · NORMAL · NO RP</button>
+     <!-- lf-duelnow-ranked-dihapus-22des: tombol DUEL NOW NORMAL NO RP di halaman PVP RANKED dihapus atas perintah Bos 22 Des 18:03; aksi utama hanya FIND RANKED MATCH, fallback challenger otomatis 15 dtk tetap. -->
      </div>
-     <p class="rankednote" id="botnote">No opponent? Duel a <b>challenger</b> now — win <span class="dia">◆</span> +50 Gems · Coin +2, lose <span class="dia">◆</span> +15 · Coin +0, <b>no RP</b>, max 5 rewarded/day. Instant surrender pays 0.</p>
      <p class="rankednote">90s turns · disconnect? Resume the same duel.</p>
     </div>
     <div class="pvpcard tourneycard" id="lf-tournament-locked">

@@ -67,10 +67,20 @@ try{
   await sleep(4500);
   const authed=await ev(`typeof lfAuthed!=="undefined"&&!!lfAuthed`);
   ck("login sesi aktif",authed===true,String(authed));
+  // Halaman PVP RANKED (Bos 22 Des 18:03): tanpa tombol DUEL NOW NORMAL NO RP + teks penjelasnya
+  await ev(`document.querySelectorAll(".screen").forEach(x=>x.classList.remove("on"));document.querySelector("#scr-pvp").classList.add("on")`);
+  await sleep(800);
+  let st=await ev(`(()=>{const scr=document.querySelector("#scr-pvp");return{
+    botduel:!!document.querySelector("#botduel"),botnote:!!document.querySelector("#botnote"),
+    duelNow:/DUEL NOW/.test(scr.innerText),find:!!document.querySelector("#rankedfind"),
+    findVisible:document.querySelector("#rankedfind").offsetParent!==null}})()`);
+  ck("halaman PVP RANKED tanpa DUEL NOW NORMAL NO RP + teks penjelas, FIND RANKED MATCH ada",
+    !st.botduel&&!st.botnote&&!st.duelNow&&st.find&&st.findVisible,JSON.stringify(st));
+  await shot("halaman-pvp-ranked-hp390.png");
   // Ranked search: no DUEL NOW, Cancel works
   await ev(`pvpFindMatch("ranked")`);
   await sleep(2500);
-  let st=await ev(`(()=>{const fx=document.querySelector("#matchfx");
+  st=await ev(`(()=>{const fx=document.querySelector("#matchfx");
     return {on:fx.classList.contains("on"),
       matchbot:!!document.querySelector("#matchbot"),
       duelNow:[...fx.querySelectorAll("button")].some(b=>/DUEL NOW/.test(b.textContent)),
