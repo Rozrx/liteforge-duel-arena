@@ -128,6 +128,16 @@ async function main() {
   st = state();
   ck("Field Spell kembali ke tangan", !st.field &&
     st.players[bId].hand.some(h => h.id === "fieldgods"));
+  /* Field dua sisi format baru: bounce membersihkan zona field
+     pemiliknya dan kartu kembali ke tangan. */
+  seed(st => { setFlip(st);
+    st.fields = { [bId]: { id: "fieldgods", owner: bId } }; });
+  await act(A, { type: "position", zone: 0 });
+  await act(A, { type: "trapResponse", activate: true, zone: 6 });
+  st = state();
+  ck("Field Spell dua sisi kembali ke tangan, zona bersih",
+    !(st.fields && st.fields[bId]) &&
+    st.players[bId].hand.some(h => h.id === "fieldgods"));
   seed(st => { setFlip(st); st.players[bId].monsters[0] = mon("typhon"); });
   await act(A, { type: "position", zone: 0 });
   await act(A, { type: "trapResponse", activate: true, zone: 0 });

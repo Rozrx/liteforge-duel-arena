@@ -51,7 +51,7 @@ async function main() {
     fs.existsSync(path.join(__dirname, "..", "assets", "oathdoubleoffering-v1.webp")) &&
     fs.existsSync(path.join(__dirname, "..", "assets", "card-sm", "oathdoubleoffering-v1.webp")));
   ck("label Shop dinamis (bukan 22/23 keras)",
-    html.includes("${all.length} CARDS + 1 FUSION") && !html.includes("22 CARDS + 1 FUSION"));
+    html.includes("${all.length} COIN CARDS + 1 FUSION") && !html.includes("22 CARDS + 1 FUSION"));
 
   const tmp = path.join(os.tmpdir(), "lf-route-oath-test.mjs");
   fs.writeFileSync(tmp, route);
@@ -258,6 +258,11 @@ async function main() {
     st.summonUsed = false; st.firstTurn = false; st.field = null;
     st.pending = null; st.winner = null; st.rewards = null;
     st.wispTurn = {}; st.wispQueue = []; st.events = []; st.eventSeq = 0;
+    /* Skenario bot segar: penanda fx/set bot giliran sebelumnya tidak
+       boleh terbawa, kalau tidak bot menolak main Oath lagi di
+       turnCount seed yang sama dan prompt Counter tidak pernah ada. */
+    st.botFxTurn = null; st.botFxUsed = [];
+    st.botSetsTurn = null; st.botSetsCount = 0;
     st.deadline = Date.now() + 90000;
     if (mut) mut(st);
     sq.prepare("UPDATE pvp_matches SET state=?, turn_user=?, turn_deadline=? WHERE id=?")
@@ -295,6 +300,26 @@ async function main() {
     bst2.players[-1].monsters.some((m) => m && m.id === "pegasus") &&
     bst2.players[-1].graveCards.includes("oathdoubleoffering"),
     JSON.stringify(bst2.events.map((e) => e.msg)));
+
+  /* bot Oath, pemain decline: Oath resolve, giliran bot lanjut
+     (Zeus Tribute Summon 1 monster), duel tidak macet di prompt. */
+  seedBot((st) => {
+    st.players[-1].hand = [{ uid: 301, id: "oathdoubleoffering" }, { uid: 302, id: "zeus" }];
+    st.players[-1].monsters = [mon("pegasus"), null, null];
+    st.players[cId].st = [{ id: "voidscaledecree", setTurn: 3 }, null, null];
+  });
+  r = await C("pvp/state?matchId=" + bmid, "GET");
+  ck("bot decline: prompt Counter muncul dulu",
+    bstate().pending?.stage === "oathcounter" && r.data.view.pending?.mine === true);
+  r = await C("pvp/action", "POST", { matchId: bmid, version: brow().version,
+    action: { type: "trapResponse", activate: false, zone: null } });
+  r = await C("pvp/state?matchId=" + bmid, "GET");
+  const bst3 = bstate();
+  ck("bot decline: Oath resolve, Zeus ter-summon, prompt bersih",
+    !bst3.pending &&
+    bst3.players[-1].monsters.some((m) => m && m.id === "zeus") &&
+    bst3.events.some((e) => /Oath of the Double Offering resolves/.test(e.msg)),
+    JSON.stringify(bst3.events.map((e) => e.msg)));
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

@@ -6862,14 +6862,18 @@ function pvpSendToGrave(p, id) {
    Zone sendiri — Field Spell lawan TIDAK menghilangkan punya Bos.
    State lama state.field tunggal dimigrasi ke state.fields. */
 function pvpFields(state) {
-  if (!state.fields || typeof state.fields !== "object") {
+  if (!state.fields || typeof state.fields !== "object")
     state.fields = {};
-    if (state.field && state.field.id && state.field.owner &&
-        PVP_CARDS[state.field.id] &&
-        pvpCard(state.field.id).fx === "field")
-      state.fields[state.field.owner] =
-        { id: state.field.id, owner: state.field.owner };
-  }
+  /* lf-flipwood-field-22des: migrasi field lama juga bila state.fields
+     sudah ada tapi slot pemiliknya kosong (state campuran warisan
+     sebelum dua sisi) — tanpa ini Field Spell lama tidak terlihat
+     target Flipwood dan bounce-nya gagal. */
+  if (state.field && state.field.id && state.field.owner &&
+      PVP_CARDS[state.field.id] &&
+      pvpCard(state.field.id).fx === "field" &&
+      !state.fields[state.field.owner])
+    state.fields[state.field.owner] =
+      { id: state.field.id, owner: state.field.owner };
   for (const owner of Object.keys(state.fields)) {
     const f = state.fields[owner];
     if (!f || !PVP_CARDS[f.id] || pvpCard(f.id).fx !== "field" ||
