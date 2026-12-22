@@ -2845,7 +2845,7 @@ async function playmatEquipped(db, userId) {
 
 /* ---------- kosmetik Gems (Bos 22 Des 18:50, harga murah) ----------
    Murni visual, permanen sekali beli, harga server yang berlaku.
-   Total semua item 2.450 Gems. Coin Flip Skin TIDAK dijual
+   Total semua item 2.600 Gems. Coin Flip Skin TIDAK dijual
    (Bos 22 Des 20:09) — slotnya diganti Emote Pack. */
 const COSMETICS = {
   "sleeve-cosmic": { cat: "sleeve", price: 150 },
@@ -2858,12 +2858,15 @@ const COSMETICS = {
   "frame-gold": { cat: "frame", price: 150 },
   "frame-prismatic": { cat: "frame", price: 200 },
   "emote-pack": { cat: "emote", price: 100 },
+  "emote-litvm": { cat: "emote", price: 150 },
 };
 /* lf-emote-duel-22des (Bos 22 Des 20:09): emote teks/simbol
    LiteForge, tanpa emoji hati. Kirim maks 1 per 5 detik. */
 /* lf-emote-naga-23des: emot naga baru; id lama tetap diterima
    supaya klien lama yang sedang duel tidak putus. */
 const EMOTES = ["gg", "nice", "oops", "angry", "laugh", "sleep",
+  "litvm-gg", "litvm-nice", "litvm-oops", "litvm-angry",
+  "litvm-laugh", "litvm-sleep",
   "well-played", "nice-move", "thanks", "sorry", "lets-duel"];
 const EMOTE_COOLDOWN_MS = 5000;
 async function cosmeticState(db, userId) {
@@ -11329,8 +11332,9 @@ async function pvpRoute(db, request, route, method) {
     if (!EMOTES.includes(emote))
       return json({ error: "Unknown emote." }, 400);
     const st = await cosmeticState(db, user.id);
-    if (!st.owned.includes("emote-pack"))
-      return json({ error: "Buy the Emote Pack in Shop → Item first." }, 403);
+    const needPack = emote.startsWith("litvm-") ? "emote-litvm" : "emote-pack";
+    if (!st.owned.includes(needPack))
+      return json({ error: "Buy this Emote Pack in Shop → Item first." }, 403);
     let match = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
       .bind(String(body.matchId || "")).first();
     if (!match || (match.p1 !== user.id && match.p2 !== user.id))

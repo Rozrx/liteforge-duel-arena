@@ -51,7 +51,7 @@ async function main() {
   r = await B("register", "POST", { username: "emo_b", email: "emo_b@test.local", password: "testpass123" });
   ck("register B", r.status === 201);
   r = await A("econ/cosmetics", "GET");
-  ck("coin flip tidak dijual, emote-pack 100 ada", !r.data.prices["coinflip-aegis"] && r.data.prices["emote-pack"].price === 100);
+  ck("coin flip tidak dijual, emote-pack 100 + emote-litvm 150 ada", !r.data.prices["coinflip-aegis"] && r.data.prices["emote-pack"].price === 100 && r.data.prices["emote-litvm"].price === 150);
   db._sqlite.prepare("UPDATE economy SET gems = 50 WHERE user_id = (SELECT id FROM users WHERE username='emo_a')").run();
   r = await A("econ/cosmetic-buy", "POST", { item: "emote-pack", requestId: rid() });
   ck("saldo kurang ditolak", r.status === 400);
@@ -68,14 +68,18 @@ async function main() {
   const mid = r.data.view.matchId;
   r = await B("pvp/emote", "POST", { matchId: mid, emote: "gg" });
   ck("belum punya pack ditolak 403", r.status === 403);
-  r = await A("pvp/emote", "POST", { matchId: mid, emote: "gg" });
-  ck("A kirim emote gg", r.status === 200, JSON.stringify(r.data));
+  r = await A("pvp/emote", "POST", { matchId: mid, emote: "litvm-gg" });
+  ck("emot LitVM belum beli ditolak 403 walau punya Dragon", r.status === 403);
+  r = await A("econ/cosmetic-buy", "POST", { item: "emote-litvm", requestId: rid() });
+  ck("A beli emote-litvm 150 terpasang", r.status === 200 && r.data.state.cosmetics.equipped.emote === "emote-litvm");
+  r = await A("pvp/emote", "POST", { matchId: mid, emote: "litvm-gg" });
+  ck("A kirim emote LitVM gg sesudah beli", r.status === 200, JSON.stringify(r.data));
   r = await A("pvp/emote", "POST", { matchId: mid, emote: "nice" });
   ck("spam ditahan limit 429", r.status === 429);
   r = await A("pvp/emote", "POST", { matchId: mid, emote: "heart" });
   ck("emote ngawur ditolak 400", r.status === 400);
   r = await B("pvp/active", "GET");
-  ck("B lihat emote lawan gg", r.data.view.emotes.foe && r.data.view.emotes.foe.id === "gg", JSON.stringify(r.data.view.emotes));
+  ck("B lihat emote LitVM lawan", r.data.view.emotes.foe && r.data.view.emotes.foe.id === "litvm-gg", JSON.stringify(r.data.view.emotes));
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);
 }

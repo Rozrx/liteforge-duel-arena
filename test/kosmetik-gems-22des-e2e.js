@@ -51,9 +51,9 @@ async function main() {
     { item: "arena-obsidian", requestId: rid() });
   ck("saldo kurang ditolak", r.status === 400 && /Not enough Gems/.test(r.data.error));
   r = await call("econ/cosmetics", "GET");
-  ck("harga server murah total 2450 tanpa coin flip, sleeve LitVM 250", r.data.prices["sleeve-cosmic"].price === 150 && r.data.prices["sleeve-litvm"].price === 250 &&
+  ck("harga server murah total 2600 tanpa coin flip, sleeve LitVM 250, emote LitVM 150", r.data.prices["sleeve-cosmic"].price === 150 && r.data.prices["sleeve-litvm"].price === 250 &&
     r.data.prices["arena-obsidian"].price === 600 &&
-    Object.values(r.data.prices).reduce((a, b) => a + b.price, 0) === 2450 && !r.data.prices["coinflip-aegis"]);
+    r.data.prices["emote-litvm"].price === 150 && r.data.prices["emote-pack"].price === 100 && Object.values(r.data.prices).reduce((a, b) => a + b.price, 0) === 2600 && !r.data.prices["coinflip-aegis"]);
   // beri gems cukup lewat DB (simulasi pemain aktif)
   db._sqlite.prepare("UPDATE economy SET gems = 20000").run();
   r = await call("econ/cosmetic-buy", "POST",
@@ -95,13 +95,13 @@ async function main() {
     { item: "frame-gold", requestId: "bad'id" });
   ck("requestId berkutip ditolak", r.status === 400);
   // beli sisa semua kategori
-  for (const item of ["arena-nebula", "frame-prismatic"]) {
+  for (const item of ["arena-nebula", "frame-prismatic", "emote-litvm"]) {
     r = await call("econ/cosmetic-buy", "POST", { item, requestId: rid() });
     ck("beli " + item, r.status === 200);
   }
   ck("semua kategori terpasang", r.data.state.cosmetics.equipped.arena === "arena-nebula" &&
     r.data.state.cosmetics.equipped.frame === "frame-prismatic" &&
-    r.data.state.cosmetics.equipped.frame === "frame-prismatic");
+    r.data.state.cosmetics.equipped.frame === "frame-prismatic" && r.data.state.cosmetics.equipped.emote === "emote-litvm");
   r = await call("econ/cosmetic-buy", "POST",
     { item: "coinflip-aegis", requestId: rid() });
   ck("coin flip skin tidak dijual lagi ditolak 400", r.status === 400);
@@ -111,7 +111,7 @@ async function main() {
   // reload: state dari server tetap
   r = await call("me", "GET");
   ck("reload kosmetik tersimpan", r.status === 200 &&
-    r.data.state.cosmetics.owned.length === 4 &&
+    r.data.state.cosmetics.owned.length === 5 &&
     r.data.state.cosmetics.equipped.arena === "arena-nebula");
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

@@ -4194,15 +4194,20 @@ const COSMETICS={
  "frame-silver":{cat:"frame",name:"Silver Avatar Frame",price:100,sub:"Clean silver ring"},
  "frame-gold":{cat:"frame",name:"Gold Avatar Frame",price:150,sub:"Classic gold ring"},
  "frame-prismatic":{cat:"frame",name:"Prismatic Avatar Frame",price:200,sub:"Rainbow prismatic ring"},
- "emote-pack":{cat:"emote",name:"Duel Emote Pack",price:100,sub:"Send emotes to your opponent in duels"},
+ "emote-pack":{cat:"emote",name:"Dragon Emote Pack",price:100,sub:"Chibi dragon emotes for duels"},
+ "emote-litvm":{cat:"emote",name:"LitVM Emote Pack",price:150,sub:"Cartoon LitVM mascot emotes for duels"},
 };
 /* lf-emote-naga-23des (Bos 23 Des 01:36 "nah kayak gini"):
    emot naga chibi tanpa frame lingkaran, transparan. */
 const EMOTES=[["gg","GG"],["nice","Nice"],["oops","Oops"],["angry","Angry"],["laugh","Laugh"],["sleep","Sleep"]];
 const EMOTE_LEGACY={"well-played":"nice","nice-move":"nice","thanks":"nice","sorry":"oops","lets-duel":"gg"};
-function emoteId(id){return EMOTES.some(x=>x[0]===id)?id:(EMOTE_LEGACY[id]||"gg")}
+function emoteId(id){id=String(id||"").replace(/^litvm-/,"");return EMOTES.some(x=>x[0]===id)?id:(EMOTE_LEGACY[id]||"gg")}
 function emoteLabel(id){const e=EMOTES.find(x=>x[0]===emoteId(id));return e?e[1]:id}
-function emoteImg(id){return "assets/emotes/"+emoteId(id)+".webp"}
+function emoteImg(id){return (String(id||"").startsWith("litvm-")?"assets/emotes-litvm/":"assets/emotes/")+emoteId(id)+".webp"}
+function myEmotePack(){const c=S.cosmetics||{},owned=c.owned||[],eq=c.equipped&&c.equipped.emote;
+ if(eq==="emote-litvm"&&owned.includes(eq))return eq;
+ if(eq==="emote-pack"&&owned.includes(eq))return eq;
+ return owned.includes("emote-litvm")?"emote-litvm":owned.includes("emote-pack")?"emote-pack":null}
 function showEmoteBubble(side,id){
  document.querySelectorAll(".lf-emote-bubble."+side).forEach(x=>x.remove());
  const b=document.createElement("div");b.className="lf-emote-bubble "+side;
@@ -4211,11 +4216,12 @@ function showEmoteBubble(side,id){
  setTimeout(()=>{b.classList.remove("on");setTimeout(()=>b.remove(),300)},2600)}
 let _emoteLastSent=0;
 function openEmotePicker(){
- if(!(S.cosmetics&&S.cosmetics.owned||[]).includes("emote-pack")){
-  toast("Buy the Duel Emote Pack in Shop → Item first (100 Gems).",4000);return}
+ const pack=myEmotePack();
+ if(!pack){toast("Buy an Emote Pack in Shop → Item first (100–150 Gems).",4000);return}
+ const pre=pack==="emote-litvm"?"litvm-":"";
  document.querySelectorAll(".lf-emote-picker").forEach(x=>x.remove());
  const o=document.createElement("div");o.className="lf-emote-picker";
- o.innerHTML=EMOTES.map(e=>`<button data-lf-onclick="h273" data-lf-args-click="${encodeURIComponent(JSON.stringify([e[0]]))}" aria-label="${e[1]}"><img src="${emoteImg(e[0])}" alt=""><span>${e[1]}</span></button>`).join("")
+ o.innerHTML=EMOTES.map(e=>`<button data-lf-onclick="h273" data-lf-args-click="${encodeURIComponent(JSON.stringify([pre+e[0]]))}" aria-label="${e[1]}"><img src="${emoteImg(pre+e[0])}" alt=""><span>${e[1]}</span></button>`).join("")
   +`<button class="lf-emote-close" data-lf-onclick="h274">✕</button>`;
  document.body.appendChild(o)}
 async function sendEmote(id){
@@ -4245,12 +4251,13 @@ function cosmeticPreviewHTML(item){
  if(item.startsWith("sleeve-"))return `<div class="cosprev sleeveprev"><div class="cardback sleeve-${item.replace("sleeve-","")}"></div></div>`;
  if(item.startsWith("arena-"))return `<div class="cosprev arenaprev ${item}"></div>`;
  if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="assets/icon-game-192.webp" alt=""></span></div>`;
- if(item.startsWith("emote-"))return `<div class="cosprev emoteprev">${EMOTES.map(e=>`<img src="${emoteImg(e[0])}" alt="${e[1]}">`).join("")}</div>`;
+ if(item.startsWith("emote-")){const pre=item==="emote-litvm"?"litvm-":"";return `<div class="cosprev emoteprev">${EMOTES.map(e=>`<img src="${emoteImg(pre+e[0])}" alt="${e[1]}">`).join("")}</div>`}
  return `<div class="cosprev"></div>`}
 function cosmeticsShopHTML(){
  const owned=(S.cosmetics&&S.cosmetics.owned)||[];
  const sec=(cat,title,sub)=>{
-  const items=Object.keys(COSMETICS).filter(k=>COSMETICS[k].cat===cat).sort((a,b)=>COSMETICS[a].price-COSMETICS[b].price);
+  const items=Object.keys(COSMETICS).filter(k=>COSMETICS[k].cat===cat)
+   .sort((a,b)=>cat==="emote"?(a==="emote-litvm"?-1:b==="emote-litvm"?1:COSMETICS[a].price-COSMETICS[b].price):COSMETICS[a].price-COSMETICS[b].price);
   const eq=myCosmetic(cat);
   const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item;
    const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
@@ -4266,10 +4273,10 @@ function cosmeticsShopHTML(){
    <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h268" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(cat)]))}">${eq?"EQUIP DEFAULT":"EQUIPPED"}</button></div>`};
  return `<div class="shopsec2"><span class="secic"><span class="dia">◆</span></span><div><div class="secname">Cosmetics · Gems</div>
   <div class="secsub">Permanent, visual only — sleeves, arena and frames. You have <span class="dia">◆</span> ${Number(S.gems||0).toLocaleString("en-US")} Gems</div></div></div>`
+  +sec("emote","Duel Emotes","LitVM & Dragon packs — send emotes to your opponent, max 1 per 5 seconds")
   +sec("sleeve","Card Sleeves","Your card backs — set cards, deck and Extra Deck")
   +sec("arena","Arena Skins","Your half of the duel table")
-  +sec("frame","Avatar Frames","Profile and duel HUD ring")
-  +sec("emote","Duel Emotes","Send emotes to your opponent — max 1 per 5 seconds")}
+  +sec("frame","Avatar Frames","Profile and duel HUD ring")}
 /* lf-holder-pool-season lf-fee-split-20-60-20 lf-holderpool-rapi lf-holderpool-share-of-pool (Bos 20 Des):
    pool holder dari fee Prediction + Marketplace + Shop, dibayar season end.
    Teks shares dipisah baris sendiri supaya tidak tumpang tindih di HP. */
