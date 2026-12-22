@@ -2548,7 +2548,7 @@ function renderExchange(){
   ${t==="swap"?lfSwapCardHTML():t==="pool"?lfPoolCardHTML():`<div id="exchange-coin">${walletExchangeHTML()}</div>`}`;
  if(t==="coin"){try{lfExchPreview()}catch(e){}}
  if(t==="pool"){loadHolderPool();lfPoolListLoad()}
- if(t==="swap"){lfSwapQuoteUpdate();lfSwapBalancesLoad(false)}
+ if(t==="swap"){lfSwapQuoteUpdate();lfSwapBalancesLoad(false);lfTransferLoad()}
 }
 /* lf-boxpack-ref: wajah pack foil + display box gaya referensi Bos */
 function packFace(pk,ribbon){return `<img src="${A}${pk.img}.webp" alt="${pk.name} booster pack"><span class="shine"></span><span class="fp-wrap"></span>
@@ -3036,7 +3036,94 @@ function lfSwapCardHTML(){
   <p class="wx-limit">Other tokens (ZKUSDC, ZKBTC, LETH…) do not have a LiteForge pool yet — only AEGIS ⇄ zkLTC trades here for now.</p>
   <button class="wx-primary" id="lf-swap-btn" data-lf-onclick="h284">SWAP</button>
   <p class="wx-err" id="lf-swap-err" role="alert"></p></div>
-`;
+ ${lfAegisTransferHTML()}`;
+}
+/* lf-aegis-transfer-23des (Bos 23 Des 00:10): saldo AEGIS in-game
+   transfer ke wallet terhubung, lalu bisa Swap. Cap tier
+   gratis 500 / NFT 2.000 / Fusion 4.000 AEGIS per hari. */
+let lfTransferInfo=null,lfTransferBusy=false,lfTransferDir="out";
+function lfAegisTransferHTML(){
+ const info=lfTransferInfo,out=lfTransferDir==="out";
+ const from=out?"IN-GAME":"WALLET",to=out?"WALLET":"IN-GAME";
+ return `<div class="wx-sec">TRANSFER AEGIS · IN-GAME ⇄ WALLET</div><div class="wx-card" id="lf-transfer-card">
+  <div class="wx-labrow"><label>FROM · ${from}</label><span class="wx-out">${out?fmtLedgerAegis(S.token)+" AEGIS in-game":"AEGIS in your linked wallet"}</span></div>
+  <div class="wx-inrow"><input id="lf-transfer-amount" type="number" inputmode="decimal" min="10" step="0.1" placeholder="AEGIS amount" aria-label="Transfer AEGIS amount">
+   <button type="button" class="wx-max" data-lf-onclick="h291">MAX</button></div>
+  <button type="button" class="wx-max lf-flip" data-lf-onclick="h292" aria-label="Switch transfer direction">⇅ SWITCH</button>
+  <div class="wx-labrow"><label>TO · ${to}</label><span class="wx-out">${out?"then Swap it above":"spend it in game"}</span></div>
+  <p class="wx-limit" id="lf-transfer-cap">${info?`Daily cap ${info.dailyCap.toLocaleString("en-US")} AEGIS (${info.tier} tier) · ${info.remainingToday.toLocaleString("en-US")} left today · min 10`:"Daily cap: Free 500 · NFT 2,000 · Fusion 4,000 AEGIS · min 10"}</p>
+  <button class="wx-primary" id="lf-transfer-btn" data-lf-onclick="h290">TRANSFER ${from} → ${to}</button>
+  <p class="wx-err" id="lf-transfer-err" role="alert"></p>
+  <div id="lf-transfer-history"></div></div>`;
+}
+function lfTransferFlip(){lfTransferDir=lfTransferDir==="out"?"in":"out";renderExchange()}
+function lfTransferMax(){
+ const el=document.getElementById("lf-transfer-amount");if(!el)return;
+ const cap=lfTransferInfo?lfTransferInfo.remainingToday:Infinity;
+ const bal=lfTransferDir==="out"?(Number(S.token)||0)
+  :(lfSwapBal.aegis!==null?Number(lfSwapBal.aegis)/1e18:Infinity);
+ el.value=String(Math.max(0,Math.floor(Math.min(bal,cap)*10)/10));
+}
+async function lfTransferLoad(){
+ try{const r=await fetch("/api/exchange/aegis-transfer");if(!r.ok)return;
+  const d=await r.json();lfTransferInfo=d.info||null;
+  const cap=document.getElementById("lf-transfer-cap");
+  if(cap&&lfTransferInfo)cap.textContent=`Daily cap ${lfTransferInfo.dailyCap.toLocaleString("en-US")} AEGIS (${lfTransferInfo.tier} tier) · ${lfTransferInfo.remainingToday.toLocaleString("en-US")} left today · min 10`;
+  const hist=document.getElementById("lf-transfer-history");
+  if(hist&&d.withdrawals&&d.withdrawals.length)
+   hist.innerHTML=d.withdrawals.slice(0,5).map(w=>`<p class="wx-limit">→ wallet ${w.amount} AEGIS · ${w.status}${w.txHash?` · <a href="https://explorer.testnet.liteforge.zeeve.net/tx/${w.txHash}" target="_blank" rel="noopener">tx</a>`:""}</p>`).join("");
+ }catch(e){}
+}
+async function lfTransferExec(){
+ if(lfTransferBusy)return;
+ const err=document.getElementById("lf-transfer-err");
+ const amt=Number((document.getElementById("lf-transfer-amount")||{}).value);
+ if(!amt||amt<10){if(err)err.textContent="Minimum transfer is 10 AEGIS.";return}
+ lfTransferBusy=true;
+ const btn=document.getElementById("lf-transfer-btn");if(btn)btn.disabled=true;
+ try{
+  if(lfTransferDir==="out"){
+   const r=await fetch("/api/exchange/aegis-transfer",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({amount:String(amt),
+     idempotencyKey:"tr-"+Date.now()+"-"+Math.random().toString(36).slice(2,10)})});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok)throw new Error(d.error||"Transfer failed.");
+   if(d.token!=null){S.token=d.token;
+    document.querySelectorAll(".tokennum").forEach(e=>e.textContent=fmtLedgerAegis(S.token))}
+   if(err)err.textContent=d.withdrawal&&d.withdrawal.status==="confirmed"
+    ?"Transferred to your wallet — now you can Swap it."
+    :"Transfer processing — check history below in a moment.";
+  }else{
+   const or=await fetch("/api/exchange/aegis-deposit/order",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({amount:String(amt)})});
+   const od=await or.json().catch(()=>({}));
+   if(!or.ok)throw new Error(od.error||"Could not create transfer order.");
+   if(!window.ethereum)throw new Error("Open the game in your wallet browser to send AEGIS.");
+   const acc=await window.ethereum.request({method:"eth_requestAccounts"});
+   if(!acc||acc[0].toLowerCase()!==od.order.wallet.toLowerCase())
+    throw new Error("Switch your wallet to the linked address to send.");
+   await ensureLiteForgeChain();
+   const txHash=await window.ethereum.request({method:"eth_sendTransaction",
+    params:[{from:od.order.wallet,to:od.pay.to,value:"0x0",data:od.pay.data}]});
+   if(err)err.textContent="Sent — verifying on-chain, do not send again…";
+   let done=false;
+   for(let i=0;i<10&&!done;i++){
+    const vr=await fetch("/api/exchange/aegis-deposit/verify",{method:"POST",
+     headers:{"content-type":"application/json"},
+     body:JSON.stringify({orderId:od.order.id,txHash})});
+    const vd=await vr.json().catch(()=>({}));
+    if(vr.ok){done=true;if(vd.state)applyServerState(vd.state)}
+    else if(vr.status!==409&&vr.status!==503)throw new Error(vd.error||"Verification failed — do not send again, tap TRANSFER later to re-check.");
+    else await new Promise(res=>setTimeout(res,3000));
+   }
+   if(err)err.textContent=done?"Transferred into your in-game balance."
+    :"Still confirming — do not send again; it credits once verified.";
+  }
+  lfTransferLoad();lfSwapBalancesLoad(true);
+ }catch(e){if(err)err.textContent=(e&&e.code===4001)?"Rejected in wallet — nothing was sent.":e.message}
+ lfTransferBusy=false;if(btn)btn.disabled=false;
 }
 function lfPoolCardHTML(){
  return `<div class="wx-sec">HOLDER POOL · SEASON 1</div>

@@ -2474,16 +2474,18 @@ async function recordBalanceAfter(db, table, id, userId) {
     .bind(bal, id).run().catch(() => null);
   return bal;
 }
-async function wdInfo(db, userId) {
+async function wdInfo(db, userId, caps) {
+  const capTenths = caps && caps.transferAegisTenths
+    ? caps.transferAegisTenths : AEGIS_WITHDRAW_DAILY_CAP_TENTHS;
   const row = await db.prepare(
     `SELECT COALESCE(SUM(amount_tenths),0) AS used FROM aegis_withdrawals
      WHERE user_id = ? AND day = ? AND status IN ('pending','sent','confirmed')`)
     .bind(userId, serverDay()).first();
   const used = row ? row.used : 0;
   return { min: AEGIS_WITHDRAW_MIN_TENTHS / 10,
-    dailyCap: AEGIS_WITHDRAW_DAILY_CAP_TENTHS / 10,
+    dailyCap: capTenths / 10, tier: caps ? caps.tier : "free",
     withdrawnToday: used / 10,
-    remainingToday: Math.max(0, AEGIS_WITHDRAW_DAILY_CAP_TENTHS - used) / 10,
+    remainingToday: Math.max(0, capTenths - used) / 10,
     gasPayer: "game treasury (testnet)", network: "LitVM LiteForge testnet" };
 }
 /* Refund a debited withdrawal exactly once (status guard is atomic). */
@@ -3508,9 +3510,9 @@ const BUY_AEGIS_DAILY_CAP_TENTHS = 500; // tier gratis max 50 AEGIS/day/account
    sama (gratis 50, NFT 200, Fusion 400) supaya burn NFT 1.000
    AEGIS tidak jadi 5.000 Coin sekali jalan. */
 const EXCHANGE_TIER_CAPS = {
-  free:   { gems: 1000, buyAegisTenths: 500,  sellAegisTenths: 500,  freeCoin: 50 },
-  nft:    { gems: 2000, buyAegisTenths: 2000, sellAegisTenths: 2000, freeCoin: 100 },
-  fusion: { gems: 4000, buyAegisTenths: 4000, sellAegisTenths: 4000, freeCoin: 200 },
+  free:   { gems: 1000, buyAegisTenths: 500,  sellAegisTenths: 500,  freeCoin: 50, transferAegisTenths: 5000 },
+  nft:    { gems: 2000, buyAegisTenths: 2000, sellAegisTenths: 2000, freeCoin: 100, transferAegisTenths: 20000 },
+  fusion: { gems: 4000, buyAegisTenths: 4000, sellAegisTenths: 4000, freeCoin: 200, transferAegisTenths: 40000 },
 };
 function exchangeTierCaps(holderInfo) {
   const tier = holderInfo && holderInfo.fusion ? "fusion"
@@ -12591,11 +12593,204 @@ export async function onRequest(context) {
     }
 
 
-    /* lf-exchange-menu-22des (Bos 22 Des 23:34-23:35): rute
-       wallet/withdraw + aegis-deposit DIHAPUS. Dana pemain di
-       wallet sendiri (Swap/Pool); saldo in-game lama tetap
-       bisa dibelanjakan. Cek D1 22 Des: zkltc_micro semua 0,
-       tidak ada deposit/withdraw pending. */
+    /* lf-aegis-transfer-23des (Bos 23 Des 00:10): saldo AEGIS
+       in-game transfer ke wallet terhubung supaya bisa Swap.
+       Cap harian tier gratis 500 / NFT 2.000 / Fusion 4.000
+       AEGIS, min 10, akun <24 jam + relink <24 jam ditolak,
+       debit atomik, gagal kirim refund, idempoten anti-replay. */
+    if (route === "exchange/aegis-transfer" && method === "GET") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      const rows = await db.prepare(
+        `SELECT * FROM aegis_withdrawals WHERE user_id = ?
+         ORDER BY created_at DESC LIMIT 20`).bind(user.id).all();
+      const list = rows.results || [];
+      for (const r of list) {
+        /* lf-ekonomi-audit-22des: pending terdebit WAJIB di-resume,
+           bukan hanya sent — dulu saldo tertahan permanen dari UI. */
+        if (r.status === "sent") await wdResume(db, r, 2);
+        else if (r.status === "pending" && r.debited) await wdProcess(db, r);
+        else if (r.status === "pending" && !r.debited)
+          await db.prepare(`UPDATE aegis_withdrawals
+            SET status = 'failed', error = 'interrupted before debit',
+            updated_at = ? WHERE id = ? AND status = 'pending' AND debited = 0`)
+            .bind(Date.now(), r.id).run();
+      }
+      const caps = exchangeTierCaps(await isNftHolderOnChain(db, user.id).catch(() => null));
+      return json({ withdrawals: list.map(wdPublic),
+                    info: await wdInfo(db, user.id, caps) });
+    }
+
+    if (route === "exchange/aegis-transfer" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      if (accountAgeMs(user) < 86400000)
+        return json({ error: "New accounts can withdraw AEGIS after 24 hours. Keep playing — your balance is safe." }, 403);
+      /* Anti-sybil round2: akun dibuat sesudah cutoff wajib email
+         terverifikasi untuk withdraw HANYA bila provider email
+         aktif (bisa verifikasi). Akun lama grandfather; tanpa
+         provider tidak ada yang dikunci. */
+      if (user.created_at >= 1797866960836 && !user.email_verified_at &&
+          emailProviderConfigured())
+        return json({ error: "Verify your email in Profile → Settings before withdrawing. Your balance is safe." }, 403);
+      const relink = await db.prepare(`SELECT created_at FROM claims
+        WHERE user_id = ? AND claim_key = 'wallet_relink_at'`)
+        .bind(user.id).first().catch(() => null);
+      if (relink && Date.now() - relink.created_at < 24 * 60 * 60 * 1000)
+        return json({ error: "Withdrawals are held for 24 hours after changing your linked wallet." }, 403);
+      const caps = exchangeTierCaps(await isNftHolderOnChain(db, user.id).catch(() => null));
+      const capTenths = caps.transferAegisTenths;
+      const rateKey = `withdraw|${ip}|${user.id}`;
+      if (await rateLimited(db, rateKey))
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      const body = await request.json().catch(() => ({}));
+      const tenths = wdParseTenths(body.amount);
+      const idem = typeof body.idempotencyKey === "string"
+        ? body.idempotencyKey.trim() : "";
+      if (tenths === null || tenths <= 0)
+        return json({ error: "Enter a valid AEGIS amount (one decimal max)." }, 400);
+      if (idem.length < 8 || idem.length > 80)
+        return json({ error: "Invalid withdrawal request." }, 400);
+      if (tenths < AEGIS_WITHDRAW_MIN_TENTHS)
+        return json({ error: `Minimum withdrawal is ${AEGIS_WITHDRAW_MIN_TENTHS / 10} AEGIS.` }, 400);
+      const linked = await linkedWallet(db, user.id);
+      if (!linked)
+        return json({ error: "Connect and link your wallet first, then withdraw." }, 400);
+      const dest = linked.address.toLowerCase();
+      /* Destination is ALWAYS the linked wallet. A typed address that
+         differs is rejected outright — withdrawals can never be
+         redirected to someone else's wallet. */
+      const typed = body.address || body.to || body.destination;
+      if (typed && String(typed).toLowerCase() !== dest) {
+        await recordFail(db, rateKey);
+        return json({ error: "Withdrawals go only to your linked wallet " +
+          dest.slice(0, 6) + "…" + dest.slice(-4) + "." }, 400);
+      }
+      await ensureEconomy(db, user);
+      const finish = async (row, status) => {
+        const econ = await db.prepare(
+          "SELECT token_tenths FROM economy WHERE user_id = ?")
+          .bind(user.id).first();
+        return json({ withdrawal: wdPublic(row),
+          token: econ ? econ.token_tenths / 10 : null,
+          info: await wdInfo(db, user.id, caps) }, status);
+      };
+      /* Idempotent retry: same key returns/resumes the same withdrawal,
+         never a second debit or payment. */
+      let row = await db.prepare(
+        `SELECT * FROM aegis_withdrawals
+         WHERE user_id = ? AND idempotency_key = ?`)
+        .bind(user.id, idem).first();
+      if (row) {
+        if (row.amount_tenths !== tenths || row.wallet !== dest)
+          return json({ error: "Withdrawal request id already used for a different amount." }, 409);
+        if (row.status === "sent") row = await wdResume(db, row, 4);
+        else if (row.status === "pending" && row.debited) row = await wdProcess(db, row);
+        else if (row.status === "pending" && !row.debited) {
+          await db.prepare(`UPDATE aegis_withdrawals
+            SET status = 'failed', error = 'interrupted before debit',
+            updated_at = ? WHERE id = ? AND status = 'pending' AND debited = 0`)
+            .bind(Date.now(), row.id).run();
+          return json({ error: "Previous withdrawal was interrupted before debit. Use a new request.", withdrawal: wdPublic({ ...row, status: "failed" }) }, 409);
+        }
+        return finish(row, row.status === "sent" || row.status === "pending" ? 202 : 200);
+      }
+      /* One withdrawal in flight per account. */
+      const inFlight = await db.prepare(
+        `SELECT * FROM aegis_withdrawals WHERE user_id = ?
+         AND status IN ('pending','sent') ORDER BY created_at DESC LIMIT 1`)
+        .bind(user.id).first();
+      if (inFlight) {
+        let resumed = inFlight.status === "sent"
+          ? await wdResume(db, inFlight, 4)
+          : inFlight.debited ? await wdProcess(db, inFlight) : inFlight;
+        if (resumed.status === "pending" && !resumed.debited) {
+          await db.prepare(`UPDATE aegis_withdrawals
+            SET status = 'failed', error = 'interrupted before debit',
+            updated_at = ? WHERE id = ? AND status = 'pending' AND debited = 0`)
+            .bind(Date.now(), resumed.id).run();
+          resumed = { ...resumed, status: "failed" };
+        }
+        if (resumed.status === "pending" || resumed.status === "sent")
+          return json({ error: "Your previous withdrawal is still processing. " +
+            "Wait for it to finish before starting another.",
+            withdrawal: wdPublic(resumed) }, 409);
+      }
+      const info = await wdInfo(db, user.id, caps);
+      if (tenths > capTenths - info.withdrawnToday * 10)
+        return json({ error: `Daily withdrawal limit is ${info.dailyCap.toLocaleString()} AEGIS. ` +
+          `${info.remainingToday.toLocaleString()} AEGIS left today.` }, 400);
+      /* Pre-checks BEFORE any debit: signer configured for the treasury
+         address, RPC on the right chain, on-chain pool can cover it. */
+      const treasury = await treasuryWallet(db);
+      if (!treasury)
+        return json({ error: "Withdrawals are not configured yet. Your AEGIS stays in game." }, 503);
+      try {
+        const chainIdHex = await rpcCall("eth_chainId", []);
+        if (parseInt(chainIdHex, 16) !== CHAIN_ID) throw new Error("wrong chain");
+        const poolHex = await rpcCall("eth_call",
+          [{ to: AEGIS_TOKEN_ADDRESS,
+             data: "0x70a08231" + treasury.address.replace("0x", "").padStart(64, "0") },
+           "latest"]);
+        if (BigInt(poolHex) < BigInt(tenths) * (10n ** 17n))
+          return json({ error: "The withdrawal pool cannot cover that amount right now." }, 503);
+        const gasHex = await rpcCall("eth_getBalance", [treasury.address, "latest"]);
+        if (BigInt(gasHex) <= 0n)
+          return json({ error: "The withdrawal pool is out of testnet gas right now." }, 503);
+      } catch (e) {
+        return json({ error: "Could not reach the LiteForge network. Nothing was deducted — try again." }, 503);
+      }
+      const now = Date.now();
+      row = { id: "wd_" + randomHex(12), user_id: user.id, wallet: dest,
+        amount_tenths: tenths, status: "pending", debited: 1, tx_hash: null,
+        idempotency_key: idem, day: serverDay(), error: null,
+        created_at: now, updated_at: now };
+      const wdGate = `EXISTS (SELECT 1 FROM aegis_withdrawals
+        WHERE id = '${row.id}' AND debited = 1)`;
+      let createRes;
+      try {
+        createRes = await db.batch([
+          db.prepare(`INSERT INTO aegis_withdrawals (id, user_id, wallet,
+              amount_tenths, status, debited, tx_hash, idempotency_key,
+              day, error, created_at, updated_at)
+            SELECT ?, ?, ?, ?, 'pending', 1, NULL, ?, ?, NULL, ?, ?
+            WHERE EXISTS (SELECT 1 FROM economy
+                WHERE user_id = ? AND token_tenths >= ?)
+              AND NOT EXISTS (SELECT 1 FROM aegis_withdrawals
+                WHERE user_id = ? AND status IN ('pending','sent'))
+              AND (SELECT COALESCE(SUM(amount_tenths),0)
+                   FROM aegis_withdrawals WHERE user_id = ? AND day = ?
+                     AND status IN ('pending','sent','confirmed')) + ? <= ?`)
+            .bind(row.id, user.id, dest, tenths, idem, row.day, now, now,
+              user.id, tenths, user.id, user.id, row.day, tenths,
+              capTenths),
+          db.prepare(`UPDATE economy SET token_tenths = token_tenths - ?,
+              updated_at = ? WHERE user_id = ? AND token_tenths >= ?
+              AND ${wdGate}`).bind(tenths, now, user.id, tenths),
+          db.prepare(`INSERT INTO transactions (user_id, kind, detail, created_at)
+            SELECT ?, 'aegis_withdraw_debit', ?, ? WHERE ${wdGate}`)
+            .bind(user.id, JSON.stringify({ withdrawId: row.id,
+              amount: tenths / 10, wallet: dest }), now),
+        ]);
+      } catch (e) {
+        const existing = await db.prepare(
+          "SELECT * FROM aegis_withdrawals WHERE user_id = ? AND idempotency_key = ?")
+          .bind(user.id, idem).first();
+        if (existing) return finish(existing, 202);
+        throw e;
+      }
+      if (!createRes[0].meta || createRes[0].meta.changes !== 1) {
+        await recordFail(db, rateKey);
+        return json({ error: "Not enough AEGIS, daily cap reached, or another withdrawal is processing." }, 409);
+      }
+      row.balance_after_tenths = await recordBalanceAfter(
+        db, "aegis_withdrawals", row.id, user.id);
+      row = await wdProcess(db, row);
+      await clearFails(db, rateKey);
+      return finish(row, row.status === "sent" || row.status === "pending" ? 202 : 200);
+    }
+
+
     if (route === "combine" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
@@ -13841,6 +14036,170 @@ export async function onRequest(context) {
     }
 
     /* ---------- AEGIS DEPOSIT + ZKLTC SHOP (Bos 20 Des 2026) ---------- */
+    /* lf-aegis-transfer-23des: wallet -> in-game, cap tier sama. */
+    if (route === "exchange/aegis-deposit/order" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Login to your game account first." }, 401);
+      if (!(await claimRateSlot(db, `depositorder|${user.id}`, 30, RATE_WINDOW_MS)))
+        return json({ error: "Too many requests. Try again in a few minutes." }, 429);
+      const body = await request.json().catch(() => ({}));
+      const tenths = wdParseTenths(body.amount);
+      if (!tenths || tenths < AEGIS_DEPOSIT_MIN_TENTHS ||
+          tenths > AEGIS_DEPOSIT_MAX_TENTHS)
+        return json({ error: "Deposit amount must be " +
+          (AEGIS_DEPOSIT_MIN_TENTHS / 10) + " to " +
+          (AEGIS_DEPOSIT_MAX_TENTHS / 10).toLocaleString("en-US") +
+          " AEGIS, one decimal max." }, 400);
+      const wallet = await linkedWallet(db, user.id);
+      if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
+      await ensureEconomy(db, user);
+      const caps = exchangeTierCaps(await isNftHolderOnChain(db, user.id).catch(() => null));
+      const usedRow = await db.prepare(`SELECT COALESCE(SUM(amount_tenths),0) AS used
+        FROM aegis_deposits WHERE user_id = ? AND day = ?
+          AND status IN ('awaiting_payment','credited')`)
+        .bind(user.id, serverDay()).first();
+      if (tenths > caps.transferAegisTenths - (usedRow ? usedRow.used : 0))
+        return json({ error: `Daily transfer limit is ${(caps.transferAegisTenths / 10).toLocaleString("en-US")} AEGIS (${caps.tier} tier).` }, 400);
+      const open = await db.prepare(`SELECT * FROM aegis_deposits
+        WHERE user_id = ? AND wallet = ? AND amount_tenths = ?
+          AND status = 'awaiting_payment' AND expires_at > ?
+        ORDER BY created_at DESC LIMIT 1`)
+        .bind(user.id, wallet.address.toLowerCase(), tenths, Date.now()).first();
+      if (open) return json({ order: aegisDepositPublic(open), reused: true,
+        pay: { to: open.token_address, value: "0x0",
+          data: aegisDepositCalldata(open), chainId: CHAIN_ID,
+          treasury: open.treasury, amountWei: open.amount_wei } });
+      const id = "dep" + randomHex(12);
+      const now = Date.now();
+      const amountWei = (BigInt(tenths) * (10n ** 17n)).toString();
+      await db.prepare(`INSERT INTO aegis_deposits
+        (id, user_id, wallet, amount_tenths, amount_wei, token_address,
+         treasury, status, day, created_at, expires_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'awaiting_payment', ?, ?, ?, ?)`)
+        .bind(id, user.id, wallet.address.toLowerCase(), tenths, amountWei,
+          AEGIS_TOKEN_ADDRESS.toLowerCase(), TREASURY_ADDRESS.toLowerCase(),
+          serverDay(), now, now + AEGIS_DEPOSIT_ORDER_TTL_MS, now).run();
+      await ledger(db, user.id, "aegis_deposit_order",
+        { orderId: id, aegis: tenths / 10, amountWei,
+          wallet: wallet.address, treasury: TREASURY_ADDRESS,
+          tokenAddress: AEGIS_TOKEN_ADDRESS });
+      const order = await db.prepare(
+        "SELECT * FROM aegis_deposits WHERE id = ?").bind(id).first();
+      return json({ order: aegisDepositPublic(order),
+        pay: { to: AEGIS_TOKEN_ADDRESS, value: "0x0",
+          data: aegisDepositCalldata(order), chainId: CHAIN_ID,
+          treasury: TREASURY_ADDRESS, amountWei } }, 201);
+    }
+
+    if (route === "exchange/aegis-deposit/verify" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Login to your game account first." }, 401);
+      const rateKey = `aegis-deposit|${ip}|${user.id}`;
+      if (await rateLimited(db, rateKey))
+        return json({ error: "Too many failed verifications. Try again in a few minutes." }, 429);
+      const body = await request.json().catch(() => ({}));
+      const orderId = String(body.orderId || "");
+      const txHash = String(body.txHash || "").toLowerCase();
+      let order = await db.prepare(
+        "SELECT * FROM aegis_deposits WHERE id = ? AND user_id = ?")
+        .bind(orderId, user.id).first();
+      if (!order) return json({ error: "Deposit order not found for this account." }, 404);
+      if (order.status === "credited") {
+        if (txHash && order.pay_tx_hash && txHash !== order.pay_tx_hash)
+          return json({ error: "This deposit was already credited with another " +
+            "transaction. Do not send AEGIS again.", code: "already_credited",
+            order: aegisDepositPublic(order) }, 409);
+        return json({ ok: true, already: true,
+          order: aegisDepositPublic(order), state: await syncMirror(db, user) });
+      }
+      if (!/^0x[0-9a-f]{64}$/.test(txHash))
+        return json({ error: "Invalid deposit transaction hash." }, 400);
+      if (await paymentTxAlreadyUsed(db, txHash, "aegis_deposit", order.id)) {
+        await recordFail(db, rateKey);
+        return json({ error: "That transaction was already used for another payment.",
+          code: "tx_used" }, 409);
+      }
+      const got = await verifyAegisDepositTx(order, txHash);
+      if (got.error) {
+        if (got.status === 400) await recordFail(db, rateKey);
+        return json({ error: got.error, code: got.code }, got.status);
+      }
+      await ensureEconomy(db, user);
+      const now = Date.now();
+      try {
+        /* Satu batch atomik: kunci tx lintas jalur + guard kredit +
+           saldo + ledger + status. Gagal satu = rollback semua,
+           retry tidak pernah kredit dobel. Deposit TIDAK di-issue
+           dari aegis_pools: AEGIS-nya nyata di treasury on-chain. */
+        await db.batch([
+          db.prepare(`INSERT INTO payment_tx_claims
+            (tx_hash, kind, ref_id, user_id, created_at) VALUES (?, ?, ?, ?, ?)`)
+            .bind(txHash, "aegis_deposit", order.id, user.id, now),
+          db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
+            VALUES (?, ?, ?)`)
+            .bind(user.id, "aegis_deposit_credit_" + order.id, now),
+          db.prepare(`UPDATE economy SET token_tenths = token_tenths + ?,
+            updated_at = ? WHERE user_id = ?`)
+            .bind(order.amount_tenths, now, user.id),
+          ledgerStmt(db, user.id, "aegis_deposit_credited",
+            { orderId: order.id, aegis: order.amount_tenths / 10,
+              amountWei: order.amount_wei, wallet: order.wallet,
+              treasury: order.treasury, tokenAddress: order.token_address,
+              payTxHash: txHash, blockTimeMs: got.blockTimeMs,
+              custody: "treasury_onchain" }),
+          db.prepare(`UPDATE aegis_deposits SET status = 'credited',
+            pay_tx_hash = ?, credited_at = ?, updated_at = ?
+            WHERE id = ? AND status IN ('awaiting_payment','expired','cancelled')`)
+            .bind(txHash, now, now, order.id),
+        ]);
+      } catch (e) {
+        const fresh = await db.prepare(
+          "SELECT * FROM aegis_deposits WHERE id = ?").bind(order.id).first();
+        if (fresh && fresh.status === "credited" &&
+            fresh.pay_tx_hash === txHash)
+          return json({ ok: true, already: true,
+            order: aegisDepositPublic(fresh),
+            state: await syncMirror(db, user) });
+        if (await paymentTxAlreadyUsed(db, txHash, "aegis_deposit", order.id))
+          return json({ error: "That transaction was already used for another payment.",
+            code: "tx_used" }, 409);
+        return json({ error: "Could not credit the deposit yet. Your AEGIS is " +
+          "safe in the treasury — tap Verify again, do not send again.",
+          code: "fulfill" }, 503);
+      }
+      await clearFails(db, rateKey);
+      await recordBalanceAfter(db, "aegis_deposits", order.id, user.id);
+      order = await db.prepare(
+        "SELECT * FROM aegis_deposits WHERE id = ?").bind(order.id).first();
+      return json({ ok: true, order: aegisDepositPublic(order),
+        state: await syncMirror(db, user) });
+    }
+
+    if (route === "exchange/aegis-deposit/orders" && method === "GET") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      const rows = await db.prepare(`SELECT * FROM aegis_deposits
+        WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`)
+        .bind(user.id).all();
+      return json({ orders: (rows.results || []).map(aegisDepositPublic),
+        limits: { min: AEGIS_DEPOSIT_MIN_TENTHS / 10,
+          max: AEGIS_DEPOSIT_MAX_TENTHS / 10 } });
+    }
+
+    if (route === "exchange/aegis-deposit/cancel" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Login to your game account first." }, 401);
+      const body = await request.json().catch(() => ({}));
+      const upd = await db.prepare(`UPDATE aegis_deposits
+        SET status = 'cancelled', updated_at = ?
+        WHERE id = ? AND user_id = ? AND status IN ('awaiting_payment','expired')`)
+        .bind(Date.now(), String(body.orderId || ""), user.id).run();
+      if (!upd.meta || upd.meta.changes !== 1)
+        return json({ error: "Deposit order cannot be cancelled." }, 409);
+      return json({ ok: true, cancelled: true });
+    }
+
+
     if (route === "zkltc-shop/order" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Login to your game account first." }, 401);
