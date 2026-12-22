@@ -14074,3 +14074,30 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
  #scr-shop .lf-marketplace .mkttabs button{
   font-size:9.5px!important;letter-spacing:-.45px!important}
 }
+
+/* lf-popup-tengah-solid-23des (Bos): popup Spell/Trap kembali
+   tengah layar, kartu solid tidak tembus, target tetap terlihat
+   di zonanya. Kelas geser lama dinetralkan total. */
+#spellfx.lf-activation-popup{
+ align-items:center!important;justify-content:center!important;
+ padding:12px!important;background:rgba(2,6,23,.28)!important}
+#spellfx.lf-activation-popup .spellstage{
+ width:min(94vw,430px)!important;align-items:center!important;
+ justify-content:center!important;margin:auto!important}
+#spellfx.lf-activation-popup .spellcard,
+#spellfx.lf-activation-popup .fieldcardfx{
+ width:min(42vw,175px)!important;opacity:1!important}
+#spellfx.lf-activation-popup .spellcard .card,
+#spellfx.lf-activation-popup .fieldcardfx .card{
+ opacity:1!important;background:#0a1030!important}
+#spellfx.lf-activation-popup .lf-act-label{
+ text-align:center!important;padding:0!important}
+#spellfx.lf-activation-popup .lf-act-close{width:min(64vw,270px)!important}
+@media(min-width:768px){
+ #spellfx.lf-activation-popup .spellcard,
+ #spellfx.lf-activation-popup .fieldcardfx{width:min(30vw,220px)!important}
+}
+#spellfx.lf-activation-popup .lf-act-label{
+ background:#07142f;border:1px solid rgba(255,205,102,.55);
+ border-radius:999px;padding:7px 16px!important;
+ box-shadow:0 8px 22px rgba(0,0,0,.55)}

@@ -4305,8 +4305,14 @@ function cosmeticsShopHTML(){
   ["sleeve","Sleeves","assets/card-back-v3.webp"],
   ["arena","Arena","assets/mat-cosmic.webp"],
   ["frame","Frames","assets/icon-game-192.webp"]];
- const main=(cat==="arena"?playmatShopHTML():"")+sec(cat,{emote:"Duel Emotes",sleeve:"Card Sleeves",arena:"More Arenas",frame:"Avatar Frames"}[cat],
-   {emote:"LitVM & Dragon packs — max 1 per 5 seconds",sleeve:"",arena:"Your half of the duel table",frame:"Profile and duel HUD ring"}[cat]);
+ /* lf-arena-utama-saja-23des (Bos): More Arenas Nebula/Obsidian
+    dan panel Default — Free dihapus dari toko; Arena utama
+    Marble Temple / Dragon Forge / Cosmic Void saja yang tampil.
+    Data kosmetik lama tetap disimpan server supaya milik pemain
+    tidak hilang, hanya tidak dijual/ditampilkan lagi. */
+ const main=cat==="arena"?playmatShopHTML()
+  :sec(cat,{emote:"Duel Emotes",sleeve:"Card Sleeves",frame:"Avatar Frames"}[cat],
+   {emote:"LitVM & Dragon packs — max 1 per 5 seconds",sleeve:"",frame:"Profile and duel HUD ring"}[cat]);
  return `<div class="lf-item-layout">
   <nav class="lf-item-rail" aria-label="Item categories">${rail.map(([k,l,ic])=>
    `<button class="lf-item-tab ${cat===k?"on":""}" data-lf-onclick="h315" data-lf-args-click="${encodeURIComponent(JSON.stringify([k]))}" aria-label="${l}"><img src="${ic}" alt=""><span>${l}</span></button>`).join("")}
@@ -8106,16 +8112,14 @@ function activationPopupInner(id,opts,gen){
   (reducedMotion()?500:2200);
  const stage=$("#spellstage"),fx=$("#spellfx");
  const kind=activationKind(c),label=activationLabel(c);
- /* lf-popup-tidak-tembus-23des (Bos: popup jadi tembus): target
-    TETAP di zonanya di papan (outline cyan saja, tidak diangkat
-    menimpa kartu popup); popup digeser ke sisi berlawanan baris
-    target supaya kartu popup solid dan target terlihat utuh. */
+ /* lf-popup-tengah-solid-23des (Bos: popup Spell jadi pinggir
+    kanan bawah): popup KEMBALI TENGAH layar, kartu solid tidak
+    tembus. Target tetap di zonanya dengan outline cyan + mini/
+    hologram opacity penuh; overlay ringan supaya papan/target
+    di sekitar popup tetap terlihat. Tidak ada kelas geser. */
  const _tgtEl=(opts.targetSide&&Number.isInteger(opts.targetZone)&&typeof zoneEl==="function")?zoneEl(opts.targetSide,opts.targetZone):null;
  const _avoidCls=[];
- if(_tgtEl){const _r=_tgtEl.getBoundingClientRect();
-  _tgtEl.classList.add("lf-target-mark");
-  _avoidCls.push(_r.top+_r.height/2<innerHeight/2?"lf-popup-avoid-top":"lf-popup-avoid-bottom");
-  _avoidCls.push(_r.left+_r.width/2<=innerWidth/2?"lf-popup-avoid-left":"lf-popup-avoid-right")}
+ if(_tgtEl)_tgtEl.classList.add("lf-target-mark");
  const tok=stage._lfTok=(stage._lfTok||0)+1;
  stage.innerHTML=`
   <div class="lf-act-label ${kind}">${label}</div>

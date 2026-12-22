@@ -82,8 +82,8 @@ try{
   const at=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);
   return{overlap,fxCls:fx.className,at:at?at.className:"",z:z.toJSON(),c:c.toJSON()}})()`);
  console.log("OVERLAP",JSON.stringify(ov));
- ck("kartu popup tidak menutup zona target",!ov.overlap,JSON.stringify(ov));
- ck("popup digeser menjauh target",/lf-popup-avoid-/.test(ov.fxCls),ov.fxCls);
+ ck("popup kembali tengah layar",Math.abs((ov.c.left+ov.c.width/2)-195)<=3&&Math.abs((ov.c.top+ov.c.height/2)-422)<=70,JSON.stringify(ov));
+ ck("popup tidak pakai kelas geser pinggir",!/lf-popup-avoid-/.test(ov.fxCls),ov.fxCls);
  await shot("trap-target-popup-hp390.png");
 }finally{chrome.kill();server.kill()}
 console.log(`\n${pass} pass, ${fail} fail`);process.exit(fail?1:0);
