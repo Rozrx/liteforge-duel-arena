@@ -10011,13 +10011,23 @@ async function attackFx(o){
  else if(o.label&&(o.destroyed||[]).length)mkDmg(o.label,tx,ty+(o.stay?-S*0.52:S*0.34),"small");
  const deadNodes=deadEls.map(({d,zel,hel,hr})=>{
   const isRevealDead=!!(revealDef&&d.side===o.defSide&&d.i===o.defIdx);
-  const dg=isRevealDead?null:lfHoloNode(lfGhostHoloImg(d.id,d.side,d.i),"atkfx-ghost",phone);
+  /* lf-target-defense-holo-asli-23des (Bos 23 Des 06:03): target
+     Defense face-up yang hancur JANGAN diganti ghost hologram
+     baru saat impact (hologram asli mati 1ms lalu ghost pop-in
+     opacity penuh = hilang-timbul-hilang, tambah parah sesudah
+     fill forwards). Hologram asli target itu sendiri yang
+     memudar dari opacity dasarnya; face-down tetap revealDef
+     tanpa hologram; target Attack/jalur lain tidak diubah. */
+  const isDefTargetDead=!direct&&!isRevealDead&&d.side===o.defSide&&
+   d.i===o.defIdx&&zel===tgtEl&&zel.classList.contains("defpos")&&!!hel;
+  const dg=(isRevealDead||isDefTargetDead)?null:
+   lfHoloNode(lfGhostHoloImg(d.id,d.side,d.i),"atkfx-ghost",phone);
   if(dg)dg.style.cssText=`left:${hr.left}px;top:${hr.top}px;width:${hr.width}px;height:${hr.height}px;opacity:0`;
   const shards=[];const n=phone?12:22;
   for(let k=0;k<n;k++){const sh=document.createElement("div");sh.className="atkfx-shard";
    sh.style.cssText=`left:${hr.left+hr.width*(0.22+Math.random()*0.56)}px;top:${hr.top+hr.height*(0.25+Math.random()*0.5)}px;opacity:0;background:${lfDestroyColor(d.id)};color:${lfDestroyColor(d.id)};${phone?"":"box-shadow:0 0 10px currentColor"}`;
    shards.push(sh)}
-  return{zel,hel,dg,shards}});
+  return{zel,hel,dg,shards,isDefTargetDead}});
  /* satu kali insert: overlay + semua anak */
  if(trail)ov.appendChild(trail);
  if(aura)ov.appendChild(aura);
@@ -10152,11 +10162,14 @@ async function attackFx(o){
     [{opacity:+getComputedStyle(el).opacity||1},{opacity:0}],
     {duration:Math.round(dur*0.36),delay:tImpact,easing:"ease-out",fill:"forwards"}))})};
  if(attDestroyed)_fadeDeadZone(attEl);
- deadNodes.forEach(({zel,hel,dg,shards})=>{
+ deadNodes.forEach(({zel,hel,dg,shards,isDefTargetDead})=>{
   if(!(revealDef&&zel===tgtEl))_fadeDeadZone(zel);
   if(hel)lfTrackWaapi(hel,hel.animate(
    [{opacity:+getComputedStyle(hel).opacity||1},{opacity:0}],
-   {duration:1,delay:tImpact,fill:"forwards"}));
+   isDefTargetDead
+    ?{duration:Math.round(dur*0.36),delay:tImpact,
+      easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}
+    :{duration:1,delay:tImpact,fill:"forwards"}));
   if(dg)dg.animate([
     {transform:"translate(0,0) scale(1)",opacity:1},
     {transform:"translate(0,8px) scale(1.04)",opacity:.45,offset:.35},
@@ -10186,9 +10199,15 @@ async function attackFx(o){
    [{transform:"scaleX(1)"},{transform:`scaleX(${Math.max(0,e.to)/e.from})`}],
    {duration:Math.round(dur*0.30),delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"})}
  /* flash target tanpa gerak zona: kelas dipasang sekarang,
-    animasi CSS-nya di-delay sampai hantaman */
+    animasi CSS-nya di-delay sampai hantaman. Delay WAJIB
+    !important: shorthand animation !important di CSS .zone.hit
+    menimpa inline animationDelay biasa (terbukti computed 0s),
+    jadi flash jalan sejak serangan mulai lalu target pop lagi
+    saat impact = hilang-timbul-hilang. */
  const hitCls=direct?"lphit":"hit";
- if(!noFlash&&!o.stay){tgtEl.style.animationDelay=tImpact+"ms";tgtEl.classList.add(hitCls)}
+ if(!noFlash&&!o.stay){
+  tgtEl.style.setProperty("animation-delay",tImpact+"ms","important");
+  tgtEl.classList.add(hitCls)}
  if(!o.stay)sfx("attack"); /* slash pendek pilihan Bos; trap/spell stay: serangan tidak pernah meluncur, tanpa slash */
  /* satu-satunya JS di tengah animasi: suara impact + angka LP */
  const impactTimer=setTimeout(()=>{
@@ -10208,7 +10227,7 @@ async function attackFx(o){
  clearTimeout(impactTimer);if(flipTimer)clearTimeout(flipTimer);
  document.removeEventListener("pointerdown",onSkip);
  finishLp();
- tgtEl.classList.remove(hitCls);tgtEl.style.animationDelay="";
+ tgtEl.classList.remove(hitCls);tgtEl.style.removeProperty("animation-delay");
  /* Kedip saat kembali (Bos 19 Des): dulu ghost dicabut + dim dilepas
     di frame yang sama, lalu atkfx-show dilepas 1 rAF kemudian SEBELUM
     paint -> transition opacity hologram hidup lagi dan monster
