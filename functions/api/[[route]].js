@@ -911,15 +911,21 @@ function publicConfig() {
       aegisCost: EXCHANGE_AEGIS_COST_TENTHS / 10, aegisCoin: EXCHANGE_AEGIS_COIN,
       buyAegisCoin: BUY_AEGIS_COIN_COST, buyAegis: BUY_AEGIS_TENTHS / 10,
       buyAegisDailyCap: EXCHANGE_TIER_CAPS.free.buyAegisTenths / 10,
+      sellAegisDailyCap: EXCHANGE_TIER_CAPS.free.sellAegisTenths / 10,
       tiers: { free: { gemsDailyCap: EXCHANGE_TIER_CAPS.free.gems,
           buyAegisDailyCap: EXCHANGE_TIER_CAPS.free.buyAegisTenths / 10,
+          sellAegisDailyCap: EXCHANGE_TIER_CAPS.free.sellAegisTenths / 10,
           freeCoinDailyCap: EXCHANGE_TIER_CAPS.free.freeCoin },
         nft: { gemsDailyCap: EXCHANGE_TIER_CAPS.nft.gems,
           buyAegisDailyCap: EXCHANGE_TIER_CAPS.nft.buyAegisTenths / 10,
+          sellAegisDailyCap: EXCHANGE_TIER_CAPS.nft.sellAegisTenths / 10,
           freeCoinDailyCap: EXCHANGE_TIER_CAPS.nft.freeCoin },
         fusion: { gemsDailyCap: EXCHANGE_TIER_CAPS.fusion.gems,
           buyAegisDailyCap: EXCHANGE_TIER_CAPS.fusion.buyAegisTenths / 10,
+          sellAegisDailyCap: EXCHANGE_TIER_CAPS.fusion.sellAegisTenths / 10,
           freeCoinDailyCap: EXCHANGE_TIER_CAPS.fusion.freeCoin } } },
+    cardMarket: { feePct: CARD_MARKET_FEE_PCT, prices: SELL_PRICE,
+      newAccountBuyHours: 24 },
   };
 }
 let SERVER_ENV = {};
@@ -2793,10 +2799,11 @@ async function playmatEquipped(db, userId) {
 
 /* ---------- kosmetik Gems (Bos 22 Des 18:50, harga murah) ----------
    Murni visual, permanen sekali beli, harga server yang berlaku.
-   Total semua item 2.100 Gems. */
+   Total semua item 2.350 Gems. */
 const COSMETICS = {
   "sleeve-cosmic": { cat: "sleeve", price: 150 },
   "sleeve-aegis": { cat: "sleeve", price: 200 },
+  "sleeve-litvm": { cat: "sleeve", price: 250 },
   "sleeve-dragonforge": { cat: "sleeve", price: 300 },
   "arena-nebula": { cat: "arena", price: 400 },
   "arena-obsidian": { cat: "arena", price: 600 },
@@ -2825,7 +2832,7 @@ async function cosmeticState(db, userId) {
 async function cosmeticEquipped(db, userId) {
   if (!userId || userId <= 0) {
     const pick = (arr) => arr[Math.floor(rand01() * arr.length)];
-    return { sleeve: pick([null, "sleeve-cosmic", "sleeve-aegis",
+    return { sleeve: pick([null, "sleeve-cosmic", "sleeve-aegis", "sleeve-litvm",
         "sleeve-dragonforge"]),
       arena: null,
       frame: pick([null, "frame-silver", "frame-gold",
@@ -3364,6 +3371,11 @@ const PRED_EVENTS_DEF = [
 const PRED_FIGHTER_ODDS = [1.6, 2.3, 1.55, 2.4, 1.7, 2.15];
 const PRED_FIGHTER_NAMES = ["ZeusPrime", "HadesReaper", "AthenaGG", "FenrirFang", "MedusaQueen", "PoseidonX"];
 const SELL_PRICE = { UR: 350, SR: 140, R: 50 }; // matches frontend sellPrice()
+/* lf-poin3-transfer (Bos 22 Des 19:21): fee marketplace kartu 10%
+   dibakar supaya Gems akun alt tidak pindah utuh ke akun utama.
+   Pembeli bayar harga penuh, penjual terima 90%. */
+const CARD_MARKET_FEE_PCT = 10;
+function cardMarketFee(price) { return Math.floor(price * CARD_MARKET_FEE_PCT / 100); }
 /* Duplicate burn (Bos 18 Des): copies ABOVE DUPE_KEEP burn for GEMS
    ONLY (owner simplified Coin-or-Gems to Gems only, dedicated Burn
    menu). Owner-approved rates R10/SR50/UR200 Gems (18 Des).
@@ -3392,10 +3404,13 @@ const BUY_AEGIS_DAILY_CAP_TENTHS = 500; // tier gratis max 50 AEGIS/day/account
    Cap Coin gratis ikut tier (50/100/200) supaya Exchange Gems tier
    NFT/Fusion benar-benar bisa dipakai; gameplay/odds/kekuatan sama,
    bedanya hanya kecepatan ekonomi. */
+/* lf-poin3-transfer: cap jual AEGIS->Coin per hari ikut tier yang
+   sama (gratis 50, NFT 200, Fusion 400) supaya burn NFT 1.000
+   AEGIS tidak jadi 5.000 Coin sekali jalan. */
 const EXCHANGE_TIER_CAPS = {
-  free:   { gems: 1000, buyAegisTenths: 500,  freeCoin: 50 },
-  nft:    { gems: 2000, buyAegisTenths: 2000, freeCoin: 100 },
-  fusion: { gems: 4000, buyAegisTenths: 4000, freeCoin: 200 },
+  free:   { gems: 1000, buyAegisTenths: 500,  sellAegisTenths: 500,  freeCoin: 50 },
+  nft:    { gems: 2000, buyAegisTenths: 2000, sellAegisTenths: 2000, freeCoin: 100 },
+  fusion: { gems: 4000, buyAegisTenths: 4000, sellAegisTenths: 4000, freeCoin: 200 },
 };
 function exchangeTierCaps(holderInfo) {
   const tier = holderInfo && holderInfo.fusion ? "fusion"
@@ -4237,8 +4252,9 @@ async function syncMirror(db, user) {
     const day = serverDay();
     const rows = await db.prepare(
       `SELECT claim_key, created_at FROM claims
-       WHERE user_id = ? AND claim_key IN (?, ?, ?, ?, ?, ?)`)
+       WHERE user_id = ? AND claim_key IN (?, ?, ?, ?, ?, ?, ?)`)
       .bind(user.id, `exchange_gems|${day}`, `buy_aegis|${day}`,
+        `sell_aegis|${day}`,
         `duel_count|${day}`, `pred_bonus_gems|${day}`,
         `free_coin|${day}`, `dupe_burn_gems|${day}`).all();
     const used = {};
@@ -4246,10 +4262,13 @@ async function syncMirror(db, user) {
     const caps = EXCHANGE_TIER_CAPS[state.holderTier] || EXCHANGE_TIER_CAPS.free;
     const gemsUsed = used[`exchange_gems|${day}`] || 0;
     const buyUsedTenths = used[`buy_aegis|${day}`] || 0;
+    const sellUsedTenths = used[`sell_aegis|${day}`] || 0;
     state.exchangeToday = { day, tier: state.holderTier,
       gemsUsed, gemsRemaining: Math.max(0, caps.gems - gemsUsed),
       buyAegisUsed: buyUsedTenths / 10,
-      buyAegisRemaining: Math.max(0, (caps.buyAegisTenths - buyUsedTenths) / 10) };
+      buyAegisRemaining: Math.max(0, (caps.buyAegisTenths - buyUsedTenths) / 10),
+      sellAegisUsed: sellUsedTenths / 10,
+      sellAegisRemaining: Math.max(0, (caps.sellAegisTenths - sellUsedTenths) / 10) };
     /* lf-rewards-caps-panel: pemakaian cap hari ini (WIB) dari counter
        server yang sama dengan penegakan cap; panel tidak menebak. */
     const bonusCap = state.holderTier === "fusion"
@@ -4275,8 +4294,13 @@ async function syncMirror(db, user) {
       exchangeGemsRemaining: state.exchangeToday.gemsRemaining,
       buyAegisUsed: buyUsedTenths / 10,
       buyAegisCap: caps.buyAegisTenths / 10,
-      buyAegisRemaining: state.exchangeToday.buyAegisRemaining };
+      buyAegisRemaining: state.exchangeToday.buyAegisRemaining,
+      sellAegisUsed: sellUsedTenths / 10,
+      sellAegisCap: caps.sellAegisTenths / 10,
+      sellAegisRemaining: state.exchangeToday.sellAegisRemaining };
   } catch (e) { state.exchangeToday = null; state.rewardsToday = null; }
+  state.accountCreatedAt = user.created_at || null;
+  state.marketBuyAllowed = accountAgeMs(user) >= 86400000;
   state.fusionOwned = await loadFusionOwned(db, user.id);
   state.fusionUnlocked = await fusionExtraForUser(db, user.id);
   // Marketplace: mark NFTs this account has listed (escrow-held ones
@@ -15288,11 +15312,9 @@ export async function onRequest(context) {
            sampai cap tier, Coin dibulatkan ke atas (50 AEGIS =
            313 Coin) supaya cap 50 benar-benar tercapai dan
            round-trip tetap rugi. aegis sell: 1 AEGIS = 5 Coin. */
-        const tierCaps = body.kind === "aegis"
-          ? exchangeTierCaps(null)
-          : exchangeTierCaps(await isNftHolderOnChain(db, user.id));
-        if (body.kind !== "aegis")
-          HOLDER_TIER_CACHE.set(user.id, { tier: tierCaps.tier, at: Date.now() });
+        const tierCaps = exchangeTierCaps(
+          await isNftHolderOnChain(db, user.id));
+        HOLDER_TIER_CACHE.set(user.id, { tier: tierCaps.tier, at: Date.now() });
         const amtRaw = body.amount == null ? null : Number(body.amount);
         let amt = null, coinOut = 0, coinCost = 0, aegisTenths = 0;
         if (body.kind === "gems") {
@@ -15303,8 +15325,9 @@ export async function onRequest(context) {
           coinOut = amt / 20;
         } else if (body.kind === "aegis") {
           amt = amtRaw == null ? EXCHANGE_AEGIS_COST_TENTHS / 10 : amtRaw;
-          if (!Number.isInteger(amt) || amt < 1 || amt > 100000)
-            return json({ error: "AEGIS sell amount must be a whole number, 1-100,000." }, 400);
+          if (!Number.isInteger(amt) || amt < 1 ||
+              amt > tierCaps.sellAegisTenths / 10)
+            return json({ error: `AEGIS sell amount must be a whole number, 1-${tierCaps.sellAegisTenths / 10} (${tierCaps.tier} tier daily cap).` }, 400);
           aegisTenths = amt * 10; coinOut = amt * 5;
         } else {
           amt = amtRaw == null ? BUY_AEGIS_TENTHS / 10 : amtRaw;
@@ -15356,6 +15379,24 @@ export async function onRequest(context) {
               await econRequestAbort(db, user.id, req);
               return json({ error: `Daily AEGIS buy cap reached (${tierCaps.buyAegisTenths / 10} $AEGIS/day, ${tierCaps.tier} tier).` }, 429);
             }
+          } else if (body.kind === "aegis") {
+            const usedRow = await db.prepare(
+              "SELECT created_at FROM claims WHERE user_id = ? AND claim_key = ?")
+              .bind(user.id, `sell_aegis|${day}`).first();
+            const usedBefore = usedRow ? Number(usedRow.created_at) || 0 : 0;
+            if (usedBefore + aegisTenths > tierCaps.sellAegisTenths) {
+              await econRequestAbort(db, user.id, req);
+              const left = Math.max(0,
+                (tierCaps.sellAegisTenths - usedBefore) / 10);
+              return json({ error: `Only ${left} $AEGIS left to sell today (${tierCaps.sellAegisTenths / 10}/day, ${tierCaps.tier} tier).` }, 429);
+            }
+            plan.usedToday = await claimCounterReserve(db, user.id,
+              `sell_aegis|${day}`, aegisTenths,
+              tierCaps.sellAegisTenths);
+            if (plan.usedToday < 0) {
+              await econRequestAbort(db, user.id, req);
+              return json({ error: `Daily AEGIS sell cap reached (${tierCaps.sellAegisTenths / 10} $AEGIS/day, ${tierCaps.tier} tier).` }, 429);
+            }
           }
           plan.reserved = true;
           await econRequestPlan(db, user.id, req, plan);
@@ -15370,6 +15411,9 @@ export async function onRequest(context) {
           } else if (body.kind === "buy-aegis")
             await claimCounterRelease(db, user.id,
               `buy_aegis|${capDay}`, aegisTenths);
+          else if (body.kind === "aegis")
+            await claimCounterRelease(db, user.id,
+              `sell_aegis|${capDay}`, aegisTenths);
         };
         let result, prereq, stmts;
         if (body.kind === "gems") {
@@ -15388,7 +15432,10 @@ export async function onRequest(context) {
               tier: tierCaps.tier, dailyCap: tierCaps.gems,
               usedToday: plan.usedToday })];
         } else if (body.kind === "aegis") {
-          result = { ok: true, kind: "aegis", amount: amt, coin: coinOut };
+          result = { ok: true, kind: "aegis", amount: amt, coin: coinOut,
+            tier: tierCaps.tier, dailyCap: tierCaps.sellAegisTenths / 10,
+            usedToday: plan.usedToday / 10,
+            remainingToday: (tierCaps.sellAegisTenths - plan.usedToday) / 10 };
           prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
             AND token_tenths >= ${aegisTenths})`;
           stmts = [econRequestDoneStmt(db, user.id, req, result, prereq),
@@ -15396,7 +15443,10 @@ export async function onRequest(context) {
             gatedPoolReturnStmt(db, user.id, req, aegisTenths),
             gatedBalanceStmt(db, user.id, req, "coin", coinOut),
             gatedLedgerStmt(db, user.id, req, "exchange",
-              { from: "aegis", amount: amt, coin: coinOut })];
+              { from: "aegis", amount: amt, coin: coinOut,
+                tier: tierCaps.tier,
+                dailyCap: tierCaps.sellAegisTenths / 10,
+                usedToday: plan.usedToday / 10 })];
         } else {
           result = { ok: true, kind: "buy-aegis", amount: amt,
             coin: coinCost, tier: tierCaps.tier,
@@ -16287,8 +16337,12 @@ export async function onRequest(context) {
           u.username AS seller, m.created_at FROM market_listings m
           JOIN users u ON u.id = m.seller_id WHERE m.status = 'open'
           ORDER BY m.created_at DESC LIMIT 200`).all();
-        return json({ listings: (rows.results || []).map((r) => ({
-          id: r.id, card: r.card_id, price: r.price, seller: r.seller,
+        return json({ feePct: CARD_MARKET_FEE_PCT,
+          listings: (rows.results || []).map((r) => ({
+          id: r.id, card: r.card_id, price: r.price,
+          fee: cardMarketFee(r.price),
+          sellerNet: r.price - cardMarketFee(r.price),
+          seller: r.seller,
           mine: r.seller_id === user.id, createdAt: r.created_at })) });
       }
       if (route === "market/history" && method === "GET") {
@@ -16297,13 +16351,17 @@ export async function onRequest(context) {
           FROM market_listings m LEFT JOIN users u ON u.id = m.buyer_id
           WHERE m.seller_id = ? ORDER BY COALESCE(m.sold_at, m.created_at) DESC
           LIMIT 50`).bind(user.id).all();
-        return json({ history: (rows.results || []).map((r) => ({
-          id: r.id, card: r.card_id, price: r.price, status: r.status,
+        return json({ feePct: CARD_MARKET_FEE_PCT,
+          history: (rows.results || []).map((r) => ({
+          id: r.id, card: r.card_id, price: r.price,
+          fee: cardMarketFee(r.price),
+          sellerNet: r.price - cardMarketFee(r.price),
+          status: r.status,
           buyer: r.buyer, createdAt: r.created_at, soldAt: r.sold_at })) });
       }
       if (route === "market/list" && method === "POST") {
         if (accountAgeMs(user) < 86400000)
-          return json({ error: "New accounts can sell cards after 24 hours. Buying is open right away." }, 403);
+          return json({ error: "New accounts can sell cards after 24 hours." }, 403);
         if (await econRate("market", 60))
           return json({ error: "Too many market actions." }, 429);
         const cardId = String(body.cardId || "");
@@ -16323,7 +16381,9 @@ export async function onRequest(context) {
         if (!plan) { plan = { listingId: "m" + randomHex(8) };
           await econRequestPlan(db, user.id, req, plan); }
         const gate = econGate(user.id, req).sql;
-        const result = { ok: true, listingId: plan.listingId, price };
+        const fee = cardMarketFee(price);
+        const result = { ok: true, listingId: plan.listingId, price,
+          fee, sellerNet: price - fee, feePct: CARD_MARKET_FEE_PCT };
         const res = await db.batch([
           econRequestDoneStmt(db, user.id, req, result,
             `EXISTS (SELECT 1 FROM cards_owned WHERE user_id = ${user.id}
@@ -16336,7 +16396,8 @@ export async function onRequest(context) {
             SELECT ?, ?, ?, ?, 'open', ? WHERE ${gate}`)
             .bind(plan.listingId, user.id, cardId, price, Date.now()),
           gatedLedgerStmt(db, user.id, req, "market_list",
-            { listingId: plan.listingId, cardId, price }),
+            { listingId: plan.listingId, cardId, price,
+              fee, sellerNet: price - fee }),
         ]);
         if (!res[0].meta || res[0].meta.changes !== 1) {
           await econRequestAbort(db, user.id, req);
@@ -16345,6 +16406,8 @@ export async function onRequest(context) {
         return json({ ...result, state: await syncMirror(db, user) });
       }
       if (route === "market/buy" && method === "POST") {
+        if (accountAgeMs(user) < 86400000)
+          return json({ error: "New accounts can buy cards after 24 hours. Welcome Gems cannot be transferred right away." }, 403);
         if (await econRate("market", 60))
           return json({ error: "Too many market actions." }, 429);
         const listingId = String(body.listingId || "");
@@ -16363,7 +16426,11 @@ export async function onRequest(context) {
           return json({ error: "You cannot buy your own listing." }, 400);
         }
         const gate = econGate(user.id, req).sql;
-        const result = { ok: true, card: listing.card_id, price: listing.price };
+        const fee = cardMarketFee(listing.price);
+        const sellerNet = listing.price - fee;
+        const result = { ok: true, card: listing.card_id,
+          price: listing.price, fee, sellerNet,
+          feePct: CARD_MARKET_FEE_PCT };
         const res = await db.batch([
           econRequestDoneStmt(db, user.id, req, result,
             `EXISTS (SELECT 1 FROM market_listings
@@ -16387,14 +16454,16 @@ export async function onRequest(context) {
             .bind(Date.now(), Date.now(), listing.seller_id),
           db.prepare(`UPDATE economy SET gems = gems + ?, updated_at = ?
             WHERE user_id = ? AND ${gate}`)
-            .bind(listing.price, Date.now(), listing.seller_id),
+            .bind(sellerNet, Date.now(), listing.seller_id),
           gatedLedgerStmt(db, user.id, req, "market_buy",
             { listingId: listing.id, cardId: listing.card_id,
-              price: listing.price, sellerId: listing.seller_id }),
+              price: listing.price, fee, feeBurned: fee, sellerNet,
+              sellerId: listing.seller_id }),
           db.prepare(`INSERT INTO transactions (user_id, kind, detail, created_at)
             SELECT ?, 'market_sold', ?, ? WHERE ${gate}`)
             .bind(listing.seller_id, JSON.stringify({ listingId: listing.id,
               cardId: listing.card_id, price: listing.price,
+              fee, feeBurned: fee, sellerNet,
               buyerId: user.id }), Date.now()),
         ]);
         if (!res[0].meta || res[0].meta.changes !== 1) {

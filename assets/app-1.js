@@ -3428,6 +3428,7 @@ function playmatShopHTML(){
 const COSMETICS={
  "sleeve-cosmic":{cat:"sleeve",name:"Cosmic Purple Sleeve",price:150,sub:"Nebula purple card back"},
  "sleeve-aegis":{cat:"sleeve",name:"AEGIS Gold Sleeve",price:200,sub:"Gold AEGIS emblem card back"},
+ "sleeve-litvm":{cat:"sleeve",name:"LitVM White Sleeve",price:250,sub:"White LitVM mark on navy card back"},
  "sleeve-dragonforge":{cat:"sleeve",name:"Dragonforge Flame Sleeve",price:300,sub:"Dragonforge fire card back"},
  "arena-nebula":{cat:"arena",name:"Nebula Arena",price:400,sub:"Cosmic nebula on your half"},
  "arena-obsidian":{cat:"arena",name:"Obsidian Gold Arena",price:600,sub:"Black obsidian, gold veins"},

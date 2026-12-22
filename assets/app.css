@@ -13264,6 +13264,7 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
    ornamen emas berlebihan. */
 .cardback.sleeve-cosmic{background:radial-gradient(70% 50% at 50% 42%,rgba(157,123,255,.35),rgba(20,16,60,0) 70%),url(mat-cosmic.webp) center/cover no-repeat;border-color:#9d7bff}
 .cardback.sleeve-aegis{background:url(lp-wm-aegis.webp) center 42%/72% no-repeat,radial-gradient(90% 70% at 50% 42%,rgba(255,214,110,.35),rgba(20,16,4,0) 65%),linear-gradient(160deg,#241a05,#0d0a02 60%,#1a1204);border-color:#e8c15a}
+.cardback.sleeve-litvm{background:url(sleeve-litvm.webp) center/cover no-repeat;border-color:#dfe9f5}
 .cardback.sleeve-dragonforge{background:linear-gradient(180deg,rgba(22,6,2,.15),rgba(22,6,2,.45)),url(mat-forge.webp) center/cover no-repeat;border-color:#ff9a4d}
 /* lf-sleeve-pamer-pvp-22des: sleeve di Extra/Grave jangan ikut
    grayscale — pamernya harus tetap berwarna terlihat lawan. */
