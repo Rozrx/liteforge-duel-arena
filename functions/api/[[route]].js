@@ -254,6 +254,7 @@ function emptyState(username) {
     history: [], rp: 0, story: 0, missions: null,
     gachaPity: { counter: 0, limit: PITY_LIMIT, remaining: PITY_LIMIT, due: false },
     playmats: { owned: [], equipped: null },
+    cosmetics: { owned: [], equipped: {} },
     name: username, avatar: "assets/hero.webp",
   };
 }
@@ -2251,6 +2252,15 @@ const MIGRATIONS = [
     `CREATE INDEX IF NOT EXISTS idx_nft_migrations_user
      ON nft_migrations (user_id, created_at)`,
   ]},
+  { version: 33, statements: [
+    // lf-kosmetik-gems-22des (Bos 22 Des 18:50): toko kosmetik
+    // Gems — sleeve/arena/frame/coin permanen per akun, murni
+    // visual. Aditif saja, akun/aset lama tidak disentuh.
+    `CREATE TABLE IF NOT EXISTS cosmetics_owned (
+      user_id INTEGER NOT NULL, item_id TEXT NOT NULL,
+      equipped INTEGER NOT NULL DEFAULT 0, bought_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, item_id))`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -2752,6 +2762,35 @@ async function playmatState(db, userId) {
 async function playmatEquipped(db, userId) {
   if (!userId || userId <= 0) return "cosmic"; // lawan instan memakai Cosmic Void
   return (await playmatState(db, userId)).equipped;
+}
+
+/* ---------- kosmetik Gems (Bos 22 Des 18:50, harga murah) ----------
+   Murni visual, permanen sekali beli, harga server yang berlaku.
+   Total semua item 2.250 Gems. */
+const COSMETICS = {
+  "sleeve-cosmic": { cat: "sleeve", price: 150 },
+  "sleeve-aegis": { cat: "sleeve", price: 200 },
+  "sleeve-dragonforge": { cat: "sleeve", price: 300 },
+  "arena-nebula": { cat: "arena", price: 400 },
+  "arena-obsidian": { cat: "arena", price: 600 },
+  "frame-silver": { cat: "frame", price: 100 },
+  "frame-gold": { cat: "frame", price: 150 },
+  "frame-prismatic": { cat: "frame", price: 200 },
+  "coinflip-aegis": { cat: "coin", price: 150 },
+};
+async function cosmeticState(db, userId) {
+  try {
+    const rows = await db.prepare(
+      "SELECT item_id, equipped FROM cosmetics_owned WHERE user_id = ?")
+      .bind(userId).all();
+    const owned = [], equipped = {};
+    for (const r of rows.results || []) {
+      if (!Object.hasOwn(COSMETICS, r.item_id)) continue;
+      owned.push(r.item_id);
+      if (r.equipped) equipped[COSMETICS[r.item_id].cat] = r.item_id;
+    }
+    return { owned, equipped };
+  } catch (e) { return { owned: [], equipped: {} }; } // pre-v33 database
 }
 
 /* ---------- rate limit ---------- */
@@ -3969,7 +4008,7 @@ async function syncMirror(db, user) {
       `SELECT id, kind, detail, created_at FROM transactions
        WHERE user_id = ? AND kind IN ('pack_open','nft_gacha_fulfilled',
          'exchange','buy_aegis','buy_aegis_zkltc','aegis_deposit_credited',
-         'playmat_buy','dupe_burn')
+         'playmat_buy','dupe_burn','cosmetic_buy')
        ORDER BY id DESC LIMIT 30`).bind(user.id).all();
     const hist = [];
     for (const r of txRows.results || []) {
@@ -4011,6 +4050,10 @@ async function syncMirror(db, user) {
       } else if (r.kind === "playmat_buy") {
         hist.push({ id: "ledger-" + r.id, kind: "playmat", label: "Arena theme: " + d.mat,
           price: d.price + " Coin", at: r.created_at });
+      } else if (r.kind === "cosmetic_buy") {
+        hist.push({ id: "ledger-" + r.id, kind: "cosmetic",
+          label: "Cosmetic: " + d.item,
+          price: d.price + " Gems", at: r.created_at });
       } else {
         const cards = Array.isArray(d.cards) ? d.cards : [];
         hist.push({ id: "ledger-" + r.id, pack: d.series, n: d.kind === "box" ? 10 : 1,
@@ -4022,6 +4065,7 @@ async function syncMirror(db, user) {
     state.history = hist; // ledger only; empty means no purchases
   } catch (e) { /* keep blob history */ }
   state.playmats = await playmatState(db, user.id);
+  state.cosmetics = await cosmeticState(db, user.id);
   const confirmed = await db.prepare(
     `SELECT v.card_id, v.token_id, v.tx_hash, v.wallet,
             COALESCE(v.contract_address, ?) AS contract_address
@@ -14768,6 +14812,76 @@ export async function onRequest(context) {
           await db.prepare("UPDATE playmats_owned SET equipped = 1 WHERE user_id = ? AND mat_id = ?")
             .bind(user.id, mat).run();
         return json({ ok: true, equipped: mat, state: await syncMirror(db, user) });
+      }
+
+      /* lf-kosmetik-gems-22des: beli/pasang kosmetik Gems.
+         Pola sama playmat: requestId whitelist, gate fail-closed,
+         debit gems + insert + ledger satu batch, harga server. */
+      if (route === "econ/cosmetics" && method === "GET") {
+        return json({ ok: true, prices: COSMETICS,
+          cosmetics: await cosmeticState(db, user.id) });
+      }
+      if (route === "econ/cosmetic-buy" && method === "POST") {
+        if (await econRate("cosmetic", 30))
+          return json({ error: "Too many shop actions. Try again in a few minutes." }, 429);
+        const item = String(body.item || "");
+        if (!Object.hasOwn(COSMETICS, item))
+          return json({ error: "Unknown cosmetic." }, 400);
+        const { cat, price } = COSMETICS[item];
+        const req = await econRequestBegin(db, user.id, body.requestId,
+          "cosmetic-buy", { item });
+        if (req.error) return json({ error: req.error }, req.status);
+        if (req.replay) return json({ ...req.replay, duplicate: true,
+          state: await syncMirror(db, user) });
+        const gate = econGate(user.id, req).sql;
+        const sameCat = Object.keys(COSMETICS)
+          .filter((k) => COSMETICS[k].cat === cat && k !== item)
+          .map((k) => `'${k}'`).join(",");
+        const res = await db.batch([
+          econRequestDoneStmt(db, user.id, req, { ok: true, item, price },
+            `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND gems >= ${price})
+             AND NOT EXISTS (SELECT 1 FROM cosmetics_owned
+               WHERE user_id = ${user.id} AND item_id = '${item}')`),
+          gatedBalanceStmt(db, user.id, req, "gems", -price),
+          db.prepare(`INSERT INTO cosmetics_owned (user_id, item_id, equipped, bought_at)
+            SELECT ?, ?, 1, ? WHERE ${gate}`).bind(user.id, item, Date.now()),
+          db.prepare(`UPDATE cosmetics_owned SET equipped = 0
+            WHERE user_id = ? AND item_id IN (${sameCat}) AND ${gate}`)
+            .bind(user.id),
+          gatedLedgerStmt(db, user.id, req, "cosmetic_buy",
+            { item, price, currency: "gems" }),
+        ]);
+        if (!res[0].meta || res[0].meta.changes !== 1) {
+          await econRequestAbort(db, user.id, req);
+          const before = await cosmeticState(db, user.id);
+          return json({ error: before.owned.includes(item)
+            ? "You already own this cosmetic."
+            : `Not enough Gems — this cosmetic costs ${price} Gems.` },
+            before.owned.includes(item) ? 409 : 400);
+        }
+        return json({ ok: true, item, price, state: await syncMirror(db, user) });
+      }
+      if (route === "econ/cosmetic-equip" && method === "POST") {
+        if (await econRate("cosmetic", 30))
+          return json({ error: "Too many shop actions. Try again in a few minutes." }, 429);
+        const item = body.item === null ? null : String(body.item || "");
+        const cat = item === null ? String(body.cat || "")
+          : (Object.hasOwn(COSMETICS, item) ? COSMETICS[item].cat : "");
+        if (!["sleeve", "arena", "frame", "coin"].includes(cat))
+          return json({ error: "Unknown cosmetic." }, 400);
+        const st = await cosmeticState(db, user.id);
+        if (item !== null && !st.owned.includes(item))
+          return json({ error: "Buy this cosmetic in the Shop first." }, 403);
+        const sameCat = Object.keys(COSMETICS)
+          .filter((k) => COSMETICS[k].cat === cat);
+        await db.prepare(`UPDATE cosmetics_owned SET equipped = 0
+          WHERE user_id = ? AND item_id IN (${sameCat.map(() => "?").join(",")})`)
+          .bind(user.id, ...sameCat).run();
+        if (item !== null)
+          await db.prepare(`UPDATE cosmetics_owned SET equipped = 1
+            WHERE user_id = ? AND item_id = ?`).bind(user.id, item).run();
+        return json({ ok: true, equipped: item, cat,
+          state: await syncMirror(db, user) });
       }
 
       if (route === "econ/pack" && method === "POST") {

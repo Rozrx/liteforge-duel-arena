@@ -13258,3 +13258,31 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
  #spellfx.lf-activation-popup .spellstage{gap:14px}
  #spellfx .lf-act-close{min-height:38px}
 }
+
+/* lf-kosmetik-gems-22des (Bos 22 Des 18:50): kosmetik Gems murni
+   visual — sleeve gradasi halus senada arena biru, tanpa frame
+   ornamen emas berlebihan. */
+.cardback.sleeve-cosmic{background:radial-gradient(70% 50% at 50% 42%,rgba(157,123,255,.35),rgba(20,16,60,0) 70%),url(mat-cosmic.webp) center/cover no-repeat;border-color:#9d7bff}
+.cardback.sleeve-aegis{background:url(lp-wm-aegis.webp) center 42%/72% no-repeat,radial-gradient(90% 70% at 50% 42%,rgba(255,214,110,.35),rgba(20,16,4,0) 65%),linear-gradient(160deg,#241a05,#0d0a02 60%,#1a1204);border-color:#e8c15a}
+.cardback.sleeve-dragonforge{background:linear-gradient(180deg,rgba(22,6,2,.15),rgba(22,6,2,.45)),url(mat-forge.webp) center/cover no-repeat;border-color:#ff9a4d}
+#scr-duel .mat-half.arena-skin.arena-nebula{background-image:url(mat-cosmic.webp)}
+#scr-duel .mat-half.arena-skin.arena-obsidian{background:linear-gradient(155deg,#17171c 0%,#060607 55%,#101014 100%)}
+#scr-duel .mat-half.arena-skin.arena-obsidian::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 42%,rgba(232,193,90,.28) 48%,transparent 54%),linear-gradient(65deg,transparent 62%,rgba(232,193,90,.18) 67%,transparent 72%)}
+.cosprev{height:120px;border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(160deg,#10204a,#081228)}
+.cosprev .cardback{width:64px}
+.cosprev.arenaprev.arena-nebula{background:url(mat-cosmic.webp) center/cover no-repeat}
+.cosprev.arenaprev.arena-obsidian{background:linear-gradient(115deg,transparent 42%,rgba(232,193,90,.35) 48%,transparent 54%),linear-gradient(155deg,#17171c,#060607 60%,#101014)}
+.cosframe{display:inline-flex;border-radius:50%;padding:4px}
+.cosframe img{width:72px;height:72px;border-radius:50%;object-fit:cover;display:block}
+.cosframe.frame-silver{background:linear-gradient(145deg,#f4f6f8,#9aa5b1 55%,#e8edf2)}
+.cosframe.frame-gold{background:linear-gradient(145deg,#ffe9a8,#c9a24a 55%,#f4d67c)}
+.cosframe.frame-prismatic{background:conic-gradient(#ff6b6b,#ffd93d,#6bcb77,#4d96ff,#9d4edd,#ff6b6b)}
+.cosprev.coinprev img{width:84px;height:84px;filter:drop-shadow(0 0 18px rgba(255,201,77,.75))}
+.hud.me.frame-silver .hava{border-color:#cfd8e3;box-shadow:0 0 0 2px rgba(207,216,227,.55)}
+.hud.me.frame-gold .hava{border-color:#e8c15a;box-shadow:0 0 0 2px rgba(232,193,90,.6),0 0 12px rgba(232,193,90,.45)}
+.hud.me.frame-prismatic .hava{border-color:#c084fc;box-shadow:0 0 0 2px rgba(192,132,252,.6),0 0 14px rgba(77,150,255,.55)}
+.profava.frame-silver img{box-shadow:0 0 0 4px #cfd8e3}
+.profava.frame-gold img{box-shadow:0 0 0 4px #e8c15a,0 0 18px rgba(232,193,90,.5)}
+.profava.frame-prismatic img{box-shadow:0 0 0 4px #c084fc,0 0 20px rgba(77,150,255,.6)}
+.lf-cf-skin-aegis .lf-cf-halo{background:radial-gradient(circle,rgba(255,201,77,.55),rgba(255,201,77,0) 68%)}
+.lf-cf-skin-aegis .lf-cf-coin{filter:drop-shadow(0 0 22px rgba(255,201,77,.8))}

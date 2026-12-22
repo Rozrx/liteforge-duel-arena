@@ -633,7 +633,8 @@ function toggleMusic(){S.music=!S.music;if(S.music)bgmStarted=true;sfx("click");
 function toggleSfx(){S.sound=!S.sound;if(S.sound)bgmStarted=true;syncSoundBtns();bgmApply();renderProfile();if(S.sound)sfx("click");toast(S.sound?"Sound effects on":"Sound effects off")}
 function syncSoundBtns(){document.querySelectorAll(".soundbtn").forEach(e=>e.textContent=S.sound?"♪":"—")}
 /* card html */
-function backHTML(cls){return `<div class="cardback ${cls||""}" aria-label="LiteForge Duel Arena card back"></div>`}
+function backHTML(cls,side){const sl=side!=="ai"&&typeof myCosmetic==="function"?myCosmetic("sleeve"):null;
+ return `<div class="cardback ${cls||""}${sl?" sleeve-"+sl.replace("sleeve-",""):""}" aria-label="LiteForge Duel Arena card back"></div>`}
 
 /* efek hidup di dalam gambar NFT: hujan/salju/aurora/bintang/kabut per dewa.
    Petir + api DIBUANG total atas perintah Bos 18 Des 18:11 (lf-no-bolt-fire). */
@@ -3337,6 +3338,8 @@ const FOE_MATS={Veyra:"forge",Fenrir:"cosmic",Seraphine:"marble",Nyxara:"cosmic"
 function myMat(){return (S.playmats&&S.playmats.equipped)||null}
 function foeMat(){return (D&&D.foe&&D.foe.mat)||null}
 function matHalfHTML(side){
+ const skin=side!=="ai"&&typeof myCosmetic==="function"?myCosmetic("arena"):null;
+ if(skin)return `<div class="mat-half bot arena-skin ${skin}" aria-hidden="true"></div>`;
  const mat=side==="ai"?foeMat():myMat();
  if(!mat||!PLAYMATS[mat])return "";
  const pos=side==="ai"?"top":"bot";
@@ -3376,6 +3379,62 @@ function playmatShopHTML(){
   <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h88">${eq?"EQUIP PLAIN ARENA":"EQUIPPED"}</button></div>
   <div class="panel premium"><h3>Duel Pass — Season 1</h3><p>Exclusive card sleeves and bonus Gems. Coming with the LiteForge Testnet launch.</p></div>`;
 }
+/* lf-kosmetik-gems-22des (Bos 22 Des 18:50): toko kosmetik Gems,
+   harga murah total 2.250, permanen, murni visual. Harga server
+   yang berlaku; katalog ini hanya tampilan. */
+const COSMETICS={
+ "sleeve-cosmic":{cat:"sleeve",name:"Cosmic Purple Sleeve",price:150,sub:"Nebula purple card back"},
+ "sleeve-aegis":{cat:"sleeve",name:"AEGIS Gold Sleeve",price:200,sub:"Gold AEGIS emblem card back"},
+ "sleeve-dragonforge":{cat:"sleeve",name:"Dragonforge Flame Sleeve",price:300,sub:"Dragonforge fire card back"},
+ "arena-nebula":{cat:"arena",name:"Nebula Arena",price:400,sub:"Cosmic nebula on your half"},
+ "arena-obsidian":{cat:"arena",name:"Obsidian Gold Arena",price:600,sub:"Black obsidian, gold veins"},
+ "frame-silver":{cat:"frame",name:"Silver Avatar Frame",price:100,sub:"Clean silver ring"},
+ "frame-gold":{cat:"frame",name:"Gold Avatar Frame",price:150,sub:"Classic gold ring"},
+ "frame-prismatic":{cat:"frame",name:"Prismatic Avatar Frame",price:200,sub:"Rainbow prismatic ring"},
+ "coinflip-aegis":{cat:"coin",name:"AEGIS Coin Flip",price:150,sub:"Golden AEGIS coin flip glow"}};
+function myCosmetic(cat){return (S.cosmetics&&S.cosmetics.equipped&&S.cosmetics.equipped[cat])||null}
+async function buyCosmetic(item){
+ if(lfGuestBlock("buy cosmetics"))return;
+ const c=COSMETICS[item];if(!c)return;
+ if(S.gems<c.price){toast("Not enough Gems — "+c.name+" costs "+c.price.toLocaleString("en-US")+" Gems, you have "+S.gems.toLocaleString("en-US")+".",6000);sfx("error");return}
+ try{await lfEcon("/api/econ/cosmetic-buy",{item})}
+ catch(e){toast(e.message);sfx("error");return}
+ sfx("coin");renderShop();syncGems();syncProfile();
+ toast(c.name+" equipped — permanent, swap anytime in Shop → Item")}
+async function equipCosmetic(item,cat){
+ if(lfGuestBlock("equip cosmetics"))return;
+ try{await lfEcon("/api/econ/cosmetic-equip",item?{item}:{item:null,cat})}
+ catch(e){toast(e.message);sfx("error");return}
+ sfx("click");renderShop();syncProfile();
+ toast(item?COSMETICS[item].name+" equipped":"Default equipped")}
+function cosmeticPreviewHTML(item){
+ if(item.startsWith("sleeve-"))return `<div class="cosprev sleeveprev"><div class="cardback sleeve-${item.replace("sleeve-","")}"></div></div>`;
+ if(item.startsWith("arena-"))return `<div class="cosprev arenaprev ${item}"></div>`;
+ if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="${esc(S.avatar)}" alt=""></span></div>`;
+ return `<div class="cosprev coinprev"><img src="assets/coin-aegis.webp" alt=""></div>`}
+function cosmeticsShopHTML(){
+ const owned=(S.cosmetics&&S.cosmetics.owned)||[];
+ const sec=(cat,title,sub)=>{
+  const items=Object.keys(COSMETICS).filter(k=>COSMETICS[k].cat===cat);
+  const eq=myCosmetic(cat);
+  const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item;
+   const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
+    :own?`<button class="bigbtn matbtn" data-lf-onclick="h267" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">EQUIP</button>`
+    :`<button class="bigbtn matbtn ${S.gems<c.price?"cant":""}" data-lf-onclick="h266" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">BUY · ◆ ${c.price.toLocaleString("en-US")} GEMS</button>`;
+   return `<div class="matcard coscard">${cosmeticPreviewHTML(item)}
+    <div class="matrow"><div><div class="matname">${c.name}</div>
+    <div class="matsub">${c.sub} · permanent</div></div>${btn}</div></div>`};
+  return `<div class="shopsec2"><span class="secic">◆</span><div><div class="secname">${title}</div>
+   <div class="secsub">${sub}</div></div></div>
+   ${items.map(card).join("")}
+   <div class="panel"><h3>Default — Free</h3><p>The classic look.</p>
+   <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h268" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(cat)]))}">${eq?"EQUIP DEFAULT":"EQUIPPED"}</button></div>`};
+ return `<div class="shopsec2"><span class="secic">◆</span><div><div class="secname">Cosmetics · Gems</div>
+  <div class="secsub">Permanent, visual only — sleeves, arena, frames and coin flip. You have ◆ ${Number(S.gems||0).toLocaleString("en-US")} Gems</div></div></div>`
+  +sec("sleeve","Card Sleeves","Your card backs — set cards, deck and Extra Deck")
+  +sec("arena","Arena Skins","Your half of the duel table")
+  +sec("frame","Avatar Frames","Profile and duel HUD ring")
+  +sec("coin","Coin Flip","Golden glow on the first-turn coin flip")}
 /* lf-holder-pool-season lf-fee-split-20-60-20 lf-holderpool-rapi lf-holderpool-share-of-pool (Bos 20 Des):
    pool holder dari fee Prediction + Marketplace + Shop, dibayar season end.
    Teks shares dipisah baris sendiri supaya tidak tumpang tindih di HP. */
@@ -3414,7 +3473,7 @@ function lfPurchaseHistoryHTML(){
  return `<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.4L14 21l-2-1.4L10 21l-2-1.4L6 21Z"/><path d="M9 8h6M9 12h6M9 16h3.5"/></svg></span><div><div class="secname">Purchase History</div><div class="secsub">From your account ledger — real purchases only</div></div></div>
    <div class="panel premium" data-lf-style="margin-top:11px">${aegisHistoryHTML()}</div>
    ${S.history.filter(h=>!["exchange","buy_aegis","buy_aegis_zkltc","aegis_deposit"].includes(h.kind)).length?S.history.filter(h=>!["exchange","buy_aegis","buy_aegis_zkltc","aegis_deposit"].includes(h.kind)).map(h=>{
-     if(h.kind==="exchange"||h.kind==="buy_aegis"||h.kind==="buy_aegis_zkltc"||h.kind==="aegis_deposit"||h.kind==="playmat"||h.kind==="dupe_burn")
+     if(h.kind==="exchange"||h.kind==="buy_aegis"||h.kind==="buy_aegis_zkltc"||h.kind==="aegis_deposit"||h.kind==="playmat"||h.kind==="dupe_burn"||h.kind==="cosmetic")
       return `<div class="histrow" role="button" data-lf-onclick="h89"><span class="secic">${h.kind==="playmat"?"▦":(h.kind==="buy_aegis"||h.kind==="buy_aegis_zkltc"||h.kind==="aegis_deposit")?'<img class="cursecic" src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS">':'<span class="dia">◆</span>'}</span>
        <div class="hn"><b>${esc(h.label||"")}</b><small>${h.at?new Date(h.at).toLocaleString():""}</small></div>
        <span class="hprice">${esc(h.price||"")}</span></div>`;
@@ -3515,7 +3574,7 @@ function renderShop(){
  }else if(S.shopTab==="nft"){
   body=nftShopHTML();
  }else if(S.shopTab==="item"){
-  body=playmatShopHTML();
+  body=cosmeticsShopHTML()+playmatShopHTML();
  }else if(S.shopTab==="special"){
   body=`<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg></span><div><div class="secname">Special</div><div class="secsub">Ultra Rare chase cards · UR 2% · SR 25% · R 73%</div></div></div>
    <div class="shopcards">${Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR").map(id=>`
@@ -5620,7 +5679,7 @@ function lfDuelIntro(txt,enemy,onDone,coin){
  const tok=window._lfIntroTok=(window._lfIntroTok||0)+1;
  if(D)D.introLock=true;
  const foeName=(D&&D.foe&&D.foe.name)?String(D.foe.name).toUpperCase():"";
- const o=document.createElement("div");o.className="lf-duel-intro"+(coin?" lf-coinflip":"");
+ const o=document.createElement("div");o.className="lf-duel-intro"+(coin?" lf-coinflip"+(myCosmetic("coin")?" lf-cf-skin-aegis":""):"");
  o.setAttribute("aria-hidden","true");
  /* lf-bot-coinflip-22des: desain v2 disetujui Bos — koin kecil
     elegan tengah arena, sisi AEGIS pemain, sisi LitVM bot,
@@ -6083,7 +6142,7 @@ function zoneHTML(side,i){
  if(!m||m.summoning)return `<div class="zone ${side==="ai"?"opp":""}${pickCls}" data-zone="${side}-${i}"${pickable?` role="button" aria-label="Summon to Monster Zone ${i+1}" data-lf-onclick="h155" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side),String(i)]))}"`:""}><span class="diamond" aria-hidden="true">✦</span>${pickLabel}</div>`;
  const c=CARDS[m.id];
  if(!m.faceup){const flipOk=side==="me"&&canSwitchPos(m);
-  return `<div class="zone occupied facedown ${side==="ai"?"opp":""} defpos ${flipOk?"posswitch":""} ${pendingTarget?"spelltgt":targetable?"targetable":""}${pickCls}" data-zone="${side}-${i}" data-lf-onclick="h155" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side),String(i)]))}">${backHTML("setcard")}<div class="fdplate">${side==="me"?(flipOk?"⇪ FLIP ATK":"SET · VIEW"):"FACE-DOWN"}</div>${pickLabel}</div>`}
+  return `<div class="zone occupied facedown ${side==="ai"?"opp":""} defpos ${flipOk?"posswitch":""} ${pendingTarget?"spelltgt":targetable?"targetable":""}${pickCls}" data-zone="${side}-${i}" data-lf-onclick="h155" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side),String(i)]))}">${backHTML("setcard",side)}<div class="fdplate">${side==="me"?(flipOk?"⇪ FLIP ATK":"SET · VIEW"):"FACE-DOWN"}</div>${pickLabel}</div>`}
  const _jsHere=(D.justSummoned&&D.justSummoned.side===side&&D.justSummoned.i===i)||(Array.isArray(D.justSummonedZones)&&D.justSummonedZones.some(z=>z.side===side&&z.i===i));
  return `<div class="zone occupied${_lfLandingZones.has(lfLandingKey(side,i))?" lf-card-landing":""} ${c.rar==="UR"?"urzone":""} ${side==="ai"?"opp":""} ${m.pos==="def"?"defpos":""} ${pendingTarget?"spelltgt":targetable?"targetable":""} ${side==="me"&&D.attacker===i?"attacker":""} ${_jsHere?"justsummoned":""} ${m.atkMod>0?"boosted":""}${pickCls}" data-zone="${side}-${i}" data-lf-onclick="h155" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side),String(i)]))}">
   <div class="mini">${cardHTML(m.id,{small:true,eager:true})}</div>
@@ -6114,7 +6173,7 @@ function stHTML(side,i){
   return `<div class="zone st occupied equipzone ${side==="ai"?"opp":"ownset"}${just}${trig}${tgt?" spelltgt":""}" data-st="${side}-${i}"${tap}><div class="mini">${cardHTML(s.id,{small:true})}</div><div class="stplate">EQUIP · +400</div></div>`}
  const plate=`<div class="stplate">${side==="me"?"SET · VIEW":"SET CARD"}</div>`;
  const tap=tgt?` data-lf-onclick="h157" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}"`:side==="me"?` data-lf-onclick="h158" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}"`:"";
- return `<div class="zone st occupied ${side==="ai"?"opp":"ownset"}${just}${trig}${tgt?" spelltgt":""}" data-st="${side}-${i}"${tap}>${backHTML("setcard")}${plate}</div>`;
+ return `<div class="zone st occupied ${side==="ai"?"opp":"ownset"}${just}${trig}${tgt?" spelltgt":""}" data-st="${side}-${i}"${tap}>${backHTML("setcard",side)}${plate}</div>`;
 }
 function pickStSlot(p){ /* back-row slot behind a monster first, centre preferred */
  const order=[1,0,2];
@@ -6123,7 +6182,7 @@ function pickStSlot(p){ /* back-row slot behind a monster first, centre preferre
 
 function pileHTML(label,count,grave,side){
  /* lf-grave-tap-view: tap tumpukan grave = lihat kartu yang sudah dipakai */
- if(grave&&side)return `<div class="pile grave" role="button" tabindex="0" aria-label="View ${side==="me"?"your":"opponent"} used cards, ${count} in Graveyard" data-grave="${side}" data-lf-onclick="h159" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side)]))}">${backHTML()}<span class="pilecount">${count}</span></div>`;
+ if(grave&&side)return `<div class="pile grave" role="button" tabindex="0" aria-label="View ${side==="me"?"your":"opponent"} used cards, ${count} in Graveyard" data-grave="${side}" data-lf-onclick="h159" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side)]))}">${backHTML("",side)}<span class="pilecount">${count}</span></div>`;
  return `<div class="pile ${grave?"grave":""}" role="img" aria-label="${label} ${count}">${backHTML()}<span class="pilecount">${count}</span></div>`;
 }
 function graveTap(side){
@@ -6154,12 +6213,12 @@ function extraHTML(side){
  const ready=side==="me"&&D.myTurn&&D.phase==="main"&&!D.busy&&!D.over&&!p.extraUsed&&(p.extra||[]).some(id=>fusionZones(p,id));
  /* Sam pad: Extra Deck tidak pernah kosong x0 — selalu 4 Fusion
     locked/owned terlihat, owned dari server. */
- return `<div class="extrazone ${ready?"ready":""} ${p.extraUsed?"used":""}" data-extra="${side}" ${side==="me"?`data-lf-onclick="h162"`:""} aria-label="Extra Deck 4 Fusion cards, ${owned} owned">${backHTML()}<span class="excount">4</span></div>`}
+ return `<div class="extrazone ${ready?"ready":""} ${p.extraUsed?"used":""}" data-extra="${side}" ${side==="me"?`data-lf-onclick="h162"`:""} aria-label="Extra Deck 4 Fusion cards, ${owned} owned">${backHTML("",side)}<span class="excount">4</span></div>`}
 function hudHTML(side){
  const p=D[side],me=side==="me";
  const mid=me?`<span data-lf-style="flex:1"></span><div class="phases" aria-label="Turn ${duelTurnSeq()}, ${D.phase} phase"><span>DP</span><span class="${D.phase==="main"?"on":""}">MP</span><span class="${D.phase==="battle"?"on":""}">BP</span><span>EP</span></div>`
-  :`<span class="opp-hand" aria-label="Opponent hand: ${D.ai.hand.length} cards">${D.ai.hand.map(()=>backHTML()).join("")}</span>`;
- return `<div class="hud ${me?"me":""}" ${!me?'data-lf-onclick="h163"':""}>
+  :`<span class="opp-hand" aria-label="Opponent hand: ${D.ai.hand.length} cards">${D.ai.hand.map(()=>backHTML("","ai")).join("")}</span>`;
+ return `<div class="hud ${me?"me":""}${me&&myCosmetic("frame")?" "+myCosmetic("frame"):""}" ${!me?'data-lf-onclick="h163"':""}>
   <img class="hava" data-lf-av="${me?"me":"ai"}" alt="" decoding="async">
   <div class="hid"><div class="hname" ${!me&&D.pvpServer?`role="button" tabindex="0" title="View profile" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(D.foe.name)]))}"`:""}>${me?esc(S.name.toUpperCase()):esc(D.foe.name.toUpperCase())}</div><div class="hsub">${me?`TURN ${duelTurnSeq()} · DUELIST<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`:esc(D.foe.title.toUpperCase())+(D.foe.style?`<span class="lf-pad-only"> · ${esc(D.foe.style.toUpperCase())}</span>`:"")}</div></div>
   ${mid}
@@ -12703,7 +12762,7 @@ function renderProfile(){
  <div class="profbanner"><div class="af-in">
   <button class="profgear" data-lf-onclick="h222" aria-label="Settings">⚙</button>
   <div class="proftop">
-   <div class="profava${activeProfileBorder()?" hasborder":""}"><img src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</div>
+   <div class="profava${activeProfileBorder()?" hasborder":""}${myCosmetic("frame")?" "+myCosmetic("frame"):""}"><img src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</div>
    <div class="profinfo"><div class="pn">${esc(S.name)}</div>
     <span class="proftitle">${tierLogo(t,19)} ${t.name.toUpperCase()} DUELIST</span>
     <div class="profmeta">Rank <b>${lfStatsPending()?"—":"#"+myRankPos()}</b> · <b>${lfRpText()} RP</b> · Lv. ${lfLvlText()}</div></div>
