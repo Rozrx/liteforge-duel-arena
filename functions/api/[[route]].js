@@ -9114,6 +9114,15 @@ function pvpApplyActionInner(state, userId, action) {
     if (action._veilNegated) me.monsters[zr.zone].negatedTurn = state.turnCount;
     const fxMsg = action._veilNegated ? "Its effects are negated this turn."
       : pvpSummonFx(state, userId, target.id);
+    /* lf-ritual-popup-22des (Bos: Rite of the First Dawn tidak ada
+       popup kartu): jalur server dulu hanya mengirim event summon,
+       jadi popup aktivasi kartu Ritual Spell tidak pernah muncul
+       (jalur lokal memanggil spellCastFx). Kirim event spell Rite
+       dulu — klien menampilkan popup SPELL ACTIVATED kartu itu,
+       baru event summon menampilkan showcase monster + turun +
+       hologram. Berlaku pemain dan bot. */
+    pvpEvent(state, "spell", userId, spell.id,
+      `${myName} activates ${sc.name}!`);
     pvpEvent(state, "summon", userId, target.id,
       `Ritual Summon! ${myName} tributes ${plan.names.join(" + ")} — ${tc.name} descends!${fxMsg ? " " + fxMsg : ""}`,
       { zone: zr.zone, materials: plan.sel.filter((m) => m.src === "field").map((m) => m.i) });
