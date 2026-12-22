@@ -7,7 +7,10 @@
 // render pertama sebelum serangan terlihat.
 // Tes HP390: pilih penyerang sungguhan (zoneTap), target berdiri
 // utuh, serangan replay — sorotan mati, target terlihat sampai
-// hantaman, zona akhir kosong tanpa bingkai. Lalu clash seri
+// hantaman, zona akhir kosong tanpa bingkai. Frame sebelum
+// hantaman: ghost hancur + flash opacity 0 (WAAPI delay fill
+// both dulu menampilkannya sejak serangan mulai = karakter
+// hilang-timbul-hilang kata Bos 05:26). Lalu clash seri
 // Mirrorback vs Mirrorback: yang hancur berdiri sampai hantaman.
 import { spawn } from "child_process";
 import { writeFileSync, mkdirSync } from "fs";
@@ -73,10 +76,14 @@ try{
    const z=document.querySelector('[data-zone="ai-0"]');
    const a=document.querySelector('[data-zone="me-0"]');
    const h=z&&z.querySelector(".holo");
+   const gh=[...document.querySelectorAll(".atkfx-ghost")];
+   const fl=document.querySelector(".atkfx-flash");
    window.__s.push({atkfx:!!document.querySelector(".atkfx"),
     aiCls:z?z.className:"",meCls:a?a.className:"",
     aiState:!!(D&&D.ai.monsters[0]),
-    holo:h?+getComputedStyle(h).opacity:-1});
+    holo:h?+getComputedStyle(h).opacity:-1,
+    deadGhost:gh[1]?+getComputedStyle(gh[1]).opacity:-1,
+    flash:fl?+getComputedStyle(fl).opacity:-1});
   },40);true`);
  /* ketuk target persis jalur Bos: attacker dibersihkan, aksi
     terkirim; view final server datang sebagai replay */
@@ -96,6 +103,14 @@ try{
  ck("bingkai merah target mati selama serangan",
    during.length>0&&during.every(x=>!/targetable/.test(x.aiCls)),
    JSON.stringify(during.map(x=>x.aiCls).slice(0,4)));
+ ck("sebelum hantaman ghost hancur + flash belum tampil",
+   during.length>0&&during[0].deadGhost>=0&&during[0].deadGhost<0.05&&
+   during[0].flash>=0&&during[0].flash<0.05,
+   JSON.stringify(during[0]));
+ ck("target tidak timbul lagi sesudah animasi serangan",
+   (()=>{const i=s.findIndex(x=>x.atkfx);
+     return i>=0&&s.slice(i).every(x=>x.atkfx||x.holo<0.05)})(),
+   JSON.stringify(s.filter(x=>!x.atkfx).slice(0,3)));
  ck("bingkai penyerang mati selama serangan",
    during.length>0&&during.every(x=>!/attacker/.test(x.meCls)),
    JSON.stringify(during.map(x=>x.meCls).slice(0,4)));

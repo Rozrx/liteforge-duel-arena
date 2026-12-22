@@ -10008,7 +10008,7 @@ async function attackFx(o){
       destroy saat impact — tanpa hologram sama sekali */
    tgtEl.querySelectorAll(".mini,.nameplate,.defbadge").forEach(el=>{
     if(el.animate)lfTrackWaapi(el,el.animate([{opacity:1},{opacity:0}],
-     {duration:300,delay:470,easing:"ease-out",fill:"both"}))});
+     {duration:300,delay:470,easing:"ease-out",fill:"forwards"}))});
   }};
  if(revealDef)flipTimer=setTimeout(()=>{if(!skipped)flipReveal()},
   Math.max(0,tImpact-320));
@@ -10051,8 +10051,14 @@ async function attackFx(o){
   ],{duration:dur*0.34,easing:"cubic-bezier(.45,0,.25,1)",fill:"both"})}
  /* impact: semua WAAPI delay, nol pembuatan elemen di tengah */
  const impDur=Math.round(dur*0.378);
+ /* lf-serangan-tidak-kedip-23des (Bos: karakter diserang hilang
+    timbul hilang lagi): WAAPI delay+fill both menerapkan keyframe
+    pertama SELAMA menunggu impact — flash/ring/ghost hancur sudah
+    opacity penuh sejak serangan mulai, menutup/menggandakan
+    karakter target. fill forwards: inline opacity 0 berlaku
+    sampai hantaman, baru animasi impact jalan. */
  if(flash)flash.animate([{transform:"scale(.45)",opacity:.95},{transform:"scale(1.25)",opacity:0}],
-  {duration:impDur,delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"both"});
+  {duration:impDur,delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"});
  slashes.forEach(({sl,deg},i)=>sl.animate([
    {transform:`rotate(${deg}deg) scaleX(.2)`,opacity:0},
    {transform:`rotate(${deg}deg) scaleX(1)`,opacity:.95,offset:.35},
@@ -10060,7 +10066,7 @@ async function attackFx(o){
   {duration:impDur,delay:tImpact+(i?Math.round(dur*0.039):0),
    easing:"cubic-bezier(.22,1,.36,1)",fill:"both"}));
  if(ring)ring.animate([{transform:"scale(.55)",opacity:.9},{transform:"scale(1.9)",opacity:0}],
-  {duration:impDur,delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"both"});
+  {duration:impDur,delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"});
  dmgNodes.forEach(({d,big})=>{
   if(big)d.animate([
     {transform:"translate(-50%,-50%) scale(.6)",opacity:0},
@@ -10082,18 +10088,20 @@ async function attackFx(o){
     ghost sejak impact, jadi cleanup kosong->kosong tanpa pop. */
  const _fadeDeadZone=zel=>{if(!zel)return;
   zel.querySelectorAll(".mini,.nameplate,.posbadge").forEach(el=>{
-   if(el.animate)lfTrackWaapi(el,el.animate([{opacity:1},{opacity:0}],
-    {duration:Math.round(dur*0.36),delay:tImpact,easing:"ease-out",fill:"both"}))})};
+   if(el.animate)lfTrackWaapi(el,el.animate(
+    [{opacity:+getComputedStyle(el).opacity||1},{opacity:0}],
+    {duration:Math.round(dur*0.36),delay:tImpact,easing:"ease-out",fill:"forwards"}))})};
  if(attDestroyed)_fadeDeadZone(attEl);
  deadNodes.forEach(({zel,hel,dg,shards})=>{
   if(!(revealDef&&zel===tgtEl))_fadeDeadZone(zel);
-  if(hel)lfTrackWaapi(hel,hel.animate([{opacity:1},{opacity:0}],
-   {duration:1,delay:tImpact,fill:"both"}));
+  if(hel)lfTrackWaapi(hel,hel.animate(
+   [{opacity:+getComputedStyle(hel).opacity||1},{opacity:0}],
+   {duration:1,delay:tImpact,fill:"forwards"}));
   if(dg)dg.animate([
     {transform:"translate(0,0) scale(1)",opacity:1},
     {transform:"translate(0,8px) scale(1.04)",opacity:.45,offset:.35},
     {transform:"translate(0,34px) scale(1.18)",opacity:0}],
-   {duration:Math.round(dur*0.36),delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"both"});
+   {duration:Math.round(dur*0.36),delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"});
   shards.forEach(sh=>{
    const dx=(Math.random()-0.5)*190,dy=-(34+Math.random()*72),rot=Math.round(Math.random()*420-210);
    sh.animate([
@@ -12310,13 +12318,19 @@ async function pvpApplyView(view,animate){
     }else if((ev.type==="handtrap"||ev.type==="effect")&&ev.cardId&&CARDS[ev.cardId]){
      await spellCastFx(ev.cardId,null,Object.assign({pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",deferFade:_killHere.length>0},lfEvTargetOpts(ev)));renderDuel();
     }else if(ev.type==="trap"&&ev.cardId&&CARDS[ev.cardId]){
-     window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
+     window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});
+     if(_killHere.length&&window._lfKillAnimated===true)_dropStaged(ev);
+     renderDuel();
      if(CARDS[ev.cardId].fx==="fieldcounter"&&/negates the Field Spell|destroys the Field Spell|destroys your Field Spell/.test(ev.msg||"")){
       const _fsd=ev.mine?"ai":"me";
       if(D.fields[_fsd])await destroyFieldFx(_fsd);
       renderDuel()}
     }else if(ev.type==="attack"){
-     await pvpAttackFx(ev,sim);renderDuel();
+     await pvpAttackFx(ev,sim);
+     /* lf-serangan-tidak-kedip-23des: drop staged dulu, baru render
+        — render morph membatalkan fade WAAPI sehingga monster
+        hancur timbul lagi sebelum hilang di _dropStaged loop. */
+     _dropStaged(ev);renderDuel();
     }
     else if(ev.type==="phase"){
      D.phase="battle";banner("BATTLE PHASE",!ev.mine);sfx("bong");renderDuel();
