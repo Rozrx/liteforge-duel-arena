@@ -39,7 +39,7 @@ try {
     await sleep(4000);
     const m = await ev(`(async()=>{
       lfPlayGuest(); await new Promise(r=>setTimeout(r,1200));
-      if(!LF_CFG.dupeBurn) LF_CFG.dupeBurn={keep:3,rates:{R:10,SR:50,UR:200},dailyCap:500};
+      if(!LF_CFG.dupeBurn) LF_CFG.dupeBurn={keep:3,rates:{R:20,SR:100,UR:500},dailyCap:1000};
       S.owned.pegasus=9; S.owned.zeus=6; S.owned.medusa=7;
       S.colTab='burn';
       document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));

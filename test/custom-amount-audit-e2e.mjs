@@ -42,10 +42,10 @@ ck("premium qty2: 6 kartu 40 Coin + 6 AEGIS",r.status===200&&r.data.cards.length
 sqlite.prepare("INSERT INTO cards_owned (user_id,card_id,qty) VALUES (?,?,7) ON CONFLICT(user_id,card_id) DO UPDATE SET qty=7").run(uid,"pegasus");
 const gems0=sqlite.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems;
 r=await call("econ/burn-duplicates","POST",{cardId:"pegasus",qty:2,currency:"gems",requestId:"qty-burn-2"});
-ck("burn qty2 dari excess4: payout 20",r.status===200&&r.data.totalBurned===2&&r.data.payout===20);
-ck("sisa pegasus 5, gems +20",
+ck("burn qty2 dari excess4: payout 40 (R 20)",r.status===200&&r.data.totalBurned===2&&r.data.payout===40);
+ck("sisa pegasus 5, gems +40",
  sqlite.prepare("SELECT qty FROM cards_owned WHERE user_id=? AND card_id='pegasus'").get(uid).qty===5 &&
- sqlite.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems===gems0+20);
+ sqlite.prepare("SELECT gems FROM economy WHERE user_id=?").get(uid).gems===gems0+40);
 r=await call("econ/burn-duplicates","POST",{cardId:"pegasus",qty:0,currency:"gems",requestId:"qty-burn-0"});
 ck("burn qty0 ditolak",r.status===400);
 r=await call("econ/burn-duplicates","POST",{qty:2,currency:"gems",requestId:"qty-burn-nocard"});

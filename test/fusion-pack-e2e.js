@@ -95,9 +95,9 @@ async function main() {
   ck("config: seri bahan benar",
     fp && fp.series.typhon === "myth" && fp.series.allfather === "gods" &&
     fp.series.eclipsedragon === "dragon" && fp.series.omegaforge === "mecha");
-  ck("config: dupe keep1 burn200, NFT unlock",
+  ck("config: dupe keep1 burn500, NFT unlock",
     fp && fp.duplicateKeep === 1 &&
-    fp.duplicateBurnGems === 200 && fp.nftUnlocks === true);
+    fp.duplicateBurnGems === 500 && fp.nftUnlocks === true);
   const mig = sq.prepare("SELECT version FROM schema_migrations WHERE version=18").get();
   ck("migrasi v18 tercatat + tabel fusion_cards_owned ada", !!mig &&
     !!sq.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='fusion_cards_owned'").get());
@@ -191,16 +191,16 @@ async function main() {
     r.status === 200 && r.data.cards.length === 30 &&
     r.data.fusionCards.length === 0);
 
-  /* ---- burn duplikat Fusion: keep 1, 200 Gems, cap harian ---- */
+  /* ---- burn duplikat Fusion: keep 1, 500 Gems, cap harian 1.000 ---- */
   const gemsBefore = sq.prepare("SELECT gems FROM economy WHERE user_id=?").get(cId).gems;
   r = await C("econ/burn-duplicates", "POST", { cardId: "typhon" });
   const qtyAfter = sq.prepare("SELECT qty FROM fusion_cards_owned WHERE user_id=? AND card_id='typhon'").get(cId).qty;
   const gemsAfter = sq.prepare("SELECT gems FROM economy WHERE user_id=?").get(cId).gems;
-  ck("burn dupe Fusion: cap 500/hari membatasi (2 salinan=400), sisa tetap",
-    r.status === 200 && r.data.payout === 400 && qtyAfter === 12 &&
-    gemsAfter - gemsBefore === 400);
+  ck("burn dupe Fusion: cap 1.000/hari membatasi (2 salinan=1.000), sisa tetap",
+    r.status === 200 && r.data.payout === 1000 && qtyAfter === 12 &&
+    gemsAfter - gemsBefore === 1000);
   r = await C("econ/burn-duplicates", "POST", { cardId: "typhon" });
-  ck("burn dupe Fusion kedua: sisa cap 100 < 200 ditolak, qty utuh",
+  ck("burn dupe Fusion kedua: cap penuh, sisa 0 < 500 ditolak, qty utuh",
     r.status === 429 &&
     sq.prepare("SELECT qty FROM fusion_cards_owned WHERE user_id=? AND card_id='typhon'").get(cId).qty === 12);
 

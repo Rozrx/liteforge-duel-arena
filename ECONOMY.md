@@ -93,10 +93,10 @@ ignores every economy field.
 - Dedicated Burn menu (Collection > Burn tab): NFT cards + duplicate
   normal cards in one place.
 - Normal duplicates: copies ABOVE 3 burn for **Gems only**
-  (R +10 / SR +50 / UR +200 per excess copy, owner-approved), server-authoritative
+  (R +20 / SR +100 / UR/Fusion +500 per excess copy, Bos 22 Des), server-authoritative
   (`POST /api/econ/burn-duplicates`, guarded update can never drop a
-  card below 3, ledger kind `dupe_burn`). **Daily cap 500 Gems/day**
-  (Bos 19 Des): payout reserved atomically (CAS) before cards burn, so
+  card below 3, ledger kind `dupe_burn`). **Daily cap 1,000 Gems/day**
+  (Bos 22 Des): payout reserved atomically (CAS) before cards burn, so
   concurrent requests cannot pierce it; burn is partial — only copies
   that fit today's remaining cap burn (R -> SR -> UR order, UR Combine
   material burns last), the rest stay for tomorrow. NFT burn is separate:
