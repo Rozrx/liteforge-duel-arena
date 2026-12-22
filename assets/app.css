@@ -11205,7 +11205,16 @@ body:has(#result.on) #scr-duel .holo{animation-play-state:paused}
 #spellfx.lf-field-descend .spelllabel,
 #spellfx.lf-field-descend .lf-act-close{opacity:0!important;pointer-events:none;
  transition:opacity .38s ease}
-#spellfx.lf-field-descend .fieldcardfx{will-change:transform}
+#spellfx.lf-field-descend .fieldcardfx{will-change:transform;
+ /* lf-field-turun-tidak-kedip-23des (Bos: Field Spell turun ke
+    meja hilang lalu muncul): melepas lf-activation-popup dulu
+    menghidupkan lagi animasi dasar fieldin (opacity 0 -> 1)
+    dan lebar dasar 62vw, jadi kartu pop hilang + membesar
+    mendadak tepat saat mulai turun. Selama turun kunci persis
+    keadaan popup: tanpa animasi masuk, lebar popup sama. */
+ animation:none!important;width:min(42vw,175px)!important;opacity:1!important}
+@media(min-width:768px){
+ #spellfx.lf-field-descend .fieldcardfx{width:min(30vw,220px)!important}}
 /* Performa duel HP (Bos 20 Des, lag/freeze): lapisan meja disederhanakan
    KHUSUS HP — mask-composite + bayangan inset besar + blur overlay di
    atas meja animasi adalah biaya paint terbesar di HP. Ukuran/posisi
