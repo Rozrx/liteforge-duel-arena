@@ -2294,6 +2294,39 @@ const MIGRATIONS = [
        WHERE item_id = 'coinflip-aegis')`,
     `DELETE FROM cosmetics_owned WHERE item_id = 'coinflip-aegis'`,
   ]},
+  { version: 36, statements: [
+    // lf-tournament-22des (Bos 22 Des 20:31): Tournament Gems +
+    // AEGIS bracket 8 single elimination. Aditif saja.
+    `CREATE TABLE IF NOT EXISTS tournaments (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at INTEGER NOT NULL, started_at INTEGER,
+      finished_at INTEGER, settle_token TEXT,
+      champion_entry INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS tournament_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tournament_id TEXT NOT NULL, user_id INTEGER,
+      name TEXT NOT NULL, seat INTEGER NOT NULL,
+      is_bot INTEGER NOT NULL DEFAULT 0, deck TEXT,
+      status TEXT NOT NULL DEFAULT 'waiting',
+      round_reached INTEGER NOT NULL DEFAULT 0,
+      prize_amount INTEGER NOT NULL DEFAULT 0,
+      prize_paid INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL,
+      UNIQUE(tournament_id, seat),
+      UNIQUE(tournament_id, user_id))`,
+    `CREATE TABLE IF NOT EXISTS tournament_matches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tournament_id TEXT NOT NULL, round INTEGER NOT NULL,
+      slot INTEGER NOT NULL, entry_a INTEGER, entry_b INTEGER,
+      match_id TEXT, winner_entry INTEGER,
+      status TEXT NOT NULL DEFAULT 'pending',
+      ready_at INTEGER, created_at INTEGER NOT NULL,
+      finished_at INTEGER,
+      UNIQUE(tournament_id, round, slot))`,
+    `CREATE INDEX IF NOT EXISTS idx_tourney_entries_user
+     ON tournament_entries (user_id, tournament_id)`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -7680,6 +7713,8 @@ async function pvpPersist(db, match, state) {
     // state the moment the duel ends (never a client claim). Its own
     // retry path (prediction settle sweep) covers a crash here.
     await settlePvpDuelMarket(db, match).catch(() => {});
+    if (state.mode === "tournament")
+      await tourneyAdvance(db).catch(() => {});
     return true;
   }
   return false;
@@ -7894,7 +7929,7 @@ async function pvpComputeRewards(db, match, state) {
     storyNow >= CHAPTER_REWARDS.length;
   const cooldown = localMode && !storyCompleteReplay && duelLast > 0 &&
     Date.now() - duelLast < DUEL_REWARD_MIN_INTERVAL_MS;
-  const capped = mode === "bot"
+  const capped = mode === "tournament" ? false : mode === "bot"
     ? (await botDailyOf(humanId)) >= PVP_BOT_DAILY_FULL
     : localMode ? (!storyCompleteReplay && duelUsed >= DUEL_REWARD_DAILY_CAP)
     : pairToday >= PVP_PAIR_DAILY_FULL ||
@@ -7904,6 +7939,12 @@ async function pvpComputeRewards(db, match, state) {
     (state.turnCount < 3 || Date.now() - state.startedAt < 60000);
   let winReward = { gems: 100, coin: 3, rp: 40 };
   let loseReward = { gems: 30, coin: 1, rp: 10 };
+  if (mode === "tournament") {
+    /* lf-tournament-22des: duel bracket tidak membayar reward
+       duel biasa; hadiah hanya dari pool entry (anti cetak). */
+    winReward = { gems: 0, coin: 0, rp: 0 };
+    loseReward = { gems: 0, coin: 0, rp: 0 };
+  } else
   if (mode === "bot") {
     // Honest bot economy: half-ish of ranked, ZERO RP either way.
     winReward = { gems: 50, coin: 2, rp: 0 };
@@ -10436,6 +10477,342 @@ async function pvpDuelPublic(db, match, userId) {
   };
 }
 
+/* ---------- TOURNAMENT (Bos 22 Des 20:31) ----------
+   Dua bracket 8 single elimination PvP server:
+   - Gems: entry 100, pool entry manusia dibagi juara 50% /
+     runner-up 25% / semifinalis 12,5% masing-masing
+     (8 manusia = 400/200/100, total 800, tidak dicetak).
+   - AEGIS: entry 5, fee 20% pool ke Holder Pool split
+     20 burn/60 treasury/20 holder, hadiah juara 40% pool /
+     runner-up 20% / semifinalis 10% masing-masing
+     (8 manusia = 16/8/4, fee 8). Akun <24 jam dilarang.
+   Antre >2 menit: kursi kosong diisi challenger (bot roster
+   Casual) supaya bracket tetap jalan. Challenger tidak pernah
+   mengambil hadiah: tier hadiah turun ke manusia peringkat
+   tertinggi berikutnya, sisa tier bergabung ke manusia teratas
+   sehingga seluruh pool manusia kembali ke manusia.
+   Tidak hadir: match bracket yang tidak bisa dimulai 5 menit
+   (pemain sibuk duel lain / tidak terlihat) = kalah walkover;
+   di dalam duel berlaku timer giliran PvP biasa (timeout =
+   forfeit). Entry hilang bila kalah. */
+const TOURNEY_FILL_MS = 120000;
+const TOURNEY_READY_MS = 300000;
+const TOURNEY_KINDS = {
+  gems: { entry: 100, field: "gems", label: "Gems" },
+  aegis: { entry: 50, field: "token_tenths", label: "AEGIS" }, // 5 AEGIS = 50 tenths
+};
+async function tourneyCurrent(db, kind) {
+  return db.prepare(`SELECT * FROM tournaments WHERE kind = ?
+    AND status IN ('open','running') ORDER BY created_at DESC LIMIT 1`)
+    .bind(kind).first();
+}
+async function tourneyEntries(db, tid) {
+  const r = await db.prepare(`SELECT * FROM tournament_entries
+    WHERE tournament_id = ? ORDER BY seat`).bind(tid).all();
+  return r.results || [];
+}
+async function tourneyMatches(db, tid) {
+  const r = await db.prepare(`SELECT * FROM tournament_matches
+    WHERE tournament_id = ? ORDER BY round, slot`).bind(tid).all();
+  return r.results || [];
+}
+function tourneyPrizeTiers(kind, humans) {
+  if (kind === "gems") {
+    const pool = 100 * humans;
+    const runner = Math.floor(pool / 4), semi = Math.floor(pool / 8);
+    return [pool - runner - 2 * semi, runner, semi, semi];
+  }
+  const h = humans; // tenths: pool 50h, fee 10h, hadiah 40h
+  return [20 * h, 10 * h, 5 * h, 5 * h];
+}
+async function tourneyStart(db, t) {
+  const entries = await tourneyEntries(db, t.id);
+  if (entries.length < 8) return false;
+  const now = Date.now();
+  const upd = await db.prepare(`UPDATE tournaments
+    SET status = 'running', started_at = ?
+    WHERE id = ? AND status = 'open'`).bind(now, t.id).run();
+  if (!upd.meta || upd.meta.changes !== 1) return false;
+  const bySeat = {}; entries.forEach((e) => { bySeat[e.seat] = e; });
+  const pairs = [[1, 8], [2, 7], [3, 6], [4, 5]];
+  for (let i = 0; i < 4; i++)
+    await db.prepare(`INSERT OR IGNORE INTO tournament_matches
+      (tournament_id, round, slot, entry_a, entry_b, status, ready_at, created_at)
+      VALUES (?, 1, ?, ?, ?, 'pending', ?, ?)`)
+      .bind(t.id, i + 1, bySeat[pairs[i][0]].id, bySeat[pairs[i][1]].id, now, now).run();
+  await db.prepare(`UPDATE tournament_entries SET status = 'alive'
+    WHERE tournament_id = ?`).bind(t.id).run();
+  return true;
+}
+async function tourneyFillAndStart(db, t) {
+  let entries = await tourneyEntries(db, t.id);
+  const humans = entries.filter((e) => !e.is_bot);
+  if (!humans.length) return;
+  const oldest = Math.min(...humans.map((e) => e.created_at));
+  if (entries.length < 8 && Date.now() - oldest < TOURNEY_FILL_MS) return;
+  if (entries.length < 8) {
+    const usedNames = new Set(entries.map((e) => e.name));
+    const bots = CASUAL_BOTS.filter((b) => !usedNames.has(b.name));
+    let seat = entries.length;
+    for (const bot of bots) {
+      if (seat >= 8) break;
+      seat++;
+      await db.prepare(`INSERT OR IGNORE INTO tournament_entries
+        (tournament_id, user_id, name, seat, is_bot, deck, status,
+         created_at, last_seen)
+        VALUES (?, NULL, ?, ?, 1, ?, 'waiting', ?, ?)`)
+        .bind(t.id, bot.name, seat,
+          JSON.stringify({ deck: bot.deck, extra: pvpBotExtra(bot.deck),
+            title: bot.title, img: bot.img, mat: bot.mat, style: bot.style }),
+          Date.now(), Date.now()).run();
+    }
+    entries = await tourneyEntries(db, t.id);
+  }
+  if (entries.length >= 8) await tourneyStart(db, t);
+}
+function tourneyEntryDeck(e) {
+  try {
+    const v = JSON.parse(e.deck || "{}");
+    return { deck: v.deck || [], extra: v.extra || [],
+      title: v.title, img: v.img, mat: v.mat, style: v.style };
+  } catch (err) { return { deck: [], extra: [] }; }
+}
+async function tourneyMarkWinner(db, tm, winnerEntry, entriesById) {
+  const upd = await db.prepare(`UPDATE tournament_matches
+    SET status = 'done', winner_entry = ?, finished_at = ?
+    WHERE id = ? AND status != 'done'`)
+    .bind(winnerEntry, Date.now(), tm.id).run();
+  if (!upd.meta || upd.meta.changes !== 1) return false;
+  const loser = tm.entry_a === winnerEntry ? tm.entry_b : tm.entry_a;
+  await db.prepare(`UPDATE tournament_entries
+    SET status = 'eliminated', round_reached = ?
+    WHERE id = ?`).bind(tm.round, loser).run();
+  await db.prepare(`UPDATE tournament_entries
+    SET round_reached = MAX(round_reached, ?)
+    WHERE id = ?`).bind(tm.round, winnerEntry).run();
+  return true;
+}
+async function tourneyTryCreateMatch(db, t, tm, a, b) {
+  const mk = (e) => {
+    const d = tourneyEntryDeck(e);
+    return { userId: e.is_bot ? PVP_BOT_ID : e.user_id,
+      username: e.name, deck: d.deck, extra: d.extra,
+      antiBrick: !!e.is_bot };
+  };
+  const botEntry = a.is_bot ? a : b.is_bot ? b : null;
+  const opts = botEntry ? { foeMeta: (() => { const d = tourneyEntryDeck(botEntry);
+    return { title: d.title, img: d.img, mat: d.mat, style: d.style }; })() } : {};
+  const match = await pvpCreateMatch(db, mk(a), mk(b), "tournament", opts);
+  if (!match) return null;
+  let st = null;
+  try { st = JSON.parse(match.state); } catch (e) {}
+  const ids = [a.is_bot ? PVP_BOT_ID : a.user_id, b.is_bot ? PVP_BOT_ID : b.user_id];
+  if (!st || st.mode !== "tournament" ||
+      !ids.every((id) => (st.order || []).includes(id))) return null;
+  const upd = await db.prepare(`UPDATE tournament_matches
+    SET match_id = ?, status = 'active'
+    WHERE id = ? AND status = 'pending' AND match_id IS NULL`)
+    .bind(match.id, tm.id).run();
+  if (!upd.meta || upd.meta.changes !== 1) return null;
+  return match;
+}
+async function tourneyFinish(db, t, entries, matches) {
+  const final = matches.find((m) => m.round === 3 && m.status === "done");
+  if (!final) return;
+  const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
+  const rankIds = [final.winner_entry,
+    final.entry_a === final.winner_entry ? final.entry_b : final.entry_a];
+  for (const m of matches.filter((x) => x.round === 2))
+    rankIds.push(m.entry_a === m.winner_entry ? m.entry_b : m.entry_a);
+  for (const m of matches.filter((x) => x.round === 1))
+    rankIds.push(m.entry_a === m.winner_entry ? m.entry_b : m.entry_a);
+  const humansRanked = rankIds.map((id) => byId[id]).filter((e) => e && !e.is_bot);
+  if (!humansRanked.length) return;
+  const tiers = tourneyPrizeTiers(t.kind, humansRanked.length);
+  const prizes = new Map();
+  humansRanked.slice(0, 4).forEach((e, i) => prizes.set(e.id, tiers[i]));
+  if (humansRanked.length < 4) {
+    const leftover = tiers.slice(humansRanked.length)
+      .reduce((x, y) => x + y, 0);
+    prizes.set(humansRanked[0].id,
+      (prizes.get(humansRanked[0].id) || 0) + leftover);
+  }
+  const token = randomHex(8), now = Date.now();
+  const gate = `EXISTS (SELECT 1 FROM tournaments WHERE id = ?
+    AND status = 'finished' AND settle_token = ?)`;
+  const stmts = [db.prepare(`UPDATE tournaments
+    SET status = 'finished', finished_at = ?, settle_token = ?,
+        champion_entry = ?
+    WHERE id = ? AND status = 'running'`)
+    .bind(now, token, final.winner_entry, t.id)];
+  const field = TOURNEY_KINDS[t.kind].field;
+  for (const [entryId, amount] of prizes) {
+    const e = byId[entryId];
+    if (!(amount > 0)) continue;
+    stmts.push(db.prepare(`UPDATE tournament_entries
+      SET prize_amount = ?, prize_paid = 1,
+          status = CASE WHEN id = ? THEN 'champion' ELSE status END
+      WHERE id = ? AND ${gate}`)
+      .bind(amount, final.winner_entry, entryId, t.id, token));
+    stmts.push(db.prepare(`UPDATE economy SET ${field} = ${field} + ?,
+        updated_at = ? WHERE user_id = ? AND ${gate}`)
+      .bind(amount, now, e.user_id, t.id, token));
+    stmts.push(db.prepare(`INSERT INTO transactions
+        (user_id, kind, detail, created_at)
+      SELECT ?, 'tournament_prize', ?, ? WHERE ${gate}`)
+      .bind(e.user_id, JSON.stringify({ tournamentId: t.id, kind: t.kind,
+        amount: t.kind === "aegis" ? amount / 10 : amount,
+        currency: t.kind, champion: entryId === final.winner_entry }),
+        now, t.id, token));
+  }
+  if (t.kind === "aegis") {
+    const feeTenths = 10 * humansRanked.length;
+    /* gate fee di-inline: id turnamen + token hex dari server
+       sendiri, bukan string klien. */
+    const safeGate = `EXISTS (SELECT 1 FROM tournaments
+      WHERE id = '${t.id}' AND status = 'finished'
+        AND settle_token = '${token}')`;
+    const split2 = feeSplitStmts(db, feeTenths, "shop",
+      "tournament:" + t.id, safeGate);
+    stmts.push(...split2.stmts);
+  }
+  const results = await db.batch(stmts);
+  return results[0].meta && results[0].meta.changes === 1;
+}
+async function tourneyAdvanceOne(db, t) {
+  if (t.status === "open") { await tourneyFillAndStart(db, t); }
+  const fresh = await db.prepare("SELECT * FROM tournaments WHERE id = ?")
+    .bind(t.id).first();
+  if (!fresh || fresh.status !== "running") return;
+  for (let iter = 0; iter < 12; iter++) {
+    const entries = await tourneyEntries(db, t.id);
+    const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
+    let matches = await tourneyMatches(db, t.id);
+    let changed = false;
+    for (const tm of matches) {
+      if (tm.status === "done" || !tm.entry_a || !tm.entry_b) continue;
+      const a = byId[tm.entry_a], b = byId[tm.entry_b];
+      if (!a || !b) continue;
+      if (a.is_bot && b.is_bot) {
+        const w = rand01() < 0.5 ? a.id : b.id;
+        if (await tourneyMarkWinner(db, tm, w, byId)) changed = true;
+        continue;
+      }
+      if (tm.match_id) {
+        let match = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+          .bind(tm.match_id).first();
+        if (match && match.status === "active")
+          match = await pvpApplyTimeout(db, match);
+        if (match && match.status === "finished" && match.winner !== null) {
+          const w = match.winner === PVP_BOT_ID
+            ? (a.is_bot ? a.id : b.id)
+            : (a.user_id === match.winner ? a.id : b.id);
+          if (await tourneyMarkWinner(db, tm, w, byId)) changed = true;
+        }
+        continue;
+      }
+      const created = await tourneyTryCreateMatch(db, fresh, tm, a, b);
+      if (created) { changed = true; continue; }
+      /* Tidak bisa mulai: pemain sibuk duel lain. Lewat batas
+         ready = tidak hadir = kalah. */
+      if (Date.now() - (tm.ready_at || tm.created_at) > TOURNEY_READY_MS) {
+        const absent = async (e) => {
+          if (e.is_bot) return false;
+          const active = await pvpActiveMatch(db, e.user_id);
+          return !!active || Date.now() - e.last_seen > TOURNEY_READY_MS;
+        };
+        const aOut = await absent(a), bOut = await absent(b);
+        const w = aOut && !bOut ? b.id : bOut && !aOut ? a.id
+          : (a.seat < b.seat ? a.id : b.id);
+        if (await tourneyMarkWinner(db, tm, w, byId)) changed = true;
+      }
+    }
+    matches = await tourneyMatches(db, t.id);
+    for (const round of [1, 2]) {
+      const cur = matches.filter((m) => m.round === round);
+      const next = matches.filter((m) => m.round === round + 1);
+      if (cur.length && cur.every((m) => m.status === "done") &&
+          next.length < cur.length / 2) {
+        const now = Date.now();
+        for (let i = 0; i < cur.length / 2; i++)
+          await db.prepare(`INSERT OR IGNORE INTO tournament_matches
+            (tournament_id, round, slot, entry_a, entry_b, status, ready_at, created_at)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`)
+            .bind(t.id, round + 1, i + 1,
+              cur[i * 2].winner_entry, cur[i * 2 + 1].winner_entry, now, now).run();
+        changed = true;
+      }
+    }
+    const final = matches.find((m) => m.round === 3);
+    if (final && final.status === "done") {
+      await tourneyFinish(db, fresh, entries, matches);
+      return;
+    }
+    if (!changed) return;
+  }
+}
+async function tourneyAdvance(db) {
+  const rows = await db.prepare(`SELECT * FROM tournaments
+    WHERE status IN ('open','running') ORDER BY created_at`).all();
+  for (const t of rows.results || [])
+    await tourneyAdvanceOne(db, t).catch(() => {});
+}
+async function tourneyView(db, user) {
+  await tourneyAdvance(db);
+  const out = {};
+  for (const kind of Object.keys(TOURNEY_KINDS)) {
+    let t = await tourneyCurrent(db, kind);
+    if (!t) t = await db.prepare(`SELECT * FROM tournaments
+      WHERE kind = ? ORDER BY created_at DESC LIMIT 1`).bind(kind).first();
+    if (!t) { out[kind] = { kind, status: "open", entries: [], matches: [],
+      seatsTaken: 0, humans: 0, fillAt: null, champion: null, myMatchId: null,
+      prizes: tourneyPrizeTiers(kind, 8)
+        .map((v) => kind === "aegis" ? v / 10 : v),
+      prizeNote: kind === "aegis"
+        ? "20% fee to Holder Pool (20 burn / 60 treasury / 20 holder)"
+        : "Prizes come from the entry pool — nothing is minted",
+      myEntry: null, entryFee: kind === "aegis" ? 5 : 100 }; continue; }
+    const entries = await tourneyEntries(db, t.id);
+    const matches = await tourneyMatches(db, t.id);
+    const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
+    const humans = entries.filter((e) => !e.is_bot).length;
+    const my = entries.find((e) => e.user_id === user.id) || null;
+    let myMatchId = null;
+    if (my && t.status === "running") {
+      const tm = matches.find((m) => m.status === "active" &&
+        (m.entry_a === my.id || m.entry_b === my.id));
+      if (tm) myMatchId = tm.match_id;
+    }
+    const oldest = humans ? Math.min(...entries.filter((e) => !e.is_bot)
+      .map((e) => e.created_at)) : null;
+    out[kind] = {
+      kind, id: t.id, status: t.status,
+      entryFee: kind === "aegis" ? 5 : 100,
+      seatsTaken: entries.length, humans,
+      fillAt: t.status === "open" && oldest
+        ? oldest + TOURNEY_FILL_MS : null,
+      prizes: tourneyPrizeTiers(kind, Math.max(humans, 8) === 8 && t.status === "open" ? 8 : Math.max(humans, 1))
+        .map((v) => kind === "aegis" ? v / 10 : v),
+      prizeNote: kind === "aegis"
+        ? "20% fee to Holder Pool (20 burn / 60 treasury / 20 holder)"
+        : "Prizes come from the entry pool — nothing is minted",
+      entries: entries.map((e) => ({ seat: e.seat, name: e.name,
+        isBot: !!e.is_bot, status: e.status, me: e.user_id === user.id,
+        prize: kind === "aegis" ? e.prize_amount / 10 : e.prize_amount })),
+      matches: matches.map((m) => ({ round: m.round, slot: m.slot,
+        a: byId[m.entry_a] ? byId[m.entry_a].name : null,
+        b: byId[m.entry_b] ? byId[m.entry_b].name : null,
+        winner: byId[m.winner_entry] ? byId[m.winner_entry].name : null,
+        status: m.status })),
+      champion: byId[t.champion_entry] ? byId[t.champion_entry].name : null,
+      myEntry: my ? { seat: my.seat, status: my.status,
+        prize: kind === "aegis" ? my.prize_amount / 10 : my.prize_amount } : null,
+      myMatchId,
+    };
+  }
+  return out;
+}
+
 async function pvpRoute(db, request, route, method) {
   if (!route.startsWith("pvp/")) return null;
   const user = await currentUser(db, request);
@@ -10526,6 +10903,96 @@ async function pvpRoute(db, request, route, method) {
     if (match) return json({ ok: true, status: "matched", view: pvpView(match, user.id) });
     await db.prepare("DELETE FROM pvp_queue WHERE user_id = ?").bind(user.id).run();
     return json({ ok: true, status: "idle" });
+  }
+  if (route === "pvp/tournament/state" && method === "GET") {
+    await db.prepare(`UPDATE tournament_entries SET last_seen = ?
+      WHERE user_id = ? AND tournament_id IN
+        (SELECT id FROM tournaments WHERE status IN ('open','running'))`)
+      .bind(Date.now(), user.id).run().catch(() => null);
+    return json({ ok: true, tournaments: await tourneyView(db, user) });
+  }
+  if (route === "pvp/tournament/enter" && method === "POST") {
+    const kind = String(body.kind || "");
+    const spec = TOURNEY_KINDS[kind];
+    if (!spec) return json({ error: "Unknown tournament." }, 400);
+    if (kind === "aegis" && accountAgeMs(user) < 86400000)
+      return json({ error: "AEGIS Tournament opens 24 hours after account creation." }, 403);
+    await tourneyAdvance(db);
+    const mine = await db.prepare(`SELECT e.id FROM tournament_entries e
+      JOIN tournaments t ON t.id = e.tournament_id
+      WHERE e.user_id = ? AND t.status IN ('open','running') LIMIT 1`)
+      .bind(user.id).first();
+    if (mine) return json({ error: "You already have a seat in a tournament." }, 409);
+    const active = await pvpActiveMatch(db, user.id);
+    if (active && active.status === "active")
+      return json({ error: "Finish your active duel before entering a tournament." }, 409);
+    const built = await pvpBuildDeck(db, user);
+    if (built.error) return json({ error: built.error }, 400);
+    let t = await tourneyCurrent(db, kind);
+    if (t && t.status === "running")
+      return json({ error: "This bracket already started — wait for the next one." }, 409);
+    if (!t) {
+      const id = "tourney_" + kind + "_" + randomHex(8);
+      await db.prepare(`INSERT INTO tournaments (id, kind, status, created_at)
+        VALUES (?, ?, 'open', ?)`).bind(id, kind, Date.now()).run();
+      t = await db.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
+    }
+    const entries = await tourneyEntries(db, t.id);
+    if (entries.length >= 8)
+      return json({ error: "This bracket is full." }, 409);
+    const seat = entries.length + 1;
+    const req = await econRequestBegin(db, user.id, body.requestId,
+      "tournament_enter", { kind, tournamentId: t.id });
+    if (req.error) return json({ error: req.error }, req.status);
+    if (req.replay) return json({ ok: true, duplicate: true,
+      tournaments: await tourneyView(db, user) });
+    const gate = econGate(user.id, req).sql;
+    const now = Date.now();
+    const prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
+        AND ${spec.field} >= ${spec.entry})
+      AND EXISTS (SELECT 1 FROM tournaments WHERE id = '${t.id}'
+        AND status = 'open')
+      AND (SELECT COUNT(*) FROM tournament_entries
+        WHERE tournament_id = '${t.id}') < 8
+      AND NOT EXISTS (SELECT 1 FROM tournament_entries e
+        JOIN tournaments tt ON tt.id = e.tournament_id
+        WHERE e.user_id = ${user.id}
+          AND tt.status IN ('open','running'))`;
+    let results;
+    try {
+      results = await db.batch([
+        econRequestDoneStmt(db, user.id, req,
+          { ok: true, kind, tournamentId: t.id, seat }, prereq),
+        gatedBalanceStmt(db, user.id, req, spec.field, -spec.entry),
+        db.prepare(`INSERT INTO tournament_entries
+          (tournament_id, user_id, name, seat, is_bot, deck, status,
+           created_at, last_seen)
+          SELECT ?, ?, ?, ?, 0, ?, 'waiting', ?, ? WHERE ${gate}`)
+          .bind(t.id, user.id, user.username, seat,
+            JSON.stringify({ deck: built.deck, extra: built.extra || [] }),
+            now, now),
+        gatedLedgerStmt(db, user.id, req, "tournament_entry",
+          { tournamentId: t.id, kind,
+            amount: kind === "aegis" ? 5 : 100, currency: kind, seat }),
+      ]);
+    } catch (e) {
+      await econRequestAbort(db, user.id, req);
+      return json({ error: "Entry failed — seat may have just filled. Try again." }, 409);
+    }
+    if (!results[0].meta || results[0].meta.changes !== 1 ||
+        !results[1].meta || results[1].meta.changes !== 1 ||
+        !results[2].meta || results[2].meta.changes !== 1) {
+      await econRequestAbort(db, user.id, req);
+      const bal = await db.prepare(`SELECT ${spec.field} AS v FROM economy
+        WHERE user_id = ?`).bind(user.id).first();
+      if (!bal || bal.v < spec.entry)
+        return json({ error: kind === "aegis"
+          ? "Not enough AEGIS — entry is 5 AEGIS."
+          : "Not enough Gems — entry is 100 Gems." }, 400);
+      return json({ error: "Entry rejected — bracket full or seat already taken." }, 409);
+    }
+    await tourneyAdvance(db);
+    return json({ ok: true, seat, tournaments: await tourneyView(db, user) });
   }
   if (route === "pvp/active" && method === "GET") {
     let match = await pvpActiveMatch(db, user.id);

@@ -13337,3 +13337,17 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 .lf-emote-bubble.foe{top:110px}
 .lf-emote-bubble.me{bottom:150px}
 .lf-emote-bubble.on{opacity:1;transform:none}
+
+/* lf-tournament-22des */
+.tourneybadge{display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(255,201,94,.16);border:1px solid rgba(255,201,94,.6);color:#ffd98a;font-weight:900;font-size:11px;letter-spacing:1px;margin-bottom:7px}
+.tourneyprizes{color:#ffe9b8!important}
+.tourneyentries{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.tourneyentries span{padding:4px 9px;border-radius:999px;background:rgba(90,140,255,.14);border:1px solid rgba(140,180,255,.4);color:#dbe9ff;font-size:12.5px;font-weight:700}
+.tourneyentries span.me{background:rgba(255,201,94,.2);border-color:#ffd28a;color:#ffe9b8}
+.tourneyround{margin:0 0 9px}
+.tourneyround>b{display:block;color:#ffd98a;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:4px}
+.tourneymatch{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(10,20,50,.55);border:1px solid rgba(140,180,255,.25);margin-bottom:4px;color:#eaf2ff;font-weight:700;font-size:13.5px}
+.tourneymatch span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tourneymatch span:last-child{text-align:right}
+.tourneymatch span.win{color:#8dffb0}
+.tourneymatch i{color:#8fb4e8;font-style:normal;font-size:11px;letter-spacing:1px}

@@ -1379,7 +1379,7 @@ function buildScreens(){
     <div class="eamodes" role="tablist" aria-label="Duel mode">
      <button class="on" data-lf-onclick="h20">CASUAL</button>
      <button data-lf-onclick="h21"><span class="rankic">III</span> RANKED</button>
-     <button class="tourney-locked" data-lf-onclick="h22" aria-label="Tournament, locked, coming soon">🔒 TOURNAMENT</button>
+     <button class="tourney-tab" data-lf-onclick="h22" aria-label="Tournament">🏆 TOURNAMENT</button>
     </div>
     <button class="eabattle" data-lf-onclick="h23"><span class="easwords" aria-hidden="true"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1M14.5 14.5l3 3M9.5 14.5l-3 3"/></svg></span></span><span class="eaduel"><b>DUEL</b><small id="ea-sub1">Casual · real duelist</small></span></button>
    </div>
@@ -1491,13 +1491,7 @@ function buildScreens(){
      </div>
      <p class="rankednote">90s turns · disconnect? Resume the same duel.</p>
     </div>
-    <div class="pvpcard tourneycard" id="lf-tournament-locked">
-     <span class="tourneybadge">COMING SOON</span>
-     <h3>🏆 Tournament</h3>
-     <p>Weekly bracket · Coin ticket entry · Gem prizes for the winners.</p>
-     <button class="claimbtn tourneybtn" data-lf-onclick="h22" aria-label="Tournament locked, coming soon">🔒 LOCKED · COMING SOON</button>
-     <p class="rankednote">Locked for now — the arena needs more duelists before the first bracket opens.</p>
-    </div>
+    <div id="tourneywrap"></div>
     <div class="pvpsteps"><span><b>1</b>Find match</span><span><b>2</b>Paired by rank</span><span><b>3</b>Duel &amp; climb!</span></div>
     <div id="pvphistory"></div>
    </div></div></section>
@@ -10025,7 +10019,7 @@ function renderPvp(){
  el.innerHTML=`<div class="rankemblem">${tierLogo(t,54)}</div>
   <div class="rhbody"><div class="rhtier">${esc(t.name.toUpperCase())}</div>
   <div class="rhsub">${esc(S.name)} · ${S.rp.toLocaleString("en-US")} RP · Rank #${myRankPos()} · ${S.wins}W / ${S.losses}L</div></div>`;
- pvpLoadHistory();pvpCheckActive();
+ pvpLoadHistory();pvpCheckActive();renderTournament();
  const duelCode=new URLSearchParams(location.search).get("duel");
  if(duelCode){
   /* invite codes removed by owner order — link parameter ignored */
@@ -10053,6 +10047,82 @@ function resultHTML(o){
   <div class="actrow">${o.acts}</div></div>`;
 }
 function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gems · <span class="coinic">C</span> Coin +'+(r.coin||0)+((r.rp||0)>0?" · ★ +"+r.rp+" RP":"")}
+/* ---- TOURNAMENT (Bos 22 Des 20:31): bracket 8 Gems + AEGIS ---- */
+let _tourneyTimer=null,_tourneyBusy=false;
+function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":"◆ "+v+" Gems"}
+async function renderTournament(){
+ const wrap=$("#tourneywrap");if(!wrap)return;
+ if(!lfAuthed){wrap.innerHTML=`<div class="pvpcard tourneycard">
+  <span class="tourneybadge">BRACKET 8</span><h3>🏆 Tournament</h3>
+  <p>Log in to enter the Gems or AEGIS bracket.</p></div>`;return}
+ try{
+  const d=await pvpApi("/api/pvp/tournament/state");
+  const T=d.tournaments||{};
+  wrap.innerHTML=["gems","aegis"].map(kind=>{
+   const t=T[kind]||{};const cur=kind==="aegis"?"AEGIS":"Gems";
+   const statusTxt=t.status==="running"?"Bracket running"
+    :t.status==="finished"?"Finished"+(t.champion?" · Champion "+esc(t.champion):"")
+    :"Open · "+(t.seatsTaken||0)+"/8 seats";
+   const fillTxt=t.status==="open"&&t.fillAt&&t.seatsTaken>0
+    ?`<p class="rankednote">Challengers fill empty seats at ${new Date(t.fillAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})} if the bracket is not full.</p>`:"";
+   const entries=(t.entries||[]).length
+    ?`<div class="tourneyentries">${t.entries.map(e=>
+      `<span class="${e.me?"me":""}">${e.seat}. ${esc(e.name)}${e.prize?" · +"+tourneyPrizeText(kind,e.prize):""}</span>`).join("")}</div>`
+    :`<p class="rankednote">No duelists yet — be the first seat.</p>`;
+   const rounds=[1,2,3].map(r=>{
+    const ms=(t.matches||[]).filter(m=>m.round===r);
+    if(!ms.length)return"";
+    const label=r===1?"Quarterfinal":r===2?"Semifinal":"Final";
+    return `<div class="tourneyround"><b>${label}</b>${ms.map(m=>
+     `<div class="tourneymatch"><span class="${m.winner&&m.winner===m.a?"win":""}">${esc(m.a||"—")}</span><i>vs</i><span class="${m.winner&&m.winner===m.b?"win":""}">${esc(m.b||"—")}</span></div>`).join("")}</div>`;
+   }).join("");
+   const canEnter=!t.myEntry&&(t.status==="open"||t.status==="finished");
+   const myTxt=t.myEntry
+    ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(t.myEntry.status)}${t.myEntry.prize?" · prize +"+tourneyPrizeText(kind,t.myEntry.prize):""}</p>`:"";
+   return `<div class="pvpcard tourneycard">
+    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":"100 GEMS ENTRY"}</span>
+    <h3>🏆 ${cur} Tournament</h3>
+    <p>${statusTxt} · Single elimination, 8 duelists.</p>
+    <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b> · Semifinalists <b>${tourneyPrizeText(kind,(t.prizes||[])[2]||0)}</b> each</p>
+    <p class="rankednote">${esc(t.prizeNote||"")}${kind==="aegis"?" · Account must be 24h+ old":""} · Entry is lost if you lose · No-show = loss</p>
+    ${entries}${rounds}${myTxt}${fillTxt}
+    <div class="pvprow">
+     ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
+     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":"◆ 100 GEMS"}</button>`:""}
+    </div></div>`;
+  }).join("");
+  wrap.querySelectorAll("[data-tourney-enter]").forEach(btn=>
+   btn.addEventListener("click",()=>tourneyEnter(btn.dataset.tourneyEnter)));
+  wrap.querySelectorAll("[data-tourney-match]").forEach(btn=>
+   btn.addEventListener("click",tourneyEnterMatch));
+ }catch(e){/* transient: keep last bracket */}
+ if(_tourneyTimer)clearInterval(_tourneyTimer);
+ _tourneyTimer=setInterval(()=>{
+  const scr=$("#scr-pvp");
+  if(!scr||!scr.classList.contains("on")){clearInterval(_tourneyTimer);_tourneyTimer=null;return}
+  renderTournament();
+ },5000);
+}
+async function tourneyEnter(kind){
+ if(_tourneyBusy)return;_tourneyBusy=true;sfx("spell");
+ try{
+  if(typeof lfSave==="function")await lfSave(true);
+  const d=await pvpApi("/api/pvp/tournament/enter","POST",
+   {kind,requestId:"tourney-"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)});
+  toast("Tournament seat #"+d.seat+" secured — bracket fills to 8, challengers take empty seats after 2 minutes.");
+  if(typeof lfRefreshEcon==="function")lfRefreshEcon();
+  await renderTournament();
+ }catch(e){toast(e.message,5000);sfx("error")}
+ finally{_tourneyBusy=false}
+}
+async function tourneyEnterMatch(){
+ try{
+  const d=await pvpApi("/api/pvp/active");
+  if(d.view){pvpEnter(d.view);return}
+  toast("Your tournament duel is being prepared — refresh the bracket in a few seconds.");
+  renderTournament();
+ }catch(e){toast(e.message,5000);sfx("error")}
+}
 async function pvpLoadHistory(){
  const el=$("#pvphistory");if(!el||!lfAuthed)return;
  try{
@@ -11489,6 +11559,7 @@ async function pvpShowResult(view){
       ?(view.instantSurrender?"Instant surrender — no reward."
         :view.rewardCapped?"Daily instant-duel reward cap reached (5/day) — no Gems/Coin for this duel."
         :"Instant duel — no ranked RP, max 5 rewarded instant duels/day.")
+      :view.mode==="tournament"?"Tournament duel — prizes come from the entry pool at bracket end."
       :view.rewardCapped?"Daily PvP reward cap reached — RP only.":"",
   acts:chap
    ?(win
@@ -11498,6 +11569,9 @@ async function pvpShowResult(view){
      :`<button class="actbtn" data-lf-onclick="h186" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.storyIdx)]))}">RETRY CHAPTER</button>
        <button class="actbtn blue" data-lf-onclick="h184">STORY MAP</button>
        <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`)
+   :view.mode==="tournament"
+   ?`<button class="actbtn" data-lf-onclick="h187">TOURNAMENT BRACKET</button>
+     <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`
    :view.mode==="private"
    ?`<button class="actbtn blue" data-lf-onclick="h187">RANKED LOBBY</button>
      <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`
