@@ -12931,6 +12931,15 @@ body:has(#scr-duel.on) .lf-amb .aur{animation-play-state:paused!important}
    kolom banner sama-sama di tengah arena. */
 .banner{place-items:center;padding-top:0}
 .banner div{font-size:clamp(26px,7vw,42px)}
+/* lf-banner-end-turn-23des: reduced-motion global memangkas
+   animasi banner jadi .01s forwards opacity 0 — banner giliran
+   tidak pernah terlihat. Teks/bar tetap tampil statis sampai
+   JS menghapusnya, tanpa gerakan. */
+@media(prefers-reduced-motion:reduce){
+ .banner div{animation:none!important;opacity:1!important;transform:none!important}
+ .banner::before{animation:none!important;opacity:1!important;
+  transform:translateY(-50%) scaleX(1)!important}
+}
 /* B9/B10 teks tidak terpotong: subtitle + settings boleh wrap. */
 .sub{white-space:normal;overflow:visible;text-overflow:clip}
 #scr-profile .panel p,#scr-profile .panel small,#scr-profile .setrow small{white-space:normal;overflow:visible;text-overflow:clip}
@@ -14101,3 +14110,59 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
  background:#07142f;border:1px solid rgba(255,205,102,.55);
  border-radius:999px;padding:7px 16px!important;
  box-shadow:0 8px 22px rgba(0,0,0,.55)}
+
+/* lf-tab-emas-solid-23des (Bos 23 Des 03:19): Create pool putih,
+   tab Coin Cards biru, filter All putih — bukan identitas game.
+   Panel tab solid navy, aktif kuning emas teks gelap di semua
+   tab/filter utama (Collection, Deck, Shop, Marketplace, Pool). */
+.tabs,.coltabs,.rarfilter,.lf-liq-tabs,.lf-liq-apr,.lf-liq-view{
+ background:#07142f!important;border:1px solid rgba(255,205,102,.38)!important}
+.tabs button,.coltabs button,.rarfilter button,
+.lf-liq-tabs button,.lf-liq-apr button,.lf-liq-view button{
+ background:#0a1a3d!important;color:#dbeafe!important;
+ border-color:rgba(125,160,255,.35)!important}
+.tabs button.on,.coltabs button.on,.rarfilter button.on,
+.lf-liq-tabs button.on,.lf-liq-apr button.on,.lf-liq-view button.on,
+#scr-market .mktchip.on{
+ background:linear-gradient(180deg,#ffe08a,#e8a91c)!important;
+ border-color:#ffd76a!important;color:#231a00!important;
+ box-shadow:0 6px 18px rgba(232,169,28,.35)!important}
+.coltabs button#coltab-nft.on,.coltabs button#coltab-fusion.on,
+.coltabs button#coltab-combine.on,.coltabs button#coltab-burn.on{
+ background:linear-gradient(180deg,#ffe08a,#e8a91c)!important;
+ border-color:#ffd76a!important;color:#231a00!important}
+.lf-liq-create,.lf-liq-open{
+ background:linear-gradient(180deg,#ffe08a,#e8a91c)!important;
+ border:1px solid #ffd76a!important;color:#231a00!important;
+ box-shadow:0 6px 18px rgba(232,169,28,.35)!important}
+.lf-liq-filters.on,.lf-liq-chip.on{
+ background:linear-gradient(180deg,#ffe08a,#e8a91c)!important;
+ border-color:#ffd76a!important;color:#231a00!important}
+
+/* lf-home-padding-aman-23des (Bos: Missions/Leaderboard mentok
+   pinggir teks potong HP): kolom minmax(0,1fr), panel min-width 0,
+   ikon/gap/padding/font dikecilkan khusus HP, teks ellipsis aman. */
+#scr-home .hAmodes button.on{
+ background:linear-gradient(180deg,#ffe08a,#e8a91c)!important;
+ color:#231a00!important;border-color:#ffd76a!important;
+ box-shadow:0 6px 16px rgba(232,169,28,.4)!important}
+#scr-predict .lm-logo.forex{display:grid;place-items:center;
+ font-weight:900;font-size:15px;color:#ffe08a;
+ background:linear-gradient(180deg,#12305f,#07142f);
+ border:1px solid rgba(255,205,102,.55);border-radius:12px}
+#scr-predict .lm-cpool{margin-top:6px;font-size:11px;color:#aebadd;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:520px){
+ #scr-home .hAgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  gap:8px!important;width:calc(100% - 24px)!important;box-sizing:border-box}
+ #scr-home .hApanel{min-width:0!important;overflow:hidden;
+  gap:8px!important;padding:9px 10px!important;box-sizing:border-box}
+ #scr-home .hAic{width:34px!important;height:34px!important;border-radius:10px}
+ #scr-home .hAic svg{width:19px;height:19px}
+ #scr-home .hAtxt{min-width:0;flex:1}
+ #scr-home .hAtxt b{font-size:12.5px!important;letter-spacing:.2px!important;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #scr-home .hAtxt small{font-size:10.5px!important}
+ #scr-home .hAarena,#scr-home .hAstory{width:calc(100% - 24px)!important;
+  box-sizing:border-box}
+}

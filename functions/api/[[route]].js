@@ -811,6 +811,8 @@ function publicConfig() {
       direct: { price: NFT_GACHA.direct.price, odds: NFT_GACHA.direct.odds, cards: NFT_GACHA.direct.cards } },
     serverEconomy: true, serverCasualStory: "lf-server-casual-story-21des",
     botPacing: "lf-bot-pacing-22des",
+    bannerEndTurn23des: "lf-banner-end-turn-23des",
+    uiRapi23des: "lf-tab-emas-solid-23des+lf-monster-hilang-watchdog-23des+lf-pred-stake-per-kartu-23des+ranked-tournament-pisah+home-padding-aman",
     botDifficulty: "normal",
     botNormal22des: "lf-bot-normal-22des",
     botFirstChance: 0.5, playerFirstChance: 0.5,
@@ -3987,7 +3989,9 @@ async function predictionActivity(db, userId) {
       const isPvp = r.market_kind === "pvp_duel";
       const pickName = isPvp
         ? (r.pick === "yes" ? (meta.p1Name || "Player 1") : (meta.p2Name || "Player 2"))
-        : (r.pick === "yes" ? "Yes" : "No");
+        : r.market_kind === "football"
+          ? (r.pick === "yes" ? "YES" : "NO")
+          : (r.pick === "yes" ? "UP" : "DOWN");
       const label = isPvp
         ? `${meta.p1Name || "Player 1"} vs ${meta.p2Name || "Player 2"}`
         : String(r.question || r.asset || "Live Market").slice(0, 90);
@@ -4044,7 +4048,7 @@ async function predictionActivity(db, userId) {
       const a = Math.floor(r.event_idx / 10), b = r.event_idx % 10;
       const pickName = isDuel
         ? (PRED_FIGHTER_NAMES[r.pick === "a" ? a : b] || "AI Fighter")
-        : (r.pick === "up" ? "Yes" : "No");
+        : (r.pick === "up" ? "UP" : "DOWN");
       const label = isDuel
         ? `${PRED_FIGHTER_NAMES[a] || "Fighter"} vs ${PRED_FIGHTER_NAMES[b] || "Fighter"}`
         : "Global Event";

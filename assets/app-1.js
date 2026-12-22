@@ -809,7 +809,7 @@ function go(name,keepTab){
  if(!["buy","sell","mine","nft","rent"].includes(S.marketTab))S.marketTab="buy";
  const render={collection:renderCollection,deck:renderDeck,market:renderMarket,
   profile:renderProfile,wallet:renderWallet,exchange:renderExchange,shop:renderShop,missions:renderMissions,rank:renderRank,
-  story:renderStory,pvp:renderPvp,predict:renderPredict,home:updateHomeBadges}[name];
+  story:renderStory,pvp:renderPvp,tournament:renderTournament,predict:renderPredict,home:updateHomeBadges}[name];
  if(render){try{render()}catch(e){
   /* render gagal sekali: reset tab lalu coba lagi, jangan tampil kosong */
   S.profTab="overview";S.predTab="market";S.shopTab="shop";
@@ -818,7 +818,7 @@ function go(name,keepTab){
  const el=$("#scr-"+name);if(el){el.classList.add("on");
   el.querySelectorAll(".scroll").forEach(sc=>{sc.scrollTop=0})}
  toastClear();syncGems();
- if(["home","profile","rank","pvp","wallet","exchange","missions","shop","collection","deck"].includes(name))refreshServerState(name);
+ if(["home","profile","rank","pvp","tournament","wallet","exchange","missions","shop","collection","deck"].includes(name))refreshServerState(name);
  if(name==="predict"&&S.predTab==="market"&&typeof lmFetch==="function")lmFetch(true); /* Mat: timer/harga BTC tidak basi saat kembali */
  /* lf-hp-perf: grid berat dibuang saat pulang ke Home (dan saat
     masuk duel, lihat lfClearHeavyGrids) — pindah antar-menu tetap
@@ -1469,13 +1469,19 @@ function buildScreens(){
      </div>
      <p class="rankednote">60s turns · disconnect? Resume the same duel.</p>
     </div>
-    <div id="tourneywrap"></div>
     <div class="pvpsteps"><span><b>1</b>Find match</span><span><b>2</b>Paired by rank</span><span><b>3</b>Duel &amp; climb!</span></div>
     <div id="pvphistory"></div>
    </div></div></section>
+ <section class="screen" id="scr-tournament">
+   ${topbar(true)}<h2 class="screentitle">TOURNAMENT</h2>
+   <p class="sub">Bracket 8 · entry pool prizes · challengers fill empty seats after 2 minutes.</p>
+   <div class="scroll"><div class="pvpwrap">
+    <div id="tourneywrap"></div>
+    <div class="pvpsteps"><span><b>1</b>Enter bracket</span><span><b>2</b>Win your duels</span><span><b>3</b>Claim the prize</span></div>
+   </div></div></section>
  <section class="screen" id="scr-predict">
    ${topbar(true)}<h2 class="screentitle">PREDICTION</h2>
-   <p class="sub">Crypto · Football · Stocks · Forex · RWA &nbsp;<span id="pred-live-hdr" data-lf-style="color:#7dffb8;font-weight:800">● LIVE · 3s</span></p>
+   <p class="sub">Crypto · Football · Stocks · Forex · RWA &nbsp;<span id="pred-live-hdr" data-lf-style="color:#7dffb8;font-weight:800">○ LOADING</span></p>
    <div class="scroll"><div class="predwrap" id="predwrap"></div></div></section>
  <section class="screen" id="scr-duel"></section>
  <div class="overlay" id="storydlg"><div class="storybox" id="storybox"></div></div>
@@ -6613,6 +6619,17 @@ function banner(txt,enemy){document.querySelectorAll(".banner").forEach(x=>x.rem
  if(!document.querySelector("#scr-duel.on"))return; /* banner duel tidak muncul di menu lain */
  const b=document.createElement("div");b.className="banner"+(enemy?" enemy":"");b.innerHTML=`<div>${txt}</div>`;
  document.body.appendChild(b);setTimeout(()=>b.remove(),1520)}
+/* lf-banner-end-turn-23des (Bos: banner END TURN tidak ada):
+   setiap pergantian giliran sesudah duel berjalan wajib terbaca
+   urut — END TURN pihak yang selesai, baru YOUR/OPPONENT TURN
+   pihak berikutnya. Intro coin flip awal duel tidak memakai
+   END TURN. Helper ini satu-satunya urutan banner pergantian
+   giliran lokal + server/PvP/bot, jadi tidak ada jalur yang
+   melompat langsung ke aksi lawan/pemain. */
+async function lfEndTurnBanner(enemyEnded,nextTxt,nextEnemy,pace){
+ banner("END TURN",enemyEnded);sfx("bong");
+ await sleep(pace?pace(900):(reducedMotion()?180:900));
+ banner(nextTxt,nextEnemy);sfx(nextEnemy?"bong":"draw")}
 /* lf-duel-intro-2s: arena tampil diam 2 detik (VS + lawan),
    tidak bisa pencet apa pun; sesudah itu banner giliran + battle
    jalan. Berlaku Casual/Story (beginDuel) dan PvP match baru. */
@@ -7303,13 +7320,38 @@ function renderDuel(){
     const z=document.querySelector(`[data-zone="${_side}-${i}"]`);
     if(z&&z.querySelector(".mini,.holo,.nameplate,.setcard")){
      z.querySelectorAll(".mini,.holo,.nameplate,.setcard,.dmgpop").forEach(e=>e.remove());
-     z.classList.remove("dying","occupied","defpos","urzone");_dirty=true}});
+     z.classList.remove("dying","occupied","defpos","urzone","atkfx-dim","atkfx-show","lf-card-landing","justsummoned","lf-flip-first");
+     _lfLandingZones.delete(lfLandingKey(_side,i));_dirty=true}});
    D[_side].st.forEach((st,i)=>{if(st)return;
     const z=document.querySelector(`[data-st="${_side}-${i}"]`);
     if(z&&z.querySelector(".setcard")){
      z.querySelectorAll(".setcard,.stplate,.dmgpop").forEach(e=>e.remove());
      z.classList.remove("dying","occupied");_dirty=true}});
   }
+  /* lf-monster-hilang-watchdog-23des (Bos: banyak monster meja
+     menghilang): state ada tapi zona tertahan kelas sembunyi sisa
+     FX (landing/atkfx-dim/dying/flip-first) atau justsummoned tua
+     yang animasinya dijeda lf-descending di opacity 0. Repair lama
+     hanya mengecek node hilang, bukan node tersembunyi. Di luar FX
+     aktif, kelas sisa itu dibersihkan dan zona digambar ulang. */
+  if(!document.body.classList.contains("lf-fx-busy")&&
+     !document.querySelector(".atkfx,#summonfx.on")){
+   for(const _side of["me","ai"])D[_side].monsters.forEach((m,i)=>{
+    if(!m||!m.faceup||m.summoning)return;
+    const z=document.querySelector(`[data-zone="${_side}-${i}"]`);if(!z)return;
+    const _staleLanding=_lfLandingZones.has(lfLandingKey(_side,i))&&
+      !document.body.classList.contains("lf-descending");
+    if(_staleLanding)_lfLandingZones.delete(lfLandingKey(_side,i));
+    const _jsStale=z.classList.contains("justsummoned")&&
+      !(D.justSummoned&&D.justSummoned.side===_side&&D.justSummoned.i===i)&&
+      !(Array.isArray(D.justSummonedZones)&&D.justSummonedZones.some(q=>q.side===_side&&q.i===i));
+    if(_staleLanding||_jsStale||z.classList.contains("atkfx-dim")||
+       z.classList.contains("dying")||z.classList.contains("lf-flip-first")){
+     z.classList.remove("lf-card-landing","atkfx-dim","atkfx-show","dying","lf-flip-first");
+     if(_jsStale)z.classList.remove("justsummoned");
+     z.querySelectorAll(".mini,.holo,.nameplate").forEach(el=>{
+      lfCancelWaapi(el);el.style.opacity="";el.style.visibility=""});
+     _dirty=true}})}
   if(_dirty){renderDuel._last=null;renderDuel._sig=null}
   /* lf-kedip-cleanup-trap-22des: _sec TIDAK dibuang — membuangnya
      membuat render cleanup mengganti innerHTML seluruh papan
@@ -10413,7 +10455,8 @@ async function endMyTurn(){
  D.myTurn=false;D.phase="main";D.ai.extraUsed=false;D.turnSeq=(D.turnSeq||1)+1;D.aiStage=0;D.aiStageTurn=D.turnSeq;D.aiSetsDone=0;D.aiSummoned=false;D.aiSafe=true;
  D.me.monsters.forEach(m=>{if(m)m.atkMod=0});D.ai.monsters.forEach(m=>{if(m)m.atkMod=0});
  const _genEnd=_duelGen;
- renderDuel();banner("OPPONENT TURN",true);await sleep(1900); /* lf-bos-urutan-banner lokal + membaca */
+ renderDuel();await lfEndTurnBanner(false,"OPPONENT TURN",true);
+ await sleep(1900); /* lf-bos-urutan-banner lokal + membaca */
  if(!duelAlive(_genEnd))return;
  await aiTurn();
 }
@@ -10856,7 +10899,7 @@ async function aiTurnInner(){
  drawCard(D.me);
  if(D.deckOut){D.log="You cannot draw — your deck is empty!";renderDuel();checkEnd();return}
  D.log="Your turn — draw!";
- renderDuel();banner("YOUR TURN");sfx("draw");
+ renderDuel();await lfEndTurnBanner(true,"YOUR TURN",false);
 }
 function checkEnd(){
  if(!D||D.over||D.pvpServer)return false;
@@ -10962,7 +11005,7 @@ function renderPvp(){
  el.innerHTML=`<div class="rankemblem">${tierLogo(t,54)}</div>
   <div class="rhbody"><div class="rhtier">${esc(t.name.toUpperCase())}</div>
   <div class="rhsub">${esc(S.name)} · ${S.rp.toLocaleString("en-US")} RP · Rank #${myRankPos()} · ${S.wins}W / ${S.losses}L</div></div>`;
- pvpLoadHistory();pvpCheckActive();renderTournament();
+ pvpLoadHistory();pvpCheckActive();
  const duelCode=new URLSearchParams(location.search).get("duel");
  if(duelCode){
   /* invite codes removed by owner order — link parameter ignored */
@@ -11594,7 +11637,7 @@ async function pvpApplyView(view,animate){
      duel manusia tidak berubah. Kekuatan AI/reward tidak disentuh. */
   const _botPace=!!(view.foe&&view.foe.isBot);
   const _pace=ms=>sleep(reducedMotion()?Math.min(ms,180):ms);
-  let _botPaced=false;
+  let _botPaced=false,_botEndBannerPending=false;
   /* lf-chain-response-giliran-bos-22des (Bos 22 Des 03:50): bot
      mengaktifkan Spell/Trap sebagai RESPONSE di giliran Bos
      (Bos menyerang -> trap bot) BUKAN awal giliran bot. Dulu event
@@ -11956,7 +11999,13 @@ async function pvpApplyView(view,animate){
      D.myTurn=false;D.phase="main";
      D.log=(view.foe.name||"Opponent")+" is reading the field…";
      renderDuel();
-     if(!_coinGateWaited){banner("OPPONENT TURN",true);sfx("bong");
+     if(!_coinGateWaited&&ev.type==="turn"&&!ev.mine){
+      /* lf-banner-end-turn-23des: event turn bot adalah penanda
+         Bos selesai — jangan banner OPPONENT duluan di sini,
+         cabang turn di bawah menampilkan END TURN lalu
+         OPPONENT TURN berurutan sebelum aksi bot pertama. */
+      _botEndBannerPending=true}
+     else if(!_coinGateWaited){banner("OPPONENT TURN",true);sfx("bong");
       await _pace(1900)}} /* lf-bot-lebih-lambat-22des: banner + membaca papan */
     if(ev.msg){D.log=ev.msg;renderDuel()}
     /* Bot membaca kartu/target dulu, tidak langsung menyerang. */
@@ -12133,16 +12182,23 @@ async function pvpApplyView(view,animate){
     else if(ev.type==="phase"){
      D.phase="battle";banner("BATTLE PHASE",!ev.mine);sfx("bong");renderDuel();
      await _pace(_botPace?1800:650)}
-    else if(ev.type==="turn"&&ev.mine&&view.myTurn){if(D&&Number.isInteger(D._lfDispTurn))D._lfDispTurn++; /* giliran bot bukan YOUR TURN walau view final kembali ke pemain */
-     if(_botPace){D.myTurn=true;D.phase="main";
+    else if(ev.type==="turn"&&ev.mine){if(D&&Number.isInteger(D._lfDispTurn))D._lfDispTurn++; /* giliran bot bukan YOUR TURN walau view final kembali ke pemain */
+     if(_botPace&&view.myTurn){D.myTurn=true;D.phase="main";
       D.me.hand=_fin.hand.map(h=>({...h}));
       D.ai.hand=new Array(_fin.foeHandCount).fill({});renderDuel()}
-     banner("YOUR TURN");sfx("draw");
-     if(_botPace)await _pace(1300)}
-    else if(ev.type==="turn"&&!ev.mine&&!_botPaced){
-     _botPaced=true;
+     else if(!_botPace){D.myTurn=true;D.phase="main";renderDuel()}
+     /* lf-banner-end-turn-23des: lawan selesai dulu (END TURN
+        merah), baru YOUR TURN — bot maupun manusia, termasuk
+        batch poll yang memuat lebih dari satu pergantian. */
+     await lfEndTurnBanner(true,"YOUR TURN",false,_botPace?_pace:null);
+     await _pace(_botPace?1300:650)}
+    else if(ev.type==="turn"&&!ev.mine&&(!_botPaced||_botEndBannerPending)){
+     _botPaced=true;_botEndBannerPending=false;
      D.myTurn=false;D.phase="main";renderDuel();
-     banner("OPPONENT TURN",true);sfx("bong");await _pace(1900)}
+     /* lf-banner-end-turn-23des: Bos selesai dulu (END TURN
+        biru), baru OPPONENT TURN, lalu bot/lawan beraksi. */
+     await lfEndTurnBanner(false,"OPPONENT TURN",true,_botPace?_pace:null);
+     await _pace(_botPace?1900:650)}
     if(_killHere.length){
      const _fx=CARDS[ev.cardId]&&CARDS[ev.cardId].fx;
      const _alreadyAnimated=(_fx==="mirror"||_fx==="destroy")&&
@@ -12229,7 +12285,14 @@ async function pvpApplyView(view,animate){
    if(window._pvpQueuedEnd===view.matchId&&view.status==="active"&&view.myTurn&&!view.pending){window._pvpQueuedEnd=null;pvpAction({type:"endTurn"})}}
  }
  if(view.pending&&view.pending.mine&&view.status==="active")pvpPendingPrompt(view);
- if(wasMyTurn===false&&view.myTurn&&view.status==="active"&&!animate){}
+ /* lf-banner-end-turn-23des: jalur non-replay (poll jeda panjang/
+    view error yang ternyata pergantian giliran) dulu kosong —
+    giliran berganti tanpa banner apa pun. Tampilkan urutan yang
+    sama; resume/intro wasMyTurn null tidak kena. */
+ if(wasMyTurn===false&&view.myTurn&&view.status==="active"&&!animate)
+  await lfEndTurnBanner(true,"YOUR TURN",false);
+ else if(wasMyTurn===true&&!view.myTurn&&view.status==="active"&&!animate)
+  await lfEndTurnBanner(false,"OPPONENT TURN",true);
  if(view.status==="finished"&&!PVP.resultShown){
   lfDuelLive(false);PVP.resultShown=true;pvpStopPoll();
   setTimeout(()=>pvpShowResult(view),700);
@@ -12710,6 +12773,16 @@ function predCurSegHTML(holder){const cur=predCur(holder);
    <button type="button" class="${cur==="gems"?"on":""}" aria-label="Gems" title="Stake Gems" data-lf-onclick="h192"><img src="assets/gems-logo.webp" alt=""></button>
    <button type="button" class="${cur==="aegis"?"on":""}" aria-label="AEGIS" title="${holder?"Stake $AEGIS + Gems bonus":"Get or rent a UR NFT to stake $AEGIS"}" ${holder?`data-lf-onclick="h193"`:"disabled"}><img src="assets/aegis-token-v2.jpg?v=20261220c" alt=""></button></span>`}
 function predStakeAmt(holder){return predCur(holder)==="aegis"?S.predTokenStake:S.predStake}
+/* lf-pred-stake-per-kartu-23des: stake live market disimpan per
+   marketId+currency; BTC tidak lagi menentukan preview/disabled
+   kartu ETH/football/dll. */
+function lmStakeKey(m){return String(m&&m.id||"")+"|"+predCur(PRED.live.holder)}
+function lmStakeEntry(m){PRED.live.stakes=PRED.live.stakes||{};
+ return PRED.live.stakes[lmStakeKey(m)]||{raw:"",stake:0}}
+function lmStakeAmt(m){const e=lmStakeEntry(m);
+ return predStakeValid(false,PRED.live.holder,e.stake)?e.stake:0}
+function lmPickLabel(m,pick){return m&&m.kind==="football"
+ ?(pick==="yes"?"YES":"NO"):(pick==="yes"?"UP":"DOWN")}
 function predLimits(ai,holder){holder=holder==null?predIsHolder():holder;
  return predCur(holder)==="aegis"?{min:10,max:ai?100:1000,cur:"aegis",label:"$AEGIS"}:{min:50,max:ai?100:500,cur:"gems",label:"Gems"}}
 function predStakeValid(ai,holder,stake){const lim=predLimits(ai,holder);return Number.isInteger(stake)&&stake>=lim.min&&stake<=lim.max}
@@ -12719,19 +12792,19 @@ function predStakeFor(ai){const lim=predLimits(ai),n=predStakeAmt();return !Numb
 function predTyping(){const a=document.activeElement;return !!(a&&a.closest&&a.closest(".pm-custom"))}
 function predStakeUI(el,stake,lim){
  const box=el.closest(".lm-inline,.pm-trade,.pm-card");if(!box)return;
+ /* lf-pred-stake-per-kartu-23des (Mat): preview/disabled hanya kartu
+    yang sedang diisi. Dulu semua .lm-inline ikut stake BTC dan
+    invalid di BTC menonaktifkan tombol kartu lain. */
  box.querySelectorAll("[data-pred-buy]").forEach(b=>{
   b.disabled=!stake;
   if(b.dataset.lmBtn)return; /* lf-pred-v7: label UP/DOWN + payout di bawah */
   b.innerHTML="Buy "+(b.dataset.predBuy==="yes"?"Yes":"No")+(stake?" · "+curAmt(lim.cur,stake):"")});
- /* lf-mat-final-pred-preview: SEMUA kotak trade ikut stake terbaru
-    (Custom 60 tidak lagi preview hitungan 100 di kartu lain) */
- document.querySelectorAll(".lm-inline[data-pool-yes]").forEach(_b=>{
-  const _py=_b.querySelector("[data-pay-yes]"),_pn=_b.querySelector("[data-pay-no]");
-  const _poolY=Number(_b.dataset.poolYes||0),_poolN=Number(_b.dataset.poolNo||0),_unit=_b.dataset.unit||lim.label;
+ if(box.classList.contains("lm-inline")){
+  const _py=box.querySelector("[data-pay-yes]"),_pn=box.querySelector("[data-pay-no]");
+  const _poolY=Number(box.dataset.poolYes||0),_poolN=Number(box.dataset.poolNo||0),_unit=box.dataset.unit||lim.label;
   const _pay=(my,opp)=>stake?stake+(opp>0?Math.floor(stake/(my+stake)*opp*0.95):0):0;
   if(_py)_py.textContent=stake?"payout ≈"+_pay(_poolY,_poolN).toLocaleString("en-US")+" "+_unit:"enter amount";
-  if(_pn)_pn.textContent=stake?"payout ≈"+_pay(_poolN,_poolY).toLocaleString("en-US")+" "+_unit:"enter amount";
-  _b.querySelectorAll("[data-pred-buy]").forEach(_btn=>{_btn.disabled=!stake||_btn.dataset.locked==="1"})});
+  if(_pn)_pn.textContent=stake?"payout ≈"+_pay(_poolN,_poolY).toLocaleString("en-US")+" "+_unit:"enter amount"}
  box.querySelectorAll("[data-pred-cta]").forEach(b=>{
   if(b.dataset.baseDisabled==="1")return;
   b.disabled=!stake;
@@ -12751,9 +12824,13 @@ function predStakeUI(el,stake,lim){
   win.style.color=oppPool>0?"#8ff5cf":"#ffd28a";
   win.innerHTML=stake?"To win: "+curAmt(lim.cur,stake+profit)+(oppPool>0?" (stake "+stake+" + profit "+Math.floor(gross)+" − fee "+(Math.floor(gross)-profit)+")":" — ⚠ NO OPPOSING POOL YET: winning returns your stake only, no profit. Profit needs someone betting the other side.")
    :"Enter an amount to place your prediction."}}
-function predCustomInput(el,ai){const lim=predLimits(ai),raw=el.value;PRED._raw=raw;
+function predCustomInput(el,ai){const lim=predLimits(ai),raw=el.value;
  const n=Number(raw),valid=raw!==""&&Number.isInteger(n)&&n>=lim.min&&n<=lim.max;
- if(lim.cur==="aegis")S.predTokenStake=valid?n:0;else S.predStake=valid?n:0;
+ const mid=el.dataset&&el.dataset.marketId;
+ if(mid){PRED.live.stakes=PRED.live.stakes||{};
+  PRED.live.stakes[mid+"|"+lim.cur]={raw,stake:valid?n:0}}
+ else{PRED._raw=raw;
+  if(lim.cur==="aegis")S.predTokenStake=valid?n:0;else S.predStake=valid?n:0}
  predStakeUI(el,valid?n:0,lim)}
 function pdCustomInput(el){const lim=predLimits(false,PRED.player.holder),raw=el.value;PRED.player._raw=raw;
  const n=Number(raw),valid=raw!==""&&Number.isInteger(n)&&n>=lim.min&&n<=lim.max;
@@ -12845,12 +12922,16 @@ function predPaint(){
   const lockLeft=el.dataset.lockat?+el.dataset.lockat-predServerNow():left-20000;
   const txt=lockLeft>0?fmtCountdown(left)
    :el.dataset.cdShort?(left>0?"Locked":"Closed")
+   :left>3600000?"Betting locked · closes in "+fmtCountdown(left)
    :left>0?"Betting locked · resolving soon":"Closed · resolving…";
   if(el.textContent!==txt)el.textContent=txt;
   if(lockLeft<=0){ /* kunci bet server (60 dtk/1 jam sebelum close): tombol stake mati */
    const card=el.closest(".lm-card");
    if(card){card.classList.add("closed");
-    card.querySelectorAll("[data-pred-buy]").forEach(b=>{b.disabled=true;b.textContent="Betting closed"});
+    card.querySelectorAll("[data-pred-buy]").forEach(b=>{b.disabled=true;
+     const _b=b.querySelector("b"),_sm=b.querySelector("small");
+     if(_b)_b.textContent="Betting closed";else b.textContent="Betting closed";
+     if(_sm)_sm.textContent="locked"});
     card.querySelectorAll(".lm-yn span").forEach(sp=>{sp.removeAttribute("data-lf-onclick");sp.style.pointerEvents="none"})}}
   if(left<=0&&predOnScreen()&&S.predTab==="market")lmFetch(false)});
  const px=$("#mkt-px");if(!px||S.predTab!=="market")return;
@@ -13136,6 +13217,8 @@ function lmLogo(m){
  if(hit){const wide=["SPX","NDX","DJI","AMZN"].includes(m.asset);
   return `<span class="lm-logo real ${wide?"wide":""} ${String(m.asset).toLowerCase()}" aria-label="${hit[1]} logo"><img src="assets/pred-logos/${hit[0]}.svg?v=20261220logo" alt="${hit[1]} logo" loading="eager" decoding="async"></span>`}
  if(m.kind==="football")return lmBadge((m.meta&&(m.meta.homeBadge||m.meta.leagueBadge))||"assets/pred-logos/football.svg?v=20261220logo",(m.meta&&m.meta.home)||"Football","lm-logo-badge");
+ if(LM_FOREX.includes(m.asset)){const sym={EURUSD:"€/$",GBPUSD:"£/$",USDJPY:"$/¥",AUDUSD:"A$/$"}[m.asset];
+  return `<span class="lm-logo forex" aria-label="${esc(lmTitle(m))}">${sym}</span>`}
  return `<span class="lm-logo aegis" aria-label="AEGIS logo"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span>`}
 const LM_FOREX=["EURUSD","GBPUSD","USDJPY","AUDUSD"];
 function lmCat(m){
@@ -13225,12 +13308,16 @@ function lmSpark(m){
   <line x1="0" y1="${Y(m.strike)}" x2="300" y2="${Y(m.strike)}" stroke="#8fa3c8" stroke-width="1" stroke-dasharray="5 5" opacity=".65"/>
   <polygon points="0,64 ${line} 300,64" fill="${col}" opacity=".10"/>
   <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-  <circle cx="300" cy="${Y(pts[pts.length-1])}" r="3.4" fill="${col}"/></svg><div class="lm-chartmeta"><span>Low ${lmUsd(min)}</span><span>Target ${lmUsd(m.strike)}</span><span>High ${lmUsd(max)}</span><span>${_stale?"○ Delayed · ":"● "}${_src} · ${ch.tf}</span></div></div>`}
+  <circle cx="300" cy="${Y(pts[pts.length-1])}" r="3.4" fill="${col}"/></svg><div class="lm-chartmeta"><span>Low ${lmUsd(min)}</span><span>Target ${lmUsd(m.strike)}</span><span>High ${lmUsd(max)}</span><span>${_stale?"○ Delayed · source ":"● Source "}${_src} · ${ch.tf}</span></div></div>`}
 function lmYesPct(m){
  if(m.status==="resolved")return m.yesPct;
  const cur=predCur(PRED.live.holder),pool=m.pool||{};
  const y=pool[cur+"Yes"]||0,n=pool[cur+"No"]||0;
- return y+n>0?Math.max(1,Math.min(99,Math.round(y/(y+n)*100))):50}
+ /* lf-pred-football-odds-23des (Sam: 1/99): persen pool football
+    ditampilkan 5-95, pool kecil satu sisi tidak tampil 1/99. */
+ const _pct=y+n>0?Math.round(y/(y+n)*100):50;
+ return m.kind==="football"?Math.max(5,Math.min(95,_pct))
+  :Math.max(1,Math.min(99,_pct))}
 function lmPayout(m,pick,stake,holder){
  if(!stake)return 0;
  const cur=predCur(holder);
@@ -13239,33 +13326,35 @@ function lmPayout(m,pick,stake,holder){
  return stake+(opp>0?Math.floor(stake/(my+stake)*opp*0.95):0)}
 /* lf-pred-max-saldo0 (Mat 21 Des): saldo 0/di bawah minimum stake,
    MAX nonaktif dan tidak meninggalkan angka sisa (mis. 1) di kolom. */
-function lmMaxStake(){
+function lmMaxStake(mid){
  const holder=PRED.live.holder,lim=predLimits(false,holder);
  const bal=Math.floor(Number(lim.cur==="aegis"?S.token:S.gems)||0);
  const v=Math.min(lim.max,bal);
- if(v<lim.min){toast(lim.cur==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions");sfx("error");predCustomStake("",0);return}
- predCustomStake(v,0)}
-function lmStakeRowHTML(){
+ if(v<lim.min){toast(lim.cur==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions");sfx("error");return}
+ PRED.live.stakes=PRED.live.stakes||{};
+ if(mid)PRED.live.stakes[mid+"|"+lim.cur]={raw:String(v),stake:v};
+ lmRenderKeepScroll()}
+function lmStakeRowHTML(m){
  const holder=PRED.live.holder,lim=predLimits(false,holder);
- const raw=PRED._raw,val=raw===undefined?"":raw;
+ const val=lmStakeEntry(m).raw;
  const bal=Math.floor(Number(lim.cur==="aegis"?S.token:S.gems)||0);
  const canMax=bal>=lim.min;
  return `<div class="lm-stakerow pm-custom">
   ${predCurSegHTML(holder)}
-  <input type="number" inputmode="numeric" min="${lim.min}" max="${lim.max}" step="1" value="${esc(String(val))}" placeholder="Enter amount" aria-label="Custom stake amount in ${lim.label}" data-lf-oninput="h200" data-lf-onkeydown="h195">
-  <button type="button" class="lm-max" ${canMax?`data-lf-onclick="h201"`:`disabled aria-label="MAX unavailable: not enough ${lim.label}" title="Not enough ${lim.label}"`}>MAX</button>
+  <input type="number" inputmode="numeric" min="${lim.min}" max="${lim.max}" step="1" value="${esc(String(val))}" placeholder="Enter amount" aria-label="Custom stake amount in ${lim.label}" data-market-id="${esc(String(m.id))}" data-lf-oninput="h200" data-lf-onkeydown="h195">
+  <button type="button" class="lm-max" ${canMax?`data-lf-onclick="h201" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:`disabled aria-label="MAX unavailable: not enough ${lim.label}" title="Not enough ${lim.label}"`}>MAX</button>
  </div>`}
 function lmBetPick(id,pick){PRED.live.sel=id;PRED.live.pick=pick;lmBet(pick)}
 function lmTradeHTML(m,open,yesLabel,noLabel){
- const holder=PRED.live.holder,stake=predStakeValid(false,holder,predStakeAmt(holder))?predStakeAmt(holder):0;
+ const holder=PRED.live.holder,stake=lmStakeAmt(m);
  const cur=predCur(holder),mine=m.myPosition;
- if(mine)return `<div class="lm-pos">● Your ${mine.pick.toUpperCase()} ${curAmt(betCur(mine),mine.stake)}${mine.status==="settled"?" · settled":" · open"}</div>`;
- if(!open)return `<div class="lm-locked">Betting locked · resolving soon</div>`;
+ if(mine)return `<div class="lm-pos">● Your ${lmPickLabel(m,mine.pick)} ${curAmt(betCur(mine),mine.stake)}${mine.status==="settled"?" · settled":" · open"}</div>`;
+ if(!open)return `<div class="lm-locked">Betting locked${m.closeAt&&m.closeAt-predServerNow()>3600000?" · closes in "+fmtCountdown(m.closeAt-predServerNow()):" · resolving soon"}</div>`;
  const payY=lmPayout(m,"yes",stake,holder),payN=lmPayout(m,"no",stake,holder);
  const unit=cur==="aegis"?"AEGIS":"Gems";
  return `<div class="lm-inline lm-tradebox" data-lf-onclick="h202"
    data-pool-yes="${m.pool[cur+"Yes"]||0}" data-pool-no="${m.pool[cur+"No"]||0}" data-unit="${unit}">
-  ${lmStakeRowHTML()}
+  ${lmStakeRowHTML(m)}
   <div class="lm-trade">
    <button class="yes" data-pred-buy="yes" data-lm-btn="1" ${stake?"":"disabled"} data-lf-onclick="h203" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}">
     <b>${yesLabel}</b><small data-pay-yes>${stake?"payout ≈"+payY.toLocaleString("en-US")+" "+unit:"enter amount"}</small></button>
@@ -13292,8 +13381,8 @@ function lmMetaLine(m,nowSrv,open){
 function lmResolvedHTML(m){
  if(m.status!=="resolved")return "";
  const mineWon=m.myPosition&&m.result?m.myPosition.pick===m.result:null;
- if(m.result==="void")return `<div class="lm-resolved" data-lf-style="color:#cbd5e1">Resolved VOID · stake refunded${m.kind==="price"&&m.closePrice!=null?" · close "+lmUsd(m.closePrice):""}</div>`; /* lf-mat-resolved-void: bukan "VOID won" */
- return `<div class="lm-resolved" data-lf-style="color:${mineWon===true?"#3ddc84":mineWon===false?"#f87171":"#cbd5e1"}">Resolved ${String(m.result||"").toUpperCase()} won${m.kind==="price"&&m.closePrice!=null?" · close "+lmUsd(m.closePrice):""}${mineWon===true?" · ★ You WON":mineWon===false?" · ✕ You lost":""}</div>`}
+ if(m.result==="void")return `<div class="lm-resolved" data-lf-style="color:#cbd5e1">VOID · stake refunded${m.kind==="price"&&m.closePrice!=null?" · close "+lmUsd(m.closePrice):""}</div>`; /* lf-mat-resolved-void: bukan "VOID won" */
+ return `<div class="lm-resolved" data-lf-style="color:${mineWon===true?"#3ddc84":mineWon===false?"#f87171":"#cbd5e1"}">Resolved ${lmPickLabel(m,m.result)} won${m.kind==="price"&&m.closePrice!=null?" · close "+lmUsd(m.closePrice):""}${mineWon===true?" · ★ You WON":mineWon===false?" · ✕ You lost":""}</div>`}
 function lmFeaturedHTML(m,nowSrv,open,banner){
  const left=m.closeAt-nowSrv;
  if(m.asset==="BTC")lmFetchChart(false); /* lf-pred-btc-chart-tf */
@@ -13321,7 +13410,7 @@ function lmFootballHTML(m,nowSrv,open,banner){
  const kickedOff=m.status!=="resolved"&&nowSrv>=m.closeAt;
  if(kickedOff){if(hs==null)hs=0;if(as==null)as=0}
  const live=!!(m.status!=="resolved"&&(kickedOff||(sc&&sc.home!=null)));
- const status=m.status==="resolved"?"FT · Finished"
+ const status=m.status==="resolved"?(m.result==="void"?"Finished · VOID":"FT · Finished")
   :live?"● LIVE"+((sc&&sc.progress)?" · "+esc(sc.progress):(sc&&sc.status)?" · "+esc(sc.status):"")
   :open?"Kickoff "+new Date(m.closeAt).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",weekday:"short",hour:"2-digit",minute:"2-digit"})+" WIB"
   :"● LIVE · betting locked";
@@ -13367,7 +13456,7 @@ function lmFootballCompactHTML(m,nowSrv,open){
    <span class="y${open?"":" locked"}" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:'aria-disabled="true"'}>YES ${lmYesPct(m)}%${open?"":" · Locked"}</span>
    <span class="n${open?"":" locked"}" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:'aria-disabled="true"'}>NO ${100-lmYesPct(m)}%${open?"":" · Locked"}</span>
   </div>
-  ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${m.myPosition.pick.toUpperCase()} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
+  ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
   ${lmResolvedHTML(m)}${expanded?lmTradeHTML(m,true,"YES","NO"):""}
  </div>`}
 function lmCompactHTML(m,nowSrv,open){
@@ -13379,12 +13468,13 @@ function lmCompactHTML(m,nowSrv,open){
    <div class="lm-ctitle"><b>${esc(lmTitle(m))}</b><small>${esc(lmSub(m))}</small></div>
    <span class="lm-cleft" ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1"`:""}>${open?fmtCountdown(left):m.status==="resolved"?"FT":"Locked"}</span></div>
   <div class="lm-cprice"><span>${lmUsd(m.livePrice!=null?m.livePrice:m.closePrice)}</span>${lmChangeHTML(m)}</div>
+  <div class="lm-cpool">Pool ${GEMS_IC} ${((m.pool.gemsYes||0)+(m.pool.gemsNo||0)).toLocaleString("en-US")} Gems · ${AEGIS_IC} ${((m.pool.aegisYes||0)+(m.pool.aegisNo||0)).toLocaleString("en-US")} AEGIS</div>
   <div class="lm-ctarget">Target ${lmUsd(m.strike)}${m.priceAt?` · <span data-price-at="${m.priceAt}" data-price-src="${esc(m.liveSource||m.source||"")}">${(nowSrv-m.priceAt>120000)?"delayed":"live"}${lmPriceAgeText(Math.max(0,Math.round((nowSrv-m.priceAt)/1000)))}</span>`:""}${m._staleLock?" · ○ stale — locked":m._mktClosed?" · ○ market closed · daily close":""}</div>
   <div class="lm-chips">
    <span class="y" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>▲ ${lmYesPct(m)}%</span>
    <span class="n" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>▼ ${100-lmYesPct(m)}%</span>
   </div>
-  ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${m.myPosition.pick.toUpperCase()} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
+  ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
   ${lmResolvedHTML(m)}
   ${expanded?lmTradeHTML(m,true,"▲ UP","▼ DOWN"):""}
  </div>`}
@@ -13396,9 +13486,12 @@ function lmCardHTML(m,featured,compactFootball){
     di luar jam pasar (server marketOpen=false) tidak bisa stake. */
  const _age=m.priceAt?nowSrv-m.priceAt:null;
  const _crypto=["BTC","ETH","LTC"].includes(m.asset);
+ /* lf-pred-stale-server-23des (Sam: AUD terkunci ambang klien):
+    keputusan basi hanya dari server priceStale (feed forex Yahoo
+    memang delay; ambang klien 10 mnt mengunci AUD yang server
+    izinkan). Klien hanya mengunci crypto tanpa harga sama sekali. */
  const _stale=m.kind==="price"&&(m.priceStale===true
-   ||(_crypto&&(_age==null||_age>10*60*1000||m.livePrice==null))
-   ||(!_crypto&&m.marketOpen===true&&_age!=null&&_age>10*60*1000));
+   ||(_crypto&&m.livePrice==null));
  /* Daily-close (saham/forex/RWA) memang di-bet saat pasar tutup
     dengan strike close terakhir — label jujur "Market closed",
     bukan dikunci; yang dikunci hanya basi memblokir dari server. */
@@ -13494,9 +13587,8 @@ async function lmFetch(force){
   if(!r.ok)throw new Error(d.error||"Live markets unavailable");
   PRED.live.markets=lmMergeFootballScores(d.markets||[]);
   try{const _hdr=document.getElementById("pred-live-hdr");
-   if(_hdr){const _ages=PRED.live.markets.filter(m=>m.kind==="price"&&m.priceAt)
-     .map(m=>Date.now()-m.priceAt);const _fresh=_ages.length?Math.min(..._ages):null;
-    const _live=_fresh!=null&&_fresh<=120000;
+   if(_hdr){const _btc=PRED.live.markets.find(m=>m.asset==="BTC"&&m.priceAt);
+    const _live=!!(_btc&&Date.now()-_btc.priceAt<=120000&&!_btc.priceStale);
     _hdr.textContent=_live?"● LIVE · 3s":"○ DELAYED — prices updating";
     _hdr.style.color=_live?"#7dffb8":"#ffd28a"}}catch(e){}PRED.live.holder=!!d.holder;PRED.live.fusion=!!d.holderFusion;PRED.live.bonusMult=d.bonusMult||2;PRED.live.at=_t0;PRED.live.err="";
   PRED.live.footballLast=d.footballLast||null;
@@ -13580,7 +13672,7 @@ async function lmBet(pick){
  const m=PRED.live.markets.find(x=>x.id===PRED.live.sel);if(!m)return;
  if(!(m.status==="open"&&predServerNow()<(m.lockAt||m.closeAt-60000))||m._staleLock){
   toast(m._staleLock?"Price is stale — betting is locked until fresh data arrives":"This market is locked — betting is locked for this market");sfx("error");lmFetch(true);return}
- const holder=PRED.live.holder,cur=predCur(holder),stake=predStakeAmt(holder);
+ const holder=PRED.live.holder,cur=predCur(holder),stake=lmStakeAmt(m);
  if(!predStakeValid(false,holder,stake)){toast("Enter a stake amount first");sfx("error");return}
  if(cur==="aegis"?S.token<stake:S.gems<stake){toast(cur==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions");sfx("error");return}
  lfMarkBusy();toast("Placing prediction…"); /* lf-mat12-pred */
@@ -13588,7 +13680,7 @@ async function lmBet(pick){
   const d=await lfEcon("/api/pred/bet",{marketId:m.id,pick,stake,currency:cur});
   if(d.state){Object.assign(S,d.state)}
   syncGems();sfx("confirm");
-  toast("Position placed: "+pick.toUpperCase()+" "+stake+((d.currency||cur)==="aegis"?" $AEGIS":" Gems"));
+  toast("Position placed: "+lmPickLabel(m,pick)+" "+stake+((d.currency||cur)==="aegis"?" $AEGIS":" Gems"));
   m.myPosition={pick,stake,currency:d.currency||cur,holder,status:"open"};
   if(d.pool){m.pool=d.pool;if(d.yesPct!=null){m.yesPct=d.yesPct;m.noPct=100-d.yesPct}}
   else{const k=cur+(pick==="yes"?"Yes":"No");
