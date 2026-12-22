@@ -151,3 +151,23 @@
   legacy mint freeze are required before players use v2.
 - Local test: `NODE_PATH=~/workspace/litvm-tools/node_modules node
   test/liteforge-nft-v2-contract-test.js` (85/85). Source verified on explorer (solc v0.8.26, shanghai, optimizer 200).
+
+## Market escrow contract — LiteForge testnet (deployed 23 Dec 2026)
+
+- `LiteForgeMarketEscrow` `0xc2d42303bb5f513cf2f8248b1619b6ada9ad88f3`
+  (deploy tx `0x1ff2b02ff8c10b133a8c3f9105f3639f38f8204641f125cc3f97bc3ecc6e7b47`,
+  owner Safe 2-of-3, treasury Bos, signer server epoch 1, whitelist
+  v2 + 4 legacy; verified on-chain owner/treasury/signer/whitelist).
+- Integrated same day (Bos "Ol"): new listings lock in the contract
+  (exact approve one token -> list), zkLTC `buyZk` atomic with
+  pull-payment credits + seller withdraw, AEGIS ledger debit ->
+  signer EIP-712 voucher -> `releaseAegis`, cancel only by seller
+  wallet. Legacy EOA listings settle on the old path until empty.
+- Signer gas funded 0.02 zkLTC testnet (tx
+  `0x880545b91d18992d9042639b9201a8f98f29edd1809a65f111504e3ae2619069`)
+  so the server can submit releases; refill before it runs dry.
+- Tests: contract 44/44, integration
+  `test/market-escrow-integration-23des-e2e.js` 25/25, UI HP390/360 5/5.
+- Explorer source verification submitted (flattened + standard
+  input) but NOT confirmed verified yet; retry later. Design +
+  residual risks: `LITEFORGE-MARKET-ESCROW.md`.

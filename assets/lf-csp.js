@@ -312,6 +312,7 @@ h312:function(event,__a){lfLpModeSet(''+__a[0]+'')},
 h313:function(event,__a){lfLpRemoveSetPct(Number(__a[0]))},
 h314:function(event,__a){lfLpRemoveInput(this.value)},
 h315:function(event,__a){itemCatTab(''+__a[0]+'')},
+h316:function(event,__a){withdrawMarketCredit()},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){

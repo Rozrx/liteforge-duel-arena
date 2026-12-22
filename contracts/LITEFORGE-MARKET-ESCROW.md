@@ -1,8 +1,14 @@
 # LiteForge Market Escrow — smart contract pengganti wallet escrow EOA
 
 Perintah Bos 23 Des 2026: escrow marketplace diperbaiki sekarang jadi
-smart contract testnet, tes lokal dulu. Dokumen ini hasil tahap lokal;
-deploy testnet + integrasi game tahap berikutnya sesudah Bos setuju.
+smart contract testnet, tes lokal dulu. Bos setuju deploy+integrasi
+23 Des 05:26 WIB ("Ol"). **Ter-deploy testnet 4441:
+`0xc2d42303bb5f513cf2f8248b1619b6ada9ad88f3`** (tx
+`0x1ff2b02ff8c10b133a8c3f9105f3639f38f8204641f125cc3f97bc3ecc6e7b47`),
+owner Safe 2-of-3, signer epoch 1, whitelist v2+4 legacy terverifikasi
+on-chain. Integrasi live: listing baru ke kontrak, listing lama EOA
+diselesaikan jalur lama. Signer diisi gas 0,02 zkLTC testnet.
+Verifikasi source explorer sudah diajukan, belum terkonfirmasi.
 
 ## Masalah lama (jujur)
 
@@ -74,7 +80,7 @@ Jalankan: `NODE_PATH=~/workspace/litvm-tools/node_modules node test/market-escro
    pause, jadi refund adalah jalur keluar yang pasti.
 4. Kontrak belum diaudit eksternal. Testnet dulu; mainnet wajib audit.
 
-## Rencana integrasi (tahap berikutnya, belum dikerjakan)
+## Integrasi (selesai 23 Des 2026, tes integrasi 25/25 + UI 5/5)
 
 1. Deploy testnet chain 4441 dari treasury (gas saja), verifikasi
    source di explorer, cek owner/signer/treasury/whitelist on-chain.

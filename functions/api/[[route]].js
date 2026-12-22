@@ -163,6 +163,24 @@ function isNftContract(addr) { return !!canonicalNftContract(addr); }
 const TREASURY_ADDRESS = "0xDC907D8d2C33ee62033d6cA99C56941983D12Ed9";
 const SIGNER_ADDRESS = "0x87267CdAA4F7AA5F55D74BD7F9Ba629496a79eB7";
 const ESCROW_ADDRESS = "0x7CB8510067C1d8d346C50808800eB2469f310679";
+/* lf-escrow-kontrak-23des (Bos 23 Des 05:26 "Ol" = ok deploy+integrasi):
+   LiteForgeMarketEscrow testnet 4441, owner Safe 2-of-3, signer server,
+   treasury Bos. Listing BARU masuk kontrak ini; listing lama escrow_kind
+   'eoa' diselesaikan jalur wallet lama sampai kosong, tidak dicampur. */
+const MARKET_ESCROW_CONTRACT = "0xc2d42303bb5f513cf2f8248b1619b6ada9ad88f3";
+const MARKET_ESCROW_DURATION_SEC = 30 * 24 * 3600; // maks kontrak 30 hari
+const MESC_LIST_SELECTOR = "0x75700e52";      // list(address,uint256,uint8,uint256,uint64)
+const MESC_CANCEL_SELECTOR = "0x40e58ee5";    // cancel(uint256)
+const MESC_BUYZK_SELECTOR = "0xdf958c72";     // buyZk(uint256)
+const MESC_RELEASE_SELECTOR = "0x66272c36";   // releaseAegis(uint256,address,uint256,uint64,bytes)
+const MESC_LISTINGS_SELECTOR = "0xde74e57b";  // listings(uint256)
+const MESC_CREDITS_SELECTOR = "0xfe5ff468";   // credits(address)
+const MESC_WITHDRAW_SELECTOR = "0x3ccfd60b";  // withdraw()
+const MESC_PAUSED_SELECTOR = "0x5c975abb";    // paused()
+const APPROVE_SELECTOR = "0x095ea7b3";        // approve(address,uint256)
+const MESC_LISTED_TOPIC = "0x52e91121e01efae0386b31ab339b982b7a16825a480f84ed410dbccd302f1165";
+const MESC_CANCELLED_TOPIC = "0xc41d93b8bfbf9fd7cf5bfe271fd649ab6a6fec0ea101c23b82a2a28eca2533a9";
+const MESC_BOUGHTZK_TOPIC = "0x8a1b3b3ce54efccf13aaff89cbfae927d3a761d7fad7641d468b525bd7646ffb";
 const NFT_GACHA = {
   box:    { priceWei: "100000000000000000", price: "0.10", odds: 100, cards: 15 }, // Bos 18 Des: bonus 15 kartu
   single: { priceWei: "10000000000000000",  price: "0.01", odds: 5,   cards: 3 },
@@ -792,7 +810,8 @@ function publicConfig() {
         priceWei: ZK_SHOP.aegis.priceWei,
         amount: ZK_SHOP.aegis.aegisTenths / 10,
         dailyCap: ZK_SHOP.aegis.dailyCap } },
-    nftMarket: { feePct: NFT_MARKET_FEE_PCT, feeBurnPct: NFT_MARKET_FEE_PCT * FEE_SPLIT_PCT.burn / 100, feeTreasuryPct: NFT_MARKET_FEE_PCT * FEE_SPLIT_PCT.treasury / 100, feeHolderPct: NFT_MARKET_FEE_PCT * FEE_SPLIT_PCT.holder / 100, feeSplitPct: FEE_SPLIT_PCT, escrow: ESCROW_ADDRESS.toLowerCase(), custody: "testnet escrow",
+    nftMarket: { feePct: NFT_MARKET_FEE_PCT, feeBurnPct: NFT_MARKET_FEE_PCT * FEE_SPLIT_PCT.burn / 100, feeTreasuryPct: NFT_MARKET_FEE_PCT * FEE_SPLIT_PCT.treasury / 100, feeHolderPct: NFT_MARKET_FEE_PCT * FEE_SPLIT_PCT.holder / 100, feeSplitPct: FEE_SPLIT_PCT, escrow: MARKET_ESCROW_CONTRACT, escrowContract: MARKET_ESCROW_CONTRACT,
+      escrowWalletLegacy: ESCROW_ADDRESS.toLowerCase(), custody: "escrow contract",
       aegis: "in-game AEGIS ledger balance",
       aegisMin: NFT_MARKET_AEGIS_MIN_TENTHS / 10, aegisMax: NFT_MARKET_AEGIS_MAX_TENTHS / 10,
       zkltcMin: "0.001", zkltcMax: "10" },
@@ -1044,6 +1063,12 @@ function transferFromData(from, to, tokenId) {
 async function escrowWallet(db) {
   return validatedServerWallet("MARKET_ESCROW_KEY", ESCROW_ADDRESS);
 }
+/* Signer server: tanda tangan voucher release AEGIS + submit tx-nya.
+   Saldo gas signer diisi testnet 23 Des; tanpa saldo release gagal
+   tertutup dan refund ledger tetap jalur keluar pembeli. */
+async function signerWallet() {
+  return validatedServerWallet("VOUCHER_SIGNER_KEY", SIGNER_ADDRESS);
+}
 /* Minimal RLP + EIP-155 legacy tx signing with the existing ECDSA. */
 function rlpEncode(item) {
   if (Array.isArray(item)) {
@@ -1131,10 +1156,11 @@ async function escrowHeartbeat(db, owner) {
 /* Prepare + broadcast one escrow tx. The deterministic hash and raw
    tx are CAS-recorded on the listing BEFORE broadcast; recovery
    rebroadcasts the exact same raw tx, never a second payment. */
-async function escrowBroadcastPrepared(db, listing, field, rawField, txParams) {
-  const esc = await escrowWallet(db);
+async function escrowBroadcastPrepared(db, listing, field, rawField, txParams, walletKind) {
+  const esc = walletKind === "signer" ? await signerWallet() : await escrowWallet(db);
   if (!esc) throw new Error("Marketplace escrow is not configured yet.");
-  const owner = await escrowLock(db);
+  const owner = walletKind === "signer"
+    ? await leaseAcquire(db, "signer", 90000, 40) : await escrowLock(db);
   if (!owner) throw new Error("Escrow is busy — retry in a few seconds.");
   try {
     let raw = listing[rawField], txHash = listing[field];
@@ -1154,8 +1180,10 @@ async function escrowBroadcastPrepared(db, listing, field, rawField, txParams) {
       if (bal < BigInt(txParams.valueWei || 0) +
           gasPrice * BigInt(txParams.gasLimit))
         throw new Error("Escrow balance cannot cover payout + gas yet.");
+      const nonceKey = walletKind === "signer"
+        ? "market_signer_nonce" : "market_escrow_nonce";
       const stored = await db.prepare(
-        "SELECT value FROM secrets WHERE key = 'market_escrow_nonce'").first();
+        "SELECT value FROM secrets WHERE key = ?").bind(nonceKey).first();
       const nonce = Math.max(
         Number(BigInt(await rpcCall("eth_getTransactionCount", [esc.address, "pending"]))),
         stored ? Number(stored.value) || 0 : 0);
@@ -1171,12 +1199,14 @@ async function escrowBroadcastPrepared(db, listing, field, rawField, txParams) {
         return { pending: true };
       listing[field] = txHash; listing[rawField] = raw;
       await db.prepare(`INSERT INTO secrets (key, value, created_at)
-        VALUES ('market_escrow_nonce', ?, ?)
+        VALUES (?, ?, ?)
         ON CONFLICT(key) DO UPDATE SET
           value = CAST(MAX(CAST(value AS INTEGER), ?) AS TEXT)`)
-        .bind(String(nonce + 1), Date.now(), nonce + 1).run();
+        .bind(nonceKey, String(nonce + 1), Date.now(), nonce + 1).run();
     }
-    if (!(await escrowHeartbeat(db, owner)))
+    if (!(walletKind === "signer"
+        ? await leaseHeartbeat(db, "signer", owner, 90000)
+        : await escrowHeartbeat(db, owner)))
       return { pending: true, txHash };
     try {
       await rpcCall("eth_sendRawTransaction", [raw]);
@@ -1207,7 +1237,10 @@ async function escrowBroadcastPrepared(db, listing, field, rawField, txParams) {
       if (!found) return { pending: true, txHash };
     }
     return { txHash };
-  } finally { await escrowUnlock(db, owner); }
+  } finally {
+    if (walletKind === "signer") await leaseRelease(db, "signer", owner);
+    else await escrowUnlock(db, owner);
+  }
 }
 async function waitReceipt(txHash, tries = 10) {
   for (let i = 0; i < tries; i++) {
@@ -1221,7 +1254,7 @@ async function waitReceipt(txHash, tries = 10) {
 const ESCROW_RAW_FIELD = { release_tx_hash: "release_raw",
   payout_tx_hash: "payout_raw", return_tx_hash: "return_raw",
   refund_tx_hash: "refund_raw" };
-async function escrowStep(db, listing, field, txParams) {
+async function escrowStep(db, listing, field, txParams, walletKind) {
   const rawField = ESCROW_RAW_FIELD[field];
   for (let attempt = 0; attempt < 3; attempt++) {
     const fresh = await db.prepare(
@@ -1264,7 +1297,7 @@ async function escrowStep(db, listing, field, txParams) {
     }
     let sent;
     try {
-      sent = await escrowBroadcastPrepared(db, listing, field, rawField, txParams);
+      sent = await escrowBroadcastPrepared(db, listing, field, rawField, txParams, walletKind);
     } catch (e) {
       // Definitive pre-broadcast failure only: clear our exact claim.
       if (String(listing[field] || "").startsWith("claim:"))
@@ -1314,7 +1347,9 @@ function nftMarketPublic(r, userId) {
       ? (r.seller_net_tenths == null ? null : r.seller_net_tenths / 10)
       : (r.seller_net_wei == null ? null : fmtScaled(r.seller_net_wei, 18)),
     createdAt: r.created_at, soldAt: r.sold_at, cancelledAt: r.cancelled_at,
-    reserveExpiresAt: r.reserve_expires_at, error: r.error };
+    reserveExpiresAt: r.reserve_expires_at, error: r.error,
+    escrowKind: r.escrow_kind || "eoa", onchainId: r.onchain_id || null,
+    listTxHash: r.list_tx_hash || null };
 }
 async function expireStaleNftListings(db) {
   const now = Date.now();
@@ -1426,8 +1461,13 @@ async function refundNftSale(db, listing) {
     if (!receipt) return { pending: true, listing,
       error: "NFT release is still mining — refund waits for a definite result." };
   }
+  if ((listing.escrow_kind || "eoa") === "contract" &&
+      listing.currency === "zkltc") {
+    await releaseSaleClaim(db, listing, claimToken);
+    return { error: "zkLTC contract sales are atomic — there is no held payment to refund.", status: 409 };
+  }
   const esc = await escrowWallet(db);
-  if (!esc) {
+  if (!esc && listing.currency === "zkltc") {
     await releaseSaleClaim(db, listing, claimToken);
     return { error: "Marketplace escrow is not configured yet.", status: 503 };
   }
@@ -1495,7 +1535,8 @@ async function refundNftSale(db, listing) {
    a timeout/RPC failure can never double-pay or double-release. */
 async function settleNftSale(db, listing) {
   const esc = await escrowWallet(db);
-  if (!esc) return { error: "Marketplace escrow is not configured yet.", status: 503 };
+  if (!esc && (listing.escrow_kind || "eoa") !== "contract")
+    return { error: "Marketplace escrow is not configured yet.", status: 503 };
   const fresh0 = await db.prepare("SELECT * FROM nft_market_listings WHERE id = ?")
     .bind(listing.id).first();
   if (fresh0) listing = fresh0;
@@ -1507,7 +1548,78 @@ async function settleNftSale(db, listing) {
   const claimToken = await claimSalePath(db, listing, "settle");
   if (!claimToken)
     return { error: "Refund already started for this sale — settlement is closed.", status: 409 };
+  const isContract = (listing.escrow_kind || "eoa") === "contract";
   try {
+    if (isContract && listing.currency === "aegis") {
+      /* lf-escrow-kontrak-23des: NFT terkunci kontrak; lepas hanya
+         voucher signer menyebut pembeli+harga persis. Voucher
+         disimpan DB sebelum broadcast supaya retry memakai voucher
+         yang sama; kedaluwarsa tanpa terpakai = tanda tangan baru. */
+      const st = await mescListingState(listing.onchain_id);
+      if (st.state === 3 || st.state === 4) {
+        await releaseSaleClaim(db, listing, claimToken);
+        return { error: "Seller cancelled this listing on-chain — use refund to get your AEGIS back.", status: 409 };
+      }
+      if (!(st.state === 2 && st.buyer === listing.buyer_wallet)) {
+        if (st.state !== 1) {
+          await releaseSaleClaim(db, listing, claimToken);
+          return { error: "On-chain listing is not active — use refund.", status: 409 };
+        }
+        const signer = await signerWallet();
+        if (!signer) {
+          await releaseSaleClaim(db, listing, claimToken);
+          return { error: "Marketplace signer is not configured yet.", status: 503 };
+        }
+        const sstate = await mescSignerState();
+        if (sstate.signer !== SIGNER_ADDRESS.toLowerCase()) {
+          await releaseSaleClaim(db, listing, claimToken);
+          return { error: "Escrow contract signer was rotated — settlement paused, refund stays open.", status: 503 };
+        }
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (!listing.voucher_sig || !listing.voucher_expiry ||
+            listing.voucher_expiry <= nowSec + 60) {
+          if (listing.release_tx_hash &&
+              !String(listing.release_tx_hash).startsWith("claim:")) {
+            const rc = await waitReceipt(listing.release_tx_hash, 3);
+            if (!rc) return { pending: true, listing,
+              error: "NFT release is mining — tap again in a few seconds. Do not pay again." };
+          }
+          const nonce = BigInt("0x" + randomHex(16)).toString();
+          const expiry = nowSec + 50 * 60;
+          const sig = signDigest(signer.key, mescReleaseDigest(
+            listing.onchain_id, listing.buyer_wallet, listing.price_tenths,
+            nonce, expiry, sstate.epoch));
+          const upd = await db.prepare(`UPDATE nft_market_listings
+            SET voucher_nonce = ?, voucher_expiry = ?, voucher_sig = ?,
+              release_tx_hash = NULL, release_raw = NULL, updated_at = ?
+            WHERE id = ? AND status = 'sold_pending_release'`)
+            .bind(nonce, expiry, sig, Date.now(), listing.id).run();
+          if (!upd.meta || upd.meta.changes !== 1)
+            return { error: "Sale state changed. Refresh the marketplace.", status: 409 };
+          listing.voucher_nonce = nonce; listing.voucher_expiry = expiry;
+          listing.voucher_sig = sig; listing.release_tx_hash = null;
+          listing.release_raw = null;
+        }
+        const rel = await escrowStep(db, listing, "release_tx_hash", {
+          to: MARKET_ESCROW_CONTRACT, valueWei: 0n, gasLimit: 250000,
+          data: mescReleaseData(listing) }, "signer");
+        if (rel.pending) return { pending: true, listing,
+          error: "NFT release is mining — tap again in a few seconds. Do not pay again." };
+        if (rel.failed) {
+          await releaseSaleClaim(db, listing, claimToken);
+          return { error: "NFT release failed on-chain — tap again to retry, or refund.", status: 502 };
+        }
+      }
+    } else if (isContract && listing.currency === "zkltc") {
+      /* buyZk atomik: NFT + kredit penjual/treasury sudah berpindah
+         di tx pembeli. Di sini hanya finalisasi DB sekali. */
+      const st = await mescListingState(listing.onchain_id);
+      if (!(st.state === 2 && st.buyer === listing.buyer_wallet)) {
+        await releaseSaleClaim(db, listing, claimToken);
+        return { error: "On-chain sale not found for this buyer yet — tap settle again shortly.", status: 409 };
+      }
+      if (!listing.release_tx_hash) listing.release_tx_hash = listing.pay_tx_hash;
+    } else {
     if (listing.currency === "zkltc" && !listing.payout_tx_hash) {
       const bal = BigInt(await rpcCall("eth_getBalance", [esc.address, "latest"]));
       if (bal < BigInt(listing.seller_net_wei || 0)) {
@@ -1534,6 +1646,7 @@ async function settleNftSale(db, listing) {
         error: "Seller payout is mining — tap again in a few seconds." };
       if (pay.failed) return { error: "Seller payout failed on-chain — tap again to retry.", status: 502 };
     }
+    }
   } catch (e) {
     await db.prepare(`UPDATE nft_market_listings
       SET error = ?, settle_attempts = settle_attempts + 1, updated_at = ?
@@ -1554,7 +1667,9 @@ async function settleNftSale(db, listing) {
     sellerNet: listing.currency === "aegis" ? listing.seller_net_tenths / 10
       : fmtScaled(listing.seller_net_wei, 18),
     feePool: listing.currency === "aegis"
-      ? "20pct_burn_60pct_treasury_20pct_holder_season" : "treasury_escrow",
+      ? "20pct_burn_60pct_treasury_20pct_holder_season"
+      : (listing.escrow_kind || "eoa") === "contract"
+        ? "treasury_credit_escrow_contract" : "treasury_escrow",
     feeSplit: listing.currency === "aegis" ? (() => { const f =
       feeSplitAmounts(listing.fee_tenths || 0); return {
         burned: f.burnedTenths / 10, treasury: f.treasuryTenths / 10,
@@ -1625,6 +1740,135 @@ async function settleNftSale(db, listing) {
   return { ok: true, listing };
 }
 
+
+
+/* ---------- lf-escrow-kontrak-23des: helper kontrak escrow ----------
+   State kontrak: 0 NONE, 1 ACTIVE, 2 SOLD... (enum State di .sol:
+   NONE, ACTIVE, SOLD, CANCELLED, RETURNED). Currency: 0 zkLTC,
+   1 AEGIS ledger. Semua baca on-chain gagal = throw, pemanggil
+   gagal tertutup (tidak menebak keadaan NFT/dana). */
+function mescWord(v) { return BigInt(v).toString(16).padStart(64, "0"); }
+function mescAddrWord(a) {
+  return String(a).toLowerCase().replace("0x", "").padStart(64, "0");
+}
+function mescApproveData(contract, tokenId) {
+  return APPROVE_SELECTOR + mescAddrWord(MARKET_ESCROW_CONTRACT) + mescWord(tokenId);
+}
+function mescListData(listing) {
+  const price = listing.currency === "aegis"
+    ? BigInt(listing.price_tenths) : BigInt(listing.price_wei);
+  return MESC_LIST_SELECTOR + mescAddrWord(listing.contract_address) +
+    mescWord(listing.token_id) +
+    mescWord(listing.currency === "aegis" ? 1 : 0) + mescWord(price) +
+    mescWord(MARKET_ESCROW_DURATION_SEC);
+}
+function mescListTxs(listing) {
+  return {
+    approve: { to: listing.contract_address, valueHex: "0x0",
+      data: mescApproveData(listing.contract_address, listing.token_id),
+      from: listing.seller_wallet, chainId: CHAIN_ID },
+    list: { to: MARKET_ESCROW_CONTRACT, valueHex: "0x0",
+      data: mescListData(listing),
+      from: listing.seller_wallet, chainId: CHAIN_ID },
+  };
+}
+async function mescListingState(onchainId) {
+  const out = await rpcCall("eth_call", [{ to: MARKET_ESCROW_CONTRACT,
+    data: MESC_LISTINGS_SELECTOR + mescWord(onchainId) }, "latest"]);
+  const h = String(out).replace(/^0x/, "");
+  const word = (i) => h.slice(i * 64, i * 64 + 64);
+  if (h.length < 64 * 8) throw new Error("bad listings() reply");
+  return {
+    seller: topicAddress(word(0)), nft: topicAddress(word(1)),
+    tokenId: Number(BigInt("0x" + word(2))),
+    currency: Number(BigInt("0x" + word(3))),
+    price: BigInt("0x" + word(4)),
+    expiresAt: Number(BigInt("0x" + word(5))),
+    state: Number(BigInt("0x" + word(6))),
+    buyer: topicAddress(word(7)),
+  };
+}
+async function mescPaused() {
+  const out = await rpcCall("eth_call", [{ to: MARKET_ESCROW_CONTRACT,
+    data: MESC_PAUSED_SELECTOR }, "latest"]);
+  return BigInt(out) !== 0n;
+}
+async function mescSignerState() {
+  const [signerOut, epochOut] = await Promise.all([
+    rpcCall("eth_call", [{ to: MARKET_ESCROW_CONTRACT,
+      data: "0x238ac933" }, "latest"]), // signer()
+    rpcCall("eth_call", [{ to: MARKET_ESCROW_CONTRACT,
+      data: "0x5b814063" }, "latest"]), // signerEpoch()
+  ]);
+  return { signer: topicAddress(signerOut), epoch: BigInt(epochOut) };
+}
+/* Digest voucher releaseAegis persis LiteForgeMarketEscrow:
+   domain LiteForgeMarketEscrow/1/chain/kontrak, struct AegisRelease. */
+function mescReleaseDigest(onchainId, buyer, priceTenths, nonce, expiry, epoch) {
+  const domainType = keccak256(enc.encode(
+    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"));
+  const domain = keccak256(_concatBytes([
+    domainType, keccak256(enc.encode("LiteForgeMarketEscrow")),
+    keccak256(enc.encode("1")), _u256be(CHAIN_ID),
+    _addrWord(MARKET_ESCROW_CONTRACT)]));
+  const typeHash = keccak256(enc.encode(
+    "AegisRelease(uint256 listingId,address buyer,uint256 priceTenths,uint256 nonce,uint64 expiry,uint256 epoch)"));
+  const structHash = keccak256(_concatBytes([
+    typeHash, _u256be(onchainId), _addrWord(buyer), _u256be(priceTenths),
+    _u256be(nonce), _u256be(expiry), _u256be(epoch)]));
+  return keccak256(_concatBytes([new Uint8Array([0x19, 0x01]), domain, structHash]));
+}
+function mescReleaseData(listing) {
+  const sig = String(listing.voucher_sig).replace(/^0x/, "");
+  return MESC_RELEASE_SELECTOR + mescWord(listing.onchain_id) +
+    mescAddrWord(listing.buyer_wallet) + mescWord(listing.voucher_nonce) +
+    mescWord(listing.voucher_expiry) + mescWord(160) + mescWord(65) +
+    sig.padEnd(192, "0");
+}
+/* Sinkron DB dengan kontrak untuk listing kontrak yang masih aktif
+   di DB: terjual zkLTC di luar verify (pembeli tutup halaman) tetap
+   difinalisasi ke pembeli on-chain; cancel/return penjual menutup
+   listing DB. AEGIS terjual on-chain tapi DB masih open tidak
+   pernah dikreditkan otomatis (debit ledger tidak terbukti) —
+   ditandai expired untuk ditangani manual, NFT sudah di pembeli. */
+async function syncContractListing(db, listing) {
+  if (!listing || (listing.escrow_kind || "eoa") !== "contract" ||
+      !listing.onchain_id) return listing;
+  if (!["open", "reserved"].includes(listing.status)) return listing;
+  let st;
+  try { st = await mescListingState(listing.onchain_id); }
+  catch (e) { return listing; }
+  if (st.state === 1) return listing; // ACTIVE
+  if (st.state === 3 || st.state === 4) { // CANCELLED / RETURNED
+    await db.prepare(`UPDATE nft_market_listings
+      SET status = 'cancelled', cancelled_at = ?, updated_at = ?
+      WHERE id = ? AND status IN ('open','reserved')`)
+      .bind(Date.now(), Date.now(), listing.id).run();
+  } else if (st.state === 2 && listing.currency === "zkltc") { // SOLD
+    const buyerRow = await db.prepare(
+      "SELECT user_id FROM wallets WHERE lower(address) = ?")
+      .bind(st.buyer).first().catch(() => null);
+    const priceWei = BigInt(listing.price_wei);
+    const feeWei = priceWei * BigInt(NFT_MARKET_FEE_PCT) / 100n;
+    await db.prepare(`UPDATE nft_market_listings
+      SET status = 'sold_pending_release', buyer_id = ?, buyer_wallet = ?,
+        fee_wei = ?, seller_net_wei = ?, updated_at = ?
+      WHERE id = ? AND status IN ('open','reserved')`)
+      .bind(buyerRow ? buyerRow.user_id : listing.buyer_id, st.buyer,
+        feeWei.toString(), (priceWei - feeWei).toString(),
+        Date.now(), listing.id).run();
+    const fresh = await db.prepare(
+      "SELECT * FROM nft_market_listings WHERE id = ?").bind(listing.id).first();
+    if (fresh && fresh.buyer_id) await settleNftSale(db, fresh).catch(() => null);
+  } else if (st.state === 2) {
+    await db.prepare(`UPDATE nft_market_listings
+      SET status = 'expired', error = 'AEGIS release on-chain without ledger debit record',
+        updated_at = ? WHERE id = ? AND status IN ('open','reserved')`)
+      .bind(Date.now(), listing.id).run();
+  }
+  return db.prepare("SELECT * FROM nft_market_listings WHERE id = ?")
+    .bind(listing.id).first();
+}
 
 /* ---------- versioned additive migrations ---------- */
 const MIGRATIONS = [
@@ -2334,6 +2578,20 @@ const MIGRATIONS = [
   { version: 38, statements: [
     // lf-zkltc-tournament-premium-22des: saldo zkLTC in-game.
     `ALTER TABLE economy ADD COLUMN zkltc_micro INTEGER NOT NULL DEFAULT 0`,
+  ]},
+  { version: 39, statements: [
+    // lf-escrow-kontrak-23des: listing baru ke LiteForgeMarketEscrow,
+    // listing lama tetap 'eoa' sampai selesai. Aditif saja.
+    `ALTER TABLE nft_market_listings ADD COLUMN escrow_kind TEXT NOT NULL DEFAULT 'eoa'`,
+    `ALTER TABLE nft_market_listings ADD COLUMN onchain_id INTEGER`,
+    `ALTER TABLE nft_market_listings ADD COLUMN list_tx_hash TEXT`,
+    `ALTER TABLE nft_market_listings ADD COLUMN voucher_nonce TEXT`,
+    `ALTER TABLE nft_market_listings ADD COLUMN voucher_expiry INTEGER`,
+    `ALTER TABLE nft_market_listings ADD COLUMN voucher_sig TEXT`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_nft_market_onchain_id
+     ON nft_market_listings (onchain_id) WHERE onchain_id IS NOT NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_nft_market_list_tx
+     ON nft_market_listings (list_tx_hash) WHERE list_tx_hash IS NOT NULL`,
   ]},
 ];
 
@@ -15251,26 +15509,74 @@ export async function onRequest(context) {
         const rows = await db.prepare(`${withSeller}
           WHERE l.status = 'open' ORDER BY l.created_at DESC LIMIT 200`).all();
         return json({ ok: true, feePct: NFT_MARKET_FEE_PCT,
-          escrow: esc ? esc.address : null, custody: "testnet escrow",
+          escrow: MARKET_ESCROW_CONTRACT, escrowContract: MARKET_ESCROW_CONTRACT,
+          custody: "escrow contract",
           listings: (rows.results || []).map((r) => nftMarketPublic(r, user.id)) });
       }
       if (route === "nft-market/history" && method === "GET") {
-        const rows = await db.prepare(`${withSeller}
+        let rows = await db.prepare(`${withSeller}
+          WHERE l.seller_id = ? OR l.buyer_id = ?
+          ORDER BY l.created_at DESC LIMIT 60`).bind(user.id, user.id).all();
+        /* Sinkron listing kontrak aktif milik user (maks 8) supaya
+           penjualan/cancel on-chain di luar verify tetap tercatat. */
+        let synced = 0;
+        for (const r of rows.results || []) {
+          if (synced >= 8) break;
+          if ((r.escrow_kind || "eoa") === "contract" &&
+              ["open", "reserved"].includes(r.status)) {
+            synced++;
+            await syncContractListing(db, r).catch(() => null);
+          }
+        }
+        if (synced) rows = await db.prepare(`${withSeller}
           WHERE l.seller_id = ? OR l.buyer_id = ?
           ORDER BY l.created_at DESC LIMIT 60`).bind(user.id, user.id).all();
         return json({ ok: true, feePct: NFT_MARKET_FEE_PCT,
-          escrow: esc ? esc.address : null,
+          escrow: MARKET_ESCROW_CONTRACT, escrowContract: MARKET_ESCROW_CONTRACT,
           history: (rows.results || []).map((r) => ({
             ...nftMarketPublic(r, user.id),
             role: r.seller_id === user.id ? "seller" : "buyer" })) });
       }
 
+      if (route === "nft-market/credit" && method === "GET") {
+        const wallet = await linkedWallet(db, user.id);
+        if (!wallet) return json({ ok: true, creditWei: "0", credit: "0" });
+        try {
+          const out = await rpcCall("eth_call", [{ to: MARKET_ESCROW_CONTRACT,
+            data: MESC_CREDITS_SELECTOR + mescAddrWord(wallet.address) }, "latest"]);
+          const wei = BigInt(out);
+          return json({ ok: true, creditWei: wei.toString(),
+            credit: fmtScaled(wei, 18), escrowContract: MARKET_ESCROW_CONTRACT,
+            withdraw: { to: MARKET_ESCROW_CONTRACT, valueHex: "0x0",
+              data: MESC_WITHDRAW_SELECTOR, from: wallet.address.toLowerCase(),
+              chainId: CHAIN_ID } });
+        } catch (e) {
+          return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502);
+        }
+      }
+      if (route === "nft-market/list-tx" && method === "POST") {
+        const listing = await db.prepare(
+          "SELECT * FROM nft_market_listings WHERE id = ? AND seller_id = ?")
+          .bind(String(body.listingId || ""), user.id).first();
+        if (!listing) return json({ error: "Listing not found for this account." }, 404);
+        if ((listing.escrow_kind || "eoa") !== "contract" ||
+            listing.status !== "awaiting_escrow")
+          return json({ error: "This listing is not awaiting a contract deposit." }, 409);
+        return json({ ok: true, listing: nftMarketPublic(listing, user.id),
+          escrow: MARKET_ESCROW_CONTRACT, escrowContract: MARKET_ESCROW_CONTRACT,
+          ...mescListTxs(listing) });
+      }
       if (route === "nft-market/list-intent" && method === "POST") {
         if (accountAgeMs(user) < 86400000)
           return json({ error: "New accounts can sell on the marketplace after 24 hours. Buying is open right away." }, 403);
         if (await rateLimited(db, rateKey))
           return json({ error: "Too many failed attempts. Try again in a few minutes." }, 429);
-        if (!esc) return json({ error: "Marketplace escrow is not configured yet." }, 503);
+        try {
+          if (await mescPaused())
+            return json({ error: "Marketplace escrow contract is paused — listing is closed for now." }, 503);
+        } catch (e) {
+          return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502);
+        }
         const contract = canonicalNftContract(body.contractAddress);
         const tokenId = Number(body.tokenId);
         const currency = String(body.currency || "");
@@ -15298,8 +15604,11 @@ export async function onRequest(context) {
         const wallet = await linkedWallet(db, user.id);
         if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
         const sellerWallet = wallet.address.toLowerCase();
-        if (sellerWallet === esc.address)
+        if (sellerWallet === MARKET_ESCROW_CONTRACT ||
+            (esc && sellerWallet === esc.address))
           return json({ error: "The escrow wallet cannot list NFTs." }, 400);
+        if (currency === "aegis" && !(await signerWallet()))
+          return json({ error: "Marketplace signer is not configured yet." }, 503);
         let owner, cardId;
         try {
           owner = await nftOwnerOf(contract, tokenId);
@@ -15334,8 +15643,9 @@ export async function onRequest(context) {
         try {
           await db.prepare(`INSERT INTO nft_market_listings
             (id, seller_id, seller_wallet, contract_address, token_id, card_id,
-             currency, price_tenths, price_wei, status, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_escrow', ?, ?)`)
+             currency, price_tenths, price_wei, status, created_at, updated_at,
+             escrow_kind)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_escrow', ?, ?, 'contract')`)
             .bind(id, user.id, sellerWallet, contract, tokenId, cardId,
               currency, priceTenths, priceWei, now, now).run();
         } catch (e) {
@@ -15344,14 +15654,12 @@ export async function onRequest(context) {
         await ledger(db, user.id, "nft_market_list_intent",
           { listingId: id, cardId, tokenId, contract, currency,
             price: currency === "aegis" ? priceTenths / 10 : fmtScaled(priceWei, 18),
-            escrow: esc.address });
+            escrow: MARKET_ESCROW_CONTRACT, escrowKind: "contract" });
         const listing = await db.prepare(
           "SELECT * FROM nft_market_listings WHERE id = ?").bind(id).first();
         return json({ ok: true, listing: nftMarketPublic(listing, user.id),
-          escrow: esc.address, feePct: NFT_MARKET_FEE_PCT,
-          deposit: { to: contract, valueHex: "0x0",
-            data: transferFromData(sellerWallet, esc.address, tokenId),
-            from: sellerWallet, chainId: CHAIN_ID } }, 201);
+          escrow: MARKET_ESCROW_CONTRACT, escrowContract: MARKET_ESCROW_CONTRACT,
+          feePct: NFT_MARKET_FEE_PCT, ...mescListTxs(listing) }, 201);
       }
 
       if (route === "nft-market/confirm-escrow" && method === "POST") {
@@ -15368,6 +15676,87 @@ export async function onRequest(context) {
             state: await syncMirror(db, user) });
         if (!["awaiting_escrow", "expired"].includes(listing.status))
           return json({ error: "This listing is not awaiting an escrow deposit." }, 409);
+        if ((listing.escrow_kind || "eoa") === "contract") {
+          /* lf-escrow-kontrak-23des: verifikasi event Listed persis
+             (id on-chain, seller, NFT, token, mata uang, harga) +
+             ownerOf == kontrak escrow. */
+          if (listing.status === "expired" &&
+              await activeNftListing(db, listing.contract_address, listing.token_id))
+            return json({ error: "A newer listing is active for this NFT." }, 409);
+          const usedC = await db.prepare(`SELECT id FROM nft_market_listings
+            WHERE escrow_tx_hash = ? OR pay_tx_hash = ? OR list_tx_hash = ?`)
+            .bind(txHash, txHash, txHash).first();
+          if (usedC) return json({ error: "That transaction was already used." }, 409);
+          let tx, receipt, block, owner;
+          try {
+            tx = await rpcCall("eth_getTransactionByHash", [txHash]);
+            receipt = await rpcCall("eth_getTransactionReceipt", [txHash]);
+            if (receipt && receipt.blockNumber)
+              block = await rpcCall("eth_getBlockByNumber", [receipt.blockNumber, false]);
+            owner = await nftOwnerOf(listing.contract_address, listing.token_id);
+          } catch (e) {
+            return json({ error: "Could not reach the LiteForge RPC. Your NFT is safe — tap Verify again, do not list it again." }, 502);
+          }
+          if (!tx || !receipt)
+            return json({ error: "Listing not mined yet. Wait a few seconds and tap Verify again — do not list the NFT again." }, 409);
+          try {
+            if (!(await txConfirmedEnough(receipt)))
+              return json({ error: "Listing is confirming on-chain (needs 2 confirmations). Wait a few seconds and tap Verify again.", code: "confirming" }, 409);
+          } catch (e) {
+            return json({ error: "Could not reach the LiteForge RPC. Tap Verify again." }, 502);
+          }
+          const rejectC = async (msg) => { await recordFail(db, rateKey);
+            return json({ error: msg }, 400); };
+          if (receipt.status !== "0x1") return rejectC("Listing failed on-chain. The NFT is still yours.");
+          if ((tx.from || "").toLowerCase() !== listing.seller_wallet)
+            return rejectC("Listing must be sent from your linked wallet.");
+          if ((tx.to || "").toLowerCase() !== MARKET_ESCROW_CONTRACT)
+            return rejectC("Listing was not sent to the escrow contract.");
+          if (BigInt(tx.value || "0x0") !== 0n)
+            return rejectC("Listing must carry 0 zkLTC value (gas only).");
+          let onchainId = null;
+          const wantPrice = listing.currency === "aegis"
+            ? BigInt(listing.price_tenths) : BigInt(listing.price_wei);
+          for (const log of receipt.logs || []) {
+            if ((log.address || "").toLowerCase() !== MARKET_ESCROW_CONTRACT) continue;
+            if (!log.topics || log.topics.length < 4 ||
+                log.topics[0] !== MESC_LISTED_TOPIC) continue;
+            const data = String(log.data || "").replace(/^0x/, "");
+            const dw = (i) => data.slice(i * 64, i * 64 + 64);
+            if (topicAddress(log.topics[2]) === listing.seller_wallet &&
+                topicAddress(log.topics[3]) === listing.contract_address.toLowerCase() &&
+                Number(BigInt("0x" + dw(0))) === listing.token_id &&
+                Number(BigInt("0x" + dw(1))) === (listing.currency === "aegis" ? 1 : 0) &&
+                BigInt("0x" + dw(2)) === wantPrice)
+              onchainId = Number(BigInt(log.topics[1]));
+          }
+          if (!onchainId)
+            return rejectC("No matching Listed event in that transaction.");
+          const blockTimeMs = block && block.timestamp ? Number(BigInt(block.timestamp)) * 1000 : 0;
+          if (blockTimeMs && blockTimeMs < listing.created_at - 5000)
+            return rejectC("That listing was made before this intent was created.");
+          if (owner !== MARKET_ESCROW_CONTRACT)
+            return rejectC("Escrow contract does not hold this NFT on-chain right now.");
+          if (!(await claimPaymentTx(db, txHash, "nft_market_list", listing.id, user.id)))
+            return json({ error: "That transaction was already used in another flow." }, 409);
+          const updC = await db.prepare(`UPDATE nft_market_listings
+            SET status = 'open', escrow_tx_hash = ?, list_tx_hash = ?,
+              onchain_id = ?, error = NULL, updated_at = ?
+            WHERE id = ? AND status IN ('awaiting_escrow','expired')`)
+            .bind(txHash, txHash, onchainId, Date.now(), listing.id).run();
+          if (!updC.meta || updC.meta.changes !== 1)
+            return json({ error: "Listing state changed. Refresh the marketplace." }, 409);
+          await clearFails(db, rateKey);
+          await ledger(db, user.id, "nft_market_listed",
+            { listingId: listing.id, onchainId, cardId: listing.card_id,
+              tokenId: listing.token_id, contract: listing.contract_address,
+              currency: listing.currency, listTxHash: txHash,
+              escrow: MARKET_ESCROW_CONTRACT, escrowKind: "contract" });
+          const freshC = await db.prepare(
+            "SELECT * FROM nft_market_listings WHERE id = ?").bind(listing.id).first();
+          return json({ ok: true, listing: nftMarketPublic(freshC, user.id),
+            state: await syncMirror(db, user) });
+        }
         if (!esc) return json({ error: "Marketplace escrow is not configured yet." }, 503);
         if (listing.status === "expired" &&
             await activeNftListing(db, listing.contract_address, listing.token_id))
@@ -15454,6 +15843,84 @@ export async function onRequest(context) {
         if (listing.status === "reserved" &&
             (listing.reserve_expires_at || 0) > Date.now())
           return json({ error: "A buyer reserved this NFT — cancellation unlocks when the reservation expires (a few minutes) or the sale completes." }, 409);
+        if ((listing.escrow_kind || "eoa") === "contract") {
+          /* lf-escrow-kontrak-23des: hanya penjual bisa cancel di
+             kontrak. Server memberi calldata, wallet penjual kirim,
+             lalu cancel dipanggil lagi dengan txHash untuk finalisasi. */
+          let ownerC;
+          try { ownerC = await nftOwnerOf(listing.contract_address, listing.token_id); }
+          catch (e) { return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502); }
+          if (ownerC !== MARKET_ESCROW_CONTRACT) {
+            const synced = await syncContractListing(db, listing).catch(() => listing);
+            if (synced && synced.status === "sold")
+              return json({ error: "This NFT already sold — it cannot be cancelled." }, 409);
+            if (["awaiting_escrow", "expired", "open", "reserved", "returning", "refunded"]
+                .includes(listing.status)) {
+              await db.prepare(`UPDATE nft_market_listings
+                SET status = 'cancelled', cancelled_at = ?, updated_at = ?
+                WHERE id = ? AND status IN ('awaiting_escrow','expired','open','reserved','returning','refunded')`)
+                .bind(Date.now(), Date.now(), listing.id).run();
+              await ledger(db, user.id, "nft_market_cancel",
+                { listingId: listing.id, cardId: listing.card_id,
+                  tokenId: listing.token_id, returned: ownerC === listing.seller_wallet,
+                  escrowKind: "contract" });
+              listing = await db.prepare(
+                "SELECT * FROM nft_market_listings WHERE id = ?").bind(listing.id).first();
+              return json({ ok: true, listing: nftMarketPublic(listing, user.id),
+                state: await syncMirror(db, user) });
+            }
+            return json({ error: "Escrow contract does not hold this NFT." }, 409);
+          }
+          if (!listing.onchain_id)
+            return json({ error: "Finish listing verification first (My Listings → SEND TO ESCROW), then cancel." }, 409);
+          const cancelTxHash = String(body.txHash || "").toLowerCase();
+          if (!/^0x[0-9a-f]{64}$/.test(cancelTxHash)) {
+            return json({ ok: false, needsWalletTx: true,
+              cancelTx: { to: MARKET_ESCROW_CONTRACT, valueHex: "0x0",
+                data: MESC_CANCEL_SELECTOR + mescWord(listing.onchain_id),
+                from: listing.seller_wallet, chainId: CHAIN_ID },
+              listing: nftMarketPublic(listing, user.id) });
+          }
+          let tx, receipt;
+          try {
+            tx = await rpcCall("eth_getTransactionByHash", [cancelTxHash]);
+            receipt = await rpcCall("eth_getTransactionReceipt", [cancelTxHash]);
+          } catch (e) {
+            return json({ error: "Could not reach the LiteForge RPC. Tap Cancel again shortly." }, 502);
+          }
+          if (!tx || !receipt)
+            return json({ ok: false, pending: true,
+              error: "Cancel is mining — tap Cancel again in a few seconds.",
+              listing: nftMarketPublic(listing, user.id) }, 202);
+          const cancelOk = receipt.status === "0x1" &&
+            (tx.from || "").toLowerCase() === listing.seller_wallet &&
+            (tx.to || "").toLowerCase() === MARKET_ESCROW_CONTRACT &&
+            (receipt.logs || []).some((log) =>
+              (log.address || "").toLowerCase() === MARKET_ESCROW_CONTRACT &&
+              log.topics && log.topics[0] === MESC_CANCELLED_TOPIC &&
+              Number(BigInt(log.topics[1])) === listing.onchain_id);
+          if (!cancelOk)
+            return json({ error: "That transaction is not the on-chain cancel for this listing." }, 400);
+          const ownerAfter = await nftOwnerOf(listing.contract_address, listing.token_id)
+            .catch(() => null);
+          if (ownerAfter !== listing.seller_wallet)
+            return json({ ok: false, pending: true,
+              error: "NFT return is confirming — tap Cancel again in a few seconds.",
+              listing: nftMarketPublic(listing, user.id) }, 202);
+          await db.prepare(`UPDATE nft_market_listings
+            SET status = 'cancelled', cancelled_at = ?, return_tx_hash = ?,
+              error = NULL, updated_at = ?
+            WHERE id = ? AND status IN ('open','reserved','returning','awaiting_escrow','expired')`)
+            .bind(Date.now(), cancelTxHash, Date.now(), listing.id).run();
+          await ledger(db, user.id, "nft_market_cancel",
+            { listingId: listing.id, onchainId: listing.onchain_id,
+              cardId: listing.card_id, tokenId: listing.token_id,
+              returned: true, returnTxHash: cancelTxHash, escrowKind: "contract" });
+          listing = await db.prepare(
+            "SELECT * FROM nft_market_listings WHERE id = ?").bind(listing.id).first();
+          return json({ ok: true, listing: nftMarketPublic(listing, user.id),
+            state: await syncMirror(db, user) });
+        }
         if (!esc) return json({ error: "Marketplace escrow is not configured yet." }, 503);
         const otherActive = await db.prepare(`SELECT id FROM nft_market_listings
           WHERE contract_address = ? AND token_id = ? AND id != ?
@@ -15528,7 +15995,8 @@ export async function onRequest(context) {
         if (!listing) return json({ error: "That listing is gone." }, 404);
         if (listing.seller_id === user.id)
           return json({ error: "You cannot buy your own listing." }, 400);
-        if (!esc) return json({ error: "Marketplace escrow is not configured yet." }, 503);
+        if (!esc && (listing.escrow_kind || "eoa") !== "contract")
+          return json({ error: "Marketplace escrow is not configured yet." }, 503);
         // Retry settlement of my own paid purchase (never pays twice).
         if (listing.status === "sold_pending_release" && listing.buyer_id === user.id) {
           const done = await settleNftSale(db, listing);
@@ -15543,9 +16011,14 @@ export async function onRequest(context) {
             listing.currency === "zkltc")
           return json({ ok: true, reserved: true,
             listing: nftMarketPublic(listing, user.id),
-            pay: { to: esc.address, valueWei: listing.price_wei,
-              valueHex: "0x" + BigInt(listing.price_wei).toString(16),
-              chainId: CHAIN_ID } });
+            pay: (listing.escrow_kind || "eoa") === "contract"
+              ? { to: MARKET_ESCROW_CONTRACT, valueWei: listing.price_wei,
+                  valueHex: "0x" + BigInt(listing.price_wei).toString(16),
+                  data: MESC_BUYZK_SELECTOR + mescWord(listing.onchain_id),
+                  chainId: CHAIN_ID }
+              : { to: esc.address, valueWei: listing.price_wei,
+                  valueHex: "0x" + BigInt(listing.price_wei).toString(16),
+                  chainId: CHAIN_ID } });
         if (listing.status !== "open")
           return json({ error: listing.status === "reserved"
             ? "Another buyer reserved this NFT — check back in a few minutes."
@@ -15555,10 +16028,29 @@ export async function onRequest(context) {
         const buyerWallet = wallet.address.toLowerCase();
         if (buyerWallet === listing.seller_wallet)
           return json({ error: "You cannot buy your own listing." }, 400);
+        const holder = (listing.escrow_kind || "eoa") === "contract"
+          ? MARKET_ESCROW_CONTRACT : esc.address;
+        if ((listing.escrow_kind || "eoa") === "contract") {
+          const synced = await syncContractListing(db, listing).catch(() => listing);
+          if (synced && synced.status !== "open") {
+            listing = synced;
+            return json({ error: synced.status === "sold"
+              ? "That NFT was just sold." : "That listing is no longer open." }, 409);
+          }
+          try {
+            const st = await mescListingState(listing.onchain_id);
+            if (st.state !== 1 || st.expiresAt * 1000 <= Date.now())
+              return json({ error: "That on-chain listing is no longer active." }, 409);
+            if (await mescPaused())
+              return json({ error: "Marketplace escrow contract is paused — buying is closed for now." }, 503);
+          } catch (e) {
+            return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502);
+          }
+        }
         let owner;
         try { owner = await nftOwnerOf(listing.contract_address, listing.token_id); }
         catch (e) { return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502); }
-        if (owner !== esc.address) {
+        if (owner !== holder) {
           await db.prepare(`UPDATE nft_market_listings SET status = 'expired',
             error = 'NFT no longer in escrow', updated_at = ? WHERE id = ? AND status = 'open'`)
             .bind(Date.now(), listing.id).run();
@@ -15578,9 +16070,14 @@ export async function onRequest(context) {
             .bind(listing.id).first();
           return json({ ok: true, reserved: true,
             listing: nftMarketPublic(listing, user.id),
-            pay: { to: esc.address, valueWei: listing.price_wei,
-              valueHex: "0x" + BigInt(listing.price_wei).toString(16),
-              chainId: CHAIN_ID } });
+            pay: (listing.escrow_kind || "eoa") === "contract"
+              ? { to: MARKET_ESCROW_CONTRACT, valueWei: listing.price_wei,
+                  valueHex: "0x" + BigInt(listing.price_wei).toString(16),
+                  data: MESC_BUYZK_SELECTOR + mescWord(listing.onchain_id),
+                  chainId: CHAIN_ID }
+              : { to: esc.address, valueWei: listing.price_wei,
+                  valueHex: "0x" + BigInt(listing.price_wei).toString(16),
+                  chainId: CHAIN_ID } });
         }
         // AEGIS ledger sale: claim first (double-buy loses), then debit.
         const econ = await ensureEconomy(db, user);
@@ -15649,6 +16146,101 @@ export async function onRequest(context) {
             listing: nftMarketPublic(done.listing, user.id) }, 202);
           if (done.error) return json({ error: done.error }, done.status || 409);
           return json({ ok: true, listing: nftMarketPublic(done.listing, user.id),
+            state: await syncMirror(db, user) });
+        }
+        if ((listing.escrow_kind || "eoa") === "contract") {
+          /* lf-escrow-kontrak-23des: buyZk atomik. Verifikasi event
+             BoughtZk persis; reservasi kedaluwarsa tidak menghalangi
+             pembeli on-chain yang sah memfinalisasi DB. */
+          if (listing.currency !== "zkltc")
+            return json({ error: "AEGIS listings settle from your in-game balance — use Buy." }, 400);
+          if (!/^0x[0-9a-f]{64}$/.test(txHash))
+            return json({ error: "Invalid payment transaction hash." }, 400);
+          const walletC = await linkedWallet(db, user.id);
+          if (!walletC) return json({ error: "Connect and link your wallet first." }, 400);
+          const buyerWalletC = walletC.address.toLowerCase();
+          let tx, receipt;
+          try {
+            tx = await rpcCall("eth_getTransactionByHash", [txHash]);
+            receipt = await rpcCall("eth_getTransactionReceipt", [txHash]);
+          } catch (e) {
+            return json({ error: "Could not reach the LiteForge RPC. Your payment is safe — tap Verify again, do not pay again." }, 502);
+          }
+          if (!tx || !receipt)
+            return json({ error: "Payment not mined yet. Wait a few seconds and tap Verify again — do not pay again." }, 409);
+          try {
+            if (!(await txConfirmedEnough(receipt)))
+              return json({ error: TX_CONFIRMING.error, code: "confirming" }, 409);
+          } catch (e) {
+            return json({ error: "Could not reach the LiteForge RPC. Tap Verify again." }, 502);
+          }
+          const rejectV = async (msg) => { await recordFail(db, rateKey);
+            return json({ error: msg }, 400); };
+          if (receipt.status !== "0x1") return rejectV("Payment failed on-chain. The NFT was not sold.");
+          if ((tx.from || "").toLowerCase() !== buyerWalletC)
+            return rejectV("Payment must come from your linked wallet " + buyerWalletC + ".");
+          if ((tx.to || "").toLowerCase() !== MARKET_ESCROW_CONTRACT)
+            return rejectV("Payment recipient is not the escrow contract.");
+          if (BigInt(tx.value || "0x0") !== BigInt(listing.price_wei))
+            return rejectV("Payment must be exactly " + fmtScaled(listing.price_wei, 18) + " zkLTC.");
+          const priceWeiC = BigInt(listing.price_wei);
+          const feeWeiC = priceWeiC * BigInt(NFT_MARKET_FEE_PCT) / 100n;
+          let boughtOk = false;
+          for (const log of receipt.logs || []) {
+            if ((log.address || "").toLowerCase() !== MARKET_ESCROW_CONTRACT) continue;
+            if (!log.topics || log.topics.length < 3 ||
+                log.topics[0] !== MESC_BOUGHTZK_TOPIC) continue;
+            const data = String(log.data || "").replace(/^0x/, "");
+            const dw = (i) => data.slice(i * 64, i * 64 + 64);
+            if (Number(BigInt(log.topics[1])) === listing.onchain_id &&
+                topicAddress(log.topics[2]) === buyerWalletC &&
+                BigInt("0x" + dw(0)) === priceWeiC &&
+                BigInt("0x" + dw(1)) === feeWeiC &&
+                BigInt("0x" + dw(2)) === priceWeiC - feeWeiC) boughtOk = true;
+          }
+          if (!boughtOk) return rejectV("No matching BoughtZk event in that transaction.");
+          const ownerC = await nftOwnerOf(listing.contract_address, listing.token_id)
+            .catch(() => null);
+          if (ownerC !== buyerWalletC)
+            return rejectV("Buyer does not hold this NFT on-chain right now.");
+          if (!(await claimPaymentTx(db, txHash, "nft_market_buyzk", listing.id, user.id)))
+            return json({ error: "That payment transaction was already used in another flow." }, 409);
+          const claimC = await db.prepare(`UPDATE nft_market_listings
+            SET status = 'sold_pending_release', buyer_id = ?, buyer_wallet = ?,
+              pay_tx_hash = ?, release_tx_hash = ?, fee_wei = ?,
+              seller_net_wei = ?, updated_at = ?
+            WHERE id = ? AND status IN ('reserved','open')`)
+            .bind(user.id, buyerWalletC, txHash, txHash, feeWeiC.toString(),
+              (priceWeiC - feeWeiC).toString(), Date.now(), listing.id).run()
+            .catch(() => null);
+          if (!claimC || !claimC.meta || claimC.meta.changes !== 1) {
+            const freshC = await db.prepare(
+              "SELECT * FROM nft_market_listings WHERE id = ?").bind(listing.id).first();
+            if (freshC && freshC.status === "sold" && freshC.buyer_id === user.id)
+              return json({ ok: true, already: true,
+                listing: nftMarketPublic(freshC, user.id),
+                state: await syncMirror(db, user) });
+            return json({ error: "Listing state changed. Refresh the marketplace." }, 409);
+          }
+          await clearFails(db, rateKey);
+          await ledger(db, user.id, "nft_market_paid",
+            { listingId: listing.id, onchainId: listing.onchain_id,
+              cardId: listing.card_id, tokenId: listing.token_id,
+              price: fmtScaled(priceWeiC, 18) + " zkLTC",
+              fee: fmtScaled(feeWeiC, 18),
+              sellerNet: fmtScaled(priceWeiC - feeWeiC, 18),
+              payTxHash: txHash, escrow: MARKET_ESCROW_CONTRACT,
+              escrowKind: "contract" });
+          listing = await db.prepare(
+            "SELECT * FROM nft_market_listings WHERE id = ?").bind(listing.id).first();
+          const doneC = await settleNftSale(db, listing);
+          if (doneC.pending) return json({ ok: false, pending: true, error: doneC.error,
+            listing: nftMarketPublic(doneC.listing, user.id),
+            state: await syncMirror(db, user) }, 202);
+          if (doneC.error) return json({ error: doneC.error,
+            listing: nftMarketPublic(listing, user.id),
+            state: await syncMirror(db, user) }, doneC.status || 502);
+          return json({ ok: true, listing: nftMarketPublic(doneC.listing, user.id),
             state: await syncMirror(db, user) });
         }
         if (!((listing.status === "reserved" || listing.status === "open") &&
@@ -15749,7 +16341,8 @@ export async function onRequest(context) {
            sebelum buy-verify. Verifikasi tx pembayaran persis, klaim
            tx sekali, lalu escrow mengembalikan dana ke buyer. */
         const lateTx = String(body.txHash || "").toLowerCase();
-        if (listing.status !== "sold_pending_release" &&
+        if ((listing.escrow_kind || "eoa") !== "contract" &&
+            listing.status !== "sold_pending_release" &&
             listing.status !== "refunded" && listing.currency === "zkltc" &&
             listing.buyer_id === user.id && /^0x[0-9a-f]{64}$/.test(lateTx) &&
             listing.pay_tx_hash !== lateTx && !listing.refund_tx_hash) {

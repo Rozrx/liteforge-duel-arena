@@ -6073,13 +6073,15 @@ async function marketCancel(lid){
  Promise.allSettled([marketConnect(true),loadMarketHistory()]).then(()=>{
   if(S.marketTab==="mine")renderMyListings();else renderMarket()});
 }
-/* ================= NFT MARKETPLACE · testnet escrow =================
-   Listed NFTs are held by the escrow wallet until sold or cancelled.
-   AEGIS prices settle from the in-game AEGIS balance; zkLTC prices are
-   a plain transfer to escrow, verified on-chain. Market fee 5% (AEGIS fee: 20% burn + 60% treasury + 20% Holder Pool; zkLTC fee to treasury).
-   No approvals ever — only plain transfers. Custodial testnet escrow,
-   stated honestly in the UI; not trustless. */
-let NFTMKT={listings:[],history:[],escrow:null,feePct:5,loaded:false,busy:false};
+/* ================= NFT MARKETPLACE · escrow contract =================
+   lf-escrow-kontrak-23des: listing baru terkunci di kontrak
+   LiteForgeMarketEscrow (owner Safe multisig, tidak ada fungsi ambil
+   NFT/dana). zkLTC buyZk atomik; AEGIS dari saldo in-game, NFT lepas
+   via voucher signer ke pembeli persis; cancel hanya wallet penjual;
+   hasil zkLTC kredit kontrak, penjual withdraw sendiri. Approve
+   exact satu token saja, tidak pernah setApprovalForAll. Listing
+   lama wallet escrow diselesaikan jalur lama sampai kosong. */
+let NFTMKT={listings:[],history:[],escrow:null,feePct:5,loaded:false,busy:false,credit:null};
 function nftPriceLabel(l){return l.currency==="aegis"
  ?AEGIS_IC+" "+fmtLedgerAegis(l.price)+" AEGIS":fmtZkltc(l.price)+" zkLTC"}
 function fmtZkltc(v){const n=Number(v)||0;
@@ -6092,11 +6094,14 @@ async function loadNftMarket(){
  if(nftMktLoading)return nftMktLoading;
  nftMktLoading=(async()=>{
  await loadLfConfig();
- const [a,b]=await Promise.all([
+ const [a,b,c]=await Promise.all([
   fetch("/api/nft-market/listings").then(r=>r.json()).catch(()=>({})),
-  fetch("/api/nft-market/history").then(r=>r.json()).catch(()=>({}))]);
+  fetch("/api/nft-market/history").then(r=>r.json()).catch(()=>({})),
+  fetch("/api/nft-market/credit").then(r=>r.json()).catch(()=>({}))]);
  NFTMKT.listings=a.listings||[];NFTMKT.history=b.history||[];
- NFTMKT.escrow=a.escrow||b.escrow||(LF_CFG.nftMarket&&LF_CFG.nftMarket.escrow)||null;
+ NFTMKT.credit=c&&c.creditWei&&c.creditWei!=="0"?c:null;
+ NFTMKT.escrow=a.escrowContract||a.escrow||b.escrowContract||b.escrow||
+  (LF_CFG.nftMarket&&(LF_CFG.nftMarket.escrowContract||LF_CFG.nftMarket.escrow))||null;
  NFTMKT.feePct=a.feePct||5;NFTMKT.loaded=true;
  try{
   const seen=JSON.parse(localStorage.getItem("lf_nftmkt_seen")||"[]");let changed=false;
@@ -6114,7 +6119,7 @@ async function loadNftMarket(){
 async function renderNftMarket(){
  const body=$("#mktbody");if(!body)return;
  mktRestoreCache();
- if(mktBodyStale())mktSetBody(`<div class="nftmkt-note"><b>◈ NFT Marketplace — testnet escrow.</b> UR + Fusion NFT cards listed by players, paid in AEGIS or zkLTC. Fusion NFT = 4x Prediction Gems bonus. This is separate from BUY CARDS (regular cards for Gems).</div><div class="mktstatus"><span class="dot"></span>Loading NFT marketplace…</div>`);
+ if(mktBodyStale())mktSetBody(`<div class="nftmkt-note"><b>◈ NFT Marketplace — escrow contract.</b> UR + Fusion NFT cards listed by players, paid in AEGIS or zkLTC. Fusion NFT = 4x Prediction Gems bonus. This is separate from BUY CARDS (regular cards for Gems).</div><div class="mktstatus"><span class="dot"></span>Loading NFT marketplace…</div>`);
  try{await loadNftMarket()}catch(e){}
  if(S.marketTab!=="nft")return;
  const _nftTab=$("#mkttab-nft");if(_nftTab)_nftTab.textContent="◈ NFT MARKET · "+NFTMKT.listings.length; /* lf-marketplace-termurah */
@@ -6140,7 +6145,7 @@ async function renderNftMarket(){
    <div data-lf-onclick="h55" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.cardId),String(Number(l.tokenId)||0)]))}">${nftCardOrSlab(l.cardId,l.tokenId)}</div>
    <div class="mktseller">${esc(CARDS[l.cardId].name.split(",")[0])} #${l.tokenId} · ${mktSeriesLabel(l)}</div>
    <div class="mktseller">${shortAddr(l.contractAddress)} · Seller&nbsp;<b class="ppname" role="button" tabindex="0" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.seller||"")]))}">${esc(l.seller||"")}</b></div>
-   <div class="nftmkt-price">${nftPriceLabel(l)}<small>${l.currency==="aegis"?"in-game AEGIS balance":"plain zkLTC transfer"} · fee ${NFTMKT.feePct}%</small></div>
+   <div class="nftmkt-price">${nftPriceLabel(l)}<small>${l.currency==="aegis"?"in-game AEGIS balance":"atomic zkLTC buy"} · fee ${NFTMKT.feePct}%</small></div>
    ${l.mine?`<button class="mktbtn cant" data-lf-onclick="h145" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}">CANCEL LISTING</button>`
     :`<button class="mktbtn sell" data-lf-onclick="h146" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}">BUY NFT</button>`}
   </div>`;
@@ -6154,11 +6159,13 @@ async function renderNftMarket(){
      h.returnTxHash?` · <a href="${LF_CFG.explorerUrl}/tx/${h.returnTxHash}" target="_blank" rel="noopener">return</a>`:""}</small></div>
    <span class="st ${h.status}">${h.status.replace(/_/g," ")}</span></div>`;
  mktSetBody(`
-  <div class="nftmkt-note"><b>◈ NFT Marketplace — testnet escrow.</b>
-   A listed NFT is held by the escrow wallet ${NFTMKT.escrow?shortAddr(NFTMKT.escrow):""}
-   until it sells or the seller cancels. Pay with <b>AEGIS</b> (your in-game balance)
-   or <b>zkLTC</b> (plain transfer). Market fee <b>${NFTMKT.feePct}%</b> (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool) — the seller
-   receives the rest. The NFT lands in your linked wallet. No approvals, ever.
+  <div class="nftmkt-note"><b>◈ NFT Marketplace — escrow contract.</b>
+   A listed NFT is locked in the escrow contract ${NFTMKT.escrow?shortAddr(NFTMKT.escrow):""}
+   until it sells or the seller cancels from their own wallet. Pay with <b>AEGIS</b> (your in-game balance)
+   or <b>zkLTC</b> (atomic contract buy). Market fee <b>${NFTMKT.feePct}%</b> (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool) — the seller
+   receives the rest. The NFT lands in your linked wallet. Selling approves exactly one NFT to the contract, never all.
+   ${NFTMKT.credit?`<br><b>zkLTC credit waiting: ${esc(NFTMKT.credit.credit)} zkLTC</b>
+    <button class="walletbtn" data-lf-style="margin-top:8px" data-lf-onclick="h316">WITHDRAW TO WALLET</button>`:""}
    ${S.wallet&&S.wallet.linked?`Your wallet: <b>${shortAddr(S.wallet.addr)}</b> · AEGIS balance <b>${fmtLedgerAegis(S.token)}</b>`
     :`<button class="walletbtn" data-lf-style="margin-top:8px" data-lf-onclick="h147">CONNECT WALLET</button>`}
    <br>Sell yours from <b>Collection → NFT Foil → SELL NFT</b>.</div>
@@ -6171,12 +6178,12 @@ async function renderNftMarket(){
    <div class="nftmkt-hist">${mine.map(h=>`<div class="nftmkt-row">
     <img src="${A}${CARDS[h.cardId]?CARDS[h.cardId].img:"hero"}.webp" alt="" loading="eager" data-lf-onerror="h142">
     <div class="hn"><b>${esc(CARDS[h.cardId]?CARDS[h.cardId].name:h.cardId)} #${h.tokenId} · ${nftPriceLabel(h)}</b>
-     <small>${h.status==="awaiting_escrow"?"Waiting for your escrow deposit — finish listing to go live"
+     <small>${h.status==="awaiting_escrow"?"Waiting for your contract listing — finish listing to go live"
       :h.status==="reserved"?"A buyer reserved it and is paying"
       :h.status==="sold_pending_release"?"Sold — settlement in progress"
-      :"Live in escrow"}</small></div>
+      :"Live in escrow contract"}</small></div>
     ${h.status==="awaiting_escrow"
-      ?`<button class="mktbtn sell" data-lf-style="width:auto;padding:0 14px" data-lf-onclick="h148" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.id)]))}">SEND TO ESCROW</button>`:""}
+      ?`<button class="mktbtn sell" data-lf-style="width:auto;padding:0 14px" data-lf-onclick="h148" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.id)]))}">FINISH LISTING</button>`:""}
     ${h.status!=="sold_pending_release"
       ?`<button class="mktbtn cant" data-lf-style="width:auto;padding:0 14px" data-lf-onclick="h145" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.id)]))}">CANCEL</button>`
       :`<button class="mktbtn sell" data-lf-style="width:auto;padding:0 14px" data-lf-onclick="h149" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.id)]))}">SETTLE</button>`}
@@ -6323,7 +6330,7 @@ function sellNftForm(token,contract){
  sellCur="aegis";
  showDetail(n.id,`<div class="sellform">
   <b data-lf-style="color:#fff">◈ Sell ${esc(CARDS[n.id].name)} NFT #${token}</b>
-  <p>${nftSeriesLabel(n)} · testnet escrow · market fee 5% · AEGIS fee 20% burn + 60% treasury + 20% Holder Pool</p>
+  <p>${nftSeriesLabel(n)} · escrow contract · market fee 5% · AEGIS fee 20% burn + 60% treasury + 20% Holder Pool</p>
   <div class="currow" data-lf-style="margin-top:10px">
    <button class="curbtn on" id="sellcur-aegis" data-lf-onclick="h152">${AEGIS_IC} AEGIS</button>
    <button class="curbtn" id="sellcur-zkltc" data-lf-onclick="h153">zkLTC</button>
@@ -6331,7 +6338,7 @@ function sellNftForm(token,contract){
   <input id="sellprice" inputmode="decimal" placeholder="Price in AEGIS (min 10)" autocomplete="off">
   <p id="sellhint">Paid from the buyer's in-game AEGIS balance. You receive 95% into your in-game balance.</p>
   <button class="actbtn" data-lf-style="width:100%;margin-top:12px" data-lf-onclick="h154" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(token),String(n.contract||"")]))}">LIST FOR SALE</button>
-  <p>Your wallet sends the NFT to the escrow wallet (plain transfer, gas only, never an approval). Cancel anytime before it sells and the NFT comes back.</p>
+  <p>Your wallet approves exactly this one NFT, then lists it into the escrow contract (gas only, value 0). Cancel anytime before it sells from your own wallet and the NFT comes back.</p>
  </div>`,{nft:true,token});
 }
 function sellCurPick(c){sellCur=c;sfx("click");
@@ -6340,7 +6347,7 @@ function sellCurPick(c){sellCur=c;sfx("click");
  $("#sellprice").placeholder=c==="aegis"?"Price in AEGIS (min 10)":"Price in zkLTC (min 0.001)";
  $("#sellhint").textContent=c==="aegis"
   ?"Paid from the buyer's in-game AEGIS balance. You receive 95% into your in-game balance."
-  :"Paid by plain zkLTC transfer to escrow. You receive 95% to your wallet.";}
+  :"Paid by atomic zkLTC contract buy. You receive 95% as contract credit, withdraw to your wallet anytime.";}
 async function listNftForSale(token,contract){
  if(NFTMKT.busy)return;
  const price=($("#sellprice").value||"").trim();
@@ -6350,8 +6357,8 @@ async function listNftForSale(token,contract){
  if(!(await lfConfirm("List "+CARDS[n.id].name+" NFT #"+token+"?\n\n"+
   "• Price: "+price+" "+curLabel+"\n"+
   "• Market fee 5% (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool) · you receive 95%\n"+
-  "• NFT moves to testnet escrow\n\n"+
-  "Wallet: plain transfer · gas only · never an approval\n"+
+  "• NFT locks in the escrow contract\n\n"+
+  "Wallet step 1: approve exactly this NFT · step 2: list · gas only, value 0\n"+
   "Cancel anytime before it sells.","LIST NFT")))return;
  if(!(await ensureLinkedWallet()))return;
  NFTMKT.busy=true;
@@ -6362,23 +6369,39 @@ async function listNftForSale(token,contract){
   try{localStorage.setItem("lf_pending_nft_list",JSON.stringify(
    {listingId:r.data.listing.id,contract,tokenId:token,escrow:r.data.escrow}))}catch(e){}
   closeDetail();
-  await depositNftToEscrow(r.data.listing.id,contract,token,r.data.escrow,r.data.deposit);
+  await depositNftToEscrow(r.data.listing.id,contract,token,r.data.escrowContract||r.data.escrow,r.data);
  }catch(e){sfx("error");
   toast((e&&e.code===4001)?"Rejected in wallet — NFT not listed, nothing charged."
    :("List NFT: "+((e&&e.message)||e)),8000);
  }finally{NFTMKT.busy=false}
 }
-async function depositNftToEscrow(listingId,contract,token,escrow,deposit){
+async function depositNftToEscrow(listingId,contract,token,escrow,txs){
  const linked=(S.wallet.addr||"").toLowerCase();
- const data=("0x23b872dd"+
-  linked.replace("0x","").padStart(64,"0")+
-  escrow.toLowerCase().replace("0x","").padStart(64,"0")+
-  BigInt(token).toString(16).padStart(64,"0"));
- const txHash=await walletSendChecked({from:linked,to:contract,value:"0x0",data},
-  "MetaMask: transfer NFT to escrow "+shortAddr(escrow)+", value 0 zkLTC (gas only) — never an approval");
+ if(!txs||!txs.approve||!txs.list){
+  const r=await nftMarketPost("/api/nft-market/list-tx",{listingId});
+  if(!r.ok)throw new Error(r.data.error||"Could not prepare listing");
+  txs=r.data;escrow=r.data.escrowContract||escrow}
+ /* lf-escrow-kontrak-23des: approve exact satu token, simulasi dulu,
+    tunggu receipt, baru list. Approve yang sudah benar dilewati. */
+ const approvedOut=await lfRpc("eth_call",[{to:contract,
+  data:"0x081812fc"+BigInt(token).toString(16).padStart(64,"0")},"latest"]).catch(()=>null);
+ const approved=approvedOut?("0x"+String(approvedOut).slice(-40)).toLowerCase():null;
+ if(approved!==String(escrow).toLowerCase()){
+  await lfSimulate(linked,txs.approve.to,txs.approve.data);
+  const approveTx=await walletSendChecked(
+   {from:linked,to:txs.approve.to,value:"0x0",data:txs.approve.data},
+   "MetaMask step 1/2: approve ONLY NFT #"+token+" to escrow contract, value 0 zkLTC");
+  const approveReceipt=await lfWaitReceipt(approveTx);
+  if(!approveReceipt||approveReceipt.status!=="0x1")
+   throw new Error("Approve failed on-chain — NFT not listed, nothing charged.");
+ }
+ await lfSimulate(linked,txs.list.to,txs.list.data);
+ const txHash=await walletSendChecked(
+  {from:linked,to:txs.list.to,value:"0x0",data:txs.list.data},
+  "MetaMask step 2/2: list NFT #"+token+" into escrow contract "+shortAddr(escrow)+", value 0 zkLTC");
  try{localStorage.setItem("lf_pending_nft_list",JSON.stringify(
   {listingId,contract,tokenId:token,escrow,txHash}))}catch(e){}
- toast("Deposit sent — verifying escrow on-chain…",6000);
+ toast("Listing sent — verifying escrow contract on-chain…",6000);
  await verifyNftDeposit(listingId,txHash);
 }
 async function verifyNftDeposit(listingId,txHash){
@@ -6387,11 +6410,11 @@ async function verifyNftDeposit(listingId,txHash){
   if(r.ok){try{localStorage.removeItem("lf_pending_nft_list")}catch(e){}
    sfx("gacha");toast("◈ NFT listed in the marketplace — buyers can see it now!",7000);
    NFTMKT.loaded=false;marketTab("nft");go("market",true);renderCollection();return r.data}
-  if(r.status!==409&&r.status!==502)throw new Error(r.data.error||"Deposit verification failed");
-  toast("Verifying escrow deposit… do not send the NFT again",4000);
+  if(r.status!==409&&r.status!==502)throw new Error(r.data.error||"Listing verification failed");
+  toast("Verifying escrow contract listing… do not list the NFT again",4000);
   await new Promise(res=>setTimeout(res,2500));
  }
- throw new Error("Deposit sent but not verified yet — open NFT Market → My Listings to finish");
+ throw new Error("Listing sent but not verified yet — open NFT Market → My Listings to finish");
 }
 async function finishNftListing(listingId){
  if(NFTMKT.busy)return;
@@ -6410,16 +6433,26 @@ async function cancelNftListing(listingId){
  if(NFTMKT.busy)return;
  const h=findNftListing(listingId);
  if(!(await lfConfirm("Cancel this listing?"+(h?"\n\n"+CARDS[h.cardId].name+" NFT #"+h.tokenId+
-  " returns from escrow to your wallet.":""))))return;
+  " returns from the escrow contract to your wallet.":""))))return;
  NFTMKT.busy=true;
  try{
+  let cancelTxHash=null;
   for(let i=0;i<20;i++){
-   const r=await nftMarketPost("/api/nft-market/cancel",{listingId});
+   const r=await nftMarketPost("/api/nft-market/cancel",
+    cancelTxHash?{listingId,txHash:cancelTxHash}:{listingId});
    if(r.ok){sfx("confirm");toast("Listing cancelled — NFT is back in your wallet",7000);
     try{localStorage.removeItem("lf_pending_nft_list")}catch(e){}
     break}
+   if(r.data&&r.data.needsWalletTx&&r.data.cancelTx){
+    const linked=(S.wallet.addr||"").toLowerCase();
+    await lfSimulate(linked,r.data.cancelTx.to,r.data.cancelTx.data);
+    cancelTxHash=await walletSendChecked(
+     {from:linked,to:r.data.cancelTx.to,value:"0x0",data:r.data.cancelTx.data},
+     "MetaMask: cancel listing in escrow contract, value 0 zkLTC — NFT returns to your wallet");
+    toast("Cancel sent — verifying on-chain…",5000);
+    continue}
    if(r.status!==202&&r.status!==502)throw new Error(r.data.error||"Cancel failed");
-   toast("Returning NFT from escrow…",4000);
+   toast("Returning NFT from escrow contract…",4000);
    await new Promise(res=>setTimeout(res,2500));
    if(i===19)throw new Error("Return still mining — tap Cancel again shortly");
   }
@@ -6427,6 +6460,27 @@ async function cancelNftListing(listingId){
  finally{NFTMKT.busy=false;NFTMKT.loaded=false;
   if(S.marketTab==="mine")renderMyListings();else renderNftMarket();
   renderCollection()}
+}
+async function withdrawMarketCredit(){
+ if(NFTMKT.busy)return;
+ if(!(await ensureLinkedWallet()))return;
+ NFTMKT.busy=true;
+ try{
+  const r=await fetch("/api/nft-market/credit").then(x=>x.json()).catch(()=>({}));
+  if(!r.creditWei||r.creditWei==="0"){toast("No zkLTC credit waiting");return}
+  if(!(await lfConfirm("Withdraw "+r.credit+" zkLTC credit to your wallet "+
+   shortAddr(S.wallet.addr)+"?\n\nThis is your marketplace sale proceeds held in the escrow contract. Gas only, value 0.",
+   "WITHDRAW "+r.credit+" zkLTC")))return;
+  const linked=(S.wallet.addr||"").toLowerCase();
+  await lfSimulate(linked,r.withdraw.to,r.withdraw.data);
+  const txHash=await walletSendChecked(
+   {from:linked,to:r.withdraw.to,value:"0x0",data:r.withdraw.data},
+   "MetaMask: withdraw "+r.credit+" zkLTC credit from escrow contract, value 0");
+  const receipt=await lfWaitReceipt(txHash);
+  if(!receipt||receipt.status!=="0x1")throw new Error("Withdraw failed on-chain — credit stays in the contract");
+  sfx("gacha");toast("◈ "+r.credit+" zkLTC withdrawn to your wallet",7000);
+ }catch(e){sfx("error");toast("Withdraw: "+((e&&e.message)||e),8000)}
+ finally{NFTMKT.busy=false;NFTMKT.loaded=false;renderNftMarket()}
 }
 async function settleNftListing(listingId){
  const r=await nftMarketPost("/api/nft-market/settle",{listingId});
@@ -6445,7 +6499,7 @@ async function buyNftListing(listingId){
  if(l.currency==="aegis"){
   if(!(await lfConfirm("Buy "+name+" for "+Number(l.price).toLocaleString("en-US")+" AEGIS?\n\n"+
    "Paid from your in-game AEGIS balance ("+fmtLedgerAegis(S.token)+" now). "+
-   "The NFT is released from testnet escrow to your linked wallet "+shortAddr(S.wallet.addr)+".",
+   "The NFT is released from the escrow contract to your linked wallet "+shortAddr(S.wallet.addr)+".",
    "BUY · "+Number(l.price).toLocaleString("en-US")+" AEGIS")))return;
   NFTMKT.busy=true;
   try{
@@ -6453,7 +6507,7 @@ async function buyNftListing(listingId){
     const r=await nftMarketPost("/api/nft-market/buy",{listingId});
     if(r.ok){sfx("gacha");toast("◈ "+name+" is yours — check Collection → NFT Foil!",8000);break}
     if(r.status!==202&&r.status!==502)throw new Error(r.data.error||"Buy failed");
-    toast("Releasing NFT from escrow… do not pay again",4000);
+    toast("Releasing NFT from escrow contract… do not pay again",4000);
     await new Promise(res=>setTimeout(res,2500));
     if(i===19)throw new Error("Release still mining — open My NFT Market History to settle");
    }
@@ -6462,18 +6516,24 @@ async function buyNftListing(listingId){
   return;
  }
  if(!(await lfConfirm("Buy "+name+" for "+l.price+" zkLTC?\n\n"+
-  "Your wallet sends exactly "+l.price+" zkLTC to the escrow wallet. "+
-  "The NFT is then released to your linked wallet "+shortAddr(S.wallet.addr)+". "+
+  "Your wallet buys atomically from the escrow contract for exactly "+l.price+" zkLTC. "+
+  "The NFT lands in your linked wallet "+shortAddr(S.wallet.addr)+" in the same transaction. "+
   "Pay the exact amount — a wrong amount does not buy the NFT.","BUY · "+l.price+" zkLTC")))return;
  NFTMKT.busy=true;
  try{
   const r=await nftMarketPost("/api/nft-market/buy",{listingId});
   if(!r.ok)throw new Error(r.data.error||"Could not reserve this NFT");
   const linked=(S.wallet.addr||"").toLowerCase();
-  lfCheckPlainPay(r.data.pay,l.price);
+  if(r.data.pay.data){
+   /* buyZk kontrak: cek tujuan/nilai/calldata persis sebelum kirim */
+   if(!/^0xdf958c72[0-9a-f]{64}$/.test(r.data.pay.data)||
+      String(r.data.pay.valueHex).toLowerCase()!==lfWeiHex(l.price))
+    throw new Error("Payment details failed the safety check — nothing was sent");
+  }else lfCheckPlainPay(r.data.pay,l.price);
   const txHash=await walletSendChecked(
-   {from:linked,to:r.data.pay.to,value:r.data.pay.valueHex},
-   "MetaMask: pay exactly "+l.price+" zkLTC to escrow "+shortAddr(r.data.pay.to));
+   {from:linked,to:r.data.pay.to,value:r.data.pay.valueHex,
+    ...(r.data.pay.data?{data:r.data.pay.data}:{})},
+   "MetaMask: buy NFT for exactly "+l.price+" zkLTC from escrow contract "+shortAddr(r.data.pay.to));
   try{localStorage.setItem("lf_pending_nft_buy",JSON.stringify({listingId,txHash}))}catch(e){}
   toast("Payment sent — verifying on-chain, do not pay again…",6000);
   await verifyNftBuy(listingId,txHash,name);
@@ -6492,7 +6552,7 @@ async function verifyNftBuy(listingId,txHash,name){
       telat ke escrow, jangan biarkan dana nyangkut (audit 20 Des). */
    const rf=await nftMarketPost("/api/nft-market/refund",{listingId,txHash}).catch(()=>null);
    if(rf&&rf.ok){try{localStorage.removeItem("lf_pending_nft_buy")}catch(e){}
-    toast("Listing changed before verification — your zkLTC was refunded from escrow.",8000);
+    toast("Listing changed before verification — your zkLTC was refunded.",8000);
     return rf.data}
    throw new Error(r.data.error||"Payment verification failed")}
   toast("Verifying payment + releasing NFT… do not pay again",4000);
