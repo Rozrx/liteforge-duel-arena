@@ -1457,7 +1457,6 @@ function buildScreens(){
     <button id="coltab-combine" data-lf-onclick="h34">◈ Combine</button>
     <button id="coltab-fusion" data-lf-onclick="h35">◈ Fusion NFT</button>
     <button id="coltab-burn" data-lf-onclick="h36">🔥 Burn</button>
-    <button id="coltab-deck" data-lf-onclick="h19">▦ Deck Builder</button>
    </div>
    <div class="tabs" id="colfilter">${[["all","All"],["monster","Monsters"],["ritual","Ritual"],["spell","Spells"],["trap","Traps"]].map(([k,l])=>`<button data-f="${k}" class="${S.filter===k?"on":""}" data-lf-onclick="h37" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}">${l}</button>`).join("")}</div>
    <div class="scroll"><div class="gridcards" id="colgrid"></div></div></section>
