@@ -13353,3 +13353,16 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 .tourneymatch i{color:#8fb4e8;font-style:normal;font-size:11px;letter-spacing:1px}
 /* logo Gems asli di tombol harga (Bos 22 Des 20:37) */
 .deckslot .dia,.mktseller .dia,.rankednote .dia,.decksec .dia{width:15px!important;height:15px!important;vertical-align:-3px!important}
+
+/* lf-mkt-presisi-22des (Bos 22 Des 21:15): tombol marketplace sejajar presisi,
+   tidak naik-turun antar kartu. Cell flex kolom setinggi baris grid,
+   baris meta/fee tinggi tetap, tombol nempel bawah satu garis. */
+.mktgrid{align-items:stretch}
+.mktgrid .cell{display:flex;flex-direction:column;height:100%}
+.mktgrid .cell>.mktseller{flex:0 0 auto;font-size:11.5px;letter-spacing:-.2px;line-height:1.35;min-height:calc(1.35em + 7px);
+ display:flex;align-items:flex-start;justify-content:center;flex-wrap:wrap;column-gap:4px}
+.mktgrid .cell>.mktseller:last-of-type{min-height:calc(2.7em + 7px)}
+.mktgrid .cell>.mktbtn{margin-top:auto;flex:0 0 auto;height:44px;min-height:44px}
+@media(min-width:768px){
+ .mktgrid .cell>.mktbtn{height:46px;min-height:46px}
+}
