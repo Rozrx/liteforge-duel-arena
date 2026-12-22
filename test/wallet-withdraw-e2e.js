@@ -66,7 +66,7 @@ globalThis.fetch = async (url, opts = {}) => {
         return ok("0x" + rpcState.nonce.toString(16));
       case "eth_gasPrice": return ok("0x3b9aca00");
       case "eth_sendRawTransaction": {
-        if (rpcState.sendThrows) return err("mock send failure");
+        if (rpcState.sendThrows) return err("insufficient funds for gas"); // penolakan definitif -> refund; error ambigu kini tetap sent
         const raw = params[0];
         const hash = "0x" + Buffer.from(
           require("crypto").createHash("sha256").update(raw).digest()
@@ -107,6 +107,7 @@ async function main() {
   fs.writeFileSync(tmpFile, handlerSrc);
   const { onRequest } = await import("file://" + tmpFile);
   const db = makeDb();
+  const env = { DB: db, TREASURY_KEY: treasury.privateKey };
 
   function client() {
     let cookie = "";
@@ -117,7 +118,7 @@ async function main() {
           ...(cookie ? { cookie } : {}), "cf-connecting-ip": "1.2.3.4" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      const res = await onRequest({ request: req, env: { DB: db },
+      const res = await onRequest({ request: req, env,
         params: { route: route.split("/") } });
       const setCookie = res.headers.get("set-cookie");
       if (setCookie && setCookie.includes("lf_session=") &&
@@ -140,22 +141,35 @@ async function main() {
      r.data.aegisWithdraw && r.data.aegisWithdraw.min === 10 &&
      r.data.aegisWithdraw.dailyCap === 10000);
   r = await A("me", "GET");
-  db._sqlite.prepare(
-    "INSERT INTO secrets (key, value, created_at) VALUES ('treasury_key', ?, ?)")
-    .run(treasury.privateKey, Date.now());
+  // kunci treasury kini dari env TREASURY_KEY (rotasi 20 Des), bukan tabel secrets
   db._sqlite.prepare(
     "UPDATE economy SET token_tenths = 5000 WHERE user_id = 1").run(); // 500 AEGIS
 
-  // withdraw before linking -> rejected
+  // akun baru (<24 jam) -> withdraw ditolak 403 sebelum cek lain
   r = await A("wallet/withdraw", "POST",
     { amount: "10", idempotencyKey: "wd-key-nolink1" });
-  ck("withdraw without linked wallet rejected", r.status === 400);
+  ck("withdraw akun <24 jam ditolak 403", r.status === 403 &&
+     /24 hours/.test(r.data.error || "") && tokenTenths() === 5000);
 
   // link player wallet
   r = await A("wallet/nonce", "POST", { address: player.address });
   const sig = await player.signMessage(r.data.message);
-  r = await A("wallet/link", "POST", { address: player.address, signature: sig });
+  r = await A("wallet/link", "POST",
+    { address: player.address, signature: sig, password: "testpass123" });
   ck("wallet linked", r.status === 200);
+
+  // masih <24 jam sesudah link -> tetap ditolak, tanpa debit
+  r = await A("wallet/withdraw", "POST",
+    { amount: "10", idempotencyKey: "wd-key-young001" });
+  ck("withdraw sesudah link tapi akun <24 jam ditolak 403",
+     r.status === 403 && tokenTenths() === 5000 && rpcState.sent.length === 0);
+
+  // tuakan akun + hold relink 25 jam untuk jalur happy-path berikutnya
+  const old = Date.now() - 25 * 60 * 60 * 1000;
+  db._sqlite.prepare("UPDATE users SET created_at = ? WHERE id = 1").run(old);
+  db._sqlite.prepare(
+    "UPDATE claims SET created_at = ? WHERE claim_key = 'wallet_relink_at'")
+    .run(old);
 
   // destination override attempt -> rejected, no debit
   r = await A("wallet/withdraw", "POST",
@@ -246,11 +260,11 @@ async function main() {
   // insufficient ledger balance (within cap, above balance)
   r = await A("wallet/withdraw", "POST",
     { amount: "600", idempotencyKey: "wd-key-insuff01" });
-  ck("insufficient balance rejected, no debit",
-     r.status === 400 && tokenTenths() === before);
+  ck("insufficient balance rejected 409, no debit",
+     r.status === 409 && tokenTenths() === before);
 
   // treasury key removed -> 503, nothing deducted
-  db._sqlite.prepare("DELETE FROM secrets WHERE key='treasury_key'").run();
+  delete env.TREASURY_KEY;
   r = await A("wallet/withdraw", "POST",
     { amount: "10", idempotencyKey: "wd-key-nokey001" });
   ck("unconfigured treasury 503, balance intact",

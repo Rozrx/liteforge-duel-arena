@@ -29,8 +29,14 @@ const tmp = path.join(os.tmpdir(), "lf-route-dupe-test.mjs");
 fs.writeFileSync(tmp, src);
 const { onRequest } = await import("file://" + tmp);
 
-let cookie = "";
+let cookie = "", reqSeq = 0;
 async function call(route, method, body) {
+  /* Seperti lfEcon klien resmi: tiap POST ekonomi membawa requestId
+     (wajib whitelist server); id dibersihkan sesudah sukses, jadi
+     aksi pengguna berikutnya — termasuk 5 burn bersamaan di bawah,
+     yang memang 5 aksi berbeda — memakai id baru. */
+  if (method === "POST" && body && !body.requestId)
+    body = { ...body, requestId: "rq-dupe-burn-" + (++reqSeq) };
   const req = new Request("https://game.test/api/" + route, {
     method,
     headers: { "content-type": "application/json",

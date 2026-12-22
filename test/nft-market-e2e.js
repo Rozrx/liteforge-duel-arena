@@ -53,6 +53,8 @@ async function main() {
   await server.listen(0);
   const rpcUrl = `http://127.0.0.1:${server.address().port}`;
   const provider = new ethers.JsonRpcProvider(rpcUrl);
+  provider.pollingInterval = 100;
+  const mine1 = () => provider.send("evm_mine", []); // 2 konfirmasi pembayaran
   const deployer = await provider.getSigner(0);
   const mkWallet = async (fund) => {
     const raw = ethers.Wallet.createRandom().connect(provider);
@@ -77,13 +79,30 @@ async function main() {
     .deploy(signerWallet.address, "https://liteforge-duel-arena.pages.dev/metadata/");
   await dragon.waitForDeployment();
   const v1Addr = await v1.getAddress(), dragonAddr = await dragon.getAddress();
+  // Gacha kini voucher EIP-712 NFT v2: semua NFT hasil box ada di v2
+  // (tokenId berurutan 1=dragon seller, 2=gods seller, 3=myth buyer).
+  const CARDS = ["hydra","fenrir","cerberus","zeus","odin","poseidon",
+    "aurelion","voidragon","voltragon","aegisprime","voidreaper","stormtitan",
+    "typhon","allfather","eclipsedragon","omegaforge"];
+  const v2c = compile("LiteForgeNFTv2.sol", "LiteForgeNFTv2");
+  const v2 = await new ethers.ContractFactory(v2c.abi, "0x" + v2c.evm.bytecode.object, deployer)
+    .deploy("LiteForge Duel Arena NFT", "LFNFT",
+      "https://liteforge-duel-arena.pages.dev/metadata/",
+      deployer.address, signerWallet.address, CARDS,
+      CARDS.map(() => 100), CARDS.map((x) => x === "hydra" ? 2 : 1),
+      [v1Addr, dragonAddr], [0, 0]);
+  await v2.waitForDeployment();
+  const v2Addr = await v2.getAddress();
 
   let handlerSrc = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "[[route]].js"), "utf8");
   handlerSrc = handlerSrc
     .replace(/const CONTRACT_ADDRESS = "[^"]+";/, `const CONTRACT_ADDRESS = "${v1Addr}";`)
     .replace(/const DRAGON_CONTRACT_ADDRESS = "[^"]+";/, `const DRAGON_CONTRACT_ADDRESS = "${dragonAddr}";`)
     .replace('const RPC_URL = "https://rpc.testnet.liteforge.zeeve.net/";', `const RPC_URL = "${rpcUrl}";`)
-    .replace(/const TREASURY_ADDRESS = "[^"]+";/, `const TREASURY_ADDRESS = "${treasury.address}";`);
+    .replace(/const TREASURY_ADDRESS = "[^"]+";/, `const TREASURY_ADDRESS = "${treasury.address}";`)
+    .replace(/const SIGNER_ADDRESS = "[^"]+";/, `const SIGNER_ADDRESS = "${signerWallet.address}";`)
+    .replace(/const ESCROW_ADDRESS = "[^"]+";/, `const ESCROW_ADDRESS = "${escrow.address}";`)
+    .replace(/const NFT_V2_CONTRACT_ADDRESS = "[^"]+";/, `const NFT_V2_CONTRACT_ADDRESS = "${v2Addr}";`);
   const tmpFile = path.join(os.tmpdir(), "lf-route-nft-market-test.mjs");
   fs.writeFileSync(tmpFile, handlerSrc);
   const { onRequest } = await import("file://" + tmpFile);
@@ -99,7 +118,8 @@ async function main() {
           "cf-connecting-ip": "1.2.3.4" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      const res = await onRequest({ request: req, env: { DB: db }, params: { route: route.split("/") } });
+      const res = await onRequest({ request: req, env: { DB: db, VOUCHER_SIGNER_KEY: signerWallet.privateKey,
+        MARKET_ESCROW_KEY: escrow.signer.privateKey, TREASURY_KEY: treasury.privateKey }, params: { route: route.split("/") } });
       const setCookie = res.headers.get("set-cookie");
       if (setCookie && setCookie.includes("lf_session=") && !setCookie.includes("Max-Age=0"))
         jar.cookie = setCookie.split(";")[0];
@@ -123,17 +143,15 @@ async function main() {
     if (x.status !== 201) throw new Error("register " + username + " " + JSON.stringify(x.data));
     x = await c.call("wallet/nonce", "POST", { address: wallet.address });
     const sig = await wallet.signMessage(x.data.message);
-    x = await c.call("wallet/link", "POST", { address: wallet.address, signature: sig });
+    // akun >24 jam: jual di marketplace dilarang untuk akun baru
+    db._sqlite.prepare("UPDATE users SET created_at = ? WHERE username = ?")
+      .run(Date.now() - 25 * 60 * 60 * 1000, username);
+    x = await c.call("wallet/link", "POST",
+      { address: wallet.address, signature: sig, password: "testpass123" });
     if (x.status !== 200) throw new Error("link " + username + " " + JSON.stringify(x.data));
   }
   await setup(S, "uji_mkt_seller", seller);
-  db._sqlite.prepare("INSERT INTO secrets (key, value, created_at) VALUES (?, ?, ?)")
-    .run("voucher_signer_key", signerWallet.privateKey, Date.now());
-  const escrowRaw = escrow; // NonceManager wraps random wallet; key via signer
-  db._sqlite.prepare("INSERT INTO secrets (key, value, created_at) VALUES (?, ?, ?)")
-    .run("market_escrow_key", escrowRaw.signer.privateKey, Date.now());
-  db._sqlite.prepare("INSERT INTO secrets (key, value, created_at) VALUES (?, ?, ?)")
-    .run("market_escrow_address", escrow.address.toLowerCase(), Date.now());
+  // kunci signer/escrow kini dari env (rotasi 20 Des), bukan tabel secrets
   await setup(B, "uji_mkt_buyer", buyer);
 
   r = await S.call("config", "GET", undefined, false);
@@ -144,6 +162,7 @@ async function main() {
     if (o.status !== 201) throw new Error("order " + JSON.stringify(o.data));
     const pay = await (await wallet.sendTransaction(
       { to: treasury.address, value: BigInt(o.data.pay.valueWei) })).wait();
+    await mine1();
     const v = await c.call("nft-gacha/verify", "POST", { orderId: o.data.order.id, txHash: pay.hash });
     if (v.status !== 200 || !v.data.voucher) throw new Error("verify " + JSON.stringify(v.data));
     const voucher = v.data.voucher;
@@ -154,49 +173,51 @@ async function main() {
     if (conf.status !== 200) throw new Error("confirm " + JSON.stringify(conf.data));
     return { tokenId: conf.data.tokenId, cardId: voucher.cardId };
   }
-  const dNft = await buyBoxMint(S, seller, "dragon", dragon);   // seller dragon #1
-  const vNft = await buyBoxMint(S, seller, "gods", v1);          // seller v1 #1
-  const bNft = await buyBoxMint(B, buyer, "myth", v1);           // buyer v1 #2 (holder grant)
-  ck("setup: seller dragon+v1, buyer v1 minted",
-    dNft.tokenId === 1 && vNft.tokenId === 1 && bNft.tokenId === 2);
+  const dNft = await buyBoxMint(S, seller, "dragon", v2);   // seller dragon v2 #1
+  const vNft = await buyBoxMint(S, seller, "gods", v2);     // seller gods v2 #2
+  const bNft = await buyBoxMint(B, buyer, "myth", v2);      // buyer myth v2 #3 (holder grant)
+  ck("setup: seller dragon+gods, buyer myth minted (v2)",
+    dNft.tokenId === 1 && vNft.tokenId === 2 && bNft.tokenId === 3);
   ck("holder grants: seller 500 / buyer 500 AEGIS",
     (await tokenOf(S)) === 500 && (await tokenOf(B)) === 500);
 
   /* ---- rejects before any listing ---- */
   r = await B.call("nft-market/list-intent", "POST",
-    { contractAddress: dragonAddr, tokenId: 1, currency: "aegis", price: "100" });
+    { contractAddress: v2Addr, tokenId: 1, currency: "aegis", price: "100" });
   ck("list someone else's NFT rejected 403", r.status === 403);
   r = await S.call("nft-market/list-intent", "POST",
-    { contractAddress: dragonAddr, tokenId: 1, currency: "aegis", price: "1.25" });
+    { contractAddress: v2Addr, tokenId: 1, currency: "aegis", price: "1.25" });
   ck("AEGIS price with >1 decimal rejected", r.status === 400);
   r = await S.call("nft-market/list-intent", "POST",
-    { contractAddress: dragonAddr, tokenId: 1, currency: "zkltc", price: "0.0001" });
+    { contractAddress: v2Addr, tokenId: 1, currency: "zkltc", price: "0.0001" });
   ck("zkLTC price below min rejected", r.status === 400);
   r = await S.call("nft-market/list-intent", "POST",
-    { contractAddress: dragonAddr, tokenId: 99, currency: "aegis", price: "100" });
+    { contractAddress: v2Addr, tokenId: 99, currency: "aegis", price: "100" });
   ck("list nonexistent NFT rejected", r.status === 400);
 
   /* ---- AEGIS sale: seller dragon #1 for 100 AEGIS ---- */
   r = await S.call("nft-market/list-intent", "POST",
-    { contractAddress: dragonAddr, tokenId: 1, currency: "aegis", price: "100" });
+    { contractAddress: v2Addr, tokenId: 1, currency: "aegis", price: "100" });
   ck("list intent created + deposit calldata to escrow",
     r.status === 201 && r.data.listing.status === "awaiting_escrow" &&
     r.data.escrow === escrow.address.toLowerCase() &&
     r.data.deposit.data.startsWith("0x23b872dd"));
   const aegisListing = r.data.listing.id;
   r = await S.call("nft-market/list-intent", "POST",
-    { contractAddress: dragonAddr, tokenId: 1, currency: "aegis", price: "100" });
+    { contractAddress: v2Addr, tokenId: 1, currency: "aegis", price: "100" });
   ck("double-list same NFT rejected 409", r.status === 409);
-  const depTx = await (await dragon.connect(seller)
+  const depTx = await (await v2.connect(seller)
     .transferFrom(seller.address, escrow.address, 1)).wait();
-  ck("NFT in escrow on-chain", (await dragon.ownerOf(1)) === escrow.address);
+  ck("NFT in escrow on-chain", (await v2.ownerOf(1)) === escrow.address);
+  await mine1();
+  await mine1();
   r = await S.call("nft-market/confirm-escrow", "POST",
     { listingId: aegisListing, txHash: depTx.hash });
   ck("confirm escrow -> open", r.status === 200 && r.data.listing.status === "open");
   ck("collection marks NFT listed",
     r.data.state.nfts.some(n => n.token === 1 && n.listed && n.listed.listingId === aegisListing));
   r = await S.call("nft-burn/claim", "POST",
-    { contractAddress: dragonAddr, tokenId: 1, txHash: depTx.hash });
+    { contractAddress: v2Addr, tokenId: 1, txHash: depTx.hash });
   ck("burn while listed rejected 409", r.status === 409);
   r = await S.call("nft-market/buy", "POST", { listingId: aegisListing });
   ck("buy own listing rejected", r.status === 400);
@@ -210,16 +231,16 @@ async function main() {
   ck("AEGIS buy sold + release tx", r.status === 200 &&
     r.data.listing.status === "sold" && !!r.data.listing.releaseTxHash &&
     r.data.listing.fee === 5 && r.data.listing.sellerNet === 95);
-  ck("ownerOf now buyer wallet", (await dragon.ownerOf(1)) === buyer.address);
+  ck("ownerOf now buyer wallet", (await v2.ownerOf(1)) === buyer.address);
   ck("buyer AEGIS 500-100=400, seller 500+95=595",
     (await tokenOf(B)) === 400 && (await tokenOf(S)) === 595);
   ck("fee 5 AEGIS split 20/60/20: treasury 3 kembali ekosistem (issued -30)",
     poolIssued() === poolBefore - 30);
   ck("buyer collection has dragon, seller does not",
-    r.data.state.nfts.some(n => n.contract === dragonAddr && n.token === 1));
+    r.data.state.nfts.some(n => n.contract.toLowerCase() === v2Addr.toLowerCase() && n.token === 1));
   r = await S.call("me", "GET");
   ck("seller collection no longer has dragon",
-    !r.data.state.nfts.some(n => n.contract === dragonAddr && n.token === 1));
+    !r.data.state.nfts.some(n => n.contract.toLowerCase() === v2Addr.toLowerCase() && n.token === 1));
   r = await B.call("nft-market/buy", "POST", { listingId: aegisListing });
   ck("double-buy sold listing rejected", r.status >= 400);
   r = await B.call("nft-market/history", "GET");
@@ -228,10 +249,11 @@ async function main() {
 
   /* ---- zkLTC sale: seller v1 #1 for 0.10 zkLTC ---- */
   r = await S.call("nft-market/list-intent", "POST",
-    { contractAddress: v1Addr, tokenId: 1, currency: "zkltc", price: "0.10" });
+    { contractAddress: v2Addr, tokenId: 2, currency: "zkltc", price: "0.10" });
   const zkListing = r.data.listing.id;
-  const dep2 = await (await v1.connect(seller)
-    .transferFrom(seller.address, escrow.address, 1)).wait();
+  const dep2 = await (await v2.connect(seller)
+    .transferFrom(seller.address, escrow.address, 2)).wait();
+  await mine1();
   r = await S.call("nft-market/confirm-escrow", "POST",
     { listingId: zkListing, txHash: dep2.hash });
   ck("zkLTC listing open", r.status === 200 && r.data.listing.price === "0.1");
@@ -245,19 +267,21 @@ async function main() {
   const sellerBalBefore = await provider.getBalance(seller.address);
   const under = await (await buyer.sendTransaction(
     { to: escrow.address, value: ethers.parseEther("0.09") })).wait();
+  await mine1();
   r = await B.call("nft-market/buy-verify", "POST",
     { listingId: zkListing, txHash: under.hash });
   ck("underpay rejected, NFT still in escrow",
-    r.status === 400 && (await v1.ownerOf(1)) === escrow.address);
+    r.status === 400 && (await v2.ownerOf(2)) === escrow.address);
   const exact = await (await buyer.sendTransaction(
     { to: escrow.address, value: ethers.parseEther("0.10") })).wait();
+  await mine1();
   r = await B.call("nft-market/buy-verify", "POST",
     { listingId: zkListing, txHash: exact.hash });
   ck("zkLTC buy sold + payout tx + fee 0.005 / net 0.095",
     r.status === 200 && r.data.listing.status === "sold" &&
     !!r.data.listing.payoutTxHash && r.data.listing.fee === "0.005" &&
     r.data.listing.sellerNet === "0.095");
-  ck("ownerOf v1 now buyer", (await v1.ownerOf(1)) === buyer.address);
+  ck("ownerOf gods v2 #2 now buyer", (await v2.ownerOf(2)) === buyer.address);
   const sellerBalAfter = await provider.getBalance(seller.address);
   ck("seller wallet received exactly 0.095 zkLTC",
     sellerBalAfter - sellerBalBefore === ethers.parseEther("0.095"));
@@ -270,42 +294,44 @@ async function main() {
 
   /* ---- cancel: buyer re-lists dragon, cancels, NFT returns ---- */
   r = await B.call("nft-market/list-intent", "POST",
-    { contractAddress: dragonAddr, tokenId: 1, currency: "aegis", price: "50" });
+    { contractAddress: v2Addr, tokenId: 1, currency: "aegis", price: "50" });
   const cancelListing = r.data.listing.id;
-  const dep3 = await (await dragon.connect(buyer)
+  const dep3 = await (await v2.connect(buyer)
     .transferFrom(buyer.address, escrow.address, 1)).wait();
+  await mine1();
   r = await B.call("nft-market/confirm-escrow", "POST",
     { listingId: cancelListing, txHash: dep3.hash });
   ck("re-list bought NFT open", r.status === 200 && r.data.listing.status === "open");
   r = await B.call("nft-market/cancel", "POST", { listingId: cancelListing });
   ck("cancel returns NFT to seller (buyer) wallet",
     r.status === 200 && r.data.listing.status === "cancelled" &&
-    !!r.data.listing.returnTxHash && (await dragon.ownerOf(1)) === buyer.address);
+    !!r.data.listing.returnTxHash && (await v2.ownerOf(1)) === buyer.address);
   r = await B.call("nft-market/cancel", "POST", { listingId: cancelListing });
   ck("cancel retry idempotent", r.status === 200 && r.data.already === true);
 
   /* ---- cancel an intent that never deposited ---- */
   r = await B.call("nft-market/list-intent", "POST",
-    { contractAddress: dragonAddr, tokenId: 1, currency: "zkltc", price: "0.05" });
+    { contractAddress: v2Addr, tokenId: 1, currency: "zkltc", price: "0.05" });
   const intentOnly = r.data.listing.id;
   r = await B.call("nft-market/cancel", "POST", { listingId: intentOnly });
   ck("cancel undeposited intent, NFT stays with owner",
     r.status === 200 && r.data.listing.status === "cancelled" &&
-    (await dragon.ownerOf(1)) === buyer.address);
+    (await v2.ownerOf(1)) === buyer.address);
 
   /* ---- insufficient AEGIS ---- */
   r = await B.call("nft-market/list-intent", "POST",
-    { contractAddress: v1Addr, tokenId: 1, currency: "aegis", price: "100000" });
+    { contractAddress: v2Addr, tokenId: 2, currency: "aegis", price: "100000" });
   const pricey = r.data.listing.id;
-  const dep4 = await (await v1.connect(buyer)
-    .transferFrom(buyer.address, escrow.address, 1)).wait();
+  const dep4 = await (await v2.connect(buyer)
+    .transferFrom(buyer.address, escrow.address, 2)).wait();
+  await mine1();
   await B.call("nft-market/confirm-escrow", "POST", { listingId: pricey, txHash: dep4.hash });
   r = await S.call("nft-market/buy", "POST", { listingId: pricey });
   ck("insufficient AEGIS rejected, listing stays open",
-    r.status === 400 && (await v1.ownerOf(1)) === escrow.address);
+    r.status === 400 && (await v2.ownerOf(2)) === escrow.address);
   r = await B.call("nft-market/cancel", "POST", { listingId: pricey });
   ck("pricey listing cancelled + NFT back",
-    r.status === 200 && (await v1.ownerOf(1)) === buyer.address);
+    r.status === 200 && (await v2.ownerOf(2)) === buyer.address);
 
   /* ---- second-device login: history + collection intact ---- */
   const B2 = client();

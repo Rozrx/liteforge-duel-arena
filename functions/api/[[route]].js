@@ -5764,7 +5764,15 @@ async function isNftHolderOnChain(db, userId) {
       [FUSION_CONTRACT_ADDRESS, CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
        MECHA_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS]
         .map((to) => rpcCall("eth_call", [{ to, data }, "latest"])));
-    const bal = outs.map((o) => o.status === "fulfilled" ? BigInt(o.value) > 0n : null);
+    /* lf-rpc-null-holder (22 Des): fulfilled BUKAN berarti terjawab —
+       result bisa null/"0x"/""/garbage/tanpa result. BigInt(null)
+       meledak (500) dan BigInt("") diam-diam 0 (holder sah jadi
+       free). Hanya hex valid yang saldo; sisanya null = RPC tidak
+       menjawab -> jatuh ke mint-record fallback di bawah, saldo
+       pemain tidak disentuh. */
+    const bal = outs.map((o) => o.status === "fulfilled" &&
+      typeof o.value === "string" && /^0x[0-9a-fA-F]+$/.test(o.value)
+      ? BigInt(o.value) > 0n : null);
     let fusion = bal[0];
     let ordinary = bal.slice(1).some((v) => v === true) ? true
       : bal.slice(1).every((v) => v === false) ? false : null;
@@ -5877,14 +5885,22 @@ async function holderPoolMyWeight(db, userId) {
       const data = "0x70a08231" +
         wallet.address.toLowerCase().replace("0x", "").padStart(64, "0");
       let ordinary = 0, fusion = 0;
+      /* lf-rpc-null-holder: result null/invalid = RPC tidak menjawab,
+         bukan saldo 0 (BigInt("")=0) — lempar ke catch di bawah
+         supaya bobot jatuh ke mint-record, sama seperti tier. */
+      const balOf = (out) => {
+        if (typeof out !== "string" || !/^0x[0-9a-fA-F]+$/.test(out))
+          throw new Error("RPC balanceOf invalid");
+        return Number(BigInt(out));
+      };
       for (const contract of [CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
                               MECHA_CONTRACT_ADDRESS]) {
         const out = await rpcCall("eth_call", [{ to: contract, data }, "latest"]);
-        ordinary += Number(BigInt(out));
+        ordinary += balOf(out);
       }
       const out = await rpcCall("eth_call",
         [{ to: FUSION_CONTRACT_ADDRESS, data }, "latest"]);
-      fusion = Number(BigInt(out));
+      fusion = balOf(out);
       // v2: classify by confirmed record + ownerOf (balanceOf mixes
       // UR and Fusion in one contract).
       const v2rows = await db.prepare(

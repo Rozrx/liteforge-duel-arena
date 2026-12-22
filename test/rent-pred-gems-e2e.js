@@ -1,7 +1,9 @@
 /* Rental Prediction Gems (Bos 21 Des 01:09, akun matpekerja):
    pemain gratis yang sewa NFT jadi holder sementara, tapi tetap
    boleh stake Gems (bukan dipaksa AEGIS). Bonus 2x/4x hanya
-   untuk stake AEGIS. node test/rent-pred-gems-e2e.js */
+   untuk stake AEGIS. Semua POST ekonomi kirim requestId unik
+   seperti lfEcon klien resmi (wajib whitelist server).
+   node test/rent-pred-gems-e2e.js */
 const fs = require("fs"), path = require("path"), os = require("os");
 const { DatabaseSync } = require("node:sqlite");
 let pass = 0, fail = 0;
@@ -101,11 +103,13 @@ async function main() {
   ck("market BTC 5m ada", !!btc5);
 
   r = await M("pred/bet", "POST",
-    { marketId: btc5.id, pick: "yes", stake: 25, currency: "gems" });
+    { marketId: btc5.id, pick: "yes", stake: 25, currency: "gems",
+      requestId: "rent-gems-bet-low" });
   ck("rental stake Gems 25 < min 50 ditolak 400", r.status === 400,
     JSON.stringify(r.data));
   r = await M("pred/bet", "POST",
-    { marketId: btc5.id, pick: "yes", stake: 501, currency: "gems" });
+    { marketId: btc5.id, pick: "yes", stake: 501, currency: "gems",
+      requestId: "rent-gems-bet-high" });
   ck("rental stake Gems 501 > maks 500 ditolak 400", r.status === 400,
     JSON.stringify(r.data));
   r = await M("pred/bet", "POST",
@@ -122,10 +126,12 @@ async function main() {
   const bid = sql.prepare("SELECT id FROM users WHERE username='pred_opp'").get().id;
   sql.prepare("UPDATE economy SET gems=1000 WHERE user_id=?").run(bid);
   r = await B("pred/bet", "POST",
-    { marketId: btc5.id, pick: "no", stake: 100, currency: "gems" });
+    { marketId: btc5.id, pick: "no", stake: 100, currency: "gems",
+      requestId: "rent-opp-gems-bet-1" });
   ck("lawan free bet Gems no 100", r.status === 200);
   r = await B("pred/bet", "POST",
-    { marketId: btc5.id, pick: "yes", stake: 10, currency: "aegis" });
+    { marketId: btc5.id, pick: "yes", stake: 10, currency: "aegis",
+      requestId: "rent-opp-aegis-bet-1" });
   ck("free tanpa rental tetap tidak bisa stake AEGIS", r.status === 400 || r.status === 409);
 
   sql.prepare("UPDATE pred_markets SET close_at=? WHERE id=?")
@@ -154,7 +160,8 @@ async function main() {
   const betId = r.data.betId;
   sql.prepare("UPDATE pred_bets SET settle_after=?, result='win' WHERE id=?")
     .run(Date.now() - 1000, betId);
-  r = await M("econ/pred-settle", "POST", { betId });
+  r = await M("econ/pred-settle", "POST",
+    { betId, requestId: "rent-gems-ai-settle-1" });
   ck("AI Duel menang stake Gems: payout Gems, token 0, tanpa bonus",
     r.status === 200 && r.data.payout.gems > 100 &&
     r.data.payout.token === 0 && econ("mat_like").token_tenths === 100,

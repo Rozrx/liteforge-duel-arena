@@ -42,6 +42,8 @@ async function main() {
   await server.listen(0);
   const rpcUrl = `http://127.0.0.1:${server.address().port}`;
   const provider = new ethers.JsonRpcProvider(rpcUrl);
+  provider.pollingInterval = 100;
+  const mine1 = () => provider.send("evm_mine", []); // 2 konfirmasi pembayaran
   const deployer = await provider.getSigner(0);
   const playerRaw = ethers.Wallet.createRandom().connect(provider);
   const player = new ethers.NonceManager(playerRaw);
@@ -60,15 +62,38 @@ async function main() {
   })));
   const c = out.contracts["LiteForgeDuelNFT.sol"].LiteForgeDuelNFT;
   const factory = new ethers.ContractFactory(c.abi, "0x" + c.evm.bytecode.object, deployer);
-  const nft = await factory.deploy(signerWallet.address, "https://liteforge-duel-arena.pages.dev/metadata/");
+  const legacy = await factory.deploy(signerWallet.address, "https://liteforge-duel-arena.pages.dev/metadata/");
+  await legacy.waitForDeployment();
+  const contractAddress = await legacy.getAddress();
+  // Gacha kini menerbitkan voucher EIP-712 NFT v2 (cap-gate on-chain):
+  // deploy v2 lokal, mint/ownerOf diuji di v2.
+  const CARDS = ["hydra","fenrir","cerberus","zeus","odin","poseidon",
+    "aurelion","voidragon","voltragon","aegisprime","voidreaper","stormtitan",
+    "typhon","allfather","eclipsedragon","omegaforge"];
+  const src2 = fs.readFileSync(path.join(__dirname, "..", "contracts", "LiteForgeNFTv2.sol"), "utf8");
+  const out2 = JSON.parse(solc.compile(JSON.stringify({
+    language: "Solidity",
+    sources: { "LiteForgeNFTv2.sol": { content: src2 } },
+    settings: { evmVersion: "shanghai", optimizer: { enabled: true, runs: 200 },
+      outputSelection: { "*": { "*": ["abi", "evm.bytecode.object"] } } },
+  })));
+  const c2 = out2.contracts["LiteForgeNFTv2.sol"].LiteForgeNFTv2;
+  const nft = await new ethers.ContractFactory(c2.abi, "0x" + c2.evm.bytecode.object, deployer)
+    .deploy("LiteForge Duel Arena NFT", "LFNFT",
+      "https://liteforge-duel-arena.pages.dev/metadata/",
+      deployer.address, signerWallet.address, CARDS,
+      CARDS.map(() => 100), CARDS.map((x) => x === "hydra" ? 2 : 1),
+      [contractAddress], [0]);
   await nft.waitForDeployment();
-  const contractAddress = await nft.getAddress();
+  const v2Address = await nft.getAddress();
 
   let handlerSrc = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "[[route]].js"), "utf8");
   handlerSrc = handlerSrc
     .replace(/const CONTRACT_ADDRESS = "[^"]+";/, `const CONTRACT_ADDRESS = "${contractAddress}";`)
     .replace('const RPC_URL = "https://rpc.testnet.liteforge.zeeve.net/";', `const RPC_URL = "${rpcUrl}";`)
-    .replace(/const TREASURY_ADDRESS = "[^"]+";/, `const TREASURY_ADDRESS = "${treasury.address}";`);
+    .replace(/const TREASURY_ADDRESS = "[^"]+";/, `const TREASURY_ADDRESS = "${treasury.address}";`)
+    .replace(/const SIGNER_ADDRESS = "[^"]+";/, `const SIGNER_ADDRESS = "${signerWallet.address}";`)
+    .replace(/const NFT_V2_CONTRACT_ADDRESS = "[^"]+";/, `const NFT_V2_CONTRACT_ADDRESS = "${v2Address}";`);
   const tmpFile = path.join(os.tmpdir(), "lf-route-gacha-test.mjs");
   fs.writeFileSync(tmpFile, handlerSrc);
   const { onRequest } = await import("file://" + tmpFile);
@@ -82,7 +107,7 @@ async function main() {
         ...(useCookie && cookie ? { cookie } : {}), "cf-connecting-ip": "1.2.3.4" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const res = await onRequest({ request: req, env: { DB: db }, params: { route: route.split("/") } });
+    const res = await onRequest({ request: req, env: { DB: db, VOUCHER_SIGNER_KEY: signerWallet.privateKey }, params: { route: route.split("/") } });
     const setCookie = res.headers.get("set-cookie");
     if (setCookie && setCookie.includes("lf_session=") && !setCookie.includes("Max-Age=0"))
       cookie = setCookie.split(";")[0];
@@ -98,8 +123,7 @@ async function main() {
 
   r = await call("register", "POST", { username: "ujigacha_local", email: "ujigacha_local@test.local", password: "testpass123" }, false);
   ck("register", r.status === 201);
-  db._sqlite.prepare("INSERT INTO secrets (key, value, created_at) VALUES (?, ?, ?)")
-    .run("voucher_signer_key", signerWallet.privateKey, Date.now());
+  // kunci signer kini dari env VOUCHER_SIGNER_KEY (rotasi 20 Des)
 
   // order before wallet link -> rejected
   r = await call("nft-gacha/order", "POST", { kind: "single", series: "myth" });
@@ -107,7 +131,7 @@ async function main() {
 
   r = await call("wallet/nonce", "POST", { address: player.address });
   const sig = await player.signMessage(r.data.message);
-  r = await call("wallet/link", "POST", { address: player.address, signature: sig });
+  r = await call("wallet/link", "POST", { address: player.address, signature: sig, password: "testpass123" });
   ck("wallet linked", r.status === 200);
 
   // --- PRICE CUT 2026-12-17 20:38 WIB: unpaid OLD-price orders expire ---
@@ -155,12 +179,14 @@ async function main() {
 
   const wrongVal = await (await player.sendTransaction(
     { to: treasury.address, value: ethers.parseEther("0.05") })).wait();
+  await mine1();
   r = await call("nft-gacha/verify", "POST", { orderId: singleOrder, txHash: wrongVal.hash });
   ck("OLD price 0.05 paid to new single order rejected", r.status === 400 &&
     /exactly 0\.01/.test(r.data.error));
 
   const wrongTo = await (await player.sendTransaction(
     { to: deployer.address, value: ethers.parseEther("0.01") })).wait();
+  await mine1();
   r = await call("nft-gacha/verify", "POST", { orderId: singleOrder, txHash: wrongTo.hash });
   ck("wrong recipient rejected", r.status === 400 && /treasury/.test(r.data.error));
 
@@ -168,6 +194,7 @@ async function main() {
     "SELECT COALESCE(SUM(qty),0) n FROM cards_owned").get().n;
   const paySingle = await (await player.sendTransaction(
     { to: treasury.address, value: ethers.parseEther("0.01") })).wait();
+  await mine1();
   r = await call("nft-gacha/verify", "POST", { orderId: singleOrder, txHash: paySingle.hash });
   ck("single paid+fulfilled", r.status === 200 && r.data.order.status === "fulfilled" &&
     r.data.order.payTxHash === paySingle.hash.toLowerCase());
@@ -197,10 +224,11 @@ async function main() {
   const boxOrder = r.data.order.id;
   const payBox = await (await player.sendTransaction(
     { to: treasury.address, value: ethers.parseEther("0.10") })).wait();
+  await mine1();
   r = await call("nft-gacha/verify", "POST", { orderId: boxOrder, txHash: payBox.hash });
-  ck("box fulfilled 100% NFT + 30 cards", r.status === 200 &&
+  ck("box fulfilled 100% NFT + 15 cards", r.status === 200 &&
     ["zeus", "odin", "poseidon"].includes(r.data.order.resultCardId) &&
-    r.data.order.resultCards.length === 30 && !!r.data.voucher);
+    r.data.order.resultCards.length === 15 && !!r.data.voucher);
   const boxVoucher = r.data.voucher;
   const mintTx = await nft.connect(player).mintWithVoucher(
     boxVoucher.to, boxVoucher.cardId, BigInt(boxVoucher.nonce), boxVoucher.expiry,
@@ -209,6 +237,16 @@ async function main() {
   ck("box NFT minted ownerOf(1)=player", (await nft.ownerOf(1)) === player.address);
   r = await call("mint/confirm", "POST", { voucherId: boxVoucher.id, txHash: mintTx.hash });
   ck("mint confirm tokenId 1", r.status === 200 && r.data.tokenId === 1);
+  // voucher yang sama dipakai ulang -> kontrak menolak (nonce habis)
+  let voucherReplayReverted = false;
+  try {
+    await (await nft.connect(player).mintWithVoucher(
+      boxVoucher.to, boxVoucher.cardId, BigInt(boxVoucher.nonce),
+      boxVoucher.expiry, boxVoucher.signature, { value: 0 })).wait();
+  } catch { voucherReplayReverted = true; }
+  ck("voucher replay ditolak kontrak", voucherReplayReverted &&
+     (await nft.ownerOf(1)) === player.address);
+  player.reset(); // estimateGas revert meninggalkan celah nonce NonceManager
 
   // --- DIRECT: loop at real 20% odds until a win, then mint ---
   let directWin = null, directAttempts = 0;
@@ -219,8 +257,11 @@ async function main() {
     const oid = r.data.order.id;
     const pay = await (await player.sendTransaction(
       { to: treasury.address, value: ethers.parseEther("0.05") })).wait();
+    await mine1();
     r = await call("nft-gacha/verify", "POST", { orderId: oid, txHash: pay.hash });
     if (r.status !== 200) { console.log("direct verify err", r); break; }
+    console.log("direct attempt", directAttempts, "roll", r.data.order.roll,
+      "result", r.data.order.resultCardId);
     if (r.data.order.resultCardId === "hydra" && r.data.voucher) directWin = r.data;
   }
   console.log("direct attempts until win:", directAttempts);
