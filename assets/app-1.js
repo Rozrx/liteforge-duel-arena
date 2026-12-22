@@ -7211,10 +7211,12 @@ async function summonFx(id,side,zone){
 }
 /* ---- SPELL activation showcase + targeted spell effects ---- */
 const FIELD_GLOW={myth:"#ffd75e",gods:"#7ee7ff",dragon:"#ff9a3c",mecha:"#39f5c8"};
-/* Popup aktivasi persis preview Bos 19 Des 22:42: kartu besar +
-   label ACTIVATED + nama + deskripsi penuh + tombol Close emas.
-   TANPA timer/auto-close/countdown — efek baru lanjut sesudah Close
-   ditekan, tepat sekali (klik ganda Close tidak dobel efek). */
+/* Popup aktivasi (Bos 22 Des 21:56): yang mengaktifkan TIDAK ada
+   tombol Close, popup di sisinya hilang sendiri otomatis. Musuh
+   yang melihat ADA tombol Close supaya sempat baca efek kartu;
+   duel menunggu musuh Close (overlay memblokir aksi + reading-
+   pause server di PvP), auto tutup 10 detik supaya tidak ditahan
+   selamanya. Tepat sekali (klik ganda tidak dobel efek). */
 const _activationPopupFinishers=new Set();
 function activationPopupCloseAll(){
  [..._activationPopupFinishers].forEach(f=>f(false))}
@@ -7254,6 +7256,22 @@ function activationPopup(id,opts){
  const p=_activationQueue.then(run,run);
  _activationQueue=p.catch(()=>{});
  return p}
+function activationActivatorSide(id,opts){
+ if(opts&&(opts.activatorSide==="me"||opts.activatorSide==="ai"))
+  return opts.activatorSide;
+ if(opts&&(opts.side==="me"||opts.side==="ai"))return opts.side;
+ if(typeof D==="undefined"||!D)return"ai";
+ const has=(side,fn)=>{try{return!!fn(D[side])}catch(e){return false}};
+ const checks=[p=>(p.st||[]).some(x=>x&&x.id===id),
+  p=>(p.hand||[]).some(x=>x&&x.id===id),
+  p=>(p.monsters||[]).some(x=>x&&x.id===id),
+  p=>(p.graveCards||[]).includes(id)];
+ for(const fn of checks){const me=has("me",fn),ai=has("ai",fn);
+  if(me!==ai)return me?"me":"ai"}
+ if(D.fields){const me=!!(D.fields.me&&D.fields.me.id===id),
+   ai=!!(D.fields.ai&&D.fields.ai.id===id);
+  if(me!==ai)return me?"me":"ai"}
+ return D.myTurn?"me":"ai"}
 function activationPopupInner(id,opts,gen){
  if(gen!==undefined&&typeof _duelGen!=="undefined"&&gen!==_duelGen)
   return Promise.resolve(false);
@@ -7261,6 +7279,10 @@ function activationPopupInner(id,opts,gen){
  if(typeof D!=="undefined"&&D&&D.over)return Promise.resolve(false); /* lf-sam-dialog-over */
  opts=opts||{};
  const c=CARDS[id];if(!c)return Promise.resolve(false);
+ /* Viewer adalah musuh pengaktif hanya bila lawan yang aktivasi. */
+ const activatorSide=activationActivatorSide(id,opts);
+ const viewerIsEnemy=activatorSide==="ai";
+ const autoMs=viewerIsEnemy?10000:(reducedMotion()?500:1200);
  const stage=$("#spellstage"),fx=$("#spellfx");
  const kind=activationKind(c),label=activationLabel(c);
  const tok=stage._lfTok=(stage._lfTok||0)+1;
@@ -7268,14 +7290,16 @@ function activationPopupInner(id,opts,gen){
   <div class="lf-act-label ${kind}">${label}</div>
   <div class="${c.field?"fieldcardfx":"spellcard"} ${kind==="trap"?"trapcard":""} ${kind==="spell"?"spellcard-kind":""}"
    data-lf-style="--fc:${FIELD_GLOW[c.pack]||"#ffb340"}">${cardHTML(id)}</div>
-  <button type="button" class="lf-act-close"
-   aria-label="Close ${esc(c.name)} activation">Close</button>`;
+  ${viewerIsEnemy?`<button type="button" class="lf-act-close"
+   aria-label="Close ${esc(c.name)} activation">Close</button>`:""}`;
  fx.classList.add("on","lf-activation-popup");
+ fx.dataset.activatorSide=activatorSide;
+ fx.dataset.autoMs=String(autoMs);
  fx.setAttribute("role","dialog");
  fx.setAttribute("aria-modal","true");
  fx.setAttribute("aria-label",label+": "+c.name);
  /* Bos 20 Des: popup TANPA nama+deskripsi besar di bawah kartu
-    (mengganggu) — cukup label ACTIVATED, kartu, tombol Close.
+    (mengganggu) — cukup label ACTIVATED + kartu (+ Close di musuh).
     Nama/deskripsi tetap terbaca di frame kartu itu sendiri.
     lf-sfx-activated-kembali: Bos 21 Des 17:40 — saat notifikasi
     popup TRAP ACTIVATED / SPELL ACTIVATED (termasuk Field/Counter/
@@ -7284,18 +7308,19 @@ function activationPopupInner(id,opts,gen){
     Notifikasi Spell/Trap lain di duel tetap diam. */
  if(c.kind==="spell"||c.kind==="trap")
   sfx(c.kind==="trap"?"trap":"spell",false,true);
- /* PvP: server menjeda deadline/ack selagi popup dibaca, terikat
-    batas per popup + total per match (anti menahan duel tanpa
-    batas). Popup sendiri tetap tanpa timer di layar. */
- const pauseStart=opts.pvpEventSeq
+ /* PvP: hanya musuh yang membaca yang menjeda deadline/ack server
+    (maks 10 detik per popup), jadi pengaktif tidak bisa lanjut
+    aksi/nyerang sebelum musuh Close/auto. Pengaktif tidak menjeda. */
+ const pauseStart=(viewerIsEnemy&&opts.pvpEventSeq)
   ?pvpReadingPauseCall("start",opts.pvpEventSeq,id).catch(()=>null)
   :Promise.resolve(null);
  return new Promise(resolve=>{
-  let done=false;
+  let done=false,autoTimer=null;
   const btn=stage.querySelector(".lf-act-close");
-  const onKey=e=>{if(e.key==="Escape")finish(true)};
+  const onKey=e=>{if(viewerIsEnemy&&e.key==="Escape")finish(true)};
   const finish=async byUser=>{
    if(done)return;done=true;
+   if(autoTimer)clearTimeout(autoTimer);
    _activationPopupFinishers.delete(finish);
    document.removeEventListener("keydown",onKey);
    if(btn)btn.disabled=true;
@@ -7316,12 +7341,14 @@ function activationPopupInner(id,opts,gen){
    resolve(!!byUser);
    /* Sam pad: overlay sembunyi DULU, reading-pause end di latar —
       server lambat tidak boleh menelan klik/giliran pemain. */
-   if(opts.pvpEventSeq)pauseStart.then(started=>{
+   if(viewerIsEnemy&&opts.pvpEventSeq)pauseStart.then(started=>{
     if(started&&started.paused&&started.mine)
      return pvpReadingPauseCall("end",opts.pvpEventSeq,id)}).catch(()=>null)};
   _activationPopupFinishers.add(finish);
   if(btn)btn.addEventListener("click",()=>finish(true));
   document.addEventListener("keydown",onKey);
+  /* Pengaktif: hilang sendiri. Musuh: auto tutup 10 detik. */
+  autoTimer=setTimeout(()=>finish(true),autoMs);
   if(btn)try{btn.focus({preventScroll:true})}catch(e){}
  });
 }
@@ -7340,7 +7367,7 @@ async function fieldActivateFx(id,side,opts){
      #scr-duel, tahan renderDuel) — yang terlihat hanya SATU kartu:
      kartu popup itu sendiri yang turun perlahan ke meja. */
   if(duel)duel.classList.add(hideCls);
-  const closed=await activationPopup(id,Object.assign({},opts,{keepCard:true}));
+  const closed=await activationPopup(id,Object.assign({},opts,{keepCard:true,activatorSide:side}));
   const stage=$("#spellstage"),fx=$("#spellfx");
   const cardEl=stage?stage.querySelector(".fieldcardfx"):null;
   if(!closed||!cardEl){
@@ -7429,6 +7456,8 @@ const _spellFxInFlight=new Set();
 async function spellCastFx(id,ms,opts){
  opts=opts||{};
  const target=reducedMotion()?null:lfSpellDescendTarget(id,opts);
+ if(target&&!opts.activatorSide&&!opts.side)
+  opts=Object.assign({},opts,{activatorSide:target.side});
  if(!target)return activationPopup(id,opts);
  const key=id+":"+target.side+":"+target.zone+":"+(opts.pvpEventSeq||"");
  if(_spellFxInFlight.has(key))return activationPopup(id,opts);

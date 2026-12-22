@@ -95,9 +95,10 @@ try{
       const st=await ev(`(()=>{const c=document.querySelector(".lf-act-close");
         return {close:!!(c&&c.offsetParent),
           spell:document.querySelector("#spellstage")?.textContent.slice(0,80)||""}})()`);
-      if(st.close&&/Rite of the First Dawn/.test(st.spell)){
+      if(/Rite of the First Dawn/.test(st.spell)){
         if(!riteShot){await shot(shotName);riteShot=true}
-        await ev(`document.querySelector(".lf-act-close").click();1`);
+        // Bos 21:56: pemain tanpa Close hilang sendiri, bot ada Close
+        if(st.close)await ev(`document.querySelector(".lf-act-close").click();1`);
         break;
       }
     }

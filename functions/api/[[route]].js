@@ -8073,14 +8073,15 @@ async function pvpComputeRewards(db, match, state) {
     instantSurrender, mode, cooldown, storyCompleteReplay,
     duelCounted: localMode && !storyCompleteReplay && !capped && !cooldown && !instantSurrender };
 }
-/* Jeda baca popup aktivasi PvP (Bos 19 Des 22:42): popup di klien
-   TANPA timer sampai Close, tetapi deadline server dijeda hanya
-   maks 60 detik per popup dan maks 180 detik total per pemain per
-   match. Sesudah batas itu server jalan lagi walau popup masih
-   terbuka di klien, jadi popup tidak bisa dipakai menahan duel
-   tanpa batas. Deadline turn + ack/respons digeser sebesar waktu
-   jeda yang benar-benar dipakai. */
-const PVP_READING_PAUSE_MS = 60000;
+/* Jeda baca popup aktivasi PvP (Bos 22 Des 21:56): hanya MUSUH
+   pengaktif yang ada tombol Close dan boleh menjeda, maks 10 detik
+   per popup (auto tutup klien) dan maks 180 detik total per pemain
+   per match. Selama jeda musuh aktif, aksi pengaktif ditahan server
+   (409 readingPause) — tidak bisa nyerang sebelum musuh Close.
+   Pengaktif sendiri tidak bisa menjeda event-nya. Sesudah batas
+   server jalan lagi walau popup masih terbuka di klien. Deadline
+   turn + ack/respons digeser sebesar waktu jeda yang dipakai. */
+const PVP_READING_PAUSE_MS = 10000;
 const PVP_READING_PAUSE_TOTAL_MS = 180000;
 function pvpReadingPauses(state) {
   if (!state.readingPauses || typeof state.readingPauses !== "object" ||
@@ -11175,6 +11176,9 @@ async function pvpRoute(db, request, route, method) {
         (cardId && ev.cardId !== cardId))
       return json({ error: "That activation is no longer open.",
                     view: pvpView(match, user.id) }, 409);
+    /* Pengaktif tidak ada tombol Close/jeda di sisinya (Bos 21:56):
+       hanya musuh yang membaca yang menjeda duel. */
+    if (ev.by === user.id) return reply(false, false, 0);
     if (pauses[user.id] && pauses[user.id].eventSeq === eventSeq)
       return reply(true, true, Math.max(0,
         pauses[user.id].capMs - (Date.now() - pauses[user.id].startedAt)));

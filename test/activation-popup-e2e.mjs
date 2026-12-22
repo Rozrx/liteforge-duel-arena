@@ -1,5 +1,5 @@
-// Popup aktivasi Spell/Trap/Counter tombol Close (Bos 19 Des 22:42):
-// tanpa timer di klien, jeda baca PvP terikat batas di server.
+// Popup aktivasi (Bos 22 Des 21:56): pengaktif tanpa Close hilang
+// sendiri, musuh ada Close + auto 10 detik, duel menunggu musuh.
 // Jalankan: node test/activation-popup-e2e.mjs
 import { spawn } from "child_process";
 import fs from "fs";
@@ -81,8 +81,10 @@ const baseDeadline = Date.now() + 10000;
   st.events = [{ seq: 1, type: "trap", by: bId,
                  cardId: "mirrormedusa", msg: "Mirror springs" },
                { seq: 2, type: "spell", by: aId,
-                 cardId: "ambrosia", msg: "Ambrosia activates" }];
-  st.eventSeq = 2;
+                 cardId: "ambrosia", msg: "Ambrosia activates" },
+               { seq: 3, type: "spell", by: aId,
+                 cardId: "ambrosia", msg: "Ambrosia again" }];
+  st.eventSeq = 3;
   st.pending = { id: 1, stage: "trap", responderId: bId,
                  attackerId: aId, defenderId: bId, trapId: "mirrormedusa",
                  attackerZone: 0, target: 0, createdAt: Date.now(),
@@ -95,42 +97,51 @@ let r = await B("pvp/reading-pause/start", "POST",
 ck("pause: cardId tidak cocok event ditolak", r.status === 409);
 r = await B("pvp/reading-pause/start", "POST",
   { matchId: mid, eventSeq: 1, cardId: "mirrormedusa" });
-ck("pause: start B jeda 60 detik", r.status === 200 && r.data.paused &&
-   r.data.mine && r.data.capMs === 60000, JSON.stringify(r.data));
-r = await A("pvp/action", "POST",
+ck("pause: pengaktif sendiri tidak bisa jeda (tanpa Close)",
+   r.status === 200 && r.data.paused === false, JSON.stringify(r.data));
+r = await A("pvp/reading-pause/start", "POST",
+  { matchId: mid, eventSeq: 1, cardId: "mirrormedusa" });
+ck("pause: musuh jeda maks 10 detik", r.status === 200 && r.data.paused &&
+   r.data.mine && r.data.capMs === 10000, JSON.stringify(r.data));
+r = await B("pvp/action", "POST",
   { matchId: mid, version: row().version, action: { type: "endTurn" } });
-ck("pause: aksi lawan ditahan selama membaca",
+ck("pause: pengaktif coba aksi saat musuh belum Close ditahan",
    r.status === 409 && r.data.readingPause === true);
 r = await B("pvp/pending/ack", "POST",
   { matchId: mid, pendingId: 1, stage: "trap" });
-ck("pause: ack ditahan, jam 30 detik belum jalan",
+ck("pause: ack ditahan, jam respons belum jalan",
    r.status === 409 && r.data.readingPause === true &&
    state().pending.ackedAt === null);
 { const st = state();
-  st.readingPauses[bId].startedAt = Date.now() - 5000; save(st); }
-r = await B("pvp/reading-pause/end", "POST",
+  st.readingPauses[aId].startedAt = Date.now() - 5000; save(st); }
+r = await A("pvp/reading-pause/end", "POST",
   { matchId: mid, eventSeq: 1, cardId: "mirrormedusa" });
-ck("pause: Close menggeser deadline + ackDeadline ~5 detik",
+ck("pause: Close musuh menggeser deadline + ackDeadline ~5 detik",
    r.status === 200 && !r.data.paused &&
    Math.abs(state().deadline - (baseDeadline + 5000)) < 1500 &&
    Math.abs(state().pending.ackDeadline - (baseDeadline + 5000)) < 1500,
    "deadline=" + state().deadline + " base=" + baseDeadline);
-r = await B("pvp/reading-pause/start", "POST",
-  { matchId: mid, eventSeq: 1, cardId: "mirrormedusa" });
-ck("pause: event sama tidak bisa dijeda dua kali oleh pemain sama",
-   r.status === 200 && r.data.paused === false);
-
-/* Pemain lain membaca event sama, lalu batas 60 detik lewat:
-   server jalan lagi walau popup klien masih terbuka. */
 r = await A("pvp/reading-pause/start", "POST",
   { matchId: mid, eventSeq: 1, cardId: "mirrormedusa" });
-ck("pause: pemain lain boleh jeda event sama", r.data.paused === true);
+ck("pause: event sama tidak bisa dijeda dua kali oleh musuh sama",
+   r.status === 200 && r.data.paused === false);
+
+/* Musuh lain membaca event pengaktif A, lewat auto 10 detik:
+   server jalan lagi walau popup klien masih terbuka. */
+r = await B("pvp/reading-pause/start", "POST",
+  { matchId: mid, eventSeq: 2, cardId: "ambrosia" });
+ck("pause: musuh B boleh jeda event A", r.data.paused === true &&
+   r.data.capMs === 10000);
+r = await A("pvp/action", "POST",
+  { matchId: mid, version: row().version, action: { type: "endTurn" } });
+ck("pause: A pengaktif tidak bisa nyerang/aksi sebelum B Close",
+   r.status === 409 && r.data.readingPause === true);
 { const st = state();
-  st.readingPauses[aId].startedAt = Date.now() - 61000; save(st); }
-r = await B("pvp/state?matchId=" + mid, "GET");
-ck("pause: lewat batas 60 detik server finalisasi + geser 60 detik",
-   r.status === 200 && !state().readingPauses[aId] &&
-   Math.abs(state().deadline - (baseDeadline + 65000)) < 2000,
+  st.readingPauses[bId].startedAt = Date.now() - 11000; save(st); }
+r = await A("pvp/state?matchId=" + mid, "GET");
+ck("pause: lewat auto 10 detik server finalisasi + geser 10 detik",
+   r.status === 200 && !state().readingPauses[bId] &&
+   Math.abs(state().deadline - (baseDeadline + 15000)) < 2000,
    "deadline=" + state().deadline);
 const tAck = Date.now();
 r = await B("pvp/pending/ack", "POST",
@@ -142,14 +153,14 @@ ck("pause: sesudah jeda ack memberi 30 detik penuh",
 /* Total jeda per pemain per match terikat 180 detik. */
 { const st = state();
   st.pending = null; st.deadline = Date.now() + 90000;
-  st.readingPauseTotalMs = { [aId]: 179000 }; save(st); }
-r = await A("pvp/reading-pause/start", "POST",
-  { matchId: mid, eventSeq: 2, cardId: "ambrosia" });
+  st.readingPauseTotalMs = { [bId]: 179000 }; save(st); }
+r = await B("pvp/reading-pause/start", "POST",
+  { matchId: mid, eventSeq: 3, cardId: "ambrosia" });
 ck("pause: sisa total membatasi cap popup berikutnya",
    r.status === 200 && r.data.paused && r.data.capMs === 1000,
    JSON.stringify(r.data));
-await A("pvp/reading-pause/end", "POST",
-  { matchId: mid, eventSeq: 2, cardId: "ambrosia" });
+await B("pvp/reading-pause/end", "POST",
+  { matchId: mid, eventSeq: 3, cardId: "ambrosia" });
 
 /* ---------- UI: popup Close tanpa timer ---------- */
 const server = spawn("node", ["test/local-server.mjs"], { stdio: "ignore" });
@@ -193,7 +204,7 @@ try {
     if(_lf)_lf.style.display="none";
     document.querySelectorAll(".screen").forEach(e=>e.classList.remove("on"));
     document.querySelector("#scr-duel").classList.add("on");
-    D={myTurn:true,busy:true,over:false,phase:"battle",turn:3,turnCount:5,
+    D={myTurn:true,busy:false,over:false,phase:"battle",turn:3,turnCount:5,
       attacker:null,pending:null,log:"Mirror of Medusa springs!",
       field:null,firstTurn:false,
       me:{lp:5000,hand:[{uid:1,id:"pegasus"},{uid:2,id:"harpy"}],
@@ -205,83 +216,148 @@ try {
         st:[null,null,null]},
       foe:{name:"Veyra",title:"TESTNET AI",img:"hades",avatar:null}};
     renderDuel(); true`);
-  await ev(`window.__actCount=0;
-    window.__actP=spellCastFx("mirrormedusa").then(()=>{window.__actCount++});
-    true`);
-  await sleep(1700); /* melewati durasi lama 1,05 detik */
-  const trapInfo = await ev(`(()=>{const fx=document.querySelector("#spellfx");
-    const st=document.querySelector("#spellstage");
-    const btn=st.querySelector(".lf-act-close");
-    const r=st.getBoundingClientRect(), br=btn.getBoundingClientRect();
-    return {open:fx.classList.contains("on")&&
-      fx.classList.contains("lf-activation-popup"),
-      text:st.textContent, btnH:br.height,
-      inView:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,
-      countdown:!!st.querySelector(".tpbar"),
-      labelBlock:!!st.querySelector(".spelllabel")}})()`);
-  ck("UI HP: Trap popup tetap terbuka melewati durasi lama",
-     trapInfo.open && /TRAP ACTIVATED/.test(trapInfo.text) &&
-     /Mirror of Medusa/.test(trapInfo.text) &&
-     /destroy that monster/.test(trapInfo.text) &&
-     /Close/.test(trapInfo.text) && !trapInfo.labelBlock,
-     JSON.stringify(trapInfo));
-  ck("UI HP: tombol Close kecil rapi, popup muat, tanpa countdown",
-     trapInfo.btnH >= 40 && trapInfo.btnH <= 48 && trapInfo.inView && !trapInfo.countdown,
-     JSON.stringify(trapInfo));
   fs.mkdirSync("shots-activation-popup", { recursive: true });
   const shot = async (name) => {
     const r = await cdp("Page.captureScreenshot", { format: "png" });
     fs.writeFileSync(path.join("shots-activation-popup", name),
       Buffer.from(r.result.data, "base64"));
   };
-  await shot("popup-close-390.png");
+  const popupInfo = () => ev(`(()=>{const fx=document.querySelector("#spellfx");
+    const st=document.querySelector("#spellstage");
+    const btn=st.querySelector(".lf-act-close");
+    const r=st.getBoundingClientRect();
+    return {open:fx.classList.contains("on")&&
+      fx.classList.contains("lf-activation-popup"),
+      text:st.textContent, hasClose:!!btn,
+      btnH:btn?btn.getBoundingClientRect().height:0,
+      side:fx.dataset.activatorSide, autoMs:Number(fx.dataset.autoMs||0),
+      inView:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,
+      countdown:!!st.querySelector(".tpbar"),
+      labelBlock:!!st.querySelector(".spelllabel")}})()`);
+  /* Klik mouse asli di tengah tombol duel: overlay popup harus
+     menelan klik, fase tidak berubah selama popup terbuka. */
+  const realClickDuelButton = async () => {
+    const pt = await ev(`(()=>{const b=[...document.querySelectorAll("button")]
+      .find(x=>/END TURN|BATTLE/.test(x.textContent||""));
+      if(!b)return null;const r=b.getBoundingClientRect();
+      return {x:r.left+r.width/2,y:r.top+r.height/2,
+        hit:(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)||{}).id||""}})()`);
+    if (!pt) return null;
+    await cdp("Input.dispatchMouseEvent",
+      { type: "mousePressed", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
+    await cdp("Input.dispatchMouseEvent",
+      { type: "mouseReleased", x: pt.x, y: pt.y, button: "left", clickCount: 1 });
+    await sleep(250);
+    return pt;
+  };
+
+  const waitPopup = async () => {
+    for (let k = 0; k < 40; k++) {
+      const inf = await popupInfo();
+      if (inf.open) return inf;
+      await sleep(150);
+    }
+    return popupInfo();
+  };
+
+  /* 1) Pemain mengaktifkan: TANPA Close, hilang sendiri. */
+  await ev(`window.__actCount=0;
+    window.__actP=spellCastFx("mirrormedusa",null,{side:"me",zone:0,fromSet:true})
+      .then(()=>{window.__actCount++}); true`);
+  let info = await waitPopup();
+  ck("UI HP: aktivasi sendiri tanpa tombol Close",
+     info.open && info.side === "me" && !info.hasClose &&
+     /TRAP ACTIVATED/.test(info.text), JSON.stringify(info));
+  const phaseBefore = await ev(`D.phase`);
+  const hitOwn = await realClickDuelButton();
+  ck("UI HP: selama popup sendiri terbuka aksi duel tertahan overlay",
+     (await ev(`D.phase`)) === phaseBefore && (await popupInfo()).open,
+     JSON.stringify(hitOwn));
+  await ev(`window.__actP.then(()=>window.__actCount)`);
+  await sleep(500);
+  ck("UI HP: popup sendiri hilang sendiri, efek lanjut tepat sekali",
+     await ev(`window.__actCount`) === 1 &&
+     await ev(`document.querySelector("#spellfx").classList.contains("on")`) === false);
+
+  /* 2) Lawan mengaktifkan: ADA Close, duel menunggu Close. */
+  await ev(`D.ai.st[0]={id:"mirrormedusa",setTurn:1}; D.myTurn=true;
+    window.__actCount=0;
+    window.__actP=spellCastFx("mirrormedusa",null,{side:"ai",zone:0,fromSet:true})
+      .then(()=>{window.__actCount++}); true`);
+  info = await waitPopup();
+  await sleep(1700); /* melewati durasi auto sisi pengaktif */
+  info = await popupInfo();
+  ck("UI HP: aktivasi lawan ada Close, tetap terbuka buat dibaca",
+     info.open && info.side === "ai" && info.hasClose &&
+     info.autoMs === 10000 && /TRAP ACTIVATED/.test(info.text) &&
+     /Mirror of Medusa/.test(info.text) && !info.labelBlock,
+     JSON.stringify(info));
+  ck("UI HP: tombol Close kecil rapi, popup muat, tanpa countdown",
+     info.btnH >= 40 && info.btnH <= 48 && info.inView && !info.countdown,
+     JSON.stringify(info));
+  await shot("popup-lawan-close-390.png");
+  const hitEnemy = await realClickDuelButton();
+  ck("UI HP: musuh belum Close, klik aksi duel tertahan",
+     (await popupInfo()).open && await ev(`window.__actCount`) === 0,
+     JSON.stringify(hitEnemy));
   await ev(`const b=document.querySelector(".lf-act-close");
     b.click(); b.click(); true`);
   await ev(`window.__actP.then(()=>window.__actCount)`);
-  await sleep(450);
-  ck("UI HP: klik ganda Close melanjutkan efek tepat sekali",
+  await sleep(500);
+  ck("UI HP: sesudah Close duel lanjut tepat sekali",
+     await ev(`window.__actCount`) === 1 &&
+     await ev(`document.querySelector("#spellfx").classList.contains("on")`) === false);
+
+  /* 3) Lawan tidak Close: auto tutup 10 detik. */
+  await ev(`window.__actCount=0;
+    window.__actP=spellCastFx("ambrosia",null,{side:"ai"})
+      .then(()=>{window.__actCount++}); true`);
+  info = await waitPopup();
+  ck("UI HP: popup lawan autoMs 10000 tercatat",
+     info.open && info.hasClose && info.autoMs === 10000,
+     JSON.stringify(info));
+  await ev(`window.__actP.then(()=>window.__actCount)`);
+  await sleep(600);
+  ck("UI HP: popup lawan auto tutup 10 detik, duel lanjut",
      await ev(`window.__actCount`) === 1 &&
      await ev(`document.querySelector("#spellfx").classList.contains("on")`) === false);
 
   for (const [id, label] of [["ambrosia", "SPELL ACTIVATED"],
                              ["decreefate", "COUNTER TRAP ACTIVATED"]]) {
-    await ev(`window.__actP=spellCastFx("${id}"); true`);
-    await sleep(250);
-    const info = await ev(`document.querySelector("#spellstage").textContent`);
-    ck("UI: label " + label, (info || "").includes(label), info);
+    await ev(`window.__actP=spellCastFx("${id}",null,{side:"ai"}); true`);
+    await waitPopup();
+    const t = await ev(`document.querySelector("#spellstage").textContent`);
+    ck("UI lawan: label " + label + " + Close",
+       (t || "").includes(label) && /Close/.test(t || ""), t);
     await ev(`document.querySelector(".lf-act-close").click(); true`);
     await ev(`window.__actP.then(()=>true)`);
-    await sleep(400);
+    await sleep(500);
   }
 
   await ev(`window.__actP=fieldActivateFx("fieldmyth","me"); true`);
-  await sleep(250);
+  await waitPopup();
   const fieldInfo = await ev(
     `document.querySelector("#spellstage").textContent`);
-  ck("UI: Field Spell popup kartu + Close tanpa blok deskripsi",
+  const fieldHasClose = await ev(
+    `!!document.querySelector(".lf-act-close")`);
+  ck("UI: Field Spell sendiri popup tanpa Close",
      /FIELD SPELL ACTIVATED/.test(fieldInfo || "") &&
-     /gain 300 ATK/.test(fieldInfo || "") && /Close/.test(fieldInfo || ""),
+     /gain 300 ATK/.test(fieldInfo || "") && !fieldHasClose,
      fieldInfo);
-  await ev(`document.querySelector(".lf-act-close").click(); true`);
   await ev(`window.__actP.then(()=>true)`);
-  await sleep(450);
+  await sleep(2200); /* auto + kartu turun ke zona */
 
   for (const [w, h, name] of [[768, 1024, "popup-close-pad.png"],
                               [1366, 768, "popup-close-laptop.png"]]) {
     await viewport(w, h);
-    await ev(`window.__actP=spellCastFx("mirrormedusa"); true`);
-    await sleep(350);
-    const info = await ev(`(()=>{const st=document.querySelector("#spellstage");
-      const r=st.getBoundingClientRect();
-      return {open:document.querySelector("#spellfx").classList.contains("on"),
-        inView:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,
-        w:r.width,h:r.height}})()`);
-    ck(`UI ${w}x${h}: popup muat tanpa overflow`,
-       info.open && info.inView, JSON.stringify(info));
+    await ev(`window.__actP=spellCastFx("mirrormedusa",null,{side:"ai",zone:0,fromSet:true}); true`);
+    const inf2 = await waitPopup();
+    ck(`UI ${w}x${h}: popup lawan Close muat tanpa overflow`,
+       inf2.open && inf2.hasClose && inf2.inView, JSON.stringify(inf2));
     await shot(name);
     await ev(`document.querySelector(".lf-act-close").click(); true`);
     await ev(`window.__actP.then(()=>true)`);
-    await sleep(400);
+    await sleep(500);
   }
   ws.close();
 } finally {
