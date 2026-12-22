@@ -157,7 +157,7 @@ try {
     }
     await sleep(600);
     const s = await ev(`clearInterval(window.__si);window.__s`);
-    analyze(label, s);
+    analyze(label, s); return s;
   };
 
   const fullMe = `[${G("griffin")},${G("harpy")},${G("artemis")}]`;
@@ -186,12 +186,16 @@ try {
       setMe, `[{id:"shattersnare",setTurn:1},{id:"mirrormedusa",setTurn:2},null]`));
 
   // 2 trap destroy attacker
-  await run("2-trap-destroy",
+  const s2=await run("2-trap-destroy",
     view("[]", fullMe, fullAi, 5, setMe, `[{id:"mirrormedusa",setTurn:1},null,null]`, true),
-    view(`[{seq:1,type:"trap",mine:false,cardId:"mirrormedusa",targetZone:0,targetMine:false,msg:"Mirror of Medusa destroys Griffin!"},
+    view(`[{seq:1,type:"trap",mine:false,cardId:"mirrormedusa",targetZone:0,targetMine:false,fromSet:true,stZone:0,msg:"Mirror of Medusa destroys Griffin!"},
       {seq:2,type:"attack",mine:true,cardId:null,msg:"The attack is cancelled — the attacker is gone."}]`,
       `[null,${G("harpy")},${G("artemis")}]`, fullAi, 6, setMe, "[null,null,null]", true));
 
+  { const iP=s2.findIndex(x=>x.popup),iS=s2.findIndex(x=>x.smoke),iO=s2.findIndex(x=>x.stOpen);
+    ck("2 Trap musuh dibalik di meja sebelum popup",iO>=0&&iO<iP,JSON.stringify({iO,iP}));
+    ck("2 Trap musuh tetap di meja selama efek asap",iS>=0&&s2.slice(iP).filter(x=>x.smoke).every(x=>x.stOpen));
+    ck("2 Trap musuh hilang sesudah efek",s2.slice(-5).every(x=>!x.stOpen)); }
   // 3 spell destroy + spell set destroy
   await run("3-spell-destroy",
     view("[]", fullMe, fullAi, 7, setMe, setAi, true),

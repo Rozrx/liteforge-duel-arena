@@ -609,6 +609,7 @@ function publicConfig() {
     trapFlipPopupMeja22des: "lf-trap-flip-popup-meja-22des",
     coinflipKencang22des: "lf-coinflip-kencang-22des",
     botDuluanBukanResume22des: "lf-bot-duluan-bukan-resume-22des",
+    trapMusuhMeja22des: "lf-trap-musuh-meja-22des",
     botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
     resumeNoReplay: "lf-resume-tanpa-replay-22des",
@@ -7803,39 +7804,39 @@ function pvpApplyTrapEffect(state, pend) {
   const att = me.monsters[pend.attackerZone];
   const trapName = pvpCard(pend.trapId).name;
   const fx = pvpCard(pend.trapId).fx;
-  if (!att) { pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName} springs, but the attacker is already gone.`); return; }
+  if (!att) { pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName} springs, but the attacker is already gone.`, { fromSet: true, stZone: pend.trapZone }); return; }
   const attName = pvpCard(att.id).name;
   if (fx === "destroy") {
     if (pvpOmegaProtect(state, pend.attackerId, pend.attackerZone)) {
-      pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName} strikes ${attName}, but it survives by its effect — it cannot be destroyed by card effects this turn!`);
+      pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName} strikes ${attName}, but it survives by its effect — it cannot be destroyed by card effects this turn!`, { fromSet: true, stZone: pend.trapZone });
       pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
       return;
     }
     const dead = pvpSendMonsterToGrave(me, pend.attackerZone);
-    pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName} destroys ${attName}!`, { targetZone: pend.attackerZone, targetMine: false });
+    pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName} destroys ${attName}!`, { targetZone: pend.attackerZone, targetMine: false, fromSet: true, stZone: pend.trapZone });
     pvpQueueWisp(state, pend.attackerId, dead);
   } else if (fx === "facedown") {
     pvpFlipFaceDown(me, pend.attackerZone);
     pvpEvent(state, "spell", pend.defenderId, pend.trapId,
       `${trapName} flips ${attName} face-down in Defense Position — the attack is negated!`,
-      { targetZone: pend.attackerZone, targetMine: false });
+      { targetZone: pend.attackerZone, targetMine: false, fromSet: true, stZone: pend.trapZone });
   } else if (fx === "boost" && pend.target !== null && foe.monsters[pend.target]) {
     foe.monsters[pend.target].atkMod = (foe.monsters[pend.target].atkMod || 0) + 500;
-    pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName}: ${pvpCard(foe.monsters[pend.target].id).name} gains 500 ATK!`, { targetZone: pend.target, targetMine: pend.defenderId !== pend.attackerId });
+    pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName}: ${pvpCard(foe.monsters[pend.target].id).name} gains 500 ATK!`, { targetZone: pend.target, targetMine: pend.defenderId !== pend.attackerId, fromSet: true, stZone: pend.trapZone });
     pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
   } else if (fx === "mirror") {
     if (pvpOmegaProtect(state, pend.attackerId, pend.attackerZone)) {
-      pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName} strikes ${attName}, but it survives by its effect — it cannot be destroyed by card effects this turn!`);
+      pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName} strikes ${attName}, but it survives by its effect — it cannot be destroyed by card effects this turn!`, { fromSet: true, stZone: pend.trapZone });
       pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
       return;
     }
     const dead = pvpSendMonsterToGrave(me, pend.attackerZone);
-    pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName} destroys ${attName}!`, { targetZone: pend.attackerZone, targetMine: false });
+    pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName} destroys ${attName}!`, { targetZone: pend.attackerZone, targetMine: false, fromSet: true, stZone: pend.trapZone });
     pvpQueueWisp(state, pend.attackerId, dead);
   } else if (fx === "weaken") {
     const before = pvpAtk(state, att);
     att.atkMod = (att.atkMod || 0) - 800;
-    pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName}: ${attName} loses 800 ATK (${before} → ${pvpAtk(state, att)})!`, { targetZone: pend.attackerZone, targetMine: false });
+    pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName}: ${attName} loses 800 ATK (${before} → ${pvpAtk(state, att)})!`, { targetZone: pend.attackerZone, targetMine: false, fromSet: true, stZone: pend.trapZone });
     pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
   } else if (fx === "stkill") {
     // Set Quick-Play Shatter/Banish merespons serangan: hancurkan
@@ -7845,19 +7846,19 @@ function pvpApplyTrapEffect(state, pend) {
       const dead = pvpClearField(state, pend.attackerId);
       pvpSendToGrave(me, dead.id);
       pvpEvent(state, "spell", pend.defenderId, pend.trapId,
-        `${trapName} destroys the Field Spell ${pvpCard(dead.id).name}! The attack continues!`);
+        `${trapName} destroys the Field Spell ${pvpCard(dead.id).name}! The attack continues!`, { fromSet: true, stZone: pend.trapZone });
     } else {
       const zi = me.st.findIndex(Boolean);
       if (zi >= 0) pvpSendStToGrave(me, zi);
       pvpEvent(state, "spell", pend.defenderId, pend.trapId,
-        `${trapName} destroys a Set card! The attack continues!`);
+        `${trapName} destroys a Set card! The attack continues!`, { fromSet: true, stZone: pend.trapZone });
     }
     pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
   } else if (fx === "snare") { // negate + Defense (balance 20 Des: tanpa draw)
     att.pos = "def";
     pvpEvent(state, "trap", pend.defenderId, pend.trapId,
       `${trapName} negates the attack and switches ${attName} to Defense Position!`,
-      { targetZone: pend.attackerZone, targetMine: false });
+      { targetZone: pend.attackerZone, targetMine: false, fromSet: true, stZone: pend.trapZone });
   }
 }
 function pvpConsumeActivation(state, activatorId, action) {

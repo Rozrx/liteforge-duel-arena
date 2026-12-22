@@ -6837,6 +6837,9 @@ function lfSpellDescendTarget(id,opts){
  let fromSet=!!(opts&&opts.fromSet);
  if(side!=="me"&&side!=="ai")side=null;
  if(!Number.isInteger(zone)||zone<0||zone>2)zone=null;
+ if(side&&zone===null&&fromSet){
+  const z=D[side].st.findIndex(x=>x&&!x.continuous&&!x.equip);
+  if(z>=0)zone=z}
  if(side&&zone!==null)return{side,zone,stay,fromSet};
  /* Zona yang sudah berisi kartu ini face-up (Equip/Continuous
     PvP, Continuous Set yang dibuka): turun ke zonanya sendiri. */
@@ -10491,7 +10494,7 @@ async function pvpAttackFx(ev,sim){
 async function pvpTrapFx(ev,next,sim,view,opts){
  const trap=CARDS[ev.cardId];
  if(!sim||trap.fx==="counter"||trap.fx==="fieldcounter"||ev.cardId==="allfather"){
-  await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",fromSet:ev.cardId!=="allfather",deferFade:!!(opts&&opts.deferFade)});return}
+  await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:ev.cardId!=="allfather",deferFade:!!(opts&&opts.deferFade)});return}
  const defSide=ev.mine?"me":"ai",attSide=ev.mine?"ai":"me";
  const countered=/negates it|survives by its effect/.test(ev.msg||"");
  const mayCounter=/may Counter/.test(ev.msg||"");
@@ -10509,7 +10512,7 @@ async function pvpTrapFx(ev,next,sim,view,opts){
  }
  const defIdx=sim[defSide].monsters.findIndex(Boolean);
  await chargeFx(attSide,attIdx);
- await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:defSide,fromSet:true,deferFade:!!(opts&&opts.deferFade)});
+ await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:defSide,zone:ev.stZone,fromSet:true,deferFade:!!(opts&&opts.deferFade)});
  if(mayCounter||trap.fx==="counter")return; /* chain belum resolve / Counter tampil saja — hasil di event berikutnya */
  if(countered||trap.fx==="weaken"||trap.fx==="boost"||trap.fx==="stkill"||trap.fx==="facedown"){
   if(trap.fx==="weaken"&&sim[attSide].monsters[attIdx])
