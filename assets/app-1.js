@@ -2946,7 +2946,7 @@ let lfCoinDetail=null,lfCoinZkUsdc={price:null,pool:null,at:0,loading:false,fee:
    tidak ditampilkan. Volume/fees/rewards/APR tanpa indexer = —. */
 let lfPoolSearch="",lfPoolTab="all",lfPoolSort="rewards",lfPoolApr="max",
  lfPoolView="list",lfPoolFiltersOpen=false,lfPoolOnlyAddable=false,
- lfPoolCreateOpen=false,lfPoolSelected="aegis-zkltc";
+ lfPoolCreateOpen=false,lfPoolSelected="aegis-zkltc",lfPoolAddOpen=false;
 /* lf-swap-max-saldo-23des (Bos 23 Des 00:03 swap lancar tapi tidak
    ada MAX, saldo game tidak kebaca): saldo wallet on-chain dan
    saldo in-game ditampilkan terpisah labelnya; persen/MAX dihitung
@@ -3287,8 +3287,6 @@ function lfLpFlip(){
  const el=document.getElementById("lf-lp-top-amount");
  if(el&&botVal)el.value=botVal;
  lfLpPaint();
- const card=document.getElementById("lf-addlp-card");
- if(card)card.scrollIntoView({block:"center"});
 }
 function lfPoolTvlText(){
  const r=lfLpReserves;
@@ -3357,7 +3355,7 @@ function lfPoolPaintList(){
 }
 function lfPoolSelect(id){
  lfPoolSelected=id;sfx("click");
- if(id==="aegis-zkltc"){lfPoolPaintList();lfLpScrollAdd();return}
+ if(id==="aegis-zkltc"){lfPoolPaintList();lfLpOpenAdd();return}
  lfPoolPaintList();lfCoinZkUsdcLoad();
 }
 function lfPoolPlus(id,ev){
@@ -3423,7 +3421,10 @@ function lfPoolCardHTML(){
   <div class="lf-liq-list ${lfPoolView}" id="lf-liq-list">${lfPoolListHTML()}</div>
   <p class="wx-limit" id="lf-lp-mine">Your LP shares load when wallet connected.</p>
  </div>
- <div class="wx-sec">ADD LIQUIDITY · AEGIS / zkLTC</div><div class="wx-card" id="lf-addlp-card">
+ <div class="lf-addlp-overlay${lfPoolAddOpen?" on":""}" id="lf-addlp-overlay" aria-hidden="${!lfPoolAddOpen}">
+ <div class="wx-card lf-addlp-panel" id="lf-addlp-card" role="dialog" aria-modal="true" aria-label="Add liquidity AEGIS zkLTC">
+  <div class="lf-addlp-head"><div><h3>Add Liquidity</h3><small>AEGIS / zkLTC · LiteForge DEX · fee 1%</small></div>
+   <button type="button" class="lf-addlp-close" data-lf-onclick="h311" aria-label="Close add liquidity">✕</button></div>
   <div class="wx-labrow"><label>TOP</label><span class="wx-out" id="lf-lp-top-bal">${esc(lfLpBalText(lfLpTop))}</span></div>
   <div class="wx-inrow lf-lp-inrow"><input id="lf-lp-top-amount" type="number" inputmode="decimal" min="0" step="any" placeholder="${lfLpTop} amount" aria-label="Top liquidity amount" data-lf-oninput="h294">
    <select id="lf-lp-top-token" aria-label="Top token" data-lf-onchange="h295">${opts(lfLpTop)}</select></div>
@@ -3436,7 +3437,7 @@ function lfPoolCardHTML(){
   <p class="wx-limit">Fee 1% shared with LP · LP shares in the DEX contract · remove anytime · your own wallet signs</p>
   <button class="wx-primary" data-lf-onclick="h285">ADD LIQUIDITY</button>
   <button type="button" class="wx-max lf-pool-remove" data-lf-style="width:100%;margin-top:8px" data-lf-onclick="h286">REMOVE MY LIQUIDITY</button>
-  <p class="wx-err" id="lf-lp-err" role="alert"></p></div>
+  <p class="wx-err" id="lf-lp-err" role="alert"></p></div></div>
  <div class="wx-sec">HOLDER POOL · SEASON 1</div>
   <div class="wx-card wx-poolcard">
    ${lfHolderPoolHTML()}
@@ -3536,18 +3537,28 @@ function lfCoinAction(sym,act){
   const c=document.getElementById("lf-swap-card");
   if(c)c.scrollIntoView({behavior:"smooth",block:"center"});
  }else if(act==="addlp"){
-  lfLpTop=sym;lfExchMainTab="pool";renderExchange();lfLpScrollAdd();
+  lfLpTop=sym;lfExchMainTab="pool";renderExchange();lfLpOpenAdd();
  }else if(act==="transfer"){
   lfExchMainTab="swap";renderExchange();
   const c=document.getElementById("lf-transfer-card");
   if(c)c.scrollIntoView({behavior:"smooth",block:"center"});
  }
 }
-function lfLpScrollAdd(){
- const card=document.getElementById("lf-addlp-card");
- if(card)card.scrollIntoView({behavior:"smooth",block:"center"});
+/* lf-pool-ringkas-transparan-23des (Bos 23 Des 00:56 pencet pool
+   tidak usah scroll ke bawah buat Add LP, terlalu besar dan tidak
+   transparan): Add LP panel kaca ringkas muncul di tempat. */
+function lfLpOpenAdd(){
+ lfPoolAddOpen=true;sfx("click");
+ const ov=document.getElementById("lf-addlp-overlay");
+ if(ov){ov.classList.add("on");ov.setAttribute("aria-hidden","false")}
+ lfLpPaint();
  const el=document.getElementById("lf-lp-top-amount");
- if(el)setTimeout(()=>el.focus(),350);
+ if(el)setTimeout(()=>el.focus({preventScroll:true}),80);
+}
+function lfLpCloseAdd(){
+ lfPoolAddOpen=false;sfx("click");
+ const ov=document.getElementById("lf-addlp-overlay");
+ if(ov){ov.classList.remove("on");ov.setAttribute("aria-hidden","true")}
 }
 async function lfDexCall(data){
  return lfRpc("eth_call",[{to:LF_DEX,data},"latest"]);}

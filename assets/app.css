@@ -13689,3 +13689,59 @@ button.lf-coin:active{transform:scale(.99)}
 .lf-liq-pool .lf-pool-logos .lf-coin-ini{background:#2775ca;color:#fff;display:grid;place-items:center;font-weight:900}
 .lf-liq-search input{font-size:14px}
 .lf-liq-sort select{font-size:13.5px}
+
+/* lf-pool-ringkas-transparan-23des (Bos 23 Des 00:56): Pool ringkas
+   kaca transparan, Add LP panel muncul di tempat tanpa scroll. */
+.lf-liq{background:rgba(7,11,24,.52);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:rgba(160,180,255,.22);border-radius:18px;padding:13px 12px 11px}
+.lf-liq-title{font-size:24px}
+.lf-liq-sub{margin-top:3px;font-size:12.5px;line-height:1.35}
+.lf-liq-stats{margin-top:11px}
+.lf-liq-stats>div{padding:0 9px}
+.lf-liq-stats small{font-size:11.5px}
+.lf-liq-stats b{margin-top:2px;font-size:13px}
+.lf-liq-searchrow{gap:7px;margin-top:11px}
+.lf-liq-search{background:rgba(10,14,28,.45);padding:0 12px}
+.lf-liq-search span{font-size:16px}
+.lf-liq-search input{height:38px;font-size:13.5px}
+.lf-liq-filters{height:40px;padding:0 13px;background:rgba(10,14,28,.45);font-size:13.5px}
+.lf-liq-filterpanel{background:rgba(10,14,28,.45);padding:10px}
+.lf-liq-tabs{background:rgba(10,14,28,.45);margin-top:9px}
+.lf-liq-tabs button{height:34px;font-size:12.5px}
+.lf-liq-sortrow{gap:7px;margin-top:9px}
+.lf-liq-sort{background:rgba(10,14,28,.45);padding-left:12px}
+.lf-liq-sort select{height:38px;font-size:13px}
+.lf-liq-apr{background:rgba(10,14,28,.45)}
+.lf-liq-apr button{height:32px;padding:0 10px;font-size:12px}
+.lf-liq-viewrow{margin-top:9px}
+.lf-liq-view{background:rgba(10,14,28,.45)}
+.lf-liq-view button{width:40px;height:34px;font-size:15px}
+.lf-liq-create{height:40px;padding:0 16px;font-size:14px}
+.lf-liq-createpanel{background:rgba(10,14,28,.45);padding:11px}
+.lf-liq-list{gap:8px;margin-top:10px}
+.lf-liq-pool{background:rgba(10,15,30,.48);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:15px;padding:11px 12px}
+.lf-liq-poolhead{gap:9px}
+.lf-liq-pool .lf-pool-logos{width:52px;height:36px}
+.lf-liq-pool .lf-pool-logos img,.lf-liq-pool .lf-pool-logos .lf-coin-ini{width:36px;height:36px}
+.lf-liq-pool .lf-pool-logos>*:last-child{left:22px}
+.lf-liq-pair h3{font-size:16px}
+.lf-liq-pair small{font-size:11.5px}
+.lf-liq-plus{width:34px;height:34px;font-size:23px}
+.lf-liq-poolgrid{margin-top:9px;gap:8px}
+.lf-liq-poolgrid small{font-size:11.5px}
+.lf-liq-poolgrid b{margin-top:2px;font-size:13px}
+.lf-liq-detail{margin-top:7px;font-size:11px;line-height:1.4}
+.lf-liq-open{height:38px;margin-top:9px;font-size:12.5px}
+.lf-liq #lf-lp-mine{margin-top:9px;font-size:11.5px}
+.lf-addlp-overlay{position:fixed;inset:0;z-index:1200;display:none;place-items:center;padding:14px;background:rgba(2,5,14,.58);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.lf-addlp-overlay.on{display:grid}
+.lf-addlp-panel{width:min(94vw,400px);max-height:92dvh;overflow:auto;background:rgba(9,14,30,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,215,106,.35);border-radius:18px;padding:13px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.lf-addlp-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:9px}
+.lf-addlp-head h3{margin:0;font-size:17px;color:#fff}
+.lf-addlp-head small{color:#aeb6c9;font-size:11.5px}
+.lf-addlp-close{margin-left:auto;flex:none;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font-size:14px;cursor:pointer}
+.lf-addlp-panel .wx-inrow input{height:38px;font-size:14px}
+.lf-addlp-panel .lf-swap-pcts{gap:6px;margin-top:6px}
+.lf-addlp-panel .lf-swap-pcts .lf-pct{height:30px;font-size:11px}
+.lf-addlp-panel .wx-max{height:36px}
+.lf-addlp-panel .wx-primary{height:40px;margin-top:8px}
+.lf-addlp-panel .wx-limit{font-size:11px;line-height:1.4}

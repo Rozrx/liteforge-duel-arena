@@ -294,7 +294,7 @@ h294:function(event,__a){lfLpAutoAmount()},
 h295:function(event,__a){lfLpTop=this.value;renderExchange();lfPoolListLoad()},
 h296:function(event,__a){lfLpFlip()},
 h297:function(event,__a){lfLpSetPct(Number(__a[0]))},
-h298:function(event,__a){lfLpScrollAdd()},
+h298:function(event,__a){lfLpOpenAdd()},
 h299:function(event,__a){lfCoinSelect(''+__a[0]+'')},
 h300:function(event,__a){lfCoinAction(''+__a[0]+'',''+__a[1]+'')},
 h301:function(event,__a){lfPoolSelect(''+__a[0]+'')},
@@ -307,6 +307,7 @@ h307:function(event,__a){lfPoolCreateOpen=!lfPoolCreateOpen;sfx('click');renderE
 h308:function(event,__a){lfPoolSearch=this.value;lfPoolPaintList()},
 h309:function(event,__a){lfPoolFiltersOpen=!lfPoolFiltersOpen;sfx('click');renderExchange()},
 h310:function(event,__a){lfPoolOnlyAddable=!lfPoolOnlyAddable;sfx('click');renderExchange()},
+h311:function(event,__a){lfLpCloseAdd()},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){
