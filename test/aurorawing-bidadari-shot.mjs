@@ -35,7 +35,7 @@ try {
     document.querySelectorAll(".screen").forEach(e=>e.classList.remove("on"));const d=document.createElement("div");d.id="lfshot";Object.assign(d.style,{position:"fixed",inset:"0",zIndex:"99999",background:"#141030",display:"flex",alignItems:"center",justifyContent:"center"});const w=document.createElement("div");w.style.width="300px";w.innerHTML=cardHTML("aurorawing",{eager:true});d.appendChild(w);document.body.appendChild(d);
     return document.querySelector("#lfshot img")?.src})()`));
   await sleep(1800);
-  await shot("shots-aurorawing-bidadari-22des/kartu-aurorawing-hp390.png");
+  await shot("shots-aurorawing-holo-utuh-22des/kartu-aurorawing-hp390.png");
   // 2) Hologram duel
   console.log("duel", await ev(`(()=>{document.querySelector("#lfshot")?.remove();
     document.querySelectorAll(".screen").forEach(e=>e.classList.remove("on"));
@@ -45,7 +45,7 @@ try {
     D={myTurn:true,busy:false,over:false,phase:"main",turn:3,turnSeq:5,turnCount:5,attacker:null,pending:null,
       log:"Summon used",logHist:[],field:null,firstTurn:false,summonUsed:true,justSet:null,trapFx:null,
       justSummoned:null,endQueued:false,directQueued:false,deckOut:null,story:null,
-      me:{lp:5000,maxLp:5000,hand:[{uid:1,id:"emberwhelp"},{uid:2,id:"pegasus"}],deck:Array(26).fill("pegasus"),grave:0,extra:["eclipsedragon"],extraUsed:false,monsters:[null,"aurorawing",null].map(mon),st:[null,null,null]},
+      me:{lp:5000,maxLp:5000,hand:[{uid:1,id:"emberwhelp"},{uid:2,id:"pegasus"}],deck:Array(26).fill("pegasus"),grave:0,extra:["eclipsedragon"],extraUsed:false,monsters:["emberwhelp","aurorawing","pegasus"].map(mon),st:[null,null,null]},
       ai:{lp:5000,maxLp:5000,hand:[],deck:Array(26).fill("pegasus"),grave:0,extra:[],extraUsed:false,monsters:[null,"zeus",null].map(mon),st:[null,null,null]},
       foe:{name:"KAIDA",title:"Dragonforge Duelist",img:"aurelion",avatar:null}};
     renderDuel();
@@ -53,5 +53,9 @@ try {
     return img?img.src:document.querySelector('[data-zone="me-1"]')?.outerHTML.slice(0,500)})()`));
   await sleep(800);
   console.log("holo-ok", await ev(`(()=>{const img=document.querySelector('[data-zone="me-1"] .holo img');return img?{src:img.src,natural:img.naturalWidth,complete:img.complete}:null})()`));
-  await shot("shots-aurorawing-bidadari-22des/hologram-aurorawing-hp390.png");
+  await shot("shots-aurorawing-holo-utuh-22des/hologram-aurorawing-hp390.png");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 768, height: 1024, deviceScaleFactor: 1.5, mobile: true });
+  await sleep(900);
+  console.log("holo-pad", await ev(`(()=>{const img=document.querySelector('[data-zone="me-1"] .holo img');return img?{src:img.src,natural:img.naturalWidth,complete:img.complete}:null})()`));
+  await shot("shots-aurorawing-holo-utuh-22des/hologram-aurorawing-pad768.png");
 } finally { chrome.kill(); server.kill(); }

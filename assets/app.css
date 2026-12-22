@@ -13414,3 +13414,14 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
  #scr-duel .handrow{padding-left:64px}
  #scr-duel .handrow .handcard{width:min(92px,calc((min(100vw,980px) - 84px)/var(--n,4) + 4px))}
 }
+
+/* lf-aurorawing-holo-utuh (Bos 22 Des 23:13 jelek kepotong):
+   cutout baru naga melingkar utuh margin semua sisi; khusus
+   Aurorawing hologram diperbesar+dinaikkan supaya kepala/coil
+   utuh di atas kartu, tidak tenggelam menyatu art kartu pucat,
+   tidak nutup kartu sebelah. HP/pad/laptop sama. */
+#scr-duel .zone .holo.holo-aurorawing,
+#scr-duel .zone.defpos .holo.holo-aurorawing{
+ bottom:30%!important;width:min(182cqw,142cqh)!important}
+#scr-duel .zone .holo.holo-aurorawing img{
+ filter:contrast(1.1) saturate(1.3) drop-shadow(0 2px 7px rgba(25,60,180,.75))!important}
