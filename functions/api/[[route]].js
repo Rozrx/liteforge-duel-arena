@@ -594,6 +594,39 @@ async function signVoucherV2(signerKey, to, cardId, nonce, expiry) {
   return signDigest(signerKey,
     voucherDigestV2(to, cardId, nonce, expiry, state.epoch));
 }
+/* lf-nft-v2-cap-gate-22des: cap voucher per kartu di v2 itu keras.
+   Gerbang SEBELUM uang/material bergerak: sisa = voucherCap -
+   max(voucherMinted on-chain, confirmed v2 di DB) - pending voucher
+   (legacy pending ikut dihitung karena akan dikonversi ke v2).
+   RPC gagal = fail closed (null), bukan menganggap cap tersedia. */
+async function nftV2VoucherRemaining(db, cardId, excludeNonce) {
+  try {
+    const bytes = enc.encode(cardId);
+    const padded = new Uint8Array(Math.ceil(bytes.length / 32) * 32);
+    padded.set(bytes);
+    const out = await rpcCall("eth_call", [{ to: NFT_V2_CONTRACT_ADDRESS,
+      data: "0x8f14bf30" + bytesToHex(_concatBytes([
+        _u256be(32), _u256be(bytes.length), padded])) }, "latest"]);
+    const words = String(out).replace(/^0x/, "").match(/.{64}/g) || [];
+    const n = (j) => Number(BigInt("0x" + (words[j] || "0")));
+    if (n(0) !== 1) return null;
+    const rows = await db.prepare(
+      `SELECT status, COUNT(*) AS n FROM mint_vouchers
+       WHERE card_id = ? AND signature != 'migration'
+         AND (? IS NULL OR nonce != ?)
+         AND (status = 'pending'
+           OR (status = 'confirmed' AND contract_address = ?))
+       GROUP BY status`)
+      .bind(cardId, excludeNonce || null, excludeNonce || null,
+        NFT_V2_CONTRACT_ADDRESS).all();
+    let pending = 0, confirmed = 0;
+    for (const r of rows.results || []) {
+      if (r.status === "pending") pending = r.n;
+      if (r.status === "confirmed") confirmed = r.n;
+    }
+    return n(1) - Math.max(n(3), confirmed) - pending;
+  } catch (e) { return null; }
+}
 function voucherPublic(v, contractAddress) {
   return { id: v.id, contractAddress, chainId: CHAIN_ID, to: v.wallet,
     cardId: v.card_id, nonce: v.nonce, expiry: v.expiry,
@@ -732,7 +765,7 @@ function publicConfig() {
     nftV2ContractAddress: NFT_V2_CONTRACT_ADDRESS,
     nftV2SafeAddress: NFT_V2_SAFE_ADDRESS,
     nftV2_22des: "lf-nft-v2-22des",
-    legacyMintFrozen: true,
+    legacyMintFrozen: true, nftV2CapGate22des: "lf-nft-v2-cap-gate-22des",
     nftContracts: { v1: CONTRACT_ADDRESS, dragon: DRAGON_CONTRACT_ADDRESS, mecha: MECHA_CONTRACT_ADDRESS, fusion: FUSION_CONTRACT_ADDRESS, v2: NFT_V2_CONTRACT_ADDRESS },
     urCards: ALL_UR_CARDS,
     fusionCombine: { cost: FUSION_COMBINE_COST, currency: "aegis",
@@ -5752,6 +5785,8 @@ async function gachaVoucher(db, user, order) {
   const signerKey = await signerKeyValidated();
       const signerRow = signerKey ? { value: signerKey } : null;
   if (!signerRow) return null;
+  if (!((await nftV2VoucherRemaining(db, order.result_card_id)) > 0))
+    return null; // cap penuh/RPC mati: order berbayar tetap aman
   const nonce = deterministicVoucherNonce("gacha", order.id);
   const expiry = Math.floor(Date.now() / 1000) + 7 * 86400; // paid: 7 days to mint
   const contractAddress = NFT_V2_CONTRACT_ADDRESS;
@@ -5863,6 +5898,8 @@ async function fusionVoucherFor(db, user, order) {
   const signerKey = await signerKeyValidated();
       const signerRow = signerKey ? { value: signerKey } : null;
   if (!signerRow) return null;
+  if (!((await nftV2VoucherRemaining(db, order.fusion_card_id)) > 0))
+    return null; // cap penuh/RPC mati: jangan terbitkan voucher mati
   const nonce = deterministicVoucherNonce("fusion", order.id);
   const expiry = Math.floor(Date.now() / 1000) + 7 * 86400; // materials burned: 7 days
   const signature = await signVoucherV2(signerRow.value, order.wallet,
@@ -6009,9 +6046,15 @@ async function fulfillGachaOrder(db, user, order) {
     const def = NFT_GACHA[order.kind];
     const roll = rand01() * 100;
     const won = roll < def.odds;
-    const resultCardId = !won ? null
-      : order.kind === "direct" ? order.card_id
-      : NFT_GACHA_SERIES[order.series][Math.floor(rand01() * 3)];
+    let resultCardId = null;
+    if (won && order.kind === "direct") resultCardId = order.card_id;
+    else if (won) {
+      const pool = [];
+      for (const cid of NFT_GACHA_SERIES[order.series])
+        if ((await nftV2VoucherRemaining(db, cid)) > 0) pool.push(cid);
+      resultCardId = pool.length
+        ? pool[Math.floor(rand01() * pool.length)] : null;
+    }
     const cards = [];
     for (let i = 0; i < def.cards; i++) cards.push(rollCardServer(order.series, false, cards, false));
     /* NFT Gacha Box only (Bos 20 Des): 10% for 1 random ordinary
@@ -11724,6 +11767,11 @@ export async function onRequest(context) {
       const signerKey = await signerKeyValidated();
       if (!signerKey) return json({ error: "Mint signer is not configured yet." }, 503);
       await ensureEconomy(db, user);
+      const capLeft = await nftV2VoucherRemaining(db, cardId);
+      if (capLeft === null)
+        return json({ error: "Could not verify NFT v2 supply. Nothing was charged — try again shortly." }, 503);
+      if (capLeft <= 0)
+        return json({ error: "This NFT card has reached its capped supply. Nothing was charged." }, 409);
       const req = await econRequestBegin(db, user.id, body.requestId,
         "combine", { cardId });
       if (req.error) return json({ error: req.error }, req.status);
@@ -11906,6 +11954,11 @@ export async function onRequest(context) {
           order: fusionOrderPublic(existing, voucher),
           state: await syncMirror(db, user) });
       }
+      const fusionCapLeft = await nftV2VoucherRemaining(db, fusionCardId);
+      if (fusionCapLeft === null)
+        return json({ error: "Could not verify NFT v2 supply. Nothing was charged — try again shortly." }, 503);
+      if (fusionCapLeft <= 0)
+        return json({ error: "This Fusion NFT has reached its capped supply. Nothing was charged and no material was burned." }, 409);
       // Materials must be unburned, unlisted, unreserved, owned on-chain.
       for (const m of slots) {
         const burned = await db.prepare(
@@ -12760,6 +12813,16 @@ export async function onRequest(context) {
       const signerKey = await signerKeyValidated();
       const signerRow = signerKey ? { value: signerKey } : null;
       if (!signerRow) return json({ error: "Mint signer is not configured yet." }, 503);
+      const gachaPool = kind === "direct" ? [cardId] : NFT_GACHA_SERIES[series];
+      let gachaCapKnown = false, gachaCapLeft = false;
+      for (const cid of gachaPool) {
+        const left = await nftV2VoucherRemaining(db, cid);
+        if (left !== null) { gachaCapKnown = true; if (left > 0) gachaCapLeft = true; }
+      }
+      if (!gachaCapKnown)
+        return json({ error: "Could not verify NFT v2 supply. No order was created — try again shortly." }, 503);
+      if (!gachaCapLeft)
+        return json({ error: "This NFT series has reached its capped supply. No order was created." }, 409);
       // Price changed since an old unpaid order? Expire it honestly —
       // it can never be paid at the old price; a fresh order is issued.
       await db.prepare(`UPDATE nft_gacha_orders SET status = 'expired'
@@ -13413,12 +13476,16 @@ export async function onRequest(context) {
       ]);
       const nftList = (nfts.results || []).map((v) => ({
         cardId: v.card_id, tokenId: v.token_id,
+        contractAddress: canonicalNftContract(v.contract_address) ||
+          CONTRACT_ADDRESS,
         fusion: FUSION_CARDS.includes(v.card_id) }));
       let showcase = null;
       if (typeof st.showcaseNft === "string" && st.showcaseNft) {
-        const [sid, stok] = st.showcaseNft.split("|");
+        const [sid, stok, scont] = st.showcaseNft.split("|");
         showcase = nftList.find((n) => n.cardId === sid &&
-          String(n.tokenId) === String(stok)) || null;
+          String(n.tokenId) === String(stok) &&
+          (!scont || n.contractAddress.toLowerCase() ===
+            scont.toLowerCase())) || null;
       }
       if (!showcase && nftList.length)
         showcase = nftList.find((n) => n.fusion) || nftList[0];

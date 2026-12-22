@@ -123,7 +123,7 @@ async function main() {
   let r = await call("config", "GET", undefined, false);
   ck("config exposes v2 + Safe + legacy freeze",
     r.status === 200 && r.data.nftV2ContractAddress === v2Addr &&
-    r.data.legacyMintFrozen === true && r.data.nftContracts.v2 === v2Addr);
+    r.data.legacyMintFrozen === true && r.data.nftContracts.v2 === v2Addr && r.data.nftV2CapGate22des === 'lf-nft-v2-cap-gate-22des');
   r = await call("nft-migrate/status", "GET", undefined, false);
   ck("migration status reserve hydra 2",
     r.status === 200 && r.data.reserve.hydra.migrationRemaining === 2 &&
