@@ -7553,6 +7553,17 @@ function pvpEvent(state, type, by, cardId, msg, extra) {
   if (state.events.length > 120) state.events = state.events.slice(-120);
   state.log = msg;
 }
+/* lf-log-event-lp-22des (Bos 22 Des 20:10): setiap perubahan LP
+   tercatat sebabnya di Duel Log — siapa kena, LP sebelum -> sesudah,
+   delta. Server yang mencatat dari state-nya sendiri, klien hanya
+   menampilkan msg event, jadi tidak bisa dimanipulasi klien.
+   Contoh: "Pyrejet ... burns for 200 damage! [LP: MAYSA16 5500 ->
+   5300 (-200)]" — heal +500 dan burn -200 tidak lagi tertukar baca. */
+function pvpLpNote(state, affectedId, before) {
+  const after = state.players[affectedId].lp;
+  const delta = after - before;
+  return ` [LP: ${state.names[affectedId]} ${before} \u2192 ${after} (${delta > 0 ? "+" : ""}${delta})]`;
+}
 function pvpDraw(state, p, ownerId) {
   // Aturan Yu-Gi-Oh: wajib draw tapi deck kosong = kalah seketika.
   if (state.winner) return false;
@@ -8268,10 +8279,10 @@ function pvpSummonZone(userId, action, me, willFree) {
 function pvpSummonFx(state, sideId, cardId) {
   const c = pvpCard(cardId);
   const foeId = state.order.find((id) => id !== sideId);
-  if (c.fx === "burn") { state.players[foeId].lp -= 200; return `${c.name} burns for 200 damage!`; }
-  if (c.fx === "fusionburn") { state.players[foeId].lp -= 300; return `${c.name} eclipses the field — 300 damage!`; }
-  if (c.fx === "ritualburn") { state.players[foeId].lp -= 400; return `${c.name} burns for 400 damage!`; }
-  if (c.fx === "heal") { state.players[sideId].lp += 500; return `${c.name} restores 500 LP.`; }
+  if (c.fx === "burn") { const b = state.players[foeId].lp; state.players[foeId].lp -= 200; return `${c.name} burns for 200 damage!${pvpLpNote(state, foeId, b)}`; }
+  if (c.fx === "fusionburn") { const b = state.players[foeId].lp; state.players[foeId].lp -= 300; return `${c.name} eclipses the field — 300 damage!${pvpLpNote(state, foeId, b)}`; }
+  if (c.fx === "ritualburn") { const b = state.players[foeId].lp; state.players[foeId].lp -= 400; return `${c.name} burns for 400 damage!${pvpLpNote(state, foeId, b)}`; }
+  if (c.fx === "heal") { const b = state.players[sideId].lp; state.players[sideId].lp += 500; return `${c.name} restores 500 LP.${pvpLpNote(state, sideId, b)}`; }
   if (c.fx === "draw") {
     return pvpDraw(state, state.players[sideId], sideId)
       ? `${c.name} draws 1 card.`
@@ -8329,8 +8340,9 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
   let flipDef = null;
   const direct = di === null || di === undefined;
   if (direct) {
-    foe.lp -= pvpAtk(state, att);
-    pvpEvent(state, "attack", attackerId, att.id, `${attName} attacks directly for ${pvpAtk(state, att)}!`,
+    const dmg = pvpAtk(state, att), b = foe.lp;
+    foe.lp -= dmg;
+    pvpEvent(state, "attack", attackerId, att.id, `${attName} attacks directly for ${dmg}!${pvpLpNote(state, foeId, b)}`,
         { attZone: ai2 });
   } else {
     const def = foe.monsters[di];
@@ -8346,26 +8358,26 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
     if (def.pos === "atk") {
       const diff = pvpAtk(state, att) - pvpAtk(state, def);
       if (diff > 0) {
-        foe.lp -= diff;
+        const b = foe.lp; foe.lp -= diff;
         if (pvpBattleProtectReady(state, def)) {
           def.effTurn = state.turnCount;
-          pvpEvent(state, "attack", attackerId, att.id, `${attName} attacks ${defName}! ${diff} damage. ${defName} survives by its effect — it cannot be destroyed by battle this turn!`,
+          pvpEvent(state, "attack", attackerId, att.id, `${attName} attacks ${defName}! ${diff} damage.${pvpLpNote(state, foeId, b)} ${defName} survives by its effect — it cannot be destroyed by battle this turn!`,
           { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
         } else {
           const dead = pvpSendMonsterToGrave(foe, di);
-          pvpEvent(state, "attack", attackerId, att.id, `${attName} destroys ${defName}! ${diff} damage.`,
+          pvpEvent(state, "attack", attackerId, att.id, `${attName} destroys ${defName}! ${diff} damage.${pvpLpNote(state, foeId, b)}`,
           { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
           pvpQueueWisp(state, foeId, dead);
         }
       } else if (diff < 0) {
-        me.lp += diff;
+        const b = me.lp; me.lp += diff;
         if (pvpBattleProtectReady(state, att)) {
           att.effTurn = state.turnCount;
-          pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash! ${-diff} damage. ${attName} survives by its effect — it cannot be destroyed by battle this turn!`,
+          pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash! ${-diff} damage.${pvpLpNote(state, attackerId, b)} ${attName} survives by its effect — it cannot be destroyed by battle this turn!`,
           { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
         } else {
           const dead = pvpSendMonsterToGrave(me, ai2);
-          pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash against ${attName}! ${-diff} damage.`,
+          pvpEvent(state, "attack", attackerId, att.id, `${defName} wins the clash against ${attName}! ${-diff} damage.${pvpLpNote(state, attackerId, b)}`,
           { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
           pvpQueueWisp(state, attackerId, dead);
         }
@@ -8396,16 +8408,17 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
       } else if (diff > 0) {
         const dead = pvpSendMonsterToGrave(foe, di);
         const piercing = pvpHasPiercing(state, att);
+        const b = foe.lp;
         if (piercing) foe.lp -= diff;
         pvpEvent(state, "attack", attackerId, att.id,
           piercing
-            ? `${attName} breaks through ${wasFacedown ? "the face-down " : ""}${defName}'s defense — piercing damage ${diff}!`
+            ? `${attName} breaks through ${wasFacedown ? "the face-down " : ""}${defName}'s defense — piercing damage ${diff}!${pvpLpNote(state, foeId, b)}`
             : `${attName} breaks through ${wasFacedown ? "the face-down " : ""}${defName}'s defense!`,
           { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
         pvpQueueWisp(state, foeId, dead);
       } else if (diff < 0) {
-        me.lp += diff;
-        pvpEvent(state, "attack", attackerId, att.id, `${defName}'s defense holds! ${-diff} damage.`,
+        const b = me.lp; me.lp += diff;
+        pvpEvent(state, "attack", attackerId, att.id, `${defName}'s defense holds! ${-diff} damage.${pvpLpNote(state, attackerId, b)}`,
         { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
       } else {
         pvpEvent(state, "attack", attackerId, att.id, `${attName}'s attack is blocked — equal strength.`,
@@ -9042,7 +9055,7 @@ function pvpApplyActionInner(state, userId, action) {
   if (type === "surrender") {
     state.winner = foeId; state.endReason = "surrender"; state.pending = null;
     state.readingPauses = {};
-    pvpEvent(state, "end", userId, null, `${myName} surrendered — ${state.names[foeId]} wins!`);
+    pvpEvent(state, "end", userId, null, `${myName} surrendered — ${state.names[foeId]} wins! [LP final: ${myName} ${me.lp}, ${state.names[foeId]} ${foe.lp}]`);
     return null;
   }
   if (type === "trapResponse") {
@@ -9686,8 +9699,8 @@ function pvpApplyActionInner(state, userId, action) {
       me.monsters[tz].atkMod = (me.monsters[tz].atkMod || 0) + 500;
       pvpEvent(state, "spell", userId, h.id, `${c.name}: ${pvpCard(me.monsters[tz].id).name} gains 500 ATK!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
     } else if (c.fx === "healspell") {
-      me.lp += 700;
-      pvpEvent(state, "spell", userId, h.id, `${c.name}: ${myName} gains 700 LP.`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+      const b = me.lp; me.lp += 700;
+      pvpEvent(state, "spell", userId, h.id, `${c.name}: ${myName} gains 700 LP.${pvpLpNote(state, userId, b)}`, { fromSet, stZone: fromSet ? action.setZone : undefined });
     } else if (c.fx === "ritualsearch") {
       /* lf-restorasi-22des: cari pasangan yang COCOK (pack sama):
          pegang monster Ritual -> Rite pasangannya; pegang Rite ->
