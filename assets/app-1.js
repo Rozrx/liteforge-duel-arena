@@ -723,9 +723,10 @@ function topbar(back){
 }
 
 function toggleSound(el){S.sound=!S.sound;if(S.sound)bgmStarted=true;syncSoundBtns();bgmApply();if(S.sound)sfx("click");toast(S.sound?"Sound on":"Sound off")}
-function syncGems(){document.querySelectorAll(".lvlnum").forEach(e=>e.textContent="Lv. "+lfLvlText());document.querySelectorAll(".coinnum").forEach(e=>e.textContent=S.coin.toLocaleString("en-US"));
+function lfHomeNum(v){v=Math.floor(Number(v)||0);const a=Math.abs(v);if(a<100000)return v.toLocaleString("en-US");const u=a>=1e9?["B",1e9]:a>=1e6?["M",1e6]:["K",1e3];return (v/u[1]).toFixed(a/u[1]>=100?0:a/u[1]>=10?1:2).replace(/\.0+$/,"").replace(/(\.\d)0$/,"$1")+u[0]}
+function syncGems(){document.querySelectorAll(".lvlnum").forEach(e=>e.textContent="Lv. "+lfLvlText());document.querySelectorAll(".coinnum").forEach(e=>e.textContent=e.classList.contains("hAcoinnum")?lfHomeNum(S.coin):S.coin.toLocaleString("en-US"));document.querySelectorAll(".hApill[title^=\"Coin\"]").forEach(e=>e.title="Coin "+S.coin.toLocaleString("en-US"));document.querySelectorAll(".hApill[title^=\"Gems\"]").forEach(e=>e.title="Gems "+S.gems.toLocaleString("en-US"));
  document.querySelectorAll(".tokennum").forEach(e=>e.textContent=fmtLedgerAegis(S.token));
- document.querySelectorAll(".gemnum").forEach(e=>{const v=S.gems.toLocaleString("en-US");
+ document.querySelectorAll(".gemnum").forEach(e=>{const v=e.classList.contains("hAgemnum")?lfHomeNum(S.gems):S.gems.toLocaleString("en-US");
  if(e.textContent!==v){e.textContent=v;const p=e.closest(".pill,.currencypill");
   if(p&&p.classList.contains("pill")){p.classList.remove("pop");void p.offsetWidth;p.classList.add("pop")}}});
  try{updateHomeBadges()}catch(e){}}
@@ -1086,7 +1087,7 @@ const LADDER=[
 let _lbReal=null,_lbAt=0;
 function ladderRows(){
  const bots=LADDER.map(x=>({...x,me:false,bot:true}));
- const real=(_lbReal||[]).map(x=>({name:x.name,rp:x.rp,wins:x.wins,losses:x.losses,img:null,me:x.name.toLowerCase()===String(S.name).toLowerCase(),bot:false}));
+ const real=(_lbReal||[]).map(x=>({name:x.name,username:x.username||x.name,rp:x.rp,wins:x.wins,losses:x.losses,img:null,me:(x.username||x.name).toLowerCase()===String(S.username||S.name).toLowerCase()||x.name.toLowerCase()===String(S.name).toLowerCase(),bot:false}));
  const rows=real.length?real.concat(bots):bots.concat([{name:S.name,rp:S.rp,img:null,me:true}]);
  if(real.length&&!rows.some(x=>x.me))rows.push({name:S.name,rp:S.rp,img:null,me:true});
  return rows.sort((a,b)=>b.rp-a.rp||(a.me?-1:1));
@@ -1108,7 +1109,7 @@ function renderRank(){
   <div class="rankhero" data-lf-style="--tc:${t.color}">
    <div class="rankemblem">${tierLogo(t,54)}</div>
    <div class="rhbody"><div class="rhtier">${t.name.toUpperCase()}</div>
-    <div class="rhsub">${esc(S.name)} · Arena Ladder #${pos} · ${S.rp.toLocaleString("en-US")} RP · ${S.wins}W / ${S.losses}L</div>
+    <div class="rhsub">${esc(S.name)} · Arena Ladder #${pos} (incl. BOT) · ${S.rp.toLocaleString("en-US")} RP · ${S.wins}W / ${S.losses}L</div>
     <div class="mbar"><i data-lf-style="width:${pct}%"></i></div>
     <div class="rhsub">${next?(next.rp-S.rp)+" RP to "+next.name:"Highest tier reached — Mythic Duelist!"}</div>
    </div></div>
@@ -1355,8 +1356,8 @@ function buildScreens(){
    <div class="hAtop">
     <button class="homeava${activeProfileBorder()?" hasborder":""}" data-lf-onclick="h15" aria-label="Profile"><img class="pava" src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</button>
     <span class="hAident"><b class="pname">${esc(S.name)}</b><small>Lv <span id="homelevel-num">${lfLvlText()}</span> · <span id="sub-rank"></span></small></span>
-    <span class="hApill" title="Coin"><img src="assets/coin-logo.webp" alt=""><b class="coinnum">${S.coin.toLocaleString("en-US")}</b></span>
-    <span class="hApill" title="Gems"><img src="assets/gems-logo.webp" alt=""><b class="gemnum">${S.gems.toLocaleString("en-US")}</b><button class="gemplus" data-lf-onclick="h16" aria-label="Get Gems">+</button></span>
+    <span class="hApill" title="Coin ${S.coin.toLocaleString("en-US")}"><img src="assets/coin-logo.webp" alt=""><b class="coinnum hAcoinnum">${lfHomeNum(S.coin)}</b></span>
+    <span class="hApill" title="Gems ${S.gems.toLocaleString("en-US")}"><img src="assets/gems-logo.webp" alt=""><b class="gemnum hAgemnum">${lfHomeNum(S.gems)}</b><button class="gemplus" data-lf-onclick="h16" aria-label="Get Gems">+</button></span>
    </div>
    <div class="hAtitle">
     <h1>LiteForge Duel Arena</h1>
@@ -2023,7 +2024,7 @@ function shopTab(t){
 /* lf-shop-item-sidetab-23des (Bos 23 Des 01:51): menu tab di
    pinggir kategori Item, pencet langsung itemnya tanpa scroll. */
 function itemCatTab(c){
- if(!["emote","sleeve","arena","frame","themes"].includes(c))c="emote";
+ if(c==="themes")c="arena";if(!["emote","sleeve","arena","frame"].includes(c))c="emote";
  S.itemCat=c;sfx("click");renderShop();
  const sc=$("#scr-shop .shopscroll");if(sc)sc.scrollTop=0}
 
@@ -4145,31 +4146,37 @@ const FOE_MATS={Veyra:"forge",Fenrir:"cosmic",Seraphine:"marble",Nyxara:"cosmic"
 function myMat(){return (S.playmats&&S.playmats.equipped)||null}
 function foeMat(){return (D&&D.foe&&D.foe.mat)||null}
 function matHalfHTML(side){
+ /* lf-arena-gabung-theme-23des (Bos: hapus Theme, pindahkan jadi
+    Arena): playmat lama (mis. Marble Temple milik Bos) adalah Arena
+    dan menang atas skin Arena lama; equip baru saling membersihkan
+    supaya yang terakhir dipilih yang tampil di duel. */
+ const mat=side==="ai"?foeMat():myMat();
+ const pos=side==="ai"?"top":"bot";
+ if(mat&&PLAYMATS[mat])return `<div class="mat-half ${pos}" data-lf-style="background-image:url(${PLAYMATS[mat].img})"></div>`;
  const skin=side==="ai"?foeCosmetic("arena")
   :typeof myCosmetic==="function"?myCosmetic("arena"):null;
- if(skin)return `<div class="mat-half ${side==="ai"?"top":"bot"} arena-skin ${skin}" aria-hidden="true"></div>`;
- const mat=side==="ai"?foeMat():myMat();
- if(!mat||!PLAYMATS[mat])return "";
- const pos=side==="ai"?"top":"bot";
- return `<div class="mat-half ${pos}" data-lf-style="background-image:url(${PLAYMATS[mat].img})"></div>`;
+ if(skin)return `<div class="mat-half ${pos} arena-skin ${skin}" aria-hidden="true"></div>`;
+ return "";
 }
 async function buyPlaymat(mat){
- if(lfGuestBlock("buy arena themes"))return;
+ if(lfGuestBlock("buy Arena"))return;
  if(!PLAYMATS[mat])return;
  if(S.coin<PLAYMATS[mat].price){
   toast("Not enough Coin — "+PLAYMATS[mat].name+" costs "+PLAYMATS[mat].price+" Coin, you have "+S.coin+". Exchange Gems in the Exchange menu.",6000);
   sfx("error");return}
- try{await lfEcon("/api/econ/playmat-buy",{mat})}
+ try{await lfEcon("/api/econ/playmat-buy",{mat});
+  if(myCosmetic("arena"))await lfEcon("/api/econ/cosmetic-equip",{item:null,cat:"arena"})}
  catch(e){toast(e.message);sfx("error");return}
  sfx("coin");renderShop();syncGems();
- toast(PLAYMATS[mat].name+" arena theme equipped — it shows on your half of the table");
+ toast(PLAYMATS[mat].name+" Arena equipped — it shows on your half of the table");
 }
 async function equipPlaymat(mat){
- if(lfGuestBlock("equip arena themes"))return;
- try{await lfEcon("/api/econ/playmat-equip",{mat:mat||null})}
+ if(lfGuestBlock("equip Arena"))return;
+ try{await lfEcon("/api/econ/playmat-equip",{mat:mat||null});
+  if(mat&&myCosmetic("arena"))await lfEcon("/api/econ/cosmetic-equip",{item:null,cat:"arena"})}
  catch(e){toast(e.message);sfx("error");return}
  sfx("click");renderShop();
- toast(mat?PLAYMATS[mat].name+" equipped":"Plain arena equipped");
+ toast(mat?PLAYMATS[mat].name+" Arena equipped":"Plain Arena equipped");
 }
 function playmatShopHTML(){
  const owned=(S.playmats&&S.playmats.owned)||[],eq=myMat();
@@ -4177,15 +4184,15 @@ function playmatShopHTML(){
   const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
    :own?`<button class="bigbtn matbtn" data-lf-onclick="h86" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(mat)]))}">EQUIP</button>`
    :`<button class="bigbtn matbtn ${S.coin<m.price?"cant":""}" data-lf-onclick="h87" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(mat)]))}">BUY · <span class="coinic">C</span> ${m.price} COIN</button>`;
-  return `<div class="matcard"><img src="${m.img}" alt="${m.name} arena theme">
+  return `<div class="matcard"><img src="${m.img}" alt="${m.name} Arena">
    <div class="matrow"><div><div class="matname">${m.name}</div>
    <div class="matsub">${m.sub} · permanent</div></div>${btn}</div></div>`};
- return `<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.5 9 5 9-5"/></svg></span><div><div class="secname">Arena Themes</div>
-  <div class="secsub">Your theme covers your half of the table — your opponent sees it, and theirs shows on their half</div></div></div>
+ return `<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.5 9 5 9-5"/></svg></span><div><div class="secname">Arena</div>
+  <div class="secsub">Your Arena covers your half of the duel table — your opponent sees it, and theirs shows on their half</div></div></div>
   ${card("marble")}${card("forge")}${card("cosmic")}
   <div class="panel"><h3>Plain Arena — Free</h3><p>The classic dark table.</p>
   <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h88">${eq?"EQUIP PLAIN ARENA":"EQUIPPED"}</button></div>
-  <div class="panel premium"><h3>Duel Pass — Season 1</h3><p>Exclusive card sleeves and bonus Gems. Coming with the LiteForge Testnet launch.</p></div>`;
+`;
 }
 /* lf-kosmetik-gems-22des (Bos 22 Des 18:50): toko kosmetik Gems,
    harga murah total 2.250, permanen, murni visual. Harga server
@@ -4243,13 +4250,16 @@ async function buyCosmetic(item){
  if(lfGuestBlock("buy cosmetics"))return;
  const c=COSMETICS[item];if(!c)return;
  if(S.gems<c.price){toast("Not enough Gems — "+c.name+" costs "+c.price.toLocaleString("en-US")+" Gems, you have "+S.gems.toLocaleString("en-US")+".",6000);sfx("error");return}
- try{await lfEcon("/api/econ/cosmetic-buy",{item})}
+ try{await lfEcon("/api/econ/cosmetic-buy",{item});
+  if(c.cat==="arena"&&myMat())await lfEcon("/api/econ/playmat-equip",{mat:null})}
  catch(e){toast(e.message);sfx("error");return}
  sfx("coin");renderShop();syncGems();syncProfile();
  toast(c.name+" equipped — permanent, swap anytime in Shop → Item")}
 async function equipCosmetic(item,cat){
  if(lfGuestBlock("equip cosmetics"))return;
- try{await lfEcon("/api/econ/cosmetic-equip",item?{item}:{item:null,cat})}
+ try{await lfEcon("/api/econ/cosmetic-equip",item?{item}:{item:null,cat});
+  if(item&&COSMETICS[item]&&COSMETICS[item].cat==="arena"&&myMat())
+   await lfEcon("/api/econ/playmat-equip",{mat:null})}
  catch(e){toast(e.message);sfx("error");return}
  sfx("click");renderShop();syncProfile();
  toast(item?COSMETICS[item].name+" equipped":"Default equipped")}
@@ -4265,7 +4275,7 @@ function cosmeticsShopHTML(){
   const items=Object.keys(COSMETICS).filter(k=>COSMETICS[k].cat===cat)
    .sort((a,b)=>cat==="emote"?(a==="emote-litvm"?-1:b==="emote-litvm"?1:COSMETICS[a].price-COSMETICS[b].price):COSMETICS[a].price-COSMETICS[b].price);
   const eq=myCosmetic(cat);
-  const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item;
+  const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item&&!(cat==="arena"&&myMat());
    const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
     :own?`<button class="bigbtn matbtn" data-lf-onclick="h267" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">EQUIP</button>`
     :`<button class="bigbtn matbtn ${S.gems<c.price?"cant":""}" data-lf-onclick="h266" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(item)]))}">BUY · <span class="dia">◆</span> ${c.price.toLocaleString("en-US")}</button>`;
@@ -4277,14 +4287,12 @@ function cosmeticsShopHTML(){
    <div class="cosgrid">${items.map(card).join("")}</div>
    <div class="panel"><h3>Default — Free</h3><p>The classic look.</p>
    <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h268" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(cat)]))}">${eq?"EQUIP DEFAULT":"EQUIPPED"}</button></div>`};
- const cat=["emote","sleeve","arena","frame","themes"].includes(S.itemCat)?S.itemCat:"emote";
+ const cat=S.itemCat==="themes"?"arena":["emote","sleeve","arena","frame"].includes(S.itemCat)?S.itemCat:"emote";
  const rail=[["emote","Emotes","assets/emotes-litvm/gg.webp"],
   ["sleeve","Sleeves","assets/card-back-v3.webp"],
   ["arena","Arena","assets/mat-cosmic.webp"],
-  ["frame","Frames","assets/icon-game-192.webp"],
-  ["themes","Themes","assets/arena.webp"]];
- const main=cat==="themes"?playmatShopHTML()
-  :sec(cat,{emote:"Duel Emotes",sleeve:"Card Sleeves",arena:"Arena Skins",frame:"Avatar Frames"}[cat],
+  ["frame","Frames","assets/icon-game-192.webp"]];
+ const main=(cat==="arena"?playmatShopHTML():"")+sec(cat,{emote:"Duel Emotes",sleeve:"Card Sleeves",arena:"More Arenas",frame:"Avatar Frames"}[cat],
    {emote:"LitVM & Dragon packs — max 1 per 5 seconds",sleeve:"",arena:"Your half of the duel table",frame:"Profile and duel HUD ring"}[cat]);
  return `<div class="lf-item-layout">
   <nav class="lf-item-rail" aria-label="Item categories">${rail.map(([k,l,ic])=>
@@ -4326,10 +4334,10 @@ function lfRewardsCapsHTML(){
    riwayat pembelian + akun tampil di Profile → History bersama
    panel Rewards & daily caps. */
 function lfPurchaseHistoryHTML(){
- return `<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.4L14 21l-2-1.4L10 21l-2-1.4L6 21Z"/><path d="M9 8h6M9 12h6M9 16h3.5"/></svg></span><div><div class="secname">Purchase History</div><div class="secsub">From your account ledger — real purchases only</div></div></div>
+ return `<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.4L14 21l-2-1.4L10 21l-2-1.4L6 21Z"/><path d="M9 8h6M9 12h6M9 16h3.5"/></svg></span><div><div class="secname">Purchase History</div><div class="secsub">From your account ledger — prices shown are what you paid at the time; shop prices may have changed</div></div></div>
    <div class="panel premium" data-lf-style="margin-top:11px">${aegisHistoryHTML()}</div>
    ${S.history.filter(h=>!["exchange","buy_aegis","buy_aegis_zkltc","aegis_deposit"].includes(h.kind)).length?S.history.filter(h=>!["exchange","buy_aegis","buy_aegis_zkltc","aegis_deposit"].includes(h.kind)).map(h=>{
-     if(h.kind==="exchange"||h.kind==="buy_aegis"||h.kind==="buy_aegis_zkltc"||h.kind==="aegis_deposit"||h.kind==="playmat"||h.kind==="dupe_burn"||h.kind==="cosmetic")
+     if(h.kind==="exchange"||h.kind==="buy_aegis"||h.kind==="buy_aegis_zkltc"||h.kind==="aegis_deposit"||h.kind==="playmat"||h.kind==="dupe_burn"||h.kind==="cosmetic"||h.kind==="mission_reroll"||h.kind==="deck_slot"||h.kind==="name_change")
       return `<div class="histrow" role="button" data-lf-onclick="h89"><span class="secic">${h.kind==="playmat"?"▦":(h.kind==="buy_aegis"||h.kind==="buy_aegis_zkltc"||h.kind==="aegis_deposit")?'<img class="cursecic" src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS">':'<span class="dia">◆</span>'}</span>
        <div class="hn"><b>${esc(h.label||"")}</b><small>${h.at?new Date(h.at).toLocaleString():""}</small></div>
        <span class="hprice">${esc(h.price||"")}</span></div>`;
@@ -7135,11 +7143,11 @@ function lfSyncPhaseHud(){if(!D)return;const ph=document.querySelector("#scr-due
  [...ph.children].forEach(x=>x.classList.toggle("on",(x.textContent==="MP"&&D.phase==="main")||(x.textContent==="BP"&&D.phase==="battle")))}
 function hudHTML(side){
  const p=D[side],me=side==="me";
- const mid=me?`<span data-lf-style="flex:1"></span><div class="phases" aria-label="Turn ${duelTurnSeq()}, ${D.phase} phase"><span>DP</span><span class="${D.phase==="main"?"on":""}">MP</span><span class="${D.phase==="battle"?"on":""}">BP</span><span>EP</span></div>`
+ const mid=me?`<span data-lf-style="flex:1"></span><div class="phases" aria-label="Turn ${lfDispTurnSeq()}, ${D.phase} phase"><span>DP</span><span class="${D.phase==="main"?"on":""}">MP</span><span class="${D.phase==="battle"?"on":""}">BP</span><span>EP</span></div>`
   :`<span class="opp-hand" aria-label="Opponent hand: ${D.ai.hand.length} cards">${D.ai.hand.map(()=>backHTML("","ai")).join("")}</span>`;
  return `<div class="hud ${me?"me":""}${(me?myCosmetic("frame"):foeCosmetic("frame"))?" "+(me?myCosmetic("frame"):foeCosmetic("frame")):""}" ${!me?'data-lf-onclick="h163"':""}>
   <img class="hava" data-lf-av="${me?"me":"ai"}" alt="" decoding="async">
-  <div class="hid"><div class="hname" ${!me&&D.pvpServer?`role="button" tabindex="0" title="View profile" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(D.foe.name)]))}"`:""}>${me?esc(S.name.toUpperCase()):esc(D.foe.name.toUpperCase())}</div><div class="hsub">${me?`TURN ${duelTurnSeq()} · DUELIST<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`:esc(D.foe.title.toUpperCase())+(D.foe.style?`<span class="lf-pad-only"> · ${esc(D.foe.style.toUpperCase())}</span>`:"")}</div></div>
+  <div class="hid"><div class="hname" ${!me&&D.pvpServer?`role="button" tabindex="0" title="View profile" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(D.foe.name)]))}"`:""}>${me?esc(S.name.toUpperCase()):esc(D.foe.name.toUpperCase())}</div><div class="hsub">${me?`TURN ${lfDispTurnSeq()} · DUELIST<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`:esc(D.foe.title.toUpperCase())+(D.foe.style?`<span class="lf-pad-only"> · ${esc(D.foe.style.toUpperCase())}</span>`:"")}</div></div>
   ${mid}
   <div class="lp"><small>LIFE POINTS</small><b>${Math.max(0,p.lp)}</b>
   <div class="lpbar"><i data-lf-style="width:${Math.max(0,Math.min(100,p.lp/(p.maxLp||START_LP)*100))}%"></i></div></div></div>`;
@@ -7640,6 +7648,7 @@ function tributeNeeded(c){return c.lv>=7?2:c.lv>=5?1:0}
    giliran aktivasi (turnSeq lokal / turnCount PvP) — giliran berikut
    otomatis tidak cocok, efek berakhir tanpa terbawa duel berikut. */
 function duelTurnSeq(){return D&&D.pvpServer?(D.turnCount||D.turn||1):(D?(D.turnSeq||1):1)}
+function lfDispTurnSeq(){return D&&Number.isInteger(D._lfDispTurn)?D._lfDispTurn:duelTurnSeq()}
 function oathActive(side){return !!(D&&D[side]&&D[side].oathActiveTurn===duelTurnSeq())}
 function oathUsed(side){return !!(D&&D[side]&&D[side].oathUsedTurn===duelTurnSeq())}
 function tributeMonstersNeeded(c,side){const need=tributeNeeded(c);
@@ -7712,9 +7721,12 @@ function handTap(i){
     :c.fx==="tokens"&&_freeZ<2?"Needs 2 empty Monster Zones."
     :c.fx==="oath"&&oathUsed("me")?"You can only activate 1 Oath of the Double Offering per turn."
     :c.fx==="banner"&&!D.me.st.some(s=>!s)?"Spell/Trap Zones are full — Eternal Banner needs an empty Spell/Trap Zone."
+    :(c.fx==="destroy"||c.fx==="banish")&&!D.ai.monsters.some(Boolean)?"Needs an enemy monster to target."
+    :c.fx==="stkill"&&!(D.ai.st||[]).some(Boolean)&&!fieldOf("ai")?"Needs an enemy Set Spell/Trap or Field Spell."
+    :c.fx==="boost"&&!D.me.monsters.some(Boolean)?"Needs your monster to boost."
     :null;
    acts=(_illegal?`<span data-lf-style="font-weight:800;color:#ffd28a">${_illegal}</span>`
-    :`<button class="actbtn activatebtn" data-lf-onclick="h177" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">ACTIVATE ${c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":"SPELL"}</button>`)
+    :`<button class="actbtn activatebtn" data-lf-onclick="h177" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">ACTIVATE ${c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":"SPELL"}</button>`)
     +(isQuickPlay(c)?(D.me.st.some(s=>!s)?`<button class="actbtn blue" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SET QUICK-PLAY</button><span class="nftnote">Set it to activate on your opponent's turn — not the turn it was Set.</span>`:`<span class="nftnote">Spell/Trap Zones are full — cannot Set this Quick-Play.</span>`):"")
     +(c.continuous&&D.me.st.some(s=>!s)?`<button class="actbtn blue" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SET CONTINUOUS SPELL</button><span class="nftnote">Set it face-down, then activate it in a later Main Phase.</span>`:"");
   }else if(c.fx==="handtrap"){
@@ -7724,7 +7736,7 @@ function handTap(i){
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Spell/Trap Zones are full</span>`;
   }
  }else if(D.phase==="battle"){
-  acts=isQuickPlay(c)?`<button class="actbtn" data-lf-onclick="h177" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">ACTIVATE QUICK-PLAY</button><span class="nftnote">Quick-Play Spells may activate from hand on YOUR turn. To use one on your opponent's turn, Set it first.</span>`
+  acts=isQuickPlay(c)?`<button class="actbtn" data-lf-onclick="h177" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">ACTIVATE QUICK-PLAY</button><span class="nftnote">Quick-Play Spells may activate from hand on YOUR turn. To use one on your opponent's turn, Set it first.</span>`
 :`<span data-lf-style="font-weight:800;color:#ffd28a">Battle Phase — summons and Normal Spells wait for your next Main Phase. ${duelHint()}</span>`;
  }
  showDetail(h.id,acts);
@@ -8081,6 +8093,16 @@ function activationPopupInner(id,opts,gen){
   (reducedMotion()?500:2200);
  const stage=$("#spellstage"),fx=$("#spellfx");
  const kind=activationKind(c),label=activationLabel(c);
+ /* lf-target-popup-di-atas-23des: target asli diangkat di atas
+    overlay popup (tanpa clone), hologram dikurung CSS di zonanya. */
+ const _tgtEl=(opts.targetSide&&Number.isInteger(opts.targetZone)&&typeof zoneEl==="function")?zoneEl(opts.targetSide,opts.targetZone):null;
+ let _tgtHome=null;
+ if(_tgtEl){const _r=_tgtEl.getBoundingClientRect();
+  _tgtHome={parent:_tgtEl.parentNode,next:_tgtEl.nextSibling};
+  _tgtEl.classList.add("lf-target-popup");
+  _tgtEl.style.left=_r.left+"px";_tgtEl.style.top=_r.top+"px";
+  _tgtEl.style.width=_r.width+"px";_tgtEl.style.height=_r.height+"px";
+  _tgtEl.style.margin="0";document.body.appendChild(_tgtEl)}
  const tok=stage._lfTok=(stage._lfTok||0)+1;
  stage.innerHTML=`
   <div class="lf-act-label ${kind}">${label}</div>
@@ -8117,6 +8139,11 @@ function activationPopupInner(id,opts,gen){
   const onKey=e=>{if(viewerIsEnemy&&e.key==="Escape")finish(true)};
   const finish=async byUser=>{
    if(done)return;done=true;
+   if(_tgtEl){_tgtEl.classList.remove("lf-target-popup");
+    _tgtEl.style.left=_tgtEl.style.top=_tgtEl.style.width=_tgtEl.style.height=_tgtEl.style.margin="";
+    if(_tgtHome&&_tgtHome.parent&&_tgtHome.parent.isConnected)
+     _tgtHome.parent.insertBefore(_tgtEl,_tgtHome.next);
+    else{_tgtEl.remove();if(typeof renderDuel==="function")renderDuel()}}
    if(autoTimer)clearTimeout(autoTimer);
    if(syncTimer)clearInterval(syncTimer);
    _activationPopupFinishers.delete(finish);
@@ -8930,6 +8957,10 @@ async function extraSummon(id){
 }
 async function activateSpell(i){
  if(!D||D.busy||D.over||D.pending)return;
+ /* lf-sam-wrath-uid: tombol mengirim uid, bukan indeks tangan yang
+    bisa geser selagi dialog detail terbuka. */
+ if(!(D.me.hand[i]&&CARDS[D.me.hand[i].id]&&CARDS[D.me.hand[i].id].kind==="spell")){
+  const _ui=D.me.hand.findIndex(x=>String(x.uid)===String(i));if(_ui>=0)i=_ui}
  const _c0=D.me.hand[i]&&CARDS[D.me.hand[i].id];
  if(!_c0||_c0.kind!=="spell")return;
  if(!D.myTurn){toast("Quick-Play Spells cannot activate from hand on your opponent's turn — Set it first, then activate it from the field.");sfx("error");return}
@@ -10140,7 +10171,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
   await chargeFx(attSide,attIdx);
   D.log=CARDS[trap.id].kind==="trap"?"A Trap Card springs from behind the monsters!":"A Set Quick-Play Spell activates!";renderDuel();sfx("trap");
   fxImpact(document.querySelector(`[data-st="${defSide}-${trapIdx}"]`),"#d9a6ff");fxShake(false);
-  await spellCastFx(trap.id,1050,{side:defSide,zone:trapIdx,fromSet:true,deferFade:true}); /* flip meja -> popup -> tetap di meja */
+  await spellCastFx(trap.id,1050,{side:defSide,zone:trapIdx,fromSet:true,deferFade:true,targetSide:attSide,targetZone:attIdx}); /* flip meja -> popup -> tetap di meja */
   sendStToGrave(B,trapIdx);renderDuel();
   /* Allfather / Counter Trap: attacker side may negate this Spell/Trap */
   let ctrIdx=CARDS[trap.id].kind==="trap"?A.st.findIndex(s=>s&&CARDS[s.id].fx==="counter"&&(s.setTurn===undefined||s.setTurn<(D.turnSeq||1))):-1;
@@ -11069,7 +11100,7 @@ async function pvpLoadHistory(){
   if(!d.history.length){el.innerHTML="";return}
   el.innerHTML=`<h3 class="pvphisttitle">Recent duels (ranked · instant · casual · story)</h3>`+d.history.slice(0,5).map(h=>
    `<div class="pvphistrow"><span class="${h.win?"win":"lose"}">${h.win?"VICTORY":"DEFEAT"}</span>
-    <span>vs ${esc(h.opponent)}${h.mode==="private"?" · PRIVATE":""}</span><span>${h.turns?h.turns+" turns":""}</span>
+    <span>vs ${esc(h.opponent)} · ${esc(String(h.mode||"duel").toUpperCase())}</span><span>${h.turns?h.turns+" turns":""}</span>
     <span>${h.reward?rewardText(h.mode==="ranked"?h.reward:{...h.reward,rp:0}):""}</span></div>`).join("");
  }catch(e){/* keep the last list on a transient fetch error */}
 }
@@ -11444,6 +11475,9 @@ function pvpTick(){
  el.classList.toggle("low",left<=10);
  if(left<=0&&!PVP.busy)pvpPoll();
 }
+function lfEvTargetOpts(ev){if(!Number.isInteger(ev.targetZone))return{};
+ const sd=ev.targetMine===false?(ev.mine?"ai":"me"):ev.targetMine===true?(ev.mine?"me":"ai"):(ev.mine?"ai":"me");
+ return{targetSide:sd,targetZone:ev.targetZone}}
 async function pvpApplyView(view,animate){
  if(view.emotes&&view.emotes.foe&&view.emotes.foe.seq!==(PVP._lastFoeEmoteSeq||0)){
   PVP._lastFoeEmoteSeq=view.emotes.foe.seq;
@@ -11511,8 +11545,8 @@ async function pvpApplyView(view,animate){
     busy:false,over:view.status==="finished"&&!(animate&&(view.events||[]).some(e=>e.seq>PVP.lastEventSeq)),justSet:null,trapFx:null,
     log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
     deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).filter(e=>e.seq<=(PVP.lastEventSeq||0)).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
-    foe:{mat:view.foe.mat||null,cosmetics:view.foe.cosmetics||null,name:view.foe.name,isBot:!!view.foe.isBot,
-     title:view.foe.title||(view.foe.isBot?"Normal · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
+    foe:{mat:view.foe.mat||FOE_MATS[view.foe.name]||null,cosmetics:view.foe.cosmetics||null,name:view.foe.name,isBot:!!view.foe.isBot,
+     title:(view.foe.isBot&&view.mode==="bot"?(view.foe.title||"Normal Duelist")+" · Instant (no RP)":view.foe.title)||(view.foe.isBot?"Normal · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
      style:view.foe.style||null,img:view.foe.img||"hades",avatar:null}};
  ["me","ai"].forEach(sd=>{let _tn=0;D[sd].monsters.forEach((m,z)=>{
    if(!m||m.id!=="embertoken")return;
@@ -11526,6 +11560,7 @@ async function pvpApplyView(view,animate){
  lfPreloadDeckHolos([...(view.me.extra||[]),
   "typhon","allfather","eclipsedragon","omegaforge"]);
  const fresh=(view.events||[]).filter(e=>e.seq>PVP.lastEventSeq);
+ if(animate&&D)D._lfDispTurn=Math.max(1,(view.turnCount||1)-fresh.filter(e=>e.type==="turn").length);
  if(fresh.length)PVP.lastEventSeq=fresh[fresh.length-1].seq;
  if((!animate||!fresh.length)&&(window._lfCoinBannerUntil||0)>Date.now()){
   /* Gerbang coin mutlak jalur non-replay: papan final bot jangan
@@ -11956,6 +11991,7 @@ async function pvpApplyView(view,animate){
        const zi=_hiddenSetSt.shift();D.ai.st[zi]=_fin.aiSt[zi];
        D.justSet={side:"ai",i:zi}}
       renderDuel();D.justSet=null}
+     _applyGraveSnap(ev);renderDuel();
      if(ev.type==="phase"){D.phase="battle";banner("BATTLE PHASE",true);sfx("bong");renderDuel();
       await _pace(1800);continue}
      await _pace(1400);continue}
@@ -12031,13 +12067,13 @@ async function pvpApplyView(view,animate){
       if(z>=0){D.justSummoned={side:sd,i:z};const ze=zoneEl(sd,z);
        if(ze)ze.classList.add("justsummoned");
        summonLanded(sd,z,ev.mine?"#8fe3ff":"#ff9ec0")}}
-    }else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="banish"&&/banishes/.test(ev.msg||"")){sfx("spell");await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0});renderDuel()}
+    }else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="banish"&&/banishes/.test(ev.msg||"")){sfx("spell");await spellCastFx(ev.cardId,null,Object.assign({pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0},lfEvTargetOpts(ev)));renderDuel()}
     else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="destroy"&&/destroys|survives by its effect/.test(ev.msg||"")){
      /* Quick-Play penghancur saat serangan: korban hancur di tempat,
         tidak meluncur menyerang (Bos 19 Des 20:26) */
      window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
     }else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]){
-     await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0});renderDuel();
+     await spellCastFx(ev.cardId,null,Object.assign({pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0},lfEvTargetOpts(ev)));renderDuel();
      if(ev.cardId==="twinemberservants"&&Array.isArray(ev.zones)&&ev.zones.length){
       const _sd=ev.mine?"me":"ai";
       ev.zones.forEach(z=>{const hi=_hiddenSummon.findIndex(h=>h.sd===_sd&&h.i===z);
@@ -12070,7 +12106,7 @@ async function pvpApplyView(view,animate){
       if(_botPace&&!ev.mine)await _pace(1900);
      }
     }else if((ev.type==="handtrap"||ev.type==="effect")&&ev.cardId&&CARDS[ev.cardId]){
-     await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",deferFade:_killHere.length>0});renderDuel();
+     await spellCastFx(ev.cardId,null,Object.assign({pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",deferFade:_killHere.length>0},lfEvTargetOpts(ev)));renderDuel();
     }else if(ev.type==="trap"&&ev.cardId&&CARDS[ev.cardId]){
      window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
      if(CARDS[ev.cardId].fx==="fieldcounter"&&/negates the Field Spell|destroys the Field Spell|destroys your Field Spell/.test(ev.msg||"")){
@@ -12083,7 +12119,7 @@ async function pvpApplyView(view,animate){
     else if(ev.type==="phase"){
      D.phase="battle";banner("BATTLE PHASE",!ev.mine);sfx("bong");renderDuel();
      await _pace(_botPace?1800:650)}
-    else if(ev.type==="turn"&&ev.mine&&view.myTurn){ /* giliran bot bukan YOUR TURN walau view final kembali ke pemain */
+    else if(ev.type==="turn"&&ev.mine&&view.myTurn){if(D&&Number.isInteger(D._lfDispTurn))D._lfDispTurn++; /* giliran bot bukan YOUR TURN walau view final kembali ke pemain */
      if(_botPace){D.myTurn=true;D.phase="main";
       D.me.hand=_fin.hand.map(h=>({...h}));
       D.ai.hand=new Array(_fin.foeHandCount).fill({});renderDuel()}
@@ -12132,8 +12168,16 @@ async function pvpApplyView(view,animate){
     if(["spell","trap","handtrap","effect"].includes(ev.type)&&window._lfSpellDeferredCleanup)
      await window._lfSpellDeferredCleanup();
     _applyGraveSnap(ev);
-    if(["spell","handtrap","effect"].includes(ev.type)&&/gains 700 LP|damage/i.test(ev.msg||"")){
-     D.me.lp=_fin.meLp;D.ai.lp=_fin.aiLp;renderDuel()}
+    if(["spell","handtrap","effect","summon"].includes(ev.type)&&/gains \d+ LP|damage|burn/i.test(ev.msg||"")){
+     /* lf-sam-lp-delta: terapkan delta event ini saja, jangan lompat
+        ke LP final batch (heal lalu serangan sesudahnya). */
+     const _gm=(ev.msg||"").match(/gains (\d+) LP/);
+     const _dm=(ev.msg||"").match(/(\d+) (?:piercing )?damage/)||(ev.msg||"").match(/burn[^\d]*(\d+)/i);
+     const _sd=ev.mine?"me":"ai",_od=ev.mine?"ai":"me";
+     if(_gm)D[_sd].lp=Math.min(9999,D[_sd].lp+ +_gm[1]);
+     if(_dm&&ev.type!=="summon")D[_od].lp=Math.max(0,D[_od].lp- +_dm[1]);
+     if(_dm&&ev.type==="summon")D[_od].lp=Math.max(0,D[_od].lp- +_dm[1]);
+     renderDuel()}
     if(_botPace&&ev.type==="attack"){
      if(sim){D.me.lp=sim.me.lp;D.ai.lp=sim.ai.lp}
      else D.me.lp=_fin.meLp;
@@ -12145,7 +12189,7 @@ async function pvpApplyView(view,animate){
         diberi napas membaca 900ms sesudah animasi/popup. */
      await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?1600:1300);
    }
-  }finally{PVP.busy=false;
+  }finally{PVP.busy=false;if(D)delete D._lfDispTurn;
    if(PVP.surrenderedMatchId===view.matchId&&view.status==="active"){
     /* surrender di tengah replay: jangan pulihkan papan aktif */
    }else if(D&&D.pvpServer&&D.matchId===view.matchId){
@@ -12203,7 +12247,7 @@ async function pvpAttackFx(ev,sim){
  const msg=ev.msg||"";
  let destroyed=[],label=null,direct=false;
  const lpLoss={me:0,ai:0};
- const dmgM=msg.match(/(\d+) damage/);
+ const dmgM=msg.match(/(\d+) (?:piercing )?damage/);
  const directM=msg.match(/attacks directly for (\d+)/);
  if(directM){direct=true;lpLoss[defSide]=+directM[1]}
  else if(/survives by its effect/.test(msg)){label="PROTECTED";
@@ -12281,7 +12325,7 @@ async function pvpTrapFx(ev,next,sim,view,opts){
  }
  const defIdx=sim[defSide].monsters.findIndex(Boolean);
  await chargeFx(attSide,attIdx);
- await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:defSide,zone:ev.stZone,fromSet:true,deferFade:!!(opts&&opts.deferFade)});
+ await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:defSide,zone:ev.stZone,fromSet:true,deferFade:!!(opts&&opts.deferFade),targetSide:attSide,targetZone:attIdx});
  if(mayCounter||trap.fx==="counter")return false; /* chain belum resolve / Counter tampil saja — hasil di event berikutnya */
  if(countered||trap.fx==="weaken"||trap.fx==="boost"||trap.fx==="stkill"||trap.fx==="facedown"){
   if(trap.fx==="weaken"&&sim[attSide].monsters[attIdx])

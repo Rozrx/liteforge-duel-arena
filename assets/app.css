@@ -13963,3 +13963,33 @@ button.lf-coin:active{transform:scale(.99)}
 .lf-emote-bubble.foe{top:96px}
 .lf-emote-bubble.me{bottom:178px}
 @media(min-width:768px){.lf-emote-bubble{left:18px}.lf-emote-bubble.foe{top:112px}.lf-emote-bubble.me{bottom:190px}}
+
+/* lf-home-header-profil-23des (Bos): profil tidak ketutup pill saldo HP. */
+@media(max-width:560px){
+ #scr-home .hAtop{gap:6px;padding-left:10px;padding-right:10px}
+ #scr-home .hAtop .homeava{width:40px;height:40px}
+ #scr-home .hAident{flex:1 1 auto;min-width:74px;margin-right:0}
+ #scr-home .hAident b{font-size:15px;max-width:100%}
+ #scr-home .hAident small{display:flex;align-items:center;gap:3px;font-size:10.5px;overflow:hidden;text-overflow:ellipsis}
+ #scr-home .hAident small #sub-rank{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+ #scr-home .hApill{flex:none;gap:4px;padding:4px 7px;font-size:12.5px;white-space:nowrap}
+ #scr-home .hApill img{width:16px;height:16px;flex:none}
+ #scr-home .hApill .gemplus{width:18px;height:18px;font-size:13px;flex:none}
+}
+@media(max-width:370px){
+ #scr-home .hAtop{gap:5px;padding-left:8px;padding-right:8px}
+ #scr-home .hAtop .homeava{width:38px;height:38px}
+ #scr-home .hAident{min-width:68px}
+ #scr-home .hApill{padding:4px 6px;font-size:12px}
+}
+
+/* lf-target-popup-di-atas-23des (Bos: kartu kena Trap menghilang
+   lagi): audit frame membuktikan target berdiri di DOM, tetapi
+   kartu popup tengah menutup zona target. Zona target asli
+   diangkat di atas overlay selama popup, tanpa clone; hologram
+   dikecilkan/dikurung di dalam zona supaya tidak menimpa Set Card. */
+#scr-duel .zone.lf-target-popup{position:relative;z-index:461;
+ box-shadow:0 0 0 2px rgba(94,234,212,.95),0 0 22px rgba(45,212,191,.75)}
+.zone.lf-target-popup .holo{width:min(104cqw,82cqh)!important;bottom:24%!important}
+.zone.lf-target-popup .mini{opacity:1!important}
+.zone.lf-target-popup{position:fixed!important;z-index:461!important;pointer-events:none!important;box-shadow:0 0 0 2px rgba(94,234,212,.95),0 0 22px rgba(45,212,191,.75)}
