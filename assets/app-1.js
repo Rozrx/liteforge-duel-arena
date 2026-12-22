@@ -6352,7 +6352,6 @@ function hudHTML(side){
  return `<div class="hud ${me?"me":""}${(me?myCosmetic("frame"):foeCosmetic("frame"))?" "+(me?myCosmetic("frame"):foeCosmetic("frame")):""}" ${!me?'data-lf-onclick="h163"':""}>
   <img class="hava" data-lf-av="${me?"me":"ai"}" alt="" decoding="async">
   <div class="hid"><div class="hname" ${!me&&D.pvpServer?`role="button" tabindex="0" title="View profile" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(D.foe.name)]))}"`:""}>${me?esc(S.name.toUpperCase()):esc(D.foe.name.toUpperCase())}</div><div class="hsub">${me?`TURN ${duelTurnSeq()} · DUELIST<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`:esc(D.foe.title.toUpperCase())+(D.foe.style?`<span class="lf-pad-only"> · ${esc(D.foe.style.toUpperCase())}</span>`:"")}</div></div>
-  ${!me&&!D.over?`<button class="emotebtn" data-lf-onclick="h272" aria-label="Send emote" title="Send emote">😊</button>`:""}
   ${mid}
   <div class="lp"><small>LIFE POINTS</small><b>${Math.max(0,p.lp)}</b>
   <div class="lpbar"><i data-lf-style="width:${Math.max(0,Math.min(100,p.lp/(p.maxLp||START_LP)*100))}%"></i></div></div></div>`;
@@ -6610,7 +6609,7 @@ function renderDuel(){
   ["monme",`<div class="zrow">${fieldHTML("me")}${[0,1,2].map(i=>zoneHTML("me",i)).join("")}${pileHTML("DECK",D.me.deck.length,false,"me")}</div>`],
   ["stme",`<div class="zrow st">${extraHTML("me")}${[0,1,2].map(i=>stHTML("me",i)).join("")}${pileHTML("GRAVE",D.me.grave,true,"me")}</div>`],
   ["hudme",hudHTML("me")],
-  ["hand",`<div class="handrow" data-lf-style="--n:${Math.max(1,D.me.hand.length)}">${D.me.hand.map((h,i)=>`<div class="handcard" data-lf-style="--r:${((i-(D.me.hand.length-1)/2)*2.4).toFixed(1)}deg" data-lf-onclick="h171" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">${cardHTML(h.id,{small:true})}</div>`).join("")}</div>`],
+  ["hand",`<div class="handrow" data-lf-style="--n:${Math.max(1,D.me.hand.length)}">${!D.over?`<button class="emotebtn handemote" data-lf-onclick="h272" aria-label="Send emote" title="Send emote"><img src="assets/emote-icon.webp" alt=""></button>`:""}${D.me.hand.map((h,i)=>`<div class="handcard" data-lf-style="--r:${((i-(D.me.hand.length-1)/2)*2.4).toFixed(1)}deg" data-lf-onclick="h171" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">${cardHTML(h.id,{small:true})}</div>`).join("")}</div>`],
   ["action",`<div class="actionbar">${D.over
    ?`<button class="quitbtn" data-lf-onclick="h172" aria-label="Leave duel">✕</button>`
    :`<button class="surrenderbtn" data-lf-onclick="h172" aria-label="Surrender duel">Surrender</button>`}

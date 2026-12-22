@@ -13393,3 +13393,24 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 @media(max-width:767px){
  #scr-duel .hud .emotebtn{flex:0 0 34px;width:34px;height:34px;font-size:19px}
 }
+
+/* lf-emote-icon-tangan-22des (Bos 22 Des 21:45: icon emote kiriman
+   Bos wajah putih ring emas, pasang di garis merah sisi kiri area
+   kartu tangan di bawah HUD Bos sejajar kartu tangan, preview):
+   tombol lingkaran icon saja, jauh dari Surrender/BATTLE/END TURN. */
+#scr-duel .handrow{position:relative}
+#scr-duel .handrow .handemote{position:absolute;left:8px;top:50%;
+ transform:translateY(-50%);z-index:6;flex:none;width:48px;height:48px;
+ padding:0;border:none;background:transparent;box-shadow:none;
+ border-radius:50%;cursor:pointer}
+#scr-duel .handrow .handemote img{width:100%;height:100%;display:block;
+ border-radius:50%;pointer-events:none}
+@media(max-width:767px){
+ #scr-duel .handrow .handemote{left:6px;width:44px;height:44px}
+}
+#scr-duel .handrow{padding-left:56px;box-sizing:border-box}
+#scr-duel .handrow .handcard{width:min(72px,calc((100vw - 72px)/var(--n,4) + 4px))}
+@media(min-width:768px){
+ #scr-duel .handrow{padding-left:64px}
+ #scr-duel .handrow .handcard{width:min(92px,calc((min(100vw,980px) - 84px)/var(--n,4) + 4px))}
+}
