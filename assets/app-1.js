@@ -10334,8 +10334,15 @@ function pvpEnter(view,opts){lfClearHeavyGrids();D=null;closeDetail();toastClear
  /* Bos 22 Des 02:50: match belum mulai bot sudah jalan, animasi
     ketutup intro VS. Replay bot menunggu intro selesai (2 dtk +
     fade) baru aksi pertama dimainkan. */
- if(_botFirst){window._lfIntroWaitUntil=Date.now()+3350; /* coin flip 3 dtk + fade */
-  window._lfCoinBannerUntil=Date.now()+4200} /* + banner terbaca */
+ /* lf-coinflip-semua-duel-22des (Bos 22 Des 19:58: coin flip
+    pas duel tidak ada): coin flip awal duel untuk SEMUA match
+    baru — Casual/Ranked/PvP manusia maupun bot. Dulu coin hanya
+    lawan bot, PvP manusia cuma intro VS. Gerbang papan sama:
+    coin 3 dtk + banner terbaca sebelum papan/replay jalan. */
+ const _newMatch=!_resume&&view.status==="active"&&
+  ((view.turnCount||1)<=1||_botFirst);
+ if(_newMatch){window._lfIntroWaitUntil=Date.now()+3350;
+  window._lfCoinBannerUntil=Date.now()+4200}
  pvpApplyView(view,_botFirst);
  if(_resume){/* langsung posisi terakhir, tanpa intro/banner */}
  /* lf-bot-duluan-bukan-resume-22des (Bos): match baru bot duluan
@@ -10343,8 +10350,8 @@ function pvpEnter(view,opts){lfClearHeavyGrids();D=null;closeDetail();toastClear
     (turnCount=2, pemain belum beraksi) — itu BUKAN resume dan
     coin flip wajib tampil. Resume hanya refresh/reconnect match
     lama (opts.resume / progres pemain / turnCount>2). */
- else if(view.status==="active"&&((view.turnCount||1)<=1||_botFirst))lfDuelIntro(_botFirst?"OPPONENT TURN":view.myTurn?"YOUR TURN":"OPPONENT TURN",_botFirst||!view.myTurn,null,
-  view.foe&&view.foe.isBot?{meFirst:!_botFirst&&!!view.myTurn}:null);
+ else if(_newMatch)lfDuelIntro(_botFirst?"OPPONENT TURN":view.myTurn?"YOUR TURN":"OPPONENT TURN",_botFirst||!view.myTurn,null,
+  {meFirst:!_botFirst&&!!view.myTurn});
  else{banner(view.myTurn?"YOUR TURN":"OPPONENT TURN",!view.myTurn);sfx("bong")}
  pvpStopPoll();
  PVP.polling=true;pvpPollLoop();
@@ -10480,8 +10487,7 @@ async function pvpApplyView(view,animate){
   "typhon","allfather","eclipsedragon","omegaforge"]);
  const fresh=(view.events||[]).filter(e=>e.seq>PVP.lastEventSeq);
  if(fresh.length)PVP.lastEventSeq=fresh[fresh.length-1].seq;
- if((!animate||!fresh.length)&&(window._lfCoinBannerUntil||0)>Date.now()&&
-    view.foe&&view.foe.isBot){
+ if((!animate||!fresh.length)&&(window._lfCoinBannerUntil||0)>Date.now()){
   /* Gerbang coin mutlak jalur non-replay: papan final bot jangan
      ter-render di bawah coin yang masih berputar. */
   await sleep(window._lfCoinBannerUntil-Date.now());
@@ -10742,7 +10748,7 @@ async function pvpApplyView(view,animate){
      Papan bot ditahan kosong/keadaan lama sampai coin+banner
      selesai, baru staging replay dipulihkan dan dimainkan. */
   let _coinStagedAi=null;
-  if((window._lfCoinBannerUntil||0)>Date.now()&&view.foe&&view.foe.isBot){
+  if((window._lfCoinBannerUntil||0)>Date.now()){
    _coinStagedAi={monsters:D.ai.monsters,st:D.ai.st};
    D.ai.monsters=sim?sim.ai.monsters.map(m=>m?{...m}:null):[null,null,null];
    D.ai.st=sim?sim.ai.st.map(x=>x?{...x}:null):[null,null,null]}
