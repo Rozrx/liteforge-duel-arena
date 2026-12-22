@@ -207,6 +207,7 @@ function lfSave(force){
  return _lfSaveChain}
 async function lfSaveInner(force,retry){
  if(!lfAuthed)return;
+ if(typeof syncActiveDeckSlot==="function")syncActiveDeckSlot();
  const _deckSnap=JSON.stringify(S.deck||{}); /* lf-restorasi-22des */
  const clean={...S};delete clean.minting;
  const text=JSON.stringify(clean);

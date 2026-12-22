@@ -5057,7 +5057,14 @@ async function lfEcon(path,body,opts){
   return d;
  }finally{if(!silent)lfBusy(false)}}
 let deckDirty=false,_deckSaveT=null;
-function deckTouched(){deckDirty=true;clearTimeout(_deckSaveT);
+function syncActiveDeckSlot(){
+ /* lf-deck2-save-23des (Bos 23 Des): S.deck adalah deck aktif,
+    S.decks[slot] salinan slotnya. Keduanya wajib sinkron sebelum
+    autosave; dulu Deck 2 hasil AUTO BUILD hanya masuk S.deck,
+    sedangkan salinan slot tetap kosong lalu server mengembalikan
+    kosong dan deck langsung hilang. */
+ try{ensureDecks();S.decks[String(S.deckSlot)]={...(S.deck||{})}}catch(e){}}
+function deckTouched(){syncActiveDeckSlot();deckDirty=true;clearTimeout(_deckSaveT);
  _deckSaveT=setTimeout(()=>{lfSave(true)},350)}
 function normMissions(m){
  if(!m||typeof m!=="object")return m;

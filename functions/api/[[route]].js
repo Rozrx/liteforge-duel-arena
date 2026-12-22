@@ -12460,10 +12460,6 @@ export async function onRequest(context) {
         }
         return total <= 30 ? repairRitualDeck(deck, serverState.owned) : null;
       };
-      if (client.deck && typeof client.deck === "object" && !Array.isArray(client.deck)) {
-        const deck = cleanDeck(client.deck);
-        if (deck) next.deck = deck;
-      }
       /* lf-slot-deck-22des: deck per slot hanya slot yang terbuka
          server (maks total 4); slot terkunci dari klien dibuang. */
       const unlocked = (serverState.gemsExtras || {}).deckSlots || 2;
@@ -12479,12 +12475,22 @@ export async function onRequest(context) {
         next.decks = decks;
       }
       if (Number.isInteger(client.deckSlot) &&
-          client.deckSlot >= 1 && client.deckSlot <= unlocked) {
+          client.deckSlot >= 1 && client.deckSlot <= unlocked)
         next.deckSlot = client.deckSlot;
-        const activeDeck = next.decks && next.decks[String(client.deckSlot)];
+      /* lf-deck2-save-23des (Bos 23 Des): client.deck adalah deck
+         aktif terbaru. Ia wajib menang atas salinan decks[slot]
+         yang bisa basi/kosong dari klien lama; urutan lama membuat
+         Deck 2 hasil AUTO BUILD langsung hilang saat autosave. */
+      if (client.deck && typeof client.deck === "object" && !Array.isArray(client.deck)) {
+        const deck = cleanDeck(client.deck);
+        if (deck) next.deck = deck;
+      } else {
+        const activeDeck = next.decks && next.decks[String(next.deckSlot || 1)];
         if (activeDeck) next.deck = activeDeck;
       }
-      if (next.decks && next.deck)
+      if (!next.decks || typeof next.decks !== "object" || Array.isArray(next.decks))
+        next.decks = { "1": {}, "2": {} };
+      if (next.deck)
         next.decks[String(next.deckSlot || 1)] = next.deck;
       delete next.extra; delete next.extraTouched; // Extra Deck dari kepemilikan server, bukan pilihan klien
       for (const f of ["history"])
