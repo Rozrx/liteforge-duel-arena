@@ -167,6 +167,31 @@ async function main() {
   ck("tidak bisa dua duel aktif paralel",
     r.data.view && r.data.view.matchId === av.matchId);
 
+  /* Bos sudah menang masih diminta Resume: state winner/LP habis
+     tapi row active harus ditutup finished, reward sekali. */
+  const rowW = sql.prepare("SELECT state FROM pvp_matches WHERE id=?").get(av.matchId);
+  const stW = JSON.parse(rowW.state);
+  const humanId = stW.order.find((id) => id > 0);
+  const botId = stW.order.find((id) => id !== humanId);
+  stW.winner = humanId; stW.players[botId].lp = 0;
+  stW.turnCount = 5; stW.startedAt = Date.now() - 120000;
+  sql.prepare("UPDATE pvp_matches SET state=? WHERE id=?")
+    .run(JSON.stringify(stW), av.matchId);
+  r = await A("pvp/active", "GET");
+  ck("match sudah menang tidak dianggap aktif", r.data.view === null, JSON.stringify(r.data));
+  const pay1 = sql.prepare(
+    "SELECT COUNT(*) AS n FROM pvp_reward_payments WHERE match_id=? AND user_id=?")
+    .get(av.matchId, humanId).n;
+  r = await A("pvp/active", "GET");
+  const pay2 = sql.prepare(
+    "SELECT COUNT(*) AS n FROM pvp_reward_payments WHERE match_id=? AND user_id=?")
+    .get(av.matchId, humanId).n;
+  ck("reward match selesai tepat sekali", pay1 === 1 && pay2 === 1, pay1 + "/" + pay2);
+  r = await A("pvp/bot", "POST", { mode: "casual" });
+  ck("duel berikutnya match baru tanpa resume mismatch",
+    r.data.view && r.data.view.matchId !== av.matchId && !r.data.resumeMismatch,
+    JSON.stringify(r.data.resumeMismatch));
+
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);
 }

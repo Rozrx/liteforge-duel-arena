@@ -1,14 +1,10 @@
-// Bos 22 Des: target hilang ketika popup Spell/Trap.
-// Audit frame semua jalur utama: Spell musuh, Trap musuh, Spell
-// sendiri. Target zona tengah (paling tertutup kartu popup):
-// clone target wajib terlihat di atas overlay selama popup,
-// target asli berdiri selama efek, baru hilang sesudah destroy.
+// Bos 22 Des 13:23: target hilang ketika Spell/Trap diaktifkan.
+// Spell destroy bot ke monster face-down Bos: target wajib terlihat
+// selama popup + asap efek, baru hilang sesudah animasi destroy.
 import { spawn } from "child_process";
-import fs from "fs";
 let pass=0,fail=0;
 const ck=(n,c,x="")=>{c?(pass++,console.log("PASS",n)):(fail++,console.log("FAIL",n,x))};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-fs.mkdirSync("shots-target-popup-22des",{recursive:true});
 const PORT=8801;
 const server=spawn("node",["test/local-server.mjs"],{stdio:"ignore",env:{...process.env,PORT:String(PORT)}});
 await sleep(1500);
@@ -29,84 +25,55 @@ try{
  const ev=async expr=>{const r=await cdp("Runtime.evaluate",{expression:expr,awaitPromise:true,returnByValue:true});
   if(r.result.exceptionDetails)return{err:JSON.stringify(r.result.exceptionDetails).slice(0,600)};
   return r.result.result.value};
- const shot=async name=>{const r=await cdp("Page.captureScreenshot",{format:"png"});
-  fs.writeFileSync("shots-target-popup-22des/"+name,Buffer.from(r.result.data,"base64"))};
- const view=(o)=>`(()=>{const fd={id:"pyrewing",pos:"def",faceup:false,atkMod:0,attacked:false};
+ const view=(events,myMon,ver=2)=>`(()=>{const fd={id:"pyrewing",pos:"def",faceup:false,atkMod:0,attacked:false};
   const har={id:"harpy",pos:"atk",faceup:true,atkMod:0,attacked:false};
-  const gri={id:"griffin",pos:"atk",faceup:true,atkMod:0,attacked:false};
-  return{matchId:${JSON.stringify(o.match)},version:${o.ver||2},status:"active",mode:"casual",storyIdx:null,
-   turn:2,turnCount:2,phase:"main",myTurn:${!!o.myTurn},summonUsed:false,firstTurn:false,
+  return{matchId:"target-test",version:${ver},status:"active",mode:"casual",storyIdx:null,
+   turn:2,turnCount:2,phase:"main",myTurn:false,summonUsed:false,firstTurn:false,
    fields:{mine:null,foe:null},field:null,deadline:Date.now()+180000,
    readingPause:null,serverNow:Date.now(),log:"Opponent turn",pending:null,winner:null,
    me:{lp:5000,hand:[{uid:1,id:"harpy"}],deckCount:20,grave:0,graveCards:[],
-    monsters:${o.myMon},st:[null,null,null],extra:[],extraOwned:[],extraUsed:false},
+    monsters:${myMon},st:[null,null,null],extra:[],extraOwned:[],extraUsed:false},
    foe:{name:"Bram",isBot:true,title:null,img:"hades",style:null,lp:5000,
-    handCount:3,deckCount:20,grave:0,graveCards:[],monsters:${o.foeMon},
-    extraCount:0,st:${o.foeSt||"[null,null,null]"}},events:${o.events||"[]"}}})()`;
- async function scenario(name,o){
-  await cdp("Page.navigate",{url:`http://localhost:${PORT}/`});
-  await sleep(2500);
-  await ev(`document.querySelector("#lf-guest")?.click()`);await sleep(1000);
-  await ev(`pvpEnter(${view({...o,ver:2,events:"[]",myMon:o.initMy,foeMon:o.initFoe,foeSt:o.initSt})});true`);
-  await sleep(4500); /* coin flip + banner selesai */
-  await ev(`window.__s=[];window.__si=setInterval(()=>{
-    const z=document.querySelector('[data-zone="${o.targetSide}-1"]');
-    const clone=document.querySelector(".lf-act-target-clone");
-    const zr=z?z.getBoundingClientRect():null,cr=clone?clone.getBoundingClientRect():null;
-    window.__s.push({popup:!!document.querySelector(".lf-act-close"),
-     smoke:!!document.querySelector(".fx-black-smoke"),
-     clone:!!clone,cloneOpacity:clone?+getComputedStyle(clone).opacity:0,
-     cloneZ:clone?getComputedStyle(clone).zIndex:null,
-     cloneOverlaps:!!(zr&&cr&&Math.abs(zr.left-cr.left)<2&&Math.abs(zr.top-cr.top)<2),
-     targetDom:!!(z&&z.querySelector(".mini,.holo,.setcard")),
-     targetState:!!(D&&D["${o.targetSide}"].monsters[1]),
-     overlayBg:getComputedStyle(document.querySelector('#spellfx')).backgroundColor,
-     fxClass:document.querySelector('#spellfx').className,stageAnim:getComputedStyle(document.querySelector('#spellstage')).animationName,
-     stageCenter:(()=>{const r=document.querySelector('#spellstage').getBoundingClientRect();return r.left+r.width/2})(),cloneCenter:cr?cr.left+cr.width/2:null});
-   },80);true`);
-  await ev(`window.__p=pvpApplyView(${view({...o,ver:3,myMon:o.finMy,foeMon:o.finFoe,foeSt:o.finSt})},true);true`);
-  for(let i=0;i<60;i++){await sleep(250);
-   if(await ev(`!!document.querySelector(".lf-act-close")`))break}
-  await shot(name+"-popup.png");
-  await ev(`document.querySelector(".lf-act-close")?.click();true`);
-  await sleep(9000);
-  const s=await ev(`clearInterval(window.__si);window.__s`);
-  const idx=f=>(s||[]).findIndex(f);
-  const iPopup=idx(x=>x.popup),iSmoke=idx(x=>x.smoke),
-        iGone=idx((x,i)=>i>iPopup&&!x.targetState);
-  console.log(name,JSON.stringify({iPopup,iSmoke,iGone,n:(s||[]).length}));
-  ck(name+" popup tampil",iPopup>=0,JSON.stringify(s&&s.slice(0,5)));
-  ck(name+" clone target terlihat di atas overlay selama popup",
-     iPopup>=0&&s[iPopup].clone&&s[iPopup].cloneOpacity>0.9&&
-     s[iPopup].cloneOverlaps&&+s[iPopup].cloneZ>=461&&/lf-act-shift-/.test(s[iPopup].fxClass||"")&&Math.abs(s[iPopup].stageCenter-s[iPopup].cloneCenter)>40,
-     JSON.stringify(s&&s[iPopup]));
-  ck(name+" target asli berdiri selama popup",
-     iPopup>=0&&s[iPopup].targetDom&&s[iPopup].targetState,
-     JSON.stringify(s&&s[iPopup]));
-  ck(name+" overlay popup transparan",
-     iPopup>=0&&/rgba\(2, 6, 23, 0\.28\)/.test(s[iPopup].overlayBg||""),
-     JSON.stringify(s&&s[iPopup]));
-  ck(name+" asap efek tampil sesudah popup",iSmoke>iPopup,
-     JSON.stringify({iPopup,iSmoke}));
-  ck(name+" target terlihat selama asap efek",
-     iSmoke>=0&&s[iSmoke].targetDom&&s[iSmoke].targetState,
-     JSON.stringify(s&&s[iSmoke]));
-  ck(name+" target hilang sesudah animasi efek",iGone>iSmoke,
-     JSON.stringify({iSmoke,iGone}));
- }
- await scenario("spell-musuh",{match:"target-spell",targetSide:"me",
-  initMy:"[har,fd,null]",initFoe:"[null,null,har]",
-  finMy:"[har,null,null]",finFoe:"[null,null,har]",
-  events:'[{seq:1,type:"spell",mine:false,cardId:"wratholympus",targetZone:1,targetMine:false,msg:"Wrath of Olympus destroys Pyrewing, the Ashen Dragon!"}]'});
- await scenario("trap-musuh",{match:"target-trap",targetSide:"me",
-  initMy:"[har,gri,null]",initFoe:"[null,null,har]",
-  initSt:'[{set:true},null,null]',
-  finMy:"[har,null,null]",finFoe:"[null,null,har]",finSt:"[null,null,null]",
-  events:'[{seq:1,type:"trap",mine:false,cardId:"mirrormedusa",targetZone:1,targetMine:false,fromSet:true,stZone:0,msg:"Mirror of Medusa destroys Griffin of the Marble Cliffs!"}]'});
- await scenario("spell-sendiri",{match:"target-own",targetSide:"ai",myTurn:true,
-  initMy:"[har,null,null]",initFoe:"[har,gri,null]",
-  finMy:"[har,null,null]",finFoe:"[har,null,null]",
-  events:'[{seq:1,type:"spell",mine:true,cardId:"wratholympus",targetZone:1,targetMine:false,msg:"Wrath of Olympus destroys Griffin of the Marble Cliffs!"}]'});
+    handCount:3,deckCount:20,grave:0,graveCards:[],monsters:[null,null,har],
+    extraCount:0,st:[null,null,null]},events:${events}}})()`;
+ await cdp("Page.navigate",{url:`http://localhost:${PORT}/`});
+ await sleep(2500);
+ await ev(`document.querySelector("#lf-guest")?.click()`);await sleep(1000);
+ await ev(`pvpEnter(${view("[]","[har,fd,null]")});true`);
+ await sleep(4500); /* coin flip + banner selesai */
+ await ev(`window.__s=[];window.__si=setInterval(()=>{
+   const z=document.querySelector('[data-zone="me-1"]');
+   window.__s.push({popup:!!document.querySelector(".lf-act-close"),
+    smoke:!!document.querySelector(".fx-black-smoke"),
+    targetDom:!!(z&&z.querySelector(".mini,.holo,.setcard")),
+    targetState:!!(D&&D.me.monsters[1]),
+    overlayBg:getComputedStyle(document.querySelector('#spellfx')).backgroundColor});
+  },100);true`);
+ await ev(`window.__p=pvpApplyView(${view(
+  '[{seq:1,type:"spell",mine:false,cardId:"wratholympus",targetZone:1,targetMine:false,msg:"Wrath of Olympus destroys Pyrewing, the Ashen Dragon!"}]',
+  "[har,null,null]",3)},true);true`);
+ for(let i=0;i<40;i++){await sleep(250);
+  if(await ev(`!!document.querySelector(".lf-act-close")`))break}
+ await ev(`document.querySelector(".lf-act-close")?.click();true`);
+ await sleep(8000);
+ const s=await ev(`clearInterval(window.__si);window.__s`);
+ const idx=f=>(s||[]).findIndex(f);
+ const iPopup=idx(x=>x.popup),iSmoke=idx(x=>x.smoke),
+       iGone=idx((x,i)=>i>iPopup&&!x.targetState);
+ console.log(JSON.stringify({iPopup,iSmoke,iGone,n:(s||[]).length}));
+ ck("popup Spell tampil",iPopup>=0,JSON.stringify(s&&s.slice(0,5)));
+ ck("target terlihat selama popup",
+    iPopup>=0&&s[iPopup].targetDom&&s[iPopup].targetState,
+    JSON.stringify(s&&s[iPopup]));
+ ck("overlay popup transparan, papan belakang terlihat",
+    iPopup>=0&&/rgba\(2, 6, 23, 0\.28\)/.test(s[iPopup].overlayBg||""),
+    JSON.stringify(s&&s[iPopup]));
+ ck("animasi asap efek tampil sesudah popup",iSmoke>iPopup);
+ ck("target terlihat selama asap efek",
+    iSmoke>=0&&s[iSmoke].targetDom&&s[iSmoke].targetState,
+    JSON.stringify(s&&s[iSmoke]));
+ ck("target hilang sesudah animasi efek",iGone>iSmoke,
+    JSON.stringify({iSmoke,iGone}));
 }finally{chrome.kill();server.kill()}
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);

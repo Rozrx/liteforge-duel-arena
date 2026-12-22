@@ -824,7 +824,8 @@ function publicConfig() {
     botFirstChance: 0.5, playerFirstChance: 0.5,
     botCoinFlip50_22des: "lf-bot-coinflip-50-22des",
     coinFlipWajahAkhir22des: "lf-coinflip-wajah-akhir-22des",
-    targetPopupTerlihat22des: "lf-target-popup-terlihat-22des",
+    resumeMatchLogin22des: "lf-resume-match-login-22des",
+    matchSelesaiBukanAktif22des: "lf-match-selesai-bukan-aktif-22des",
     graveEventSync22des: "lf-grave-event-sync-22des",
     botCoinFlip22des: "lf-bot-coinflip-22des",
     coinFlip5s22des: "lf-coinflip-5s-22des",
@@ -7265,9 +7266,28 @@ async function pvpActiveMatch(db, userId) {
       WHERE p2 = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1`)
       .bind(userId).first(),
   ]);
-  if (!a) return b || null;
-  if (!b) return a;
-  return a.created_at >= b.created_at ? a : b;
+  const match = !a ? (b || null) : !b ? a
+    : (a.created_at >= b.created_at ? a : b);
+  if (!match) return null;
+  /* lf-match-selesai-bukan-aktif-22des (Bos sudah menang masih
+     diminta Resume Active Duel): state yang sudah punya winner /
+     LP habis tetapi status row masih active (batch reward sempat
+     gagal / aksi final terputus) ditutup finished di sini lewat
+     pvpPersist atomik — reward tetap sekali (CAS + PK pembayaran),
+     sesudah itu match tidak lagi dianggap aktif/resume. */
+  try {
+    const state = JSON.parse(match.state);
+    const lpOut = (state.order || []).some(
+      (id) => state.players && state.players[id] && state.players[id].lp <= 0);
+    if (state.winner || lpOut) {
+      if (!state.winner) pvpCheckEnd(state, state.turnUser);
+      if (state.winner && await pvpPersist(db, match, state)) return null;
+      const fresh = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+        .bind(match.id).first().catch(() => null);
+      if (!fresh || fresh.status !== "active") return null;
+    }
+  } catch (e) { /* state rusak: jangan blokir antrean */ }
+  return match;
 }
 function pvpEvent(state, type, by, cardId, msg, extra) {
   /* lf-grave-event-sync-22des (Bos: monster kena Trap/serang/
