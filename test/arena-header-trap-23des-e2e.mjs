@@ -22,8 +22,8 @@ try{
   if(r.result.exceptionDetails)return{err:JSON.stringify(r.result.exceptionDetails).slice(0,600)};
   return r.result.result.value};
  const shot=async name=>{const r=await cdp("Page.captureScreenshot",{format:"png"});
-  fs.mkdirSync("shots-arena-gabung-23des",{recursive:true});
-  fs.writeFileSync("shots-arena-gabung-23des/"+name,Buffer.from(r.result.data,"base64"))};
+  fs.mkdirSync("shots-popup-tidak-tembus-23des",{recursive:true});
+  fs.writeFileSync("shots-popup-tidak-tembus-23des/"+name,Buffer.from(r.result.data,"base64"))};
  await cdp("Page.navigate",{url:`http://localhost:${PORT}/`});await sleep(2500);
  await ev(`document.querySelector("#lf-guest")?.click()`);await sleep(1000);
  // Header Home angka besar
@@ -73,8 +73,17 @@ try{
    popup:!!document.querySelector(".lf-act-close")}})()`);
  console.log("TRAP",JSON.stringify(tr));
  ck("popup Trap tampil",tr.popup);
- ck("target Trap berdiri di zona asli selama popup",tr.mini&&/lf-target-popup/.test(tr.zoneCls),JSON.stringify(tr));
+ ck("target Trap tetap di zona papan, tidak menimpa popup",tr.mini&&/lf-target-mark/.test(tr.zoneCls)&&!/lf-target-popup/.test(tr.zoneCls),JSON.stringify(tr));
  ck("target Trap opacity penuh",tr.op==="1",tr.op);
+ const ov=await ev(`(()=>{const z=document.querySelector('[data-zone="me-1"]').getBoundingClientRect();
+  const c=document.querySelector("#spellfx .spellcard .card").getBoundingClientRect();
+  const fx=document.querySelector("#spellfx");
+  const overlap=!(c.right<=z.left||c.left>=z.right||c.bottom<=z.top||c.top>=z.bottom);
+  const at=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);
+  return{overlap,fxCls:fx.className,at:at?at.className:"",z:z.toJSON(),c:c.toJSON()}})()`);
+ console.log("OVERLAP",JSON.stringify(ov));
+ ck("kartu popup tidak menutup zona target",!ov.overlap,JSON.stringify(ov));
+ ck("popup digeser menjauh target",/lf-popup-avoid-/.test(ov.fxCls),ov.fxCls);
  await shot("trap-target-popup-hp390.png");
 }finally{chrome.kill();server.kill()}
 console.log(`\n${pass} pass, ${fail} fail`);process.exit(fail?1:0);

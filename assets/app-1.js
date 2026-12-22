@@ -8093,16 +8093,16 @@ function activationPopupInner(id,opts,gen){
   (reducedMotion()?500:2200);
  const stage=$("#spellstage"),fx=$("#spellfx");
  const kind=activationKind(c),label=activationLabel(c);
- /* lf-target-popup-di-atas-23des: target asli diangkat di atas
-    overlay popup (tanpa clone), hologram dikurung CSS di zonanya. */
+ /* lf-popup-tidak-tembus-23des (Bos: popup jadi tembus): target
+    TETAP di zonanya di papan (outline cyan saja, tidak diangkat
+    menimpa kartu popup); popup digeser ke sisi berlawanan baris
+    target supaya kartu popup solid dan target terlihat utuh. */
  const _tgtEl=(opts.targetSide&&Number.isInteger(opts.targetZone)&&typeof zoneEl==="function")?zoneEl(opts.targetSide,opts.targetZone):null;
- let _tgtHome=null;
+ const _avoidCls=[];
  if(_tgtEl){const _r=_tgtEl.getBoundingClientRect();
-  _tgtHome={parent:_tgtEl.parentNode,next:_tgtEl.nextSibling};
-  _tgtEl.classList.add("lf-target-popup");
-  _tgtEl.style.left=_r.left+"px";_tgtEl.style.top=_r.top+"px";
-  _tgtEl.style.width=_r.width+"px";_tgtEl.style.height=_r.height+"px";
-  _tgtEl.style.margin="0";document.body.appendChild(_tgtEl)}
+  _tgtEl.classList.add("lf-target-mark");
+  _avoidCls.push(_r.top+_r.height/2<innerHeight/2?"lf-popup-avoid-top":"lf-popup-avoid-bottom");
+  _avoidCls.push(_r.left+_r.width/2<=innerWidth/2?"lf-popup-avoid-left":"lf-popup-avoid-right")}
  const tok=stage._lfTok=(stage._lfTok||0)+1;
  stage.innerHTML=`
   <div class="lf-act-label ${kind}">${label}</div>
@@ -8110,7 +8110,7 @@ function activationPopupInner(id,opts,gen){
    data-lf-style="--fc:${FIELD_GLOW[c.pack]||"#ffb340"}">${cardHTML(id)}</div>
   ${viewerIsEnemy?`<button type="button" class="lf-act-close"
    aria-label="Close ${esc(c.name)} activation">Close</button>`:""}`;
- fx.classList.add("on","lf-activation-popup");
+ fx.classList.add("on","lf-activation-popup",..._avoidCls);
  fx.dataset.activatorSide=activatorSide;
  fx.dataset.autoMs=String(autoMs);
  fx.dataset.syncHuman=syncHuman?"1":"";
@@ -8139,11 +8139,8 @@ function activationPopupInner(id,opts,gen){
   const onKey=e=>{if(viewerIsEnemy&&e.key==="Escape")finish(true)};
   const finish=async byUser=>{
    if(done)return;done=true;
-   if(_tgtEl){_tgtEl.classList.remove("lf-target-popup");
-    _tgtEl.style.left=_tgtEl.style.top=_tgtEl.style.width=_tgtEl.style.height=_tgtEl.style.margin="";
-    if(_tgtHome&&_tgtHome.parent&&_tgtHome.parent.isConnected)
-     _tgtHome.parent.insertBefore(_tgtEl,_tgtHome.next);
-    else{_tgtEl.remove();if(typeof renderDuel==="function")renderDuel()}}
+   if(_tgtEl)_tgtEl.classList.remove("lf-target-mark");
+   fx.classList.remove(..._avoidCls);
    if(autoTimer)clearTimeout(autoTimer);
    if(syncTimer)clearInterval(syncTimer);
    _activationPopupFinishers.delete(finish);

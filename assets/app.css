@@ -13993,3 +13993,27 @@ button.lf-coin:active{transform:scale(.99)}
 .zone.lf-target-popup .holo{width:min(104cqw,82cqh)!important;bottom:24%!important}
 .zone.lf-target-popup .mini{opacity:1!important}
 .zone.lf-target-popup{position:fixed!important;z-index:461!important;pointer-events:none!important;box-shadow:0 0 0 2px rgba(94,234,212,.95),0 0 22px rgba(45,212,191,.75)}
+
+/* lf-popup-tidak-tembus-23des (Bos: "Kok vini jadi tembus"):
+   target tidak lagi diangkat menimpa kartu popup. Target tetap
+   di zonanya (outline cyan), popup solid digeser ke sisi
+   berlawanan baris target + menjauh horizontal dari target. */
+#scr-duel .zone.lf-target-mark{box-shadow:0 0 0 2px rgba(94,234,212,.95),0 0 18px rgba(45,212,191,.65)!important}
+#spellfx.lf-activation-popup.lf-popup-avoid-top{align-items:flex-end;padding-bottom:8dvh}
+#spellfx.lf-activation-popup.lf-popup-avoid-bottom{align-items:flex-start;padding-top:6dvh}
+#spellfx.lf-activation-popup.lf-popup-avoid-left{justify-content:flex-end;padding-right:14px}
+#spellfx.lf-activation-popup.lf-popup-avoid-right{justify-content:flex-start;padding-left:14px}
+#spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .spellstage{width:min(58vw,252px)}
+#spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .spellcard,
+#spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .fieldcardfx{width:min(40vw,168px);opacity:1}
+#spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .spellcard .card,
+#spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .fieldcardfx .card{opacity:1;background:#0a1030}
+#spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .lf-act-close{width:100%}
+@media(min-width:768px){
+ #spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .spellstage{width:min(36vw,292px)}
+ #spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .spellcard,
+ #spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .fieldcardfx{width:min(28vw,205px)}
+}
+#scr-duel .zone.lf-target-mark .mini,#scr-duel .zone.lf-target-mark .holo{opacity:1!important}
+#spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .lf-act-label{font-size:16px;letter-spacing:3px;text-align:right;padding-right:4px}
+#spellfx.lf-activation-popup.lf-popup-avoid-right .lf-act-label{text-align:left;padding-left:4px;padding-right:0}
