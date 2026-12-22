@@ -135,7 +135,7 @@ try {
       aiHolo:!!document.querySelector('[data-zone="ai-1"] .holo')})},100);
     const har={id:"harpy",pos:"atk",faceup:true,atkMod:0,attacked:false};
     pvpEnter({matchId:"coin-gate",version:2,status:"active",mode:"casual",
-     turn:1,turnCount:1,phase:"main",myTurn:false,summonUsed:false,
+     turn:2,turnCount:2,phase:"main",myTurn:true,summonUsed:false,
      firstTurn:true,fields:{mine:null,foe:null},field:null,
      deadline:Date.now()+180000,readingPause:null,serverNow:Date.now(),
      log:"Bram summons Harpy",pending:null,winner:null,
@@ -146,7 +146,8 @@ try {
       handCount:3,deckCount:20,grave:0,graveCards:[],
       monsters:[null,har,null],extraCount:0,st:[null,null,null]},
      events:[{seq:1,type:"summon",mine:false,cardId:"harpy",zone:1,
-       msg:"Bram summons Harpy"}]});true`);
+       msg:"Bram summons Harpy"},
+      {seq:2,type:"turn",mine:true,cardId:null,msg:"Your turn."}]});true`);
   await sleep(9000);
   const gate = await ev(`clearInterval(window.__gi);window.__gate`);
   const iCoinEnd=(gate||[]).findIndex(x=>!x.coin);
@@ -154,6 +155,8 @@ try {
   const iHolo=(gate||[]).findIndex(x=>x.aiHolo);
   console.log("gate",JSON.stringify({iCoinEnd,iBanner,iHolo,
     tCoinEnd:gate?.[iCoinEnd]?.t,tBanner:gate?.[iBanner]?.t,tHolo:gate?.[iHolo]?.t}));
+  ck("match baru bot duluan turnCount2 bukan resume: coin flip tampil",
+    (gate||[]).some(x=>x.coin),JSON.stringify(gate?.slice(0,10)));
   ck("replay bot ditahan sampai coin selesai",
     iCoinEnd>0&&iHolo>iCoinEnd,JSON.stringify(gate?.slice(0,40)));
   ck("summon bot sesudah banner OPPONENT TURN terbaca",

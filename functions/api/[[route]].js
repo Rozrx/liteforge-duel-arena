@@ -608,6 +608,7 @@ function publicConfig() {
     trapTargetBerdiri22des: "lf-trap-target-berdiri-22des",
     trapFlipPopupMeja22des: "lf-trap-flip-popup-meja-22des",
     coinflipKencang22des: "lf-coinflip-kencang-22des",
+    botDuluanBukanResume22des: "lf-bot-duluan-bukan-resume-22des",
     botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
     resumeNoReplay: "lf-resume-tanpa-replay-22des",

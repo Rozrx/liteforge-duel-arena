@@ -9744,7 +9744,12 @@ function pvpEnter(view,opts){lfClearHeavyGrids();D=null;closeDetail();toastClear
   window._lfCoinBannerUntil=Date.now()+4200} /* + banner terbaca */
  pvpApplyView(view,_botFirst);
  if(_resume){/* langsung posisi terakhir, tanpa intro/banner */}
- else if(view.status==="active"&&(view.turnCount||1)<=1)lfDuelIntro(_botFirst?"OPPONENT TURN":view.myTurn?"YOUR TURN":"OPPONENT TURN",_botFirst||!view.myTurn,null,
+ /* lf-bot-duluan-bukan-resume-22des (Bos): match baru bot duluan
+    kembali dari server sesudah giliran pertama bot selesai
+    (turnCount=2, pemain belum beraksi) — itu BUKAN resume dan
+    coin flip wajib tampil. Resume hanya refresh/reconnect match
+    lama (opts.resume / progres pemain / turnCount>2). */
+ else if(view.status==="active"&&((view.turnCount||1)<=1||_botFirst))lfDuelIntro(_botFirst?"OPPONENT TURN":view.myTurn?"YOUR TURN":"OPPONENT TURN",_botFirst||!view.myTurn,null,
   view.foe&&view.foe.isBot?{meFirst:!_botFirst&&!!view.myTurn}:null);
  else{banner(view.myTurn?"YOUR TURN":"OPPONENT TURN",!view.myTurn);sfx("bong")}
  pvpStopPoll();
