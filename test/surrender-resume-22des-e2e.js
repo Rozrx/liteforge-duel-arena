@@ -40,8 +40,8 @@ async function main() {
      DUA handler (data-lf-onclick h43=pvpPlayBot mode Instant +
      onclick dinamis casualBotFallback mode Casual) — satu tap
      menjalankan dua alur mulai-duel yang balapan. */
-  ck("tombol matchbot satu handler saja (tanpa h43 dobel)",
-    !idx.includes('id="matchbot" data-lf-onclick="h43"'));
+  ck("tombol DUEL NOW pencarian dihapus (Bos 17:27)",
+    !idx.includes('id="matchbot"') && !idx.includes('$("#matchbot")'));
   ck("alur mulai duel single-flight (guard balapan)",
     idx.includes("lf-duel-start-singleflight-22des"));
   ck("popup Resume tidak muncul untuk match yang sedang dimainkan",

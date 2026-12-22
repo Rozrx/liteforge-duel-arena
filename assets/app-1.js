@@ -1491,8 +1491,7 @@ function buildScreens(){
    </div>
    <div class="matchbar" aria-hidden="true"><i id="matchfill"></i></div>
    <div class="matchactions">
-    <!-- lf-matchbot-satu-handler-22des: JANGAN beri data-lf-onclick di sini, onclick dipasang dinamis per mode di pvpMatchSearchUi; dua handler = dua alur mulai-duel balapan (popup Resume di atas papan, Bos 17:05). -->
-    <button class="matchbot" id="matchbot" data-lf-style="display:none">DUEL NOW · NORMAL · NO RP</button>
+    <!-- lf-matchbot-dihapus-22des: tombol DUEL NOW di pencarian match dihapus atas perintah Bos 22 Des 17:27; pencarian hanya menunggu lawan / fallback bot otomatis Casual, Cancel tetap ada. -->
     <button class="matchcancel" id="matchcancel" data-lf-onclick="h45">CANCEL</button>
    </div>
   </div></div>`;
@@ -5526,7 +5525,6 @@ function startDuel(){
  lfResetDuelUiState();closeDetail();$("#result").classList.remove("on");
  const fx=$("#matchfx"),st=$("#matchstatus"),fill=$("#matchfill"),vs=$("#matchvs"),foe=$("#matchfoe"),cancel=$("#matchcancel"),foeImg=$("#matchfoeimg"),title=$("#matchtitle");
  vs.classList.remove("found");foe.textContent="???";cancel.style.display="";
- const _mb=$("#matchbot");if(_mb)_mb.style.display="none";
  if(foeImg)foeImg.src="assets/card-back-v3.webp";
  title.textContent="DUEL ARENA";
  const _ms=$("#matchsub");if(_ms)_ms.textContent="Casual duel · Normal opponent";
@@ -9898,7 +9896,7 @@ function pvpMatchSearchUi(searching,mode){
  if(!searching){fx.classList.remove("on");return}
  mode=mode||PVP.queueMode||"ranked";
  const vs=$("#matchvs"),foe=$("#matchfoe"),foeImg=$("#matchfoeimg"),title=$("#matchtitle"),
-  st=$("#matchstatus"),sub=$("#matchsub"),fill=$("#matchfill"),bot=$("#matchbot"),cancel=$("#matchcancel");
+  st=$("#matchstatus"),sub=$("#matchsub"),fill=$("#matchfill"),cancel=$("#matchcancel");
  if(vs)vs.classList.remove("found");
  if(foe)foe.textContent="???";
  if(foeImg)foeImg.src="assets/card-back-v3.webp";
@@ -9906,9 +9904,6 @@ function pvpMatchSearchUi(searching,mode){
  if(st)st.innerHTML='Searching for opponent<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
  if(sub)sub.textContent=mode==="casual"?"Casual · searching player first · opponent in 10s":"Ranked · "+S.rp.toLocaleString("en-US")+" RP · 0s";
  if(fill)fill.style.width="12%";
- if(bot){bot.style.display="none";
-  bot.textContent=mode==="casual"?"DUEL NOW":"DUEL NOW · NORMAL · NO RP";
-  bot.onclick=mode==="casual"?casualBotFallback:pvpPlayBot}
  if(cancel)cancel.style.display="";
  fx.classList.add("on");
 }
@@ -9953,10 +9948,10 @@ async function pvpFindMatch(modeArg){
      throw new Error("Surrender could not be recorded — the old duel is still active. Try again.");
     return pvpFindMatch(mode)}
    pvpEnter(d.view);return}
-  PVP.searchingSince=Date.now();PVP.botOffered=false;PVP.searching=true;
+  PVP.searchingSince=Date.now();PVP.searching=true;
   pvpStatus(mode==="casual"
    ?"Searching for a real duelist first… 0s · opponent in 10s"
-   :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… 0s · instant duel available in 15s","wait");
+   :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… 0s","wait");
   PVP.queueTimer=setInterval(pvpQueueTick,500);
   pvpQueueLoop();
  }catch(e){
@@ -9974,25 +9969,21 @@ function pvpQueueTick(){
      lewat itu baru fallback BOT (otomatis, tanpa tap). */
   if(sec>=10){casualBotFallback();return}
   pvpStatus("Searching for a real duelist first… "+sec+"s · opponent in "+(10-sec)+"s","wait");
-  const _st=$("#matchstatus"),_sub=$("#matchsub"),_fill=$("#matchfill"),_bot=$("#matchbot");
+  const _st=$("#matchstatus"),_sub=$("#matchsub"),_fill=$("#matchfill");
   if(_st)_st.innerHTML='Searching for a real duelist<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
   if(_sub)_sub.textContent="Casual · player first · "+sec+"s · opponent in "+(10-sec)+"s";
   if(_fill)_fill.style.width=Math.min(92,12+sec*8)+"%";
-  if(_bot)_bot.style.display=sec>=3?"":"none";
   return;
  }
- if(sec>=15&&!PVP.botOffered){PVP.botOffered=true;sfx("confirm");
-  const b=$("#botduel");if(b)b.textContent="DUEL NOW"}
  pvpStatus(sec>=15
-  ?"No human opponent yet ("+sec+"s). Keep waiting, or tap DUEL NOW for an instant duel."
-  :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… "+sec+"s · instant duel available in "+(15-sec)+"s","wait");
- const _st=$("#matchstatus"),_sub=$("#matchsub"),_fill=$("#matchfill"),_bot=$("#matchbot");
+  ?"No human opponent yet ("+sec+"s). Keep waiting, or cancel the search."
+  :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… "+sec+"s","wait");
+ const _st=$("#matchstatus"),_sub=$("#matchsub"),_fill=$("#matchfill");
  if(_st)_st.innerHTML=(sec>=15?"Still searching for opponent":"Searching for opponent")+'<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
  if(_sub)_sub.textContent=sec>=15
-  ?"Ranked · "+sec+"s · instant duel available"
-   :"Ranked · "+S.rp.toLocaleString("en-US")+" RP · "+sec+"s · instant duel in "+(15-sec)+"s";
+  ?"Ranked · "+sec+"s · still searching"
+   :"Ranked · "+S.rp.toLocaleString("en-US")+" RP · "+sec+"s";
  if(_fill)_fill.style.width=Math.min(92,12+sec*5)+"%";
- if(_bot)_bot.style.display=sec>=15?"":"none";
 }
 async function pvpQueueLoop(){
  // Long-poll: server answers the instant an opponent queues.

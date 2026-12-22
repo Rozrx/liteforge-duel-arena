@@ -10166,11 +10166,6 @@ body.fx-low .profborderwrap .profborder{animation-duration:7s}
  clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,18px 100%,0 50%);
  box-shadow:0 12px 28px rgba(217,4,41,.38),inset 0 1px 0 rgba(255,255,255,.42);text-shadow:0 2px 8px rgba(90,0,0,.8)}
 #matchfx .matchcancel:active{transform:scale(.97);filter:brightness(1.12)}
-#matchfx .matchbot{width:min(76%,300px);min-height:44px;padding:10px 22px;border-radius:0;cursor:pointer;
- font-size:14px;font-weight:900;letter-spacing:1.4px;color:#fff;
- background:linear-gradient(180deg,#2ea8ff,#1478e8 55%,#083f9e);border:1.5px solid #9fd8ff;
- clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%,0 50%);
- box-shadow:0 10px 24px rgba(20,120,232,.36);text-shadow:0 2px 8px rgba(0,40,100,.8)}
 @media(max-width:380px){
  #matchfx .matchbox.lf-match-search{padding:22px 14px 15px;gap:10px}
  #matchfx .matchvs{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:5px}
@@ -10201,9 +10196,6 @@ body.fx-low .profborderwrap .profborder{animation-duration:7s}
   background:linear-gradient(180deg,#f43f4e,#c8102e 58%,#96001f);
   box-shadow:0 10px 24px rgba(200,16,46,.34),inset 0 1px 0 rgba(255,255,255,.38);
   transition:transform .16s ease,filter .16s ease}
- #matchfx .matchbot{width:min(72%,280px);min-height:43px;border-radius:14px;clip-path:none;
-  transition:transform .16s ease,filter .16s ease}
- #matchfx .matchbot:active{transform:scale(.97);filter:brightness(1.12)}
 }
 @media(min-width:700px){
  #matchfx .matchbox.lf-match-search{width:min(92vw,500px);padding:28px 24px 22px}
