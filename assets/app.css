@@ -13525,6 +13525,7 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
  background:linear-gradient(180deg,#ffe27a,#e8a812);color:#33200a;
  border:3px solid #0a1230;box-shadow:0 10px 22px rgba(242,180,28,.45)}
 #scr-home .hAduelball svg{width:26px;height:26px}
+#scr-home .hAnav .hAdecklabel{font-size:9px;letter-spacing:.3px;white-space:nowrap}
 @media (max-height:740px){
  #scr-home .hAtitle h1{font-size:22px}
  #scr-home .hApanel{min-height:56px;padding:8px 11px}

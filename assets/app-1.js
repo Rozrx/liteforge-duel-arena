@@ -1353,8 +1353,10 @@ function buildScreens(){
    <!-- lf-home-konsep-a-22des (Bos 22 Des 23:41 pilih A coba dulu):
         atas nama/level/saldo, carousel artwork besar + Enter Arena,
         grid 2x2 Shop/Missions/Prediction/Leaderboard, menu bawah 5
-        Lobby·Cards·DUEL·Exchange·Profile. Story strip ringkas,
-        Collection/Deck/Burn/Fusion di Cards, Wallet di Profile. -->
+        Lobby·Cards·DECK BUILDER·Exchange·Profile (Bos 23 Des 04:06
+        mantap preview: nav tengah DUEL diganti Deck Builder terpisah,
+        tombol DUEL besar tetap). Story strip ringkas,
+        Collection/Burn/Fusion di Cards, Wallet di Profile. -->
    <div class="hAtop">
     <button class="homeava${activeProfileBorder()?" hasborder":""}" data-lf-onclick="h15" aria-label="Profile"><img class="pava" src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</button>
     <span class="hAident"><b class="pname">${esc(S.name)}</b><small>Lv <span id="homelevel-num">${lfLvlText()}</span> · <span id="sub-rank"></span></small></span>
@@ -1385,7 +1387,7 @@ function buildScreens(){
    <nav class="hAnav" aria-label="Main menu">
     <button class="on" data-lf-onclick="h2"><span class="bnic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V20h11V9.5"/><path d="M10 20v-5h4v5"/></svg></span>LOBBY</button>
     <button data-lf-onclick="h24" aria-label="Cards"><span class="bnic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9.5 7.5h5M9.5 11h5"/></svg></span>CARDS</button>
-    <button class="hAduelnav" data-lf-onclick="h23" aria-label="Duel"><span class="hAduelball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1"/></svg></span>DUEL</button>
+    <button class="hAduelnav" data-lf-onclick="h19" aria-label="Deck Builder"><span class="hAduelball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8.5v9A2.5 2.5 0 0 0 8 20h6.5"/><rect x="8.5" y="3.5" width="11" height="15" rx="2"/><circle cx="18" cy="18.5" r="3.6" fill="#f6c453"/><path d="M18 16.6v3.8M16.1 18.5h3.8"/></svg></span><span class="hAdecklabel">DECK BUILDER</span></button>
     <button data-lf-onclick="h287" aria-label="Exchange"><span class="bnic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13M14 3.5L17.5 7 14 10.5M20 17H7M10 13.5L6.5 17 10 20.5"/></svg></span>EXCHANGE</button>
     <button data-lf-onclick="h31" aria-label="Profile"><span class="bnic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5a7.5 7.5 0 0 1 14 0"/></svg></span>PROFILE</button>
    </nav>
