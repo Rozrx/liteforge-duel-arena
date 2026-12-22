@@ -3970,9 +3970,18 @@ async function lfLpRemove(){
   lfLpPosition.at=0;lfPoolListLoad();lfSwapBalancesLoad(true);
  }catch(e){lfStatus(err,"bad",esc((e&&e.code===4001)?"Cancelled in wallet.":("Remove failed: "+(e.message||e))));sfx("error")}
 }
-setInterval(()=>{const c=document.getElementById("lf-swap-card");
+/* lf-duel-ringan-23des: pemuat Swap/Pool tidak bangun selama duel
+   atau tab tersembunyi — kartunya di layar Exchange, tidak terlihat
+   dari arena; dimuat begitu pemain kembali ke Exchange. */
+setInterval(()=>{if(document.hidden)return;
+ const d=document.getElementById("scr-duel");
+ if(d&&d.classList.contains("on"))return;
+ const c=document.getElementById("lf-swap-card");
  if(c&&!c.dataset.loaded){c.dataset.loaded="1";lfSwapQuoteUpdate();}},900);
-setInterval(()=>{const c=document.getElementById("lf-pool-card");
+setInterval(()=>{if(document.hidden)return;
+ const d=document.getElementById("scr-duel");
+ if(d&&d.classList.contains("on"))return;
+ const c=document.getElementById("lf-pool-card");
  if(c&&!c.dataset.loaded){c.dataset.loaded="1";lfPoolListLoad();}},900);
 
 function lfAfterExchange(){const x=document.getElementById("scr-exchange");
@@ -7387,16 +7396,30 @@ function renderDuel(){
  try{
   if(!document.body.classList.contains("lf-fx-busy"))
    document.querySelectorAll(".atkfx").forEach(e=>e.remove());
+  /* lf-duel-ringan-23des (Bos: peringan duel hati-hati, jangan ubah
+     yang sudah lancar): peta zona dibangun SEKALI per renderDuel,
+     terbatas di #scr-duel. Dulu cleanup+watchdog+repair di bawah
+     menembak ~25 querySelector ke SELURUH dokumen tiap renderDuel
+     (termasuk render log-only yang akhirnya dilewati sidik state).
+     Elemen yang ditemukan sama persis, urutan kerja sama, tampilan
+     dan perilaku tidak berubah — hanya pencariannya yang dipersempit. */
+  const _droot=document.getElementById("scr-duel");
+  const _zmap={};
+  if(_droot)_droot.querySelectorAll("[data-zone],[data-st],[data-extra],[data-grave]")
+   .forEach(el=>{const k=el.dataset.zone?"z:"+el.dataset.zone
+    :el.dataset.st?"s:"+el.dataset.st
+    :el.dataset.extra?"x:"+el.dataset.extra:"g:"+el.dataset.grave;
+    if(!_zmap[k])_zmap[k]=el});
   let _dirty=false;
   for(const _side of["me","ai"]){
    D[_side].monsters.forEach((m,i)=>{if(m)return;
-    const z=document.querySelector(`[data-zone="${_side}-${i}"]`);
+    const z=_zmap["z:"+_side+"-"+i];
     if(z&&z.querySelector(".mini,.holo,.nameplate,.setcard")){
      z.querySelectorAll(".mini,.holo,.nameplate,.setcard,.dmgpop").forEach(e=>e.remove());
      z.classList.remove("dying","occupied","defpos","urzone","atkfx-dim","atkfx-show","lf-card-landing","justsummoned","lf-flip-first");
      _lfLandingZones.delete(lfLandingKey(_side,i));_dirty=true}});
    D[_side].st.forEach((st,i)=>{if(st)return;
-    const z=document.querySelector(`[data-st="${_side}-${i}"]`);
+    const z=_zmap["s:"+_side+"-"+i];
     if(z&&z.querySelector(".setcard")){
      z.querySelectorAll(".setcard,.stplate,.dmgpop").forEach(e=>e.remove());
      z.classList.remove("dying","occupied");_dirty=true}});
@@ -7411,7 +7434,7 @@ function renderDuel(){
      !document.querySelector(".atkfx,#summonfx.on")){
    for(const _side of["me","ai"])D[_side].monsters.forEach((m,i)=>{
     if(!m||!m.faceup||m.summoning)return;
-    const z=document.querySelector(`[data-zone="${_side}-${i}"]`);if(!z)return;
+    const z=_zmap["z:"+_side+"-"+i];if(!z)return;
     const _staleLanding=_lfLandingZones.has(lfLandingKey(_side,i))&&
       !document.body.classList.contains("lf-descending");
     if(_staleLanding)_lfLandingZones.delete(lfLandingKey(_side,i));
@@ -7441,22 +7464,22 @@ function renderDuel(){
    const _missingSecs=new Set();
    for(const _side of["me","ai"])D[_side].monsters.forEach((m,i)=>{
     if(!m||!m.faceup||m.summoning)return;
-    const z=document.querySelector(`[data-zone="${_side}-${i}"]`);
+    const z=_zmap["z:"+_side+"-"+i];
     if(z&&z.classList.contains("occupied")&&
        (!z.querySelector(".holo")||!z.querySelector(".mini")))
      _missingSecs.add(_side==="ai"?3:4)});
    for(const _side of["me","ai"]){
     D[_side].st.forEach((st,i)=>{if(!st)return;
-     const z=document.querySelector(`[data-st="${_side}-${i}"]`);
+     const z=_zmap["s:"+_side+"-"+i];
      if(z&&!z.querySelector(".mini,.setcard"))
       _missingSecs.add(_side==="ai"?2:5)});
-    const _ex=document.querySelector(`[data-extra="${_side}"]`);
+    const _ex=_zmap["x:"+_side];
     if(_ex&&!_ex.querySelector(".cardback"))
      _missingSecs.add(_side==="ai"?2:5);
-    const _gr=document.querySelector(`[data-grave="${_side}"]`);
+    const _gr=_zmap["g:"+_side];
     if(_gr&&!_gr.querySelector(".cardback"))
      _missingSecs.add(_side==="ai"?2:5)}
-   document.querySelectorAll("#scr-duel .pile").forEach(pl=>{
+   (_droot?_droot.querySelectorAll(".pile"):[]).forEach(pl=>{
     if(!pl.querySelector(".cardback")){
      const _row=pl.closest(".zrow");
      _missingSecs.add(_row&&_row.classList.contains("st")
@@ -11592,17 +11615,21 @@ function pvpTick(){
  if(document.body.classList.contains("lf-fx-busy"))return;
  const el=$("#pvptimer");
  if(!el||!D||!D.pvpServer)return;
- if(D.over){el.textContent="Duel finished";el.classList.remove("low");return}
- if(!D.deadline){el.textContent=D.pendingTrap&&D.pendingTrap.mine?"⚡ Trap response incoming…":D.myTurn?"Your turn":"Opponent turn";el.classList.remove("low");return} /* lf-restorasi-22des: Story tanpa timer */
+ /* lf-duel-ringan-23des: tick 500ms, teks hanya berubah 1x/detik —
+    tulis DOM hanya bila teks/kelas benar-benar berubah, supaya
+    separuh tick tidak memicu style/layout ulang. Tampilan sama. */
+ const _set=(txt,low)=>{if(el.textContent!==txt)el.textContent=txt;
+  if(el.classList.contains("low")!==!!low)el.classList.toggle("low",!!low)};
+ if(D.over){_set("Duel finished",false);return}
+ if(!D.deadline){_set(D.pendingTrap&&D.pendingTrap.mine?"⚡ Trap response incoming…":D.myTurn?"Your turn":"Opponent turn",false);return} /* lf-restorasi-22des: Story tanpa timer */
  const left=Math.min(60,Math.max(0,Math.round((D.deadline-(Date.now()+PVP.clockOffset))/1000))); /* timer 60: grace server tidak tampil di atas 60 */
- if(D.readingPause){el.textContent="📖 Reading card…";el.classList.remove("low");return}
- el.textContent=D.pendingTrap&&D.pendingTrap.mine&&!D.pendingTrap.acked
+ if(D.readingPause){_set("📖 Reading card…",false);return}
+ _set(D.pendingTrap&&D.pendingTrap.mine&&!D.pendingTrap.acked
   ?"⚡ Trap response incoming…"
   :(D.pendingTrap?(D.pendingTrap.stage==="quickplay"&&D.pendingTrap.mine
      ?"⚡ Set Quick-Play window · "
      :D.pendingTrap.mine?"⚡ Trap response · ":"⚡ Waiting Trap response · ")
-  :(D.myTurn?"⏱ Your turn · ":"⏱ Opponent turn · "))+left+"s";
- el.classList.toggle("low",left<=10);
+  :(D.myTurn?"⏱ Your turn · ":"⏱ Opponent turn · "))+left+"s",left<=10);
  if(left<=0&&!PVP.busy)pvpPoll();
 }
 function lfEvTargetOpts(ev){if(!Number.isInteger(ev.targetZone))return{};
