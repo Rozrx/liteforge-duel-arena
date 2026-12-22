@@ -3184,6 +3184,21 @@ async function lfDexSend(me,data,value){
  const tx=await window.ethereum.request({method:"eth_sendTransaction",params:[sim]});
  await lfWaitTx(tx);return tx;
 }
+/* lf-swap-signer-check-23des (Bos 23 Des 00:16 swap 7.000 AEGIS
+   berhasil padahal saldo wallet terhubung cuma 3.000): ternyata akun
+   aktif di wallet app saat tanda tangan adalah treasury server
+   (saldo ~10 miliar AEGIS, kuncinya dipegang Bos), bukan wallet
+   terhubung yang saldonya ditampilkan. Kontrak tidak bug —
+   transferFrom memeriksa saldo+allowance penandatangan. UI sekarang
+   menolak bila penandatangan != wallet terhubung, dan memeriksa
+   saldo segar penandatangan sebelum approve/kirim. */
+function lfAssertLinkedSigner(me){
+ const linked=S.wallet&&S.wallet.linked?S.wallet.addr:null;
+ if(linked&&me.toLowerCase()!==linked.toLowerCase())
+  throw new Error("Wallet account mismatch: you are signing with "+shortAddr(me)+
+   " but this game account is linked to "+shortAddr(linked)+
+   ". Switch the active account in your wallet app to the linked wallet, then swap again.");
+}
 async function lfSwapExec(){
  if(lfSwapBusy)return;const err=document.getElementById("lf-swap-err");err.textContent="";
  if(lfGuestBlock("swap"))return;
@@ -3193,8 +3208,14 @@ async function lfSwapExec(){
  try{
   await loadLfConfig();await ensureLiteForgeChain();
   const acc=await window.ethereum.request({method:"eth_requestAccounts"});const me=acc[0];
+  lfAssertLinkedSigner(me);
   await lfSwapQuoteUpdate();if(!lfSwapQuote)throw new Error("No live quote — check pair/amount");
   const q=lfSwapQuote,deadline=Math.floor(Date.now()/1000)+1200;
+  const balHex=q.aegisIn
+   ?await lfRpc("eth_call",[{to:AEGIS_TOKEN_ADDRESS,data:"0x70a08231"+lfPadAddr(me)},"latest"])
+   :await lfRpc("eth_getBalance",[me,"latest"]);
+  if(BigInt(balHex)<q.amt)throw new Error("Not enough "+lfSwapFrom+" in wallet "+shortAddr(me)+
+   ": balance "+lfFmtUnits(BigInt(balHex),18,8)+", swap amount "+lfFmtUnits(q.amt,18,8)+".");
   if(q.aegisIn)await lfEnsureAllowance(AEGIS_TOKEN_ADDRESS,me,LF_DEX,q.amt);
   // swap(bool,uint256,uint256,uint256)
   const data="0x59542ca9"+lfWord(q.aegisIn?1:0)+lfWord(q.amt)+lfWord(q.minOut)+lfWord(deadline);
@@ -3240,6 +3261,7 @@ async function lfLpAdd(){
  try{
   await loadLfConfig();await ensureLiteForgeChain();
   const acc=await window.ethereum.request({method:"eth_requestAccounts"});const me=acc[0];
+  lfAssertLinkedSigner(me);
   const aegisAmt=lfParseUnits(document.getElementById("lf-lp-aegis").value,18);
   const zkAmt=lfParseUnits(document.getElementById("lf-lp-zk").value,18);
   if(!aegisAmt||!zkAmt)throw new Error("Enter both AEGIS and zkLTC amounts (near pool price ratio; excess is refunded)");
@@ -3259,6 +3281,7 @@ async function lfLpRemove(){
  try{
   await loadLfConfig();await ensureLiteForgeChain();
   const acc=await window.ethereum.request({method:"eth_requestAccounts"});const me=acc[0];
+  lfAssertLinkedSigner(me);
   const[sh]=lfDexWords(await lfDexCall("0xf5eb42dc"+lfPadAddr(me)));
   if(!sh)throw new Error("No LP shares in this wallet");
   const[total]=lfDexWords(await lfDexCall("0x3a98ef39"));
