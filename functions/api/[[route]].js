@@ -821,8 +821,8 @@ function publicConfig() {
     botPacing: "lf-bot-pacing-22des",
     botDifficulty: "normal",
     botNormal22des: "lf-bot-normal-22des",
-    botFirstChance: 0.55, playerFirstChance: 0.45,
-    botCoinFlip55_22des: "lf-bot-coinflip-55-22des",
+    botFirstChance: 0.5, playerFirstChance: 0.5,
+    botCoinFlip50_22des: "lf-bot-coinflip-50-22des",
     coinFlipWajahAkhir22des: "lf-coinflip-wajah-akhir-22des",
     targetPopupTerlihat22des: "lf-target-popup-terlihat-22des",
     graveEventSync22des: "lf-grave-event-sync-22des",
@@ -7195,11 +7195,10 @@ function pvpNewPlayerState(deckList, uidSeq, extra, lp, antiBrick) {
 async function pvpCreateMatch(db, a, b, mode, opts) {
   opts = opts || {};
   // a/b: {userId, username, deck:[ids]} — coin flip manusia
-  // 50/50; vs bot Normal musuh 55% / pemain 45% (Bos 22 Des).
+  // dan bot sama-sama 50/50 (Bos 22 Des).
   // Event/animasi coin flip tidak berubah, hanya peluangnya.
   const first = opts.firstUserId === a.userId ? a
     : opts.firstUserId === b.userId ? b
-    : b.userId === PVP_BOT_ID ? (rand01() < 0.55 ? b : a)
     : rand01() < 0.5 ? a : b;
   const second = first === a ? b : a;
   const uidSeq = { v: 1 };
@@ -10503,9 +10502,8 @@ async function pvpRoute(db, request, route, method) {
     match = await pvpCreateMatch(db,
       { userId: user.id, username: user.username, deck: built.deck, extra: built.extra },
       foe, wantMode,
-      /* lf-bot-coinflip-55-22des: Casual BOT, Story, Duel Bot
-         musuh duluan 55%, pemain 45%. Ranked/private manusia
-         tetap 50/50. */
+      /* lf-bot-coinflip-50-22des: Casual BOT, Story, Duel Bot,
+         Ranked, dan private manusia semuanya 50/50. */
       opts);
     /* Giliran pertama bot TIDAK dijalankan sinkron: view pertama papan
        bersih, poll klien memicu bot + animasinya (rematch Mat). */

@@ -34,11 +34,12 @@ async function main() {
   ck("bot tidak memakai botDig", !botFn.includes('type: "botDig"'));
   ck("klien menerapkan graveSnap per event", app.includes("_applyGraveSnap") &&
     app.includes("lf-grave-event-sync-22des"));
-  ck("coin flip bot musuh 55% pemain 45%, manusia 50/50",
-    route.includes("botFirstChance: 0.55") &&
-    route.includes("rand01() < 0.55 ? b : a") &&
+  ck("coin flip bot dan manusia sama-sama 50/50",
+    route.includes("botFirstChance: 0.5, playerFirstChance: 0.5") &&
+    route.includes("lf-bot-coinflip-50-22des") &&
+    !route.includes("rand01() < 0.55") &&
     route.includes("rand01() < 0.5 ? a : b") &&
-    app.includes("Math.random()<0.45"));
+    app.includes("Math.random()<0.5"));
 
   const tmp = path.join(os.tmpdir(), "lf-route-grave-normal-test.mjs");
   fs.writeFileSync(tmp, route);

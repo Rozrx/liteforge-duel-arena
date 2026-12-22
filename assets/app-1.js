@@ -5551,9 +5551,9 @@ function beginDuel(cfg){
   const take=Math.min(n,deckLimit(id),S.owned[id]||0,30-_legalTotal);
   if(take>0){_legalDeck[id]=take;_legalTotal+=take}}
  const myDeck=(_legalTotal>=20&&_legalTotal<=30)?_legalDeck:STARTER;
- /* lf-bot-coinflip-55-22des: duel lokal guest Casual/Story
-    musuh duluan 55%, pemain 45%, sama seperti server. */
- const _meFirst=Math.random()<0.45;
+ /* lf-bot-coinflip-50-22des: duel lokal guest Casual/Story
+    musuh dan pemain sama-sama 50%, sama seperti server. */
+ const _meFirst=Math.random()<0.5;
  D={fields:{me:null,ai:null},me:newPlayer(myDeck,null,fusionUnlockedIds()),
     ai:newPlayer(cfg.deck||AI_DECK,cfg.lp,cfg.extra||fusionForDeck(cfg.deck||AI_DECK)),turn:1,turnSeq:1,phase:"main",myTurn:_meFirst,summonUsed:false,attacker:null,pending:null,busy:false,over:false,justSet:null,trapFx:null,aiStage:0,aiStageTurn:0,aiSetsDone:0,aiSummoned:false,aiSafe:true,log:_meFirst?"Coin flip — you go first. Your move, Duelist.":"Coin flip — opponent goes first.",
     foe:Object.assign({mat:FOE_MATS[(cfg.foe||{}).name||"Veyra"]||"forge"},cfg.foe||{name:"Veyra",title:"BOT",img:"hades"}),story:(cfg.story===undefined?null:cfg.story),
