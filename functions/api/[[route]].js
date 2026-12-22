@@ -7302,6 +7302,37 @@ async function pvpActiveMatch(db, userId) {
   } catch (e) { /* state rusak: jangan blokir antrean */ }
   return match;
 }
+/* lf-surrender-sapu-duplikat-22des (Bos 16:58: masuk duel ->
+   refresh -> surrender -> cari lawan -> popup Resume vs Kaida
+   muncul lagi): akun lama bisa punya >1 match aktif warisan
+   sebelum klaim atomik satu-match (21 Des). pvpActiveMatch hanya
+   mengembalikan yang terbaru, jadi surrender menutup yang itu
+   lalu duplikat lama resurfaces sebagai popup Resume. Sesudah
+   surrender terkonfirmasi, sapu semua match aktif lain melawan
+   BOT milik user sebagai surrender juga (reward aturan normal,
+   tepat sekali lewat batch pvpPersist). Match manusia tidak
+   disentuh. */
+async function pvpSurrenderBotDuplicates(db, userId, exceptId) {
+  const rows = await db.prepare(
+    `SELECT * FROM pvp_matches WHERE status = 'active' AND id != ?
+       AND (p1 = ? OR p2 = ?) AND (p1 = ? OR p2 = ?)`)
+    .bind(exceptId, userId, userId, PVP_BOT_ID, PVP_BOT_ID)
+    .all().catch(() => null);
+  for (let dup of (rows && rows.results) || []) {
+    for (let attempt = 0; attempt < 4 && dup.status === "active"; attempt++) {
+      const st = JSON.parse(dup.state);
+      if (!st.winner) {
+        const err = pvpApplyAction(st, userId, { type: "surrender" });
+        if (err) break;
+      }
+      if (await pvpPersist(db, dup, st)) break;
+      const fresh = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+        .bind(dup.id).first().catch(() => null);
+      if (!fresh) break;
+      dup = fresh;
+    }
+  }
+}
 function pvpEvent(state, type, by, cardId, msg, extra) {
   /* lf-grave-event-sync-22des (Bos: monster kena Trap/serang/
      tumbal semua masuk Graveyard dan terhitung): snapshot isi
@@ -10433,8 +10464,10 @@ async function pvpRoute(db, request, route, method) {
     if (String((body.action || {}).type || "") === "surrender") {
       for (let attempt = 0; attempt < 6; attempt++) {
         match = await pvpApplyTimeout(db, match);
-        if (match.status !== "active")
+        if (match.status !== "active") {
+          await pvpSurrenderBotDuplicates(db, user.id, match.id);
           return json({ ok: true, view: pvpView(match, user.id) });
+        }
         const sState = JSON.parse(match.state);
         if (sState.winner) {
           if (await pvpPersist(db, match, sState))
@@ -10443,6 +10476,7 @@ async function pvpRoute(db, request, route, method) {
           const sErr = pvpApplyAction(sState, user.id, { type: "surrender" });
           if (sErr) return json({ error: sErr, view: pvpView(match, user.id) }, 400);
           if (await pvpPersist(db, match, sState)) {
+            await pvpSurrenderBotDuplicates(db, user.id, match.id);
             await db.prepare(`INSERT INTO pvp_actions (match_id, user_id, action, version_after, created_at)
               VALUES (?, ?, ?, ?, ?)`)
               .bind(match.id, user.id, JSON.stringify({ type: "surrender" }),

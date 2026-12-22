@@ -1182,6 +1182,14 @@ async function serverBotDuel(body){
   const d=await pvpApi("/api/pvp/bot","POST",body||{});
   pvpQueueUi(false);
   if(d.view&&(d.view.status==="finished"||d.view.winner)&&!(body&&body._retryFinished))return serverBotDuel({...(body||{}),_retryFinished:true});
+  if(d.resumeMismatch&&PVP.surrenderedMatchId&&d.view.matchId===PVP.surrenderedMatchId){
+   /* lf-surrender-sapu-duplikat-22des: match ini sudah Bos
+      surrender — jangan popup Resume lagi, tutup ulang di
+      server lalu mulai duel yang ditap. */
+   await pvpApi("/api/pvp/action","POST",
+    {matchId:d.view.matchId,version:d.view.version,action:{type:"surrender"}});
+   return serverBotDuel(body);
+  }
   if(d.resumeMismatch){
    const m=d.resumeMismatch;
    const modeName=x=>x==="story"?"Story":x==="casual"?"Casual":x==="bot"?"Instant Duel":x==="private"?"Private Duel":"Ranked";
@@ -9916,9 +9924,18 @@ async function pvpFindMatch(modeArg){
   const d=await pvpApi("/api/pvp/queue/join","POST",{mode});
   if(d.status==="matched"){pvpQueueUi(false);
    if(d.view&&(d.view.status==="finished"||d.view.winner))return pvpFindMatch(mode);
-   if(d.view&&d.view.mode&&d.view.mode!==mode&&!(mode==="casual"&&d.view.mode==="bot")){
-    const resume=await lfConfirm("You already have an active "+d.view.mode+" duel vs "+((d.view.foe||{}).name||"your opponent")+". Resume it instead of starting "+mode+"?","RESUME ACTIVE DUEL");
-    if(!resume){pvpStatus("Active duel kept — finish or surrender it first.","err");return}}
+   if(d.view&&d.view.mode&&d.view.mode!==mode){
+    /* lf-surrender-sapu-duplikat-22des: duel bot lama tidak lagi
+       dimasuki diam-diam saat antre Casual — tawarkan Resume vs
+       surrender & antre baru, sama seperti jalur serverBotDuel. */
+    const resume=await lfConfirm("You already have an active "+(d.view.mode==="bot"?"Instant Duel":d.view.mode)+" duel vs "+((d.view.foe||{}).name||"your opponent")+".\n\nResume that duel, or surrender it and start the "+mode+" duel you tapped?","RESUME ACTIVE DUEL");
+    if(resume){pvpEnter(d.view,{resume:true});return}
+    PVP.surrenderedMatchId=d.view.matchId;PVP.resumeView=null;
+    const sur=await pvpApi("/api/pvp/action","POST",
+     {matchId:d.view.matchId,version:d.view.version,action:{type:"surrender"}});
+    if(!sur.view||sur.view.status!=="finished")
+     throw new Error("Surrender could not be recorded — the old duel is still active. Try again.");
+    return pvpFindMatch(mode)}
    pvpEnter(d.view);return}
   PVP.searchingSince=Date.now();PVP.botOffered=false;PVP.searching=true;
   pvpStatus(mode==="casual"

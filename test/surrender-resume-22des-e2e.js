@@ -116,6 +116,50 @@ async function main() {
     action: { type: "surrender" } });
   ck("bersih-bersih surrender terakhir", r.data.view.status === "finished");
 
+  /* Urutan Bos 22 Des 16:58: masuk Instant Duel -> refresh
+     (GET pvp/active = resume) -> surrender Yes -> cari lawan
+     Casual (queue join) -> fallback bot. Di akun lama bisa ada
+     match aktif duplikat warisan sebelum klaim atomik 21 Des:
+     surrender menutup yang terbaru, duplikat lama vs Kaida
+     muncul lagi sebagai popup Resume. Surrender wajib menyapu
+     duplikat bot lama juga. */
+  r = await A("pvp/bot", "POST", { mode: "bot" });
+  const dupNew = r.data.view;
+  ck("duel instan baru aktif", dupNew.status === "active");
+  const rowNew = sql.prepare("SELECT * FROM pvp_matches WHERE id=?").get(dupNew.matchId);
+  sql.prepare(`INSERT INTO pvp_matches
+    (id,p1,p2,state,version,status,turn_user,turn_deadline,winner,
+     created_at,updated_at,finished_at,rewarded)
+    VALUES (?,?,?,?,?,'active',?,?,NULL,?,?,NULL,0)`)
+    .run("pvp_dup_legacy_kaida", rowNew.p1, rowNew.p2, rowNew.state,
+      rowNew.version, rowNew.turn_user, rowNew.turn_deadline,
+      rowNew.created_at - 86400000, rowNew.updated_at - 86400000);
+  r = await A("pvp/active", "GET");
+  ck("refresh resume duel terbaru", r.data.view && r.data.view.matchId === dupNew.matchId);
+  r = await A("pvp/action", "POST", { matchId: dupNew.matchId, version: 999,
+    action: { type: "surrender" } });
+  ck("surrender sesudah refresh finished", r.data.view.status === "finished");
+  const dupRow = sql.prepare("SELECT status FROM pvp_matches WHERE id=?")
+    .get("pvp_dup_legacy_kaida");
+  ck("duplikat aktif lama ikut tertutup surrender", dupRow.status === "finished",
+    dupRow.status);
+  r = await A("pvp/active", "GET");
+  ck("tidak ada duel aktif tersisa", r.data.view === null,
+    JSON.stringify(r.data.view && r.data.view.matchId));
+  r = await A("pvp/queue/join", "POST", { mode: "casual" });
+  ck("cari lawan Casual antre, bukan match lama",
+    r.data.status === "waiting", JSON.stringify(r.data).slice(0, 160));
+  r = await A("pvp/queue/leave", "POST", {});
+  r = await A("pvp/bot", "POST", { mode: "casual" });
+  ck("match Casual baru tanpa popup Resume",
+    r.data.view.status === "active" && !r.data.resumeMismatch &&
+    r.data.view.matchId !== dupNew.matchId &&
+    r.data.view.matchId !== "pvp_dup_legacy_kaida",
+    JSON.stringify(r.data).slice(0, 200));
+  r = await A("pvp/action", "POST", { matchId: r.data.view.matchId, version: 1,
+    action: { type: "surrender" } });
+  ck("bersih-bersih surrender duplikat", r.data.view.status === "finished");
+
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);
 }
