@@ -13822,3 +13822,48 @@ button.lf-coin:active{transform:scale(.99)}
 .lf-emote-picker button img{width:52px;height:52px}
 .lf-emote-picker .lf-emote-close{min-height:30px;font-size:13px;padding:4px}
 .lf-emote-bubble img{width:88px;height:88px}
+
+/* lf-shop-item-sidetab-23des (Bos 23 Des 01:51): tab kategori
+   Item di pinggir kiri, konten kanan hanya kategori terpilih. */
+.lf-item-layout{display:grid;grid-template-columns:72px minmax(0,1fr);
+ gap:10px;align-items:start}
+.lf-item-rail{position:sticky;top:8px;display:flex;flex-direction:column;
+ gap:7px;padding:8px 6px;border-radius:16px;
+ background:rgba(10,14,30,.55);border:1px solid rgba(201,162,74,.35);
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.lf-item-tab{display:flex;flex-direction:column;align-items:center;gap:3px;
+ padding:8px 2px 7px;border-radius:12px;border:1px solid transparent;
+ background:rgba(255,255,255,.05);color:#cdd6ee;font-size:11px;font-weight:800}
+.lf-item-tab img{width:34px;height:34px;object-fit:contain;border-radius:9px}
+.lf-item-tab.on{background:linear-gradient(160deg,#f5c451,#d99a26);
+ color:#231600;border-color:#ffe2a0;box-shadow:0 6px 16px rgba(217,154,38,.35)}
+.lf-item-gems{text-align:center;color:#f3d98b;font-size:11px;font-weight:900;
+ padding:5px 0 2px;border-top:1px solid rgba(201,162,74,.3)}
+.lf-item-main{min-width:0}
+.lf-item-main .shopsec2{margin-top:0}
+.lf-item-main .cosgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lf-item-main .cosgrid .cosprev{height:82px}
+.lf-item-main .cosgrid .cosprev.emoteprev img{width:40px;height:40px}
+.lf-item-main .cosgrid .matname{font-size:12.5px}
+.lf-item-main .cosgrid .matbtn{font-size:11.5px!important;padding:9px 3px}
+@media(min-width:768px){.lf-item-layout{grid-template-columns:96px minmax(0,1fr);gap:14px}
+ .lf-item-main .cosgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* lf-marketplace-sidetab-23des (Bos 23 Des 01:52, contoh tab
+   Cards): Marketplace tab di pinggir kiri kayak Item, pencet
+   langsung kategori, bukan scroll cari item. */
+#scr-shop .lf-marketplace .mktwrap{display:grid;
+ grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start}
+#scr-shop .lf-marketplace .mkttabs{display:flex;flex-direction:column;
+ gap:7px;position:sticky;top:8px;margin:0;padding:8px 6px;
+ border-radius:16px;background:rgba(10,14,30,.55);
+ border:1px solid rgba(201,162,74,.35);
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#scr-shop .lf-marketplace .mkttabs button{height:auto;min-height:52px;
+ padding:10px 2px;border-radius:12px;font-size:12px!important;
+ font-weight:900;white-space:normal;line-height:1.2}
+#scr-shop .lf-marketplace #mktbody{min-width:0}
+#scr-shop .lf-marketplace .mktgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 8px}
+.lf-item-main .cosgrid .matbtn{font-size:10.5px!important;letter-spacing:-.2px}
+@media(min-width:768px){#scr-shop .lf-marketplace .mktwrap{grid-template-columns:96px minmax(0,1fr);gap:14px}
+ #scr-shop .lf-marketplace .mktgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -135,7 +135,7 @@ const PACKS={
 const STARTER={pegasus:2,harpy:2,amaterasu:2,pyrewing:2,emberwhelp:2,pyrejet:2,emberbot:1,griffin:1,ares:1,cerberus:1,fenrir:1,ritelabyrinth:1,wratholympus:1,shattersnare:1,ambrosia:1,mirrormedusa:1,sealfates:1,nectargods:1,fieldmyth:1,fieldgods:1,fielddragon:1,fieldmecha:1}; /* 28 kartu: 13 monster Lv1-4 (anti-brick Mat ronde 4), 2 tribute Lv5-6, Cerberus, pasangan Ritual Fenrir, 6 spell/trap */
 
 const ATTR_ICON={LIGHT:"☀",DARK:"☾",FIRE:"♨",WATER:"≈",EARTH:"◆",SPELL:"✦",TRAP:"✧"};
-let S={gems:1000,coin:50,owned:{...STARTER},deck:{...STARTER},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,pack:"myth",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",deckSearch:"",deckSortMode:"atk",marketTab:"buy",shopTab:"shop",shopRar:"all",banner:"myth",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,minting:false,rp:0,story:0,missions:null,name:"Guest",avatar:"assets/default-avatar.webp",profTab:"overview",predTab:"market",token:0,predStake:0,predTokenStake:0,predHist:[]};
+let S={gems:1000,coin:50,owned:{...STARTER},deck:{...STARTER},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,pack:"myth",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",deckSearch:"",deckSortMode:"atk",marketTab:"buy",shopTab:"shop",itemCat:"emote",shopRar:"all",banner:"myth",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,minting:false,rp:0,story:0,missions:null,name:"Guest",avatar:"assets/default-avatar.webp",profTab:"overview",predTab:"market",token:0,predStake:0,predTokenStake:0,predHist:[]};
 const FUSION_IDS=["typhon","allfather","eclipsedragon","omegaforge"];
 const BASE_CARD_IDS=Object.keys(CARDS).filter(id=>!CARDS[id].fusion&&!CARDS[id].token); /* 92 kartu utama (23 per seri); +4 Fusion chase, Token bukan kartu koleksi */
 /* Definisi kartu beku (Mat 20 Des: ATK terbawa antar-duel): modifier
@@ -2019,6 +2019,12 @@ function openNftShop(){S.shopTab="nft";go("shop",true)}
 function shopTab(t){
  if(!["shop","nft","item","special","marketplace"].includes(t))t="shop";
  S.shopTab=t;sfx("click");renderShop();
+ const sc=$("#scr-shop .shopscroll");if(sc)sc.scrollTop=0}
+/* lf-shop-item-sidetab-23des (Bos 23 Des 01:51): menu tab di
+   pinggir kategori Item, pencet langsung itemnya tanpa scroll. */
+function itemCatTab(c){
+ if(!["emote","sleeve","arena","frame","themes"].includes(c))c="emote";
+ S.itemCat=c;sfx("click");renderShop();
  const sc=$("#scr-shop .shopscroll");if(sc)sc.scrollTop=0}
 
 /* ================= NFT GACHA · Box 100% · Ecer kecil · Direct 20% =================
@@ -4271,12 +4277,20 @@ function cosmeticsShopHTML(){
    <div class="cosgrid">${items.map(card).join("")}</div>
    <div class="panel"><h3>Default — Free</h3><p>The classic look.</p>
    <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h268" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(cat)]))}">${eq?"EQUIP DEFAULT":"EQUIPPED"}</button></div>`};
- return `<div class="shopsec2"><span class="secic"><span class="dia">◆</span></span><div><div class="secname">Cosmetics · Gems</div>
-  <div class="secsub">Permanent, visual only — sleeves, arena and frames. You have <span class="dia">◆</span> ${Number(S.gems||0).toLocaleString("en-US")} Gems</div></div></div>`
-  +sec("emote","Duel Emotes","LitVM & Dragon packs — send emotes to your opponent, max 1 per 5 seconds")
-  +sec("sleeve","Card Sleeves","Your card backs — set cards, deck and Extra Deck")
-  +sec("arena","Arena Skins","Your half of the duel table")
-  +sec("frame","Avatar Frames","Profile and duel HUD ring")}
+ const cat=["emote","sleeve","arena","frame","themes"].includes(S.itemCat)?S.itemCat:"emote";
+ const rail=[["emote","Emotes","assets/emotes-litvm/gg.webp"],
+  ["sleeve","Sleeves","assets/card-back-v3.webp"],
+  ["arena","Arena","assets/mat-cosmic.webp"],
+  ["frame","Frames","assets/icon-game-192.webp"],
+  ["themes","Themes","assets/arena.webp"]];
+ const main=cat==="themes"?playmatShopHTML()
+  :sec(cat,{emote:"Duel Emotes",sleeve:"Card Sleeves",arena:"Arena Skins",frame:"Avatar Frames"}[cat],
+   {emote:"LitVM & Dragon packs — max 1 per 5 seconds",sleeve:"Your card backs — set cards, deck and Extra Deck",arena:"Your half of the duel table",frame:"Profile and duel HUD ring"}[cat]);
+ return `<div class="lf-item-layout">
+  <nav class="lf-item-rail" aria-label="Item categories">${rail.map(([k,l,ic])=>
+   `<button class="lf-item-tab ${cat===k?"on":""}" data-lf-onclick="h315" data-lf-args-click="${encodeURIComponent(JSON.stringify([k]))}" aria-label="${l}"><img src="${ic}" alt=""><span>${l}</span></button>`).join("")}
+   <div class="lf-item-gems"><span class="dia">◆</span>${Number(S.gems||0).toLocaleString("en-US")}</div></nav>
+  <div class="lf-item-main">${main}</div></div>`}
 /* lf-holder-pool-season lf-fee-split-20-60-20 lf-holderpool-rapi lf-holderpool-share-of-pool (Bos 20 Des):
    pool holder dari fee Prediction + Marketplace + Shop, dibayar season end.
    Teks shares dipisah baris sendiri supaya tidak tumpang tindih di HP. */
@@ -4404,19 +4418,19 @@ function renderShop(){
    <div class="deckhead"><h2>MARKETPLACE</h2></div>
    <p class="sub">Live player market — buy cards other duelists listed, or sell yours for Gems.</p>
    <div class="mktwrap">
-    <div class="mkttabs">
-     <button id="mkttab-buy" data-lf-onclick="h94">BUY CARDS</button>
-     <button id="mkttab-sell" data-lf-onclick="h95">SELL CARDS</button>
-     <button id="mkttab-mine" data-lf-onclick="h96">MY LISTINGS</button>
-     <button id="mkttab-nft" data-lf-onclick="h97">◈ NFT MARKET</button>
-     <button id="mkttab-rent" data-lf-onclick="h98" aria-label="Rent NFT">◈ RENT NFT · ALL 16</button>
-    </div>
+    <nav class="mkttabs lf-mkt-rail" aria-label="Marketplace categories">
+     <button id="mkttab-buy" data-lf-onclick="h94" aria-label="Buy cards">Buy</button>
+     <button id="mkttab-sell" data-lf-onclick="h95" aria-label="Sell cards">Sell</button>
+     <button id="mkttab-mine" data-lf-onclick="h96" aria-label="My listings">Mine</button>
+     <button id="mkttab-nft" data-lf-onclick="h97" aria-label="NFT market">◈ NFT</button>
+     <button id="mkttab-rent" data-lf-onclick="h98" aria-label="Rent NFT">◈ Rent</button>
+    </nav>
     <div id="mktbody"></div>
    </div></div>`;
  }else if(S.shopTab==="nft"){
   body=nftShopHTML();
  }else if(S.shopTab==="item"){
-  body=cosmeticsShopHTML()+playmatShopHTML();
+  body=cosmeticsShopHTML();
  }else if(S.shopTab==="special"){
   body=`<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg></span><div><div class="secname">Special</div><div class="secsub">Ultra Rare chase cards · UR 2% · SR 25% · R 73%</div></div></div>
    <div class="shopcards">${Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR").map(id=>`
@@ -5758,8 +5772,8 @@ function renderMarket(){
  const mineTab=$("#mkttab-mine");if(mineTab)mineTab.classList.toggle("on",S.marketTab==="mine");
  const rentTab=$("#mkttab-rent");if(rentTab)rentTab.classList.toggle("on",S.marketTab==="rent");
  /* lf-marketplace-termurah: angka jumlah dijual di tab */
- const buyTab=$("#mkttab-buy");if(buyTab)buyTab.textContent="BUY CARDS · "+mktLiveListings().length;
- if(nftTab&&NFTMKT.loaded)nftTab.textContent="◈ NFT MARKET · "+NFTMKT.listings.length;
+ const buyTab=$("#mkttab-buy");if(buyTab)buyTab.textContent="Buy · "+mktLiveListings().length;
+ if(nftTab&&NFTMKT.loaded)nftTab.textContent="◈ NFT · "+NFTMKT.listings.length;
  if(S.marketTab==="rent"){renderNftRent();return}
  if(S.marketTab==="nft"){renderNftMarket();return}
  if(S.marketTab==="mine"){renderMyListings();return}
@@ -5988,7 +6002,7 @@ async function renderNftMarket(){
  if(mktBodyStale())mktSetBody(`<div class="nftmkt-note"><b>◈ NFT Marketplace — testnet escrow.</b> UR + Fusion NFT cards listed by players, paid in AEGIS or zkLTC. Fusion NFT = 4x Prediction Gems bonus. This is separate from BUY CARDS (regular cards for Gems).</div><div class="mktstatus"><span class="dot"></span>Loading NFT marketplace…</div>`);
  try{await loadNftMarket()}catch(e){}
  if(S.marketTab!=="nft")return;
- const _nftTab=$("#mkttab-nft");if(_nftTab)_nftTab.textContent="◈ NFT MARKET · "+NFTMKT.listings.length; /* lf-marketplace-termurah */
+ const _nftTab=$("#mkttab-nft");if(_nftTab)_nftTab.textContent="◈ NFT · "+NFTMKT.listings.length; /* lf-marketplace-termurah */
  const mine=NFTMKT.history.filter(h=>h.role==="seller"&&
   ["awaiting_escrow","open","reserved","sold_pending_release","returning"].includes(h.status));
  const hist=NFTMKT.history.filter(h=>!mine.includes(h));
@@ -14266,7 +14280,7 @@ function findAccountRecord(accounts,user,hash){
  return i>=0?{key:key,account:acc.conflicts[i],conflictIndex:i}:null}
 function freshState(name){return{gems:1000,coin:50,owned:{...STARTER},deck:{...STARTER},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,
  pack:"myth",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",marketTab:"buy",
- shopTab:"shop",shopRar:"all",banner:"myth",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,
+ shopTab:"shop",itemCat:"emote",shopRar:"all",banner:"myth",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,
  minting:false,rp:0,story:0,missions:null,name:name||"Guest",avatar:"assets/default-avatar.webp",
  profTab:"overview",predTab:"market",token:0,predStake:0,predTokenStake:0,predHist:[]}}
 function serializeSave(){const d={...S};delete d.minting;
