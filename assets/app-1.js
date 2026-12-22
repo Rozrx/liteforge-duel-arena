@@ -9041,6 +9041,7 @@ async function aiCoreSpells(phase){
   if(si>=0&&strong!==undefined&&(atkOf(D.me.monsters[strong])>=2000||CARDS[D.me.monsters[strong].id].fusion)){
    const targetName=CARDS[D.me.monsters[strong].id].name;
    if(await consume(si)){
+    await divineFx(zoneEl("me",strong));
     flipMonsterFaceDown("me",strong);
     D.log=foeName()+"'s Moonlit Shackles flips your "+targetName+" face-down in Defense Position!";
     renderDuel();await sleep(500)}}
@@ -9883,6 +9884,12 @@ async function pvpApplyView(view,animate){
   "typhon","allfather","eclipsedragon","omegaforge"]);
  const fresh=(view.events||[]).filter(e=>e.seq>PVP.lastEventSeq);
  if(fresh.length)PVP.lastEventSeq=fresh[fresh.length-1].seq;
+ if((!animate||!fresh.length)&&(window._lfCoinBannerUntil||0)>Date.now()&&
+    view.foe&&view.foe.isBot){
+  /* Gerbang coin mutlak jalur non-replay: papan final bot jangan
+     ter-render di bawah coin yang masih berputar. */
+  await sleep(window._lfCoinBannerUntil-Date.now());
+  window._lfCoinBannerUntil=0}
  if(!animate||!fresh.length){renderDuel();pvpTick()}
  if(animate&&fresh.length){
   PVP.busy=true;
@@ -9984,8 +9991,19 @@ async function pvpApplyView(view,animate){
      if(fin&&was.id&&fin.id===was.id)return;
      if(fin&&!was.id&&!fin.faceup)return;
      const label=was.id&&CARDS[was.id]?CARDS[was.id].name:null;
-     const ev=_killEv.find(e=>label?(e.msg||"").includes(label)
-       :e.type==="attack"&&/destroy|wins the clash|breaks through/i.test(e.msg||""));
+     const ev=_killEv.find(e=>{
+       /* lf-target-spelltrap-berdiri-22des: zona event server adalah
+          identitas target. Target face-down (id tersembunyi) dan
+          duplikat nama sama dulu tidak ter-stage / salah salinan,
+          lalu hilang di render pertama sebelum popup Spell/Trap. */
+       if(Number.isInteger(e.targetZone)&&e.targetZone===i){
+        const tsd=e.targetMine===false?(e.mine?"ai":"me")
+         :e.targetMine===true?(e.mine?"me":"ai"):(e.mine?"ai":"me");
+        if(tsd===sd)return true}
+       if(e.type==="attack"&&((e.mine?"me":"ai")===sd&&e.attZone===i||
+          (e.mine?"ai":"me")===sd&&e.defZone===i))return true;
+       return label?(e.msg||"").includes(label)
+        :e.type==="attack"&&/destroy|wins the clash|breaks through/i.test(e.msg||"")});
      if(!ev)return;
      const staged={...was};
      D[sd].monsters[i]=staged;
@@ -10110,6 +10128,16 @@ async function pvpApplyView(view,animate){
     const was=sim?sim.ai.monsters[i]:null;
     if(m&&!m.faceup&&!was&&fresh.some(e=>!e.mine&&e.type==="set"&&e.zone===i)){
      _hiddenSetMon.push(i);D.ai.monsters[i]=null}})}
+  /* lf-coin-gate-mutlak-22des (Bos: bot duluan pasang kartu
+     sebelum coin flip selesai): gerbang dulu hanya menahan loop
+     replay, render awal papan final tetap bocor di bawah coin.
+     Papan bot ditahan kosong/keadaan lama sampai coin+banner
+     selesai, baru staging replay dipulihkan dan dimainkan. */
+  let _coinStagedAi=null;
+  if((window._lfCoinBannerUntil||0)>Date.now()&&view.foe&&view.foe.isBot){
+   _coinStagedAi={monsters:D.ai.monsters,st:D.ai.st};
+   D.ai.monsters=sim?sim.ai.monsters.map(m=>m?{...m}:null):[null,null,null];
+   D.ai.st=sim?sim.ai.st.map(x=>x?{...x}:null):[null,null,null]}
   renderDuel();pvpTick();
   /* lf-identitas-zona-22des: monster staged-dead dipilih per
      SIDE+ZONA event, bukan nama. Duplikat kartu sama: event
@@ -10186,7 +10214,9 @@ async function pvpApplyView(view,animate){
    if((window._lfCoinBannerUntil||0)>Date.now()){
     _coinGateWaited=true;
     await sleep(window._lfCoinBannerUntil-Date.now());
-    window._lfCoinBannerUntil=0}
+    window._lfCoinBannerUntil=0;
+    if(_coinStagedAi){D.ai.monsters=_coinStagedAi.monsters;
+     D.ai.st=_coinStagedAi.st;_coinStagedAi=null;renderDuel()}}
    for(let ei=0;ei<fresh.length;ei++){
     const ev=fresh[ei];
     /* lf-kedip-trap-spell-22des: monster yang hancur oleh event
@@ -10290,7 +10320,7 @@ async function pvpApplyView(view,animate){
     else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].fx==="destroy"&&/destroys|survives by its effect/.test(ev.msg||"")){
      /* Quick-Play penghancur saat serangan: korban hancur di tempat,
         tidak meluncur menyerang (Bos 19 Des 20:26) */
-     await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
+     window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
     }else if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]){
      await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:!!ev.fromSet,deferFade:_killHere.length>0});renderDuel();
      if(ev.cardId==="twinemberservants"&&Array.isArray(ev.zones)&&ev.zones.length){
@@ -10327,7 +10357,7 @@ async function pvpApplyView(view,animate){
     }else if((ev.type==="handtrap"||ev.type==="effect")&&ev.cardId&&CARDS[ev.cardId]){
      await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",deferFade:_killHere.length>0});renderDuel();
     }else if(ev.type==="trap"&&ev.cardId&&CARDS[ev.cardId]){
-     await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
+     window._lfKillAnimated=await pvpTrapFx(ev,fresh[ei+1],sim,view,{deferFade:_killHere.length>0});renderDuel();
     }else if(ev.type==="attack"){
      await pvpAttackFx(ev,sim);renderDuel();
     }
@@ -10346,17 +10376,21 @@ async function pvpApplyView(view,animate){
      banner("OPPONENT TURN",true);sfx("bong");await _pace(1900)}
     if(_killHere.length){
      const _fx=CARDS[ev.cardId]&&CARDS[ev.cardId].fx;
-     const _alreadyAnimated=_fx==="mirror"||_fx==="destroy";
+     const _alreadyAnimated=(_fx==="mirror"||_fx==="destroy")&&
+      window._lfKillAnimated===true;
+     window._lfKillAnimated=false;
      if(!_alreadyAnimated){
       for(const st of _killHere){
        const el=zoneEl(st.sd,st.i);
-       if(el){el.classList.add("dying");
+       if(el){/* target tetap terlihat penuh selama asap/efek;
+        kelas dying (fade .65dtk) baru sesudah efek mengenai */
         fxDestroyParticles(el,st.m.id);
         const d=document.createElement("div");d.className="dmgpop";
         d.textContent=/banish/i.test(ev.msg||"")?"BANISHED":/returns/i.test(ev.msg||"")?"RETURNED":"DESTROYED";
         el.appendChild(d)}
        if(ev.type==="trap")await trapSmokeFx(el);
        else await divineFx(el);
+       if(el){el.classList.add("dying");await sleep(650)}
        if(D[st.sd].monsters[st.i]===st.m)D[st.sd].monsters[st.i]=null;
        const _ki=_stagedDead.indexOf(st);
        if(_ki>=0)_stagedDead.splice(_ki,1);
@@ -10494,12 +10528,23 @@ async function pvpAttackFx(ev,sim){
 async function pvpTrapFx(ev,next,sim,view,opts){
  const trap=CARDS[ev.cardId];
  if(!sim||trap.fx==="counter"||trap.fx==="fieldcounter"||ev.cardId==="allfather"){
-  await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:ev.cardId!=="allfather",deferFade:!!(opts&&opts.deferFade)});return}
+  await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:ev.cardId!=="allfather",deferFade:!!(opts&&opts.deferFade)});return false}
  const defSide=ev.mine?"me":"ai",attSide=ev.mine?"ai":"me";
  const countered=/negates it|survives by its effect/.test(ev.msg||"");
  const mayCounter=/may Counter/.test(ev.msg||"");
  let attId=null,attIdx=1;
- if(next&&next.type==="attack"&&next.cardId){
+ if(Number.isInteger(ev.targetZone)&&ev.targetZone>=0&&ev.targetZone<=2){
+  /* Zona target event server persis; jangan tebak dari papan final
+     (target sudah kosong di sana, tebakan bisa salah zona/null
+     lalu monster hilang tanpa animasi destroy). */
+  attIdx=ev.targetZone;
+  const _tm=(D&&D[attSide]&&D[attSide].monsters[attIdx])||
+   (sim[attSide]&&sim[attSide].monsters[attIdx]);
+  attId=_tm&&_tm.id?_tm.id:null;
+  if(!attId){const _nm=Object.keys(CARDS).find(k=>
+    (ev.msg||"").includes(CARDS[k].name)&&k!==ev.cardId);
+   if(_nm)attId=_nm}
+ }else if(next&&next.type==="attack"&&next.cardId){
   attId=next.cardId;attIdx=pvpFindAtt(sim,attSide,attId,next.attZone);
  }else{
   const viewMons=attSide==="me"?view.me.monsters:view.foe.monsters;
@@ -10513,13 +10558,13 @@ async function pvpTrapFx(ev,next,sim,view,opts){
  const defIdx=sim[defSide].monsters.findIndex(Boolean);
  await chargeFx(attSide,attIdx);
  await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:defSide,zone:ev.stZone,fromSet:true,deferFade:!!(opts&&opts.deferFade)});
- if(mayCounter||trap.fx==="counter")return; /* chain belum resolve / Counter tampil saja — hasil di event berikutnya */
+ if(mayCounter||trap.fx==="counter")return false; /* chain belum resolve / Counter tampil saja — hasil di event berikutnya */
  if(countered||trap.fx==="weaken"||trap.fx==="boost"||trap.fx==="stkill"||trap.fx==="facedown"){
   if(trap.fx==="weaken"&&sim[attSide].monsters[attIdx])
    sim[attSide].monsters[attIdx].atkMod=(sim[attSide].monsters[attIdx].atkMod||0)-800;
-  return; /* hasil serangan di event attack berikutnya */
+  return false; /* hasil serangan di event attack berikutnya */
  }
- if(!attId)return;
+ if(!attId)return false;
  if(trap.fx==="mirror"||trap.fx==="destroy"){
   /* lf-kedip-trap-spell-22des: animasi+SFX efek dulu (asap trap /
      Divine Strike), baru monster hancur — jangan langsung hilang. */
@@ -10535,6 +10580,7 @@ async function pvpTrapFx(ev,next,sim,view,opts){
   const am=sim[attSide].monsters[attIdx];
   if(am){am.pos="def";am.attacked=true}
  }
+ return true;
 }
 let _pvpPromptId=null,_pvpPromptView=null; /* view prompt terakhir: untuk reopen nyata bila jawaban gagal terkirim */
 async function pvpPendingPrompt(view){

@@ -13032,3 +13032,12 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 #scr-duel .phasebtn{transition:filter .28s ease,opacity .28s ease,
  transform .18s ease}
 #scr-duel .pilecount{transition:opacity .28s ease}
+
+/* lf-target-spelltrap-berdiri-22des (Bos 13:23: target hilang tepat
+   ketika kartu diaktifkan dan popup detail muncul): overlay popup
+   .62 gelap + kartu besar tengah membuat target di papan belakang
+   popup terlihat hilang. Overlay jauh lebih transparan dan kartu
+   popup sedikit lebih kecil — papan + target tetap terlihat. */
+#spellfx.lf-activation-popup{background:rgba(2,6,23,.28)!important}
+#spellfx.lf-activation-popup .spellcard,
+#spellfx.lf-activation-popup .fieldcardfx{width:min(46vw,190px)}

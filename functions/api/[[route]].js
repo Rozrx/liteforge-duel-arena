@@ -610,6 +610,7 @@ function publicConfig() {
     coinflipKencang22des: "lf-coinflip-kencang-22des",
     botDuluanBukanResume22des: "lf-bot-duluan-bukan-resume-22des",
     trapMusuhMeja22des: "lf-trap-musuh-meja-22des",
+    targetSpellTrapBerdiri22des: "lf-target-spelltrap-berdiri-22des",
     botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
     resumeNoReplay: "lf-resume-tanpa-replay-22des",
