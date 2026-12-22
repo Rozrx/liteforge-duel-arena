@@ -13776,3 +13776,19 @@ button.lf-coin:active{transform:scale(.99)}
             url("coin-aegis.webp") right -40px top -46px/150px 150px no-repeat;
  opacity:.10}
 .lf-addlp-accordion>*{position:relative;z-index:1}
+
+/* lf-pool-remove-max-23des (Bos 23 Des 01:17): Add Pool dan Remove
+   berdampingan di accordion, dua-duanya 25/50/75/MAX. */
+.lf-lp-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:2px 0 10px}
+.lf-lp-modes button{height:38px;border-radius:11px;border:1px solid rgba(255,215,106,.35);
+ background:rgba(255,255,255,.05);color:#cdd5ea;font-weight:900;font-size:13px;cursor:pointer}
+.lf-lp-modes button.on{background:linear-gradient(180deg,#ffe9a8,#e9b84c);color:#241a05;border-color:#ffe9a8}
+.lf-lp-position{font-size:12px!important;color:#e8edff}
+.lf-lp-pctunit{display:grid;place-items:center;height:38px;padding:0 10px;border-radius:10px;
+ background:rgba(10,14,40,.85);border:1px solid rgba(140,160,255,.4);color:#fff;font-size:13px;font-weight:800;white-space:nowrap}
+.lf-addlp-accordion .lf-pct.on{outline:2px solid rgba(255,215,106,.75);outline-offset:-2px}
+.lf-lp-receive{display:grid;gap:5px;margin-top:9px;padding:9px 10px;border-radius:11px;
+ background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)}
+.lf-lp-receive div{display:flex;justify-content:space-between;gap:10px;color:#aeb6c9;font-size:12px}
+.lf-lp-receive b{color:#fff;font-size:13px;text-align:right}
+.lf-lp-remove-btn:disabled{opacity:.45}

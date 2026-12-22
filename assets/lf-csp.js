@@ -308,6 +308,9 @@ h308:function(event,__a){lfPoolSearch=this.value;lfPoolPaintList()},
 h309:function(event,__a){lfPoolFiltersOpen=!lfPoolFiltersOpen;sfx('click');renderExchange()},
 h310:function(event,__a){lfPoolOnlyAddable=!lfPoolOnlyAddable;sfx('click');renderExchange()},
 h311:function(event,__a){lfLpCloseAdd()},
+h312:function(event,__a){lfLpModeSet(''+__a[0]+'')},
+h313:function(event,__a){lfLpRemoveSetPct(Number(__a[0]))},
+h314:function(event,__a){lfLpRemoveInput(this.value)},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){
