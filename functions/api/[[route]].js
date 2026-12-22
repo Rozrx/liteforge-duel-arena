@@ -826,6 +826,7 @@ function publicConfig() {
     coinFlipWajahAkhir22des: "lf-coinflip-wajah-akhir-22des",
     resumeMatchLogin22des: "lf-resume-match-login-22des",
     matchSelesaiBukanAktif22des: "lf-match-selesai-bukan-aktif-22des",
+    popupTargetRapi3Device22des: "lf-popup-target-rapi-3device-22des",
     graveEventSync22des: "lf-grave-event-sync-22des",
     botCoinFlip22des: "lf-bot-coinflip-22des",
     coinFlip5s22des: "lf-coinflip-5s-22des",

@@ -11295,7 +11295,7 @@ body:has(#result.on) #scr-duel .holo{animation-play-state:paused}
 #scr-duel .zone.lf-card-landing .holo,
 #scr-duel .zone.lf-card-landing .nameplate,
 #scr-duel .zone.lf-card-landing .posbadge{visibility:hidden!important}
-.lf-monster-flying{position:fixed;z-index:470;pointer-events:none;
+.lf-monster-flying{position:fixed;z-index:455;pointer-events:none;
  transform-origin:center center;will-change:transform,opacity}
 .lf-monster-flying .card{width:100%}
 #summonfx.lf-summon-descend{background:transparent!important;
@@ -13067,3 +13067,15 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 #scr-duel .zone.lf-card-landing .setcard,
 #scr-duel .zone.lf-card-landing .fdplate{visibility:hidden!important}
 @media(prefers-reduced-motion:reduce){.lf-tribute-fx{display:none}}
+
+/* lf-popup-target-rapi-3device-22des (Bos: mini Artemis menimpa
+   popup Trap): popup tetap tengah tanpa clone/geser; kartu popup
+   sedikit lebih kecil HP/pad/laptop, ghost monster di bawah popup. */
+#spellfx.lf-activation-popup .spellcard,
+#spellfx.lf-activation-popup .fieldcardfx{width:min(42vw,175px)}
+#spellfx.lf-activation-popup .spellstage{gap:8px}
+#spellfx .lf-act-close{width:min(64vw,270px);min-height:50px}
+@media(min-width:768px){
+ #spellfx.lf-activation-popup .spellcard,
+ #spellfx.lf-activation-popup .fieldcardfx{width:min(30vw,220px)}
+}
