@@ -1248,7 +1248,7 @@ function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch
  if(xp)xp.style.width=Math.round(playerXPInLevel()/10)+"%";set("homexptext","XP "+playerXPInLevel()+" / 1000");
 }
 let homePlayMode="duel";
-function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'Ranked · real duelist':'Casual · player first · Normal opponent fallback';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 RP':'PLAYER FIRST · NORMAL OPPONENT FALLBACK'}
+function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'Ranked · real duelist':'Casual · real duelist';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 RP':'REAL DUELIST · NO RP'}
 /* lf-casual-player-first (Bos 20 Des): Casual Home TIDAK lagi AI —
    akun login antre mencari player asli dulu (10 dtk), bot hanya
    fallback bila tidak ada player. Guest tanpa akun tidak bisa antre
@@ -1338,7 +1338,7 @@ function buildScreens(){
      <button data-lf-onclick="h21"><span class="rankic">III</span> RANKED</button>
      <button class="tourney-locked" data-lf-onclick="h22" aria-label="Tournament, locked, coming soon">🔒 TOURNAMENT</button>
     </div>
-    <button class="eabattle" data-lf-onclick="h23"><span class="easwords" aria-hidden="true"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1M14.5 14.5l3 3M9.5 14.5l-3 3"/></svg></span></span><span class="eaduel"><b>DUEL</b><small id="ea-sub1">Casual · player first · Normal opponent fallback</small></span></button>
+    <button class="eabattle" data-lf-onclick="h23"><span class="easwords" aria-hidden="true"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1M14.5 14.5l3 3M9.5 14.5l-3 3"/></svg></span></span><span class="eaduel"><b>DUEL</b><small id="ea-sub1">Casual · real duelist</small></span></button>
    </div>
    <div class="lf-home-cap" id="home-duel-cap" role="status"></div>
    <div class="homepanels">
@@ -5527,7 +5527,7 @@ function startDuel(){
  vs.classList.remove("found");foe.textContent="???";cancel.style.display="";
  if(foeImg)foeImg.src="assets/card-back-v3.webp";
  title.textContent="DUEL ARENA";
- const _ms=$("#matchsub");if(_ms)_ms.textContent="Casual duel · Normal opponent";
+ const _ms=$("#matchsub");if(_ms)_ms.textContent="Casual duel";
  fx.classList.add("on");sfx("spell");
  const opp=pickCasualAI();
  const silhouettes=shuffle(CASUAL_AI.map(o=>o.img));
@@ -9902,7 +9902,7 @@ function pvpMatchSearchUi(searching,mode){
  if(foeImg)foeImg.src="assets/card-back-v3.webp";
  if(title)title.textContent="DUEL ARENA";
  if(st)st.innerHTML='Searching for opponent<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
- if(sub)sub.textContent=mode==="casual"?"Casual · searching player first · opponent in 10s":"Ranked · "+S.rp.toLocaleString("en-US")+" RP · 0s";
+ if(sub)sub.textContent=mode==="casual"?"Casual · searching for a duelist":"Ranked · "+S.rp.toLocaleString("en-US")+" RP · 0s";
  if(fill)fill.style.width="12%";
  if(cancel)cancel.style.display="";
  fx.classList.add("on");
@@ -9927,7 +9927,7 @@ async function pvpFindMatch(modeArg){
  PVP.queueMode=mode;PVP.casualFallback=false;
  sfx("spell");pvpQueueUi(true,mode);
  if(typeof lfSave==="function")await lfSave(true);
- pvpStatus(mode==="casual"?"Searching for a real duelist first…":"Entering the ranked queue…","wait");
+ pvpStatus(mode==="casual"?"Searching for a duelist…":"Entering the ranked queue…","wait");
  try{
   const d=await pvpApi("/api/pvp/queue/join","POST",{mode});
   PVP._joining=false;
@@ -9950,7 +9950,7 @@ async function pvpFindMatch(modeArg){
    pvpEnter(d.view);return}
   PVP.searchingSince=Date.now();PVP.searching=true;
   pvpStatus(mode==="casual"
-   ?"Searching for a real duelist first… 0s · opponent in 10s"
+   ?"Searching for a duelist… 0s"
    :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… 0s","wait");
   PVP.queueTimer=setInterval(pvpQueueTick,500);
   pvpQueueLoop();
@@ -9968,21 +9968,22 @@ function pvpQueueTick(){
   /* lf-casual-player-first: player asli didahulukan 10 dtk penuh;
      lewat itu baru fallback BOT (otomatis, tanpa tap). */
   if(sec>=10){casualBotFallback();return}
-  pvpStatus("Searching for a real duelist first… "+sec+"s · opponent in "+(10-sec)+"s","wait");
+  pvpStatus("Searching for a duelist… "+sec+"s","wait");
   const _st=$("#matchstatus"),_sub=$("#matchsub"),_fill=$("#matchfill");
-  if(_st)_st.innerHTML='Searching for a real duelist<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
-  if(_sub)_sub.textContent="Casual · player first · "+sec+"s · opponent in "+(10-sec)+"s";
+  if(_st)_st.innerHTML='Searching for a duelist<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
+  if(_sub)_sub.textContent="Casual · searching for a duelist · "+sec+"s";
   if(_fill)_fill.style.width=Math.min(92,12+sec*8)+"%";
   return;
  }
- pvpStatus(sec>=15
-  ?"No human opponent yet ("+sec+"s). Keep waiting, or cancel the search."
-  :"Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… "+sec+"s","wait");
+ /* lf-ranked-fallback-otomatis-22des: Bos hapus tombol DUEL NOW
+    di pencarian (17:27) dan tegaskan Ranked juga (17:29) — timer
+    15 dtk yang dulu memunculkan tombol kini fallback bot otomatis,
+    sama seperti Casual 10 dtk. Tanpa tap, tanpa popup. */
+ if(sec>=15){rankedBotFallback();return}
+ pvpStatus("Searching for a duelist near "+S.rp.toLocaleString("en-US")+" RP… "+sec+"s","wait");
  const _st=$("#matchstatus"),_sub=$("#matchsub"),_fill=$("#matchfill");
- if(_st)_st.innerHTML=(sec>=15?"Still searching for opponent":"Searching for opponent")+'<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
- if(_sub)_sub.textContent=sec>=15
-  ?"Ranked · "+sec+"s · still searching"
-   :"Ranked · "+S.rp.toLocaleString("en-US")+" RP · "+sec+"s";
+ if(_st)_st.innerHTML='Searching for opponent<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
+ if(_sub)_sub.textContent="Ranked · "+S.rp.toLocaleString("en-US")+" RP · "+sec+"s";
  if(_fill)_fill.style.width=Math.min(92,12+sec*5)+"%";
 }
 async function pvpQueueLoop(){
@@ -10025,9 +10026,29 @@ async function casualBotFallback(){
    toast("Connection hiccup — still searching for a duelist…");return}
  }
  pvpQueueUi(false);PVP.queueMode="ranked";
- toast("No duelist found — a challenger steps in");
  PVP.casualFallback=true;
  try{await serverBotDuel({mode:"casual"})}finally{PVP.casualFallback=false}
+}
+async function rankedBotFallback(){
+ /* Keluar antrean dulu — player yang ketemu di detik yang sama
+    tetap masuk duel manusia, bukan bot (pola casualBotFallback). */
+ if(PVP.rankedFallback||PVP.queueMode!=="ranked"||PVP.matchId)return;
+ PVP.rankedFallback=true;
+ const wasSearching=PVP.searching;
+ PVP.searching=false;
+ if(PVP.queueTimer){clearInterval(PVP.queueTimer);PVP.queueTimer=null}
+ try{
+  const d=await pvpApi("/api/pvp/queue/leave","POST",{});
+  if(d.status==="matched"&&d.view){PVP.rankedFallback=false;pvpQueueUi(false);pvpEnter(d.view);return}
+ }catch(e){
+  PVP.rankedFallback=false;
+  if(wasSearching){
+   PVP.searching=true;PVP.searchingSince=Date.now()-12000;PVP._queueSecShown=-1;
+   PVP.queueTimer=setInterval(pvpQueueTick,500);pvpQueueLoop();
+   toast("Connection hiccup — still searching for a duelist…");return}
+ }
+ PVP.rankedFallback=false;
+ await pvpPlayBot();
 }
 async function pvpPlayBot(){
  if(!lfAuthed){pvpStatus("Log in with your account to duel instantly — guests cannot play server duels.","err");return}

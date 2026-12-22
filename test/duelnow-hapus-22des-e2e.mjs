@@ -20,6 +20,12 @@ ck("teks pencarian tidak menyuruh tap DUEL NOW",
   !app.includes("tap DUEL NOW") && !app.includes("instant duel available"));
 ck("fallback otomatis Casual 10 dtk tetap ada",
   app.includes("casualBotFallback") && app.includes("sec>=10"));
+ck("notif no player found dihapus semua jalur",
+  !app.includes("No duelist found") && !app.includes("No player found") &&
+  !app.includes("no player found"));
+ck("teks Casual terasa player sungguhan (tanpa fallback/bot terlihat)",
+  app.includes("Casual · real duelist") &&
+  !app.includes("Normal opponent fallback") && !app.includes("player first ·"));
 let server=null;
 try{await fetch("http://localhost:8796/")}catch{
   server=spawn("node",["test/local-server.mjs"],
@@ -79,7 +85,48 @@ try{
   st=await ev(`(()=>({on:document.querySelector("#matchfx").classList.contains("on"),
     searching:!!PVP.searching}))()`);
   ck("Cancel Ranked menutup pencarian",!st.on&&!st.searching,JSON.stringify(st));
+  // Ranked search again: auto bot fallback at 15s timer, no popup
+  await ev(`pvpFindMatch("ranked")`);
+  await sleep(2500);
+  st=await ev(`(()=>{const fx=document.querySelector("#matchfx");
+    return {on:fx.classList.contains("on"),
+      duelNow:[...fx.querySelectorAll("button")].some(b=>/DUEL NOW/.test(b.textContent)),
+      sub:document.querySelector("#matchsub").textContent}})()`);
+  ck("antre Ranked kedua tanpa DUEL NOW, status searching netral",
+    st.on&&!st.duelNow&&/Ranked/.test(st.sub)&&!/opponent in|found/i.test(st.sub),JSON.stringify(st));
+  await ev(`window.__toasts=[];new MutationObserver(()=>{
+    const t=document.querySelector("#toast");
+    if(t&&t.textContent)window.__toasts.push(t.textContent)})
+    .observe(document.querySelector("#toast"),{childList:true,characterData:true,subtree:true})`);
+  let rEntered=null;
+  for(let k=0;k<30;k++){await sleep(1000);
+    rEntered=await ev(`(()=>({duel:document.querySelector("#scr-duel").classList.contains("on"),
+      matchId:PVP.matchId||null,
+      resumePopup:/RESUME ACTIVE DUEL/.test(document.body.innerText)}))()`);
+    if(rEntered.duel&&rEntered.matchId)break}
+  ck("fallback bot otomatis Ranked masuk duel",!!(rEntered&&rEntered.duel&&rEntered.matchId),
+    JSON.stringify(rEntered));
+  ck("tanpa popup Resume sesudah fallback Ranked",!!rEntered&&!rEntered.resumePopup,
+    JSON.stringify(rEntered));
+  const rToasts=await ev(`window.__toasts||[]`);
+  ck("tanpa notif no player found di fallback Ranked",
+    !rToasts.some(t=>/found|no duelist|no player/i.test(t)),JSON.stringify(rToasts));
+  await shot("duel-ranked-fallback-hp390.png");
+  // surrender ranked bot duel, reload clean for casual leg
+  const sur=await ev(`(async()=>{
+    const a=await (await fetch("/api/pvp/active")).json();
+    if(!a.view)return "no-active";
+    const r=await fetch("/api/pvp/action",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({matchId:a.view.matchId,version:a.view.version,action:{type:"surrender"}})});
+    const d=await r.json();return d.view&&d.view.status})()`);
+  ck("surrender duel fallback Ranked tercatat finished",sur==="finished",String(sur));
+  await cdp("Page.navigate",{url:"http://localhost:8796/"});
+  await sleep(4500);
   // Casual search: no DUEL NOW, auto fallback 10s enters duel, no Resume popup
+  await ev(`window.__toasts=[];new MutationObserver(()=>{
+    const t=document.querySelector("#toast");
+    if(t&&t.textContent)window.__toasts.push(t.textContent)})
+    .observe(document.querySelector("#toast"),{childList:true,characterData:true,subtree:true})`);
   await ev(`pvpFindMatch("casual")`);
   await sleep(2500);
   st=await ev(`(()=>{const fx=document.querySelector("#matchfx");
@@ -100,6 +147,14 @@ try{
     JSON.stringify(entered));
   ck("tanpa popup Resume sesudah fallback",!!entered&&!entered.resumePopup,
     JSON.stringify(entered));
+  const cToasts=await ev(`window.__toasts||[]`);
+  ck("tanpa notif no player found di fallback Casual",
+    !cToasts.some(t=>/found|no duelist|no player/i.test(t)),JSON.stringify(cToasts));
+  const foeHdr=await ev(`(()=>{const d=document.querySelector("#scr-duel");
+    const hdr=d.querySelector(".foehud,.hud-foe,.oppbar")||d;
+    return hdr.innerText.slice(0,300)})()`);
+  ck("header lawan duel Casual tanpa petunjuk bot/AI",
+    !/\bbot\b|\bAI\b|fallback/i.test(foeHdr),foeHdr);
   await shot("duel-casual-fallback-hp390.png");
 }catch(e){ck("harness jalan",false,String(e&&e.message||e))}
 finally{chrome.kill();if(server)server.kill()}
