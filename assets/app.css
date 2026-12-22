@@ -14329,3 +14329,87 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
 #scr-home .hAhero .herocap{z-index:2}
 @keyframes lfHeroFoil{0%,12%{transform:translateX(0) skewX(-16deg)}55%,100%{transform:translateX(480%) skewX(-16deg)}}
 @media (prefers-reduced-motion:reduce){#scr-home .hAhero .heroslide.on::after{animation:none}}
+
+/* lf-pad-laptop-rapi-23des (Bos 23 Des 05:11: perbaiki tampilan
+   pad dan laptop sesudah HP). Audit visual pad768 + laptop1366:
+   judul/tab mentok tepi kiri sedangkan isi tengah 980px, Shop tab
+   full-width, Home laptop hanya 600px di tengah layar kosong,
+   background Olympus 155% kepotong, watermark AEGIS terlalu besar,
+   tab Profile aktif putih, tombol utama Deck/Tournament biru.
+   Khusus >=768px: satu lebar isi 1120px sejajar judul/tab/isi,
+   Home pad 680px laptop 820px, panel sedikit lebih besar, warna
+   aktif/utama kuning emas identik game. HP <=767px tidak disentuh,
+   arena duel tidak disentuh. */
+@media(min-width:768px){
+ .screen:not(#scr-duel):not(#scr-predict)::before{
+  right:-300px;top:78px;width:min(620px,62vw);opacity:.18}
+ #scr-home.screen{
+  background:linear-gradient(180deg,rgba(2,6,20,.40),rgba(2,6,20,.04) 30%,rgba(2,6,20,.18) 62%,rgba(2,6,20,.70)),url(home-olympus-v2.webp) center 18%/cover no-repeat #050a1c!important}
+ .topbar,.shopbar,h2.screentitle,.sub,.tabs,.coltabs,.deckhead,
+ #scr-shop .shopnav{
+  width:min(100%,1120px)!important;margin-left:auto!important;
+  margin-right:auto!important;padding-left:18px;padding-right:18px;
+  box-sizing:border-box}
+ .scroll{width:min(100%,1120px);margin-left:auto;margin-right:auto}
+ .shopwrap,.deckwrap,.mktwrap,.mwrap,.rwrap,.stwrap,.pvpwrap,
+ #scr-predict .pm-wrap{width:min(100%,1120px);max-width:1120px;
+  margin-left:auto;margin-right:auto;box-sizing:border-box}
+ #scr-shop .products{max-width:1120px!important}
+ .walletwrap{width:min(100%,640px);max-width:640px}
+ #profilebody{width:min(100%,920px);max-width:920px}
+ #scr-exchange h2.screentitle,#scr-exchange .sub,
+ #scr-wallet h2.screentitle,#scr-wallet .sub{width:min(100%,640px)!important}
+ #scr-predict .pm-wrap{width:calc(100% - 24px)}
+ #scr-profile h2.screentitle{width:min(100%,920px)!important}
+ #scr-home #home.lfhomeA>*{width:min(680px,100%)}
+ #scr-home .hAhero,#scr-home .hAhero.herocard,
+ #scr-home .hAarena,#scr-home .hAstory,
+ #scr-home .lfhomeA .lf-home-cap{
+  width:calc(min(680px,100%) - 28px)!important}
+ #scr-home .hAgrid{width:calc(min(680px,100%) - 28px)!important}
+ #scr-home .hApanel{height:94px;min-height:94px;padding:13px 14px}
+ #scr-home .hAphead>b{font-size:14px}
+ #scr-home .hApdesc{font-size:11.5px}
+ #scr-home .hApprice{font-size:15px}
+ #scr-home .hApprice.small{font-size:12.5px}
+ #scr-home .hAnav .hAdecklabel{font-size:10px}
+ #scr-profile .proftabs{background:#07142f!important;
+  border:1px solid rgba(255,205,102,.38)!important}
+ #scr-profile .proftabs button{background:#0a1a3d!important;color:#dbeafe!important}
+ #scr-profile .proftabs button.on{
+  background:linear-gradient(180deg,#ffe08a,#e8a91c)!important;
+  color:#231a00!important;border-color:#ffd76a!important;
+  box-shadow:0 6px 16px rgba(232,169,28,.35)!important}
+ #scr-deck .autobtn{background:#0a1a3d!important;color:#ffe08a!important;
+  border:1px solid rgba(255,205,102,.55)!important}
+ #scr-deck #deckduel,#scr-pvp #rankedfind,
+ #scr-tournament .claimbtn{
+  background:linear-gradient(180deg,#ffe08a,#e8a91c)!important;
+  color:#231a00!important;border-color:#ffd76a!important;
+  box-shadow:0 8px 20px rgba(232,169,28,.32)!important}
+}
+@media(min-width:1024px){
+ #scr-home #home.lfhomeA>*{width:min(820px,100%)}
+ #scr-home .hAhero,#scr-home .hAhero.herocard,
+ #scr-home .hAarena,#scr-home .hAstory,
+ #scr-home .lfhomeA .lf-home-cap{
+  width:calc(min(820px,100%) - 28px)!important}
+ #scr-home .hAgrid{width:calc(min(820px,100%) - 28px)!important}
+ #scr-home .hAhero.herocard{min-height:168px!important;max-height:238px}
+ #scr-home .hApanel{height:98px;min-height:98px}
+ #scr-home .hAtitle{font-size:34px}
+ #scr-exchange h2.screentitle,#scr-exchange .sub,
+ #scr-wallet h2.screentitle,#scr-wallet .sub{width:min(100%,860px)!important}
+ #scr-predict .pm-wrap{width:min(100%,1120px)}
+ .walletwrap{width:min(100%,860px);max-width:860px}
+}
+@media(min-width:1024px) and (max-height:820px){
+ #scr-home{overflow:hidden}
+ #scr-home .hAtitle{font-size:28px;padding-top:0}
+ #scr-home .hAhero.herocard{min-height:132px!important;max-height:150px;margin-top:6px}
+ #scr-home .hAarena{margin-top:7px;padding-top:8px;padding-bottom:8px}
+ #scr-home .hAgrid{margin-top:7px}
+ #scr-home .hApanel{height:84px;min-height:84px;padding-top:10px;padding-bottom:10px}
+ #scr-home .hAstory{min-height:34px;margin-top:6px}
+ #scr-home .hAduel{min-height:48px}#scr-home .hAnav{min-height:68px;padding-top:3px;padding-bottom:7px}#scr-home .hAnav button{gap:2px}#scr-home .hAnav button .bnic svg{width:20px;height:20px}
+}
