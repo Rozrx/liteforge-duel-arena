@@ -6352,6 +6352,7 @@ function hudHTML(side){
  return `<div class="hud ${me?"me":""}${(me?myCosmetic("frame"):foeCosmetic("frame"))?" "+(me?myCosmetic("frame"):foeCosmetic("frame")):""}" ${!me?'data-lf-onclick="h163"':""}>
   <img class="hava" data-lf-av="${me?"me":"ai"}" alt="" decoding="async">
   <div class="hid"><div class="hname" ${!me&&D.pvpServer?`role="button" tabindex="0" title="View profile" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(D.foe.name)]))}"`:""}>${me?esc(S.name.toUpperCase()):esc(D.foe.name.toUpperCase())}</div><div class="hsub">${me?`TURN ${duelTurnSeq()} · DUELIST<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`:esc(D.foe.title.toUpperCase())+(D.foe.style?`<span class="lf-pad-only"> · ${esc(D.foe.style.toUpperCase())}</span>`:"")}</div></div>
+  ${!me&&!D.over?`<button class="emotebtn" data-lf-onclick="h272" aria-label="Send emote" title="Send emote">😊</button>`:""}
   ${mid}
   <div class="lp"><small>LIFE POINTS</small><b>${Math.max(0,p.lp)}</b>
   <div class="lpbar"><i data-lf-style="width:${Math.max(0,Math.min(100,p.lp/(p.maxLp||START_LP)*100))}%"></i></div></div></div>`;
@@ -6613,7 +6614,7 @@ function renderDuel(){
   ["action",`<div class="actionbar">${D.over
    ?`<button class="quitbtn" data-lf-onclick="h172" aria-label="Leave duel">✕</button>`
    :`<button class="surrenderbtn" data-lf-onclick="h172" aria-label="Surrender duel">Surrender</button>`}
-   <div class="hint"><span class="hintline">${D.over?"Duel finished.":(D.myTurn||D.pending)?hint:esc(foeName())+" is making a move…"}${D.pvpServer?' <span id="pvptimer" class="pvptimer"></span>':""}</span></div>${logBtn}${cancelBtn}${directBtn}${directBtn2}${phaseBtn}${D.over?"":`<button class="emotebtn" data-lf-onclick="h272" aria-label="Send emote">😊</button>`}</div>`]];
+   <div class="hint"><span class="hintline">${D.over?"Duel finished.":(D.myTurn||D.pending)?hint:esc(foeName())+" is making a move…"}${D.pvpServer?' <span id="pvptimer" class="pvptimer"></span>':""}</span></div>${logBtn}${cancelBtn}${directBtn}${directBtn2}${phaseBtn}</div>`]];
  const _duelHtml=`<div class="duelwrap">${_secs[0][1]}<div class="board">${_secs.slice(1,6).map(x=>x[1]).join("")}</div>${_secs.slice(6).map(x=>x[1]).join("")}</div>`;
  const _lfSetAvatars=()=>{document.querySelectorAll("#scr-duel img[data-lf-av]").forEach(im=>{
    /* lf-hp-perf: avatar lawan tampil 26px — thumbnail card-sm di HP,

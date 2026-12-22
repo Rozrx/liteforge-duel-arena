@@ -1,4 +1,4 @@
-// Bos 22 Des 21:26: SURRENDER pendek, emote 😊 jauh di ujung kanan.
+// Bos 22 Des 21:26-21:30: SURRENDER pendek, emote 😊 polos di HUD lawan atas, jauh dari Surrender/END TURN.
 import { spawn } from "child_process";
 import fs from "fs"; import path from "path";
 let pass=0,fail=0;
@@ -48,35 +48,50 @@ try{
   await sleep(4500);
   await ev(`startCasual()`);
   let m=null;
-  for(let k=0;k<40;k++){await sleep(1000);
+  for(let k=0;k<70;k++){await sleep(1000);
     m=await ev(`(()=>{const q=s=>document.querySelector(s);
       const sur=q(".surrenderbtn"),emo=q(".emotebtn");
       if(!sur||!emo)return null;
       const r=e=>{const b=e.getBoundingClientRect();
         return{x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.width),h:Math.round(b.height),t:e.textContent.trim()}};
       const btns=[...document.querySelectorAll(".actionbar button")].map(r);
-      return{sur:r(sur),emo:r(emo),btns}})()`);
-    if(m)break;}
+      const end=[...document.querySelectorAll(".actionbar button")]
+        .find(b=>b.textContent.includes("END TURN"));
+      const cs=getComputedStyle(emo);
+      return{sur:r(sur),emo:r(emo),btns,end:end?r(end):null,
+        emoInHud:!!emo.closest(".hud"),emoInAction:!!emo.closest(".actionbar"),
+        emoBg:cs.backgroundColor,emoBorder:cs.borderTopWidth}})()`);
+    if(m&&m.end)break;}
   ck("tombol surrender+emote tampil",!!m,JSON.stringify(m));
   if(m){
     console.log("UKUR",JSON.stringify(m));
     ck("surrender pendek <=80px HP",m.sur.w<=80,String(m.sur.w));
     ck("teks Surrender muat",m.sur.t==="Surrender",m.sur.t);
     ck("emote emoji wajah",m.emo.t==="😊",m.emo.t);
-    ck("emote jauh dari surrender (>200px)",m.emo.x-(m.sur.x+m.sur.w)>200,
-      String(m.emo.x-(m.sur.x+m.sur.w)));
-    ck("emote ujung kanan baris",m.emo.x+m.emo.w>=370,String(m.emo.x+m.emo.w));
+    ck("emote di HUD lawan atas, bukan actionbar",m.emoInHud&&!m.emoInAction&&m.emo.y<80,
+      JSON.stringify({hud:m.emoInHud,act:m.emoInAction,y:m.emo.y}));
+    ck("emote jauh vertikal dari surrender (>400px)",m.sur.y-(m.emo.y+m.emo.h)>400,
+      String(m.sur.y-(m.emo.y+m.emo.h)));
+    ck("emote jauh vertikal dari END TURN (>400px)",!!m.end&&m.end.y-(m.emo.y+m.emo.h)>400,
+      m.end?String(m.end.y-(m.emo.y+m.emo.h)):"no end");
+    ck("emote polos transparan tanpa border",
+      (m.emoBg==="rgba(0, 0, 0, 0)"||m.emoBg==="transparent")&&m.emoBorder==="0px",
+      m.emoBg+"/"+m.emoBorder);
     const ys=m.btns.filter(b=>b.y>600).map(b=>b.y);
     ck("tombol sejajar rapi",Math.max(...ys)-Math.min(...ys)<=3,ys.join(","));
   }
   await shot("duel-surrender-emote-hp390.png");
   // klik emote: picker atau toast pack, bukan surrender
+  const turnBefore=await ev(`document.querySelector(".hud.me .hsub")?.textContent||""`);
   await ev(`document.querySelector(".emotebtn").click()`);
   await sleep(800);
   const emoClick=await ev(`(()=>({picker:!!document.querySelector(".lf-emote-picker"),
     toast:document.body.textContent.includes("Emote Pack")||document.body.textContent.includes("emote"),
-    confirm:document.body.textContent.includes("Surrender this duel")}))()`);
+    confirm:document.body.textContent.includes("Surrender this duel"),
+    turn:document.querySelector(".hud.me .hsub")?.textContent||""}))()`);
   ck("klik emote tidak membuka surrender",emoClick&&!emoClick.confirm,JSON.stringify(emoClick));
+  ck("klik emote tidak mengakhiri giliran",emoClick&&emoClick.turn===turnBefore,
+    turnBefore+" -> "+(emoClick&&emoClick.turn));
   await ev(`document.querySelectorAll(".lf-emote-picker").forEach(e=>e.remove())`);
   // klik surrender: popup konfirmasi, lalu No
   await ev(`document.querySelector(".surrenderbtn").click()`);

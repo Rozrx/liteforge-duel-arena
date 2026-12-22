@@ -13382,3 +13382,14 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 @media(min-width:768px){
  #scr-duel .emotebtn{height:46px}
 }
+
+/* lf-emote-polos-22des (Bos 22 Des 21:30: emote jangan berwarna
+   mencolok, biasa saja, jangan di ujung kanan takut kena END TURN):
+   emote emoji wajah pindah HUD lawan di atas, polos transparan
+   tanpa border/warna, jauh dari Surrender/BATTLE/END TURN. */
+#scr-duel .hud .emotebtn{flex:0 0 36px;width:36px;height:36px;
+ padding:0;border:none;background:transparent;box-shadow:none;
+ font-size:20px;line-height:1;align-self:center;cursor:pointer}
+@media(max-width:767px){
+ #scr-duel .hud .emotebtn{flex:0 0 34px;width:34px;height:34px;font-size:19px}
+}
