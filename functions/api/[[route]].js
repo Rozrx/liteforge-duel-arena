@@ -196,7 +196,7 @@ const ZK_SHOP = {
      saldo ini, bisa dipakai entry lagi / Premium Pack/Box.
      Cap deposit 5x0,001/hari anti farming faucet. */
   zkltc_credit: { priceWei: "1000000000000000", price: "0.001",
-    dailyCap: 5, capAmount: 1, creditMicro: 1000 },
+    dailyCap: 20, capAmount: 1, creditMicro: 1000 },
 };
 const ZK_SHOP_ORDER_TTL_MS = 30 * 60 * 1000;
 
@@ -10647,7 +10647,7 @@ const TOURNEY_READY_MS = 300000;
 const TOURNEY_KINDS = {
   gems: { entry: 100, field: "gems", label: "Gems" },
   aegis: { entry: 50, field: "token_tenths", label: "AEGIS" }, // 5 AEGIS = 50 tenths
-  zkltc: { entry: 1000, field: "zkltc_micro", label: "zkLTC" }, // 0,001 zkLTC
+  zkltc: { entry: 100, field: "zkltc_micro", label: "zkLTC" }, // 0,0001 zkLTC testnet ramah
 };
 async function tourneyCurrent(db, kind) {
   return db.prepare(`SELECT * FROM tournaments WHERE kind = ?
@@ -10670,8 +10670,8 @@ function tourneyPrizeTiers(kind, humans) {
     const runner = Math.floor(pool / 4), semi = Math.floor(pool / 8);
     return [pool - runner - 2 * semi, runner, semi, semi];
   }
-  if (kind === "zkltc") { // micro: pool 1000h, fee 20%, hadiah 800h
-    const h = humans; return [400 * h, 200 * h, 100 * h, 100 * h];
+  if (kind === "zkltc") { // micro: pool 100h, fee 20%, hadiah 80h
+    const h = humans; return [40 * h, 20 * h, 10 * h, 10 * h];
   }
   const h = humans; // tenths: pool 50h, fee 10h, hadiah 40h
   return [20 * h, 10 * h, 5 * h, 5 * h];
@@ -10824,7 +10824,7 @@ async function tourneyFinish(db, t, entries, matches) {
       SELECT ?, 'tournament_fee', ?, ? WHERE ${gate}`)
       .bind(humansRanked[0].user_id, JSON.stringify({
         tournamentId: t.id, kind: t.kind,
-        feeZkltc: 200 * humansRanked.length / 1000000,
+        feeZkltc: 20 * humansRanked.length / 1000000,
         currency: "zkltc", to: "treasury" }), now, t.id, token));
   }
   if (t.kind === "aegis") {
@@ -10935,7 +10935,7 @@ async function tourneyView(db, user) {
         : kind === "zkltc"
         ? "20% fee to treasury · prizes paid to your in-game zkLTC balance"
         : "Prizes come from the entry pool — nothing is minted",
-      myEntry: null, entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.001 : 100 }; continue; }
+      myEntry: null, entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.0001 : 100 }; continue; }
     const entries = await tourneyEntries(db, t.id);
     const matches = await tourneyMatches(db, t.id);
     const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
@@ -10951,7 +10951,7 @@ async function tourneyView(db, user) {
       .map((e) => e.created_at)) : null;
     out[kind] = {
       kind, id: t.id, status: t.status,
-      entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.001 : 100,
+      entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.0001 : 100,
       seatsTaken: entries.length, humans,
       fillAt: t.status === "open" && oldest
         ? oldest + TOURNEY_FILL_MS : null,
@@ -11139,7 +11139,7 @@ async function pvpRoute(db, request, route, method) {
             now, now),
         gatedLedgerStmt(db, user.id, req, "tournament_entry",
           { tournamentId: t.id, kind,
-            amount: kind === "aegis" ? 5 : kind === "zkltc" ? 0.001 : 100, currency: kind, seat }),
+            amount: kind === "aegis" ? 5 : kind === "zkltc" ? 0.0001 : 100, currency: kind, seat }),
       ]);
     } catch (e) {
       await econRequestAbort(db, user.id, req);
@@ -11155,7 +11155,7 @@ async function pvpRoute(db, request, route, method) {
         return json({ error: kind === "aegis"
           ? "Not enough AEGIS — entry is 5 AEGIS."
           : kind === "zkltc"
-          ? "Not enough in-game zkLTC balance — entry is 0.001 zkLTC. Deposit zkLTC in Wallet first."
+          ? "Not enough in-game zkLTC balance — entry is 0.0001 zkLTC. Deposit zkLTC in Wallet first."
           : "Not enough Gems — entry is 100 Gems." }, 400);
       return json({ error: "Entry rejected — bracket full or seat already taken." }, 409);
     }

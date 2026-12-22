@@ -53,10 +53,10 @@ try{
     if(w)w.scrollIntoView(); await new Promise(r=>setTimeout(r,500));
     const t=w?w.innerText:"";
     return {gems:t.includes("Gems Tournament"),aegis:t.includes("AEGIS Tournament"),
-      zk:t.includes("zkLTC Tournament")&&t.includes("0.0032 zkLTC"),prize:t.includes("400")&&t.includes("16 AEGIS"),
+      zk:t.includes("zkLTC Tournament")&&t.includes("0.00032 zkLTC"),prize:t.includes("400")&&t.includes("16 AEGIS"),
       enter:!!document.querySelector("[data-tourney-enter='gems']"),
       locked:!t.includes("COMING SOON")}})()`);
-  ck("kartu Tournament Gems+AEGIS+zkLTC tampil hadiah 0,0032",view.gems&&view.aegis&&view.zk&&view.prize&&view.enter&&view.locked,JSON.stringify(view));
+  ck("kartu Tournament Gems+AEGIS+zkLTC tampil hadiah 0,00032",view.gems&&view.aegis&&view.zk&&view.prize&&view.enter&&view.locked,JSON.stringify(view));
   await shot("tournament-zkltc-hp390.png");
   const wal=await ev(`(async()=>{go("wallet");await new Promise(r=>setTimeout(r,1800));
     const t=document.body.innerText;const b=[...document.querySelectorAll("button")].find(x=>x.innerText.includes("Deposit zkLTC balance"));

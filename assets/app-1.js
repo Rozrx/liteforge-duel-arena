@@ -2636,7 +2636,7 @@ function walletExchangeHTML(){
    <div class="wx-divider"></div>
    <button class="wx-zk" data-lf-onclick="h69"><span>Buy 100 AEGIS with zkLTC</span><b>0.001 zkLTC</b></button>
    <button class="wx-zk" data-lf-onclick="h275"><span>Deposit zkLTC balance · in-game ${(S.zkltcBalance||0)} zkLTC</span><b>+0.001 zkLTC</b></button>
-   <p class="wx-limit">In-game zkLTC balance pays Tournament entry + Premium Pack/Box. Deposit max 5/day. Prizes land here.</p>
+   <p class="wx-limit">In-game zkLTC balance pays Tournament entry + Premium Pack/Box. Deposit max 20/day. Prizes land here.</p>
    <div class="wx-dw">
     <div class="wx-dwbox"><h4>DEPOSIT<small>Min 10 · Max 100,000 AEGIS</small></h4>
      <p class="wx-dwnote">${S.wallet&&S.wallet.linked?"From your linked wallet":"Connect a wallet first to deposit"}</p>
@@ -10176,7 +10176,7 @@ async function renderTournament(){
    const myTxt=t.myEntry
     ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(t.myEntry.status)}${t.myEntry.prize?" · prize +"+tourneyPrizeText(kind,t.myEntry.prize):""}</p>`:"";
    return `<div class="pvpcard tourneycard">
-    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="zkltc"?"0.001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
+    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
     <h3>🏆 ${cur} Tournament</h3>
     <p>${statusTxt} · Single elimination, 8 duelists.</p>
     <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b> · Semifinalists <b>${tourneyPrizeText(kind,(t.prizes||[])[2]||0)}</b> each</p>
@@ -10184,7 +10184,7 @@ async function renderTournament(){
     ${entries}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
-     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.001 zkLTC":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
+     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
     </div></div>`;
   }).join("");
   wrap.querySelectorAll("[data-tourney-enter]").forEach(btn=>
