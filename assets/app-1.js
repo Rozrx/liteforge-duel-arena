@@ -2922,7 +2922,7 @@ function lfExchangeTierCaps(){
    0,5%, approve exact, simulasi eth_call sebelum kirim, dana wallet
    pemain sendiri. Token lain belum ada pool sendiri — dijelaskan di
    UI, tidak dikarang. LP share internal kontrak, remove kapan saja. */
-const LF_DEX="0x0000000000000000000000000000000000000000"; // diisi sesudah deploy testnet
+const LF_DEX="0x3cc6c5ecfd2b6decc58e0d44e077e64e75a72445"; // LiteForgeDEX live testnet 4441, seed separuh hasil cabut LitVMSwap 22 Des 23:52
 const LF_WZK="0x315374AA9b5536037Cc1Efeea2439CCC0913A77e";
 let lfSwapFrom="zkLTC",lfSwapTo="AEGIS",lfSwapQuote=null,lfSwapBusy=false;
 function lfWord(v){let n=BigInt(v);if(n<0n)n=(1n<<256n)+n;return n.toString(16).padStart(64,"0")}
