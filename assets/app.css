@@ -13041,3 +13041,25 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 #spellfx.lf-activation-popup{background:rgba(2,6,23,.28)!important}
 #spellfx.lf-activation-popup .spellcard,
 #spellfx.lf-activation-popup .fieldcardfx{width:min(46vw,190px)}
+
+/* lf-tumbal-v3-22des (Bos 13:30 setuju preview v3): material
+   Tribute menyala emas, larut jadi partikel cahaya transparan
+   naik, cincin cahaya di zona tumbal, pilar tipis di zona tujuan,
+   baru monster turun + hologram. Partikel jelas tapi transparan
+   (alpha ~.69), 44 per material, 2 tumbal = 88 total. */
+.lf-tribute-fx{position:fixed;inset:0;z-index:465;pointer-events:none;overflow:hidden}
+.lf-tribute-ghost{position:fixed;pointer-events:none;will-change:transform,opacity,filter}
+.lf-tribute-ghost .zone{width:100%;height:100%;margin:0}
+.lf-tribute-part{position:fixed;border-radius:50%;pointer-events:none;
+ background:rgba(255,226,160,.69);box-shadow:0 0 7px 2px rgba(255,214,130,.45);
+ will-change:transform,opacity}
+.lf-tribute-ring{position:fixed;border:3px solid rgba(255,220,140,.78);
+ border-radius:50%;pointer-events:none;will-change:transform,opacity;
+ box-shadow:0 0 14px rgba(255,214,130,.5),inset 0 0 10px rgba(255,230,170,.45)}
+.lf-tribute-pillar{position:fixed;pointer-events:none;border-radius:50%;
+ background:linear-gradient(90deg,transparent,rgba(255,232,175,.16) 30%,
+  rgba(255,240,200,.34) 50%,rgba(255,232,175,.16) 70%,transparent);
+ filter:blur(6px);will-change:transform,opacity}
+#scr-duel .zone.lf-card-landing .setcard,
+#scr-duel .zone.lf-card-landing .fdplate{visibility:hidden!important}
+@media(prefers-reduced-motion:reduce){.lf-tribute-fx{display:none}}

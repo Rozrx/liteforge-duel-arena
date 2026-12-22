@@ -611,6 +611,7 @@ function publicConfig() {
     botDuluanBukanResume22des: "lf-bot-duluan-bukan-resume-22des",
     trapMusuhMeja22des: "lf-trap-musuh-meja-22des",
     targetSpellTrapBerdiri22des: "lf-target-spelltrap-berdiri-22des",
+    tumbalV3_22des: "lf-tumbal-v3-22des",
     botReadingSequence: "lf-bos-urutan-banner-target-staging",
     gameplayFeel: "lf-gameplay-feel-22des",
     resumeNoReplay: "lf-resume-tanpa-replay-22des",
@@ -8621,7 +8622,10 @@ function pvpApplyActionInner(state, userId, action) {
       pvpEvent(state, "summon", userId, h.id, `${myName} summoned ${c.name}!${fxMsg ? " " + fxMsg : ""}`,
         { zone: zr.zone, materials: [...chosen] }); /* lf-staging-material: bahan Tribute ditahan klien sampai event ini */
     } else {
-      pvpEvent(state, "set", userId, null, `${myName} set a monster face-down.`, { zone: zr.zone });
+      /* lf-tumbal-v3-22des: materials ikut event set supaya klien
+         menganimasikan tumbal larut sebelum kartu Set tampil */
+      pvpEvent(state, "set", userId, null, `${myName} set a monster face-down.`,
+        { zone: zr.zone, materials: [...chosen] });
     }
     pvpCheckEnd(state, userId);
     return null;

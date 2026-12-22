@@ -6597,6 +6597,108 @@ async function lfDescendSummonCard(id,side,zones,cardEl,fx,host){
  if(fx)fx.classList.remove("lf-summon-descend");
  lfFadeClear(fx,host);
  return true}
+/* lf-tumbal-v3-22des (Bos 07:20 minta animasi tumbal, 13:30
+   setuju preview v3): material Tribute (1 monster Lv.5-6 atau
+   2 monster Lv.7+) menyala emas, larut naik jadi partikel cahaya
+   jelas tapi transparan (44 partikel PER material, alpha ~.69,
+   ukuran 4,8-8,4px — angka preview v3; 2 tumbal = 88 total
+   supaya kepadatan per monster sama persis dengan 1 tumbal),
+   cincin cahaya di zona tumbal,
+   pilar tipis di zona tujuan, BARU monster turun + hologram
+   lewat summonFx biasa. Visual material di-capture SEBELUM
+   state berubah (clone zona persis, termasuk face-down tetap
+   kartu belakang — tidak membocorkan id), jadi urutan tidak
+   pernah hilang-duluan. Ritual/Fusion bukan Tribute: tidak
+   memakai animasi ini. */
+function lfCaptureTribute(side,zones){
+ const out=[];
+ (Array.isArray(zones)?zones:[zones]).forEach(z=>{
+  if(!Number.isInteger(z)||z<0||z>2)return;
+  const ze=zoneEl(side,z);if(!ze)return;
+  const r=ze.getBoundingClientRect();
+  if(!r.width)return;
+  const clone=ze.cloneNode(true);
+  clone.removeAttribute("data-zone");
+  clone.removeAttribute("data-lf-onclick");
+  clone.removeAttribute("data-lf-args-click");
+  clone.classList.remove("zonepick","targetable","spelltgt","attacker");
+  out.push({zone:z,left:r.left,top:r.top,width:r.width,height:r.height,clone})});
+ return out}
+async function lfTributeFx(side,captured,targetZone){
+ if(!captured||!captured.length||reducedMotion()||
+    !document.querySelector("#scr-duel.on")){await sleep(160);return}
+ const fx=document.createElement("div");
+ fx.className="lf-tribute-fx";fx.setAttribute("aria-hidden","true");
+ document.body.appendChild(fx);
+ const anims=[];
+ const per=44; /* per material, sama untuk 1 dan 2 tumbal */
+ captured.forEach(cap=>{
+  const ghost=document.createElement("div");
+  ghost.className="lf-tribute-ghost";
+  ghost.style.left=cap.left+"px";ghost.style.top=cap.top+"px";
+  ghost.style.width=cap.width+"px";ghost.style.height=cap.height+"px";
+  ghost.appendChild(cap.clone);fx.appendChild(ghost);
+  /* menyala emas dulu, lalu larut naik + memudar */
+  anims.push(ghost.animate([
+   {opacity:1,transform:"translate3d(0,0,0) scale(1)",
+    filter:"brightness(1) saturate(1)",offset:0},
+   {opacity:1,transform:"translate3d(0,-4px,0) scale(1.02)",
+    filter:"brightness(1.55) saturate(1.25)",offset:.32},
+   {opacity:.55,transform:"translate3d(0,-26px,0) scale(.97)",
+    filter:"brightness(1.9) saturate(1.1)",offset:.72},
+   {opacity:0,transform:"translate3d(0,-44px,0) scale(.92)",
+    filter:"brightness(2.2) saturate(.9)",offset:1}],
+   {duration:1350,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}));
+  const ring=document.createElement("div");
+  ring.className="lf-tribute-ring";
+  const rw=cap.width*1.25,rh=Math.max(18,cap.height*.3);
+  ring.style.left=(cap.left+cap.width/2-rw/2)+"px";
+  ring.style.top=(cap.top+cap.height-rh/2-4)+"px";
+  ring.style.width=rw+"px";ring.style.height=rh+"px";
+  fx.appendChild(ring);
+  anims.push(ring.animate([
+   {opacity:0,transform:"scale(.72)"},
+   {opacity:1,transform:"scale(1)",offset:.3},
+   {opacity:.85,transform:"scale(1.06)",offset:.7},
+   {opacity:0,transform:"scale(1.14)"}],
+   {duration:1350,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}));
+  for(let k=0;k<per;k++){
+   const p=document.createElement("span");
+   p.className="lf-tribute-part";
+   const sz=4.8+Math.random()*3.6;
+   const x0=cap.left+cap.width*(.14+Math.random()*.72);
+   const y0=cap.top+cap.height*(.35+Math.random()*.6);
+   p.style.left=x0+"px";p.style.top=y0+"px";
+   p.style.width=sz+"px";p.style.height=sz+"px";
+   fx.appendChild(p);
+   const rise=120+Math.random()*130,sway=(Math.random()-.5)*36;
+   anims.push(p.animate([
+    {opacity:0,transform:"translate3d(0,0,0) scale(.7)"},
+    {opacity:.69,transform:`translate3d(${sway*.4}px,${-rise*.45}px,0) scale(1)`,offset:.38},
+    {opacity:.5,transform:`translate3d(${sway}px,${-rise*.8}px,0) scale(.9)`,offset:.75},
+    {opacity:0,transform:`translate3d(${sway*1.25}px,${-rise}px,0) scale(.6)`}],
+    {duration:1150+Math.random()*350,delay:180+Math.random()*260,
+     easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}))}});
+ /* pilar cahaya tipis di zona tujuan monster baru */
+ const tz=Number.isInteger(targetZone)?zoneEl(side,targetZone):null;
+ const tr=tz?tz.getBoundingClientRect():null;
+ const anchor=tr&&tr.width?tr:captured[0];
+ const pillar=document.createElement("div");
+ pillar.className="lf-tribute-pillar";
+ const pw=anchor.width*.85;
+ pillar.style.left=(anchor.left+anchor.width/2-pw/2)+"px";
+ pillar.style.top=Math.max(0,anchor.top-anchor.height*1.7)+"px";
+ pillar.style.width=pw+"px";
+ pillar.style.height=(anchor.height*2.7)+"px";
+ fx.appendChild(pillar);
+ anims.push(pillar.animate([
+  {opacity:0,transform:"scaleY(.55)"},
+  {opacity:1,transform:"scaleY(1)",offset:.45},
+  {opacity:.8,transform:"scaleY(1)",offset:.75},
+  {opacity:0,transform:"scaleY(1.04)"}],
+  {duration:1050,delay:620,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}));
+ try{await Promise.all(anims.map(a=>a.finished))}catch(e){}
+ fx.remove()}
 async function summonFx(id,side,zone){
  const c=CARDS[id];
  const nft=(side!=="ai"&&typeof S!=="undefined"&&Array.isArray(S.nfts))?
@@ -7233,6 +7335,7 @@ async function summonFromHand(uid,pos){
     selama animasi) berpindah dalam satu blok sinkron. Refresh di
     tengah animasi resume dengan monster utuh, bukan kartu hilang. */
  const hi=D.me.hand.findIndex(x=>x.uid===uid);if(hi<0){D.busy=false;renderDuel();return}
+ const _tribCap=need?lfCaptureTribute("me",tributeZones):null;
  if(need){tributeZones.forEach(j=>sendMonsterToGrave(D.me,j));
   D.log=oathDouble?"Tributed 1 monster — counts as 2 Tributes (Oath)…"
    :`Tributed ${need} monster${need>1?"s":""}…`}
@@ -7240,7 +7343,12 @@ async function summonFromHand(uid,pos){
  const zi=placeMonster(D.me,h.id,pos,pos==="atk",zone);
  if(pos==="atk")D._summonFx={side:"me",id:h.id,zone:zi};
  renderDuel();lfFlushDuelSnapshot();
- if(need)await sleep(450);
+ if(need){ /* lf-tumbal-v3-22des: material larut dulu, monster
+   tujuan ditahan (landing) sampai larut selesai, baru turun */
+  if(zi>=0){_lfLandingZones.add(lfLandingKey("me",zi));
+   const _ze=zoneEl("me",zi);if(_ze)_ze.classList.add("lf-card-landing")}
+  await lfTributeFx("me",_tribCap,zi);
+  if(pos!=="atk"){lfClearLanding("me",zi);renderDuel()}}
  if(pos==="atk")await summonFx(h.id,"me",zi);
  if(zi>=0&&D.me.monsters[zi])delete D.me.monsters[zi].summoning;
  D.justSummoned={side:"me",i:zi};
@@ -9235,10 +9343,13 @@ async function aiTurnInner(){
   if(!D.ai.monsters.some(m=>!m)&&need===0)continue;
   if(need&&x.c.atk<=Math.max(...own.map(atkOf))&&D.ai.hand.length<=6&&
      mons.some(y=>tributeNeeded(y.c)===0))continue; /* ada pilihan Lv1-4: pakai itu dulu */
+  let _tribCap=null;
   if(need){const idx=D.ai.monsters.map((m,j)=>m?j:-1).filter(j=>j>=0).sort((a,b)=>atkOf(D.ai.monsters[a])-atkOf(D.ai.monsters[b])).slice(0,need);
+   _tribCap=lfCaptureTribute("ai",idx);
    idx.forEach(j=>sendMonsterToGrave(D.ai,j));
    D.log=tributeNeeded(x.c)===2&&need===1?foeName()+" tributes 1 monster — counts as 2 Tributes (Oath)…"
-    :foeName()+" tributes…";renderDuel();await sleep(500)}
+    :foeName()+" tributes…";renderDuel();
+   await lfTributeFx("ai",_tribCap,D.ai.monsters.findIndex(m=>!m))}
   D.ai.hand.splice(D.ai.hand.indexOf(x.h),1);renderDuel();
   const pos=((x.c.fx==="flipbounce"&&(D.me.monsters.some(Boolean)||D.me.st.some(Boolean)||fieldOf("me")))||(x.c.atk<1500&&D.me.monsters.some(m=>m&&m.faceup&&atkOf(m)>defOf({id:x.h.id}))))?"def":"atk";
   const _zi0=D.ai.monsters.findIndex(m=>!m);
@@ -9964,7 +10075,15 @@ async function pvpApplyView(view,animate){
       Array.isArray(e.zones))
     e.zones.forEach(z=>{if(Number.isInteger(z)&&z>=0&&z<=2&&
       D[sd].monsters[z]&&D[sd].monsters[z].id==="embertoken")
-     _hideSummonInstance(sd,z)})});
+     _hideSummonInstance(sd,z)});
+   /* lf-tumbal-v3-22des: Set face-down hasil Tribute disembunyikan
+      sampai material larut selesai (bot sudah lewat _hiddenSetMon) */
+   else if(e.type==="set"&&e.mine&&Array.isArray(e.materials)&&e.materials.length&&
+      Number.isInteger(e.zone)&&e.zone>=0&&e.zone<=2){
+    const m=D.me.monsters[e.zone];
+    if(m&&!_hiddenSummon.some(h=>h.sd==="me"&&h.i===e.zone)){
+     _hiddenSummon.push({sd:"me",i:e.zone,m:{...m}});
+     D.me.monsters[e.zone]=null}}});
   /* Event lama tanpa zona: sembunyikan hanya instans yang memang
      belum ada di papan lama pada zonanya, bukan salinan lama. */
   ["me","ai"].forEach(sd=>{
@@ -10058,7 +10177,7 @@ async function pvpApplyView(view,animate){
     D[sd].monsters.forEach((m,i)=>{
      const was=sim[sd].monsters[i];
      if(m&&was&&m.id&&was.id===m.id)m.atkMod=was.atkMod||0})});
-   fresh.filter(e=>e.type==="summon"&&Array.isArray(e.materials))
+   fresh.filter(e=>(e.type==="summon"||e.type==="set")&&Array.isArray(e.materials))
     .forEach(e=>{
      const sd=e.mine?"me":"ai";
      e.materials.forEach(z=>{
@@ -10243,6 +10362,37 @@ async function pvpApplyView(view,animate){
     if(_botPace&&!ev.mine&&ev.type==="attack")await _pace(1300); /* membaca target */
     else if(_botPace&&!ev.mine&&["summon","spell","trap","handtrap","effect"].includes(ev.type))
      await _pace(900); /* membaca kartu sebelum summon/spell/trap */
+    /* lf-tumbal-v3-22des: Set face-down hasil Tribute (sendiri/bot/
+       PvP) — material larut dulu, baru kartu Set tampil di zona. */
+    if(ev.type==="set"&&Array.isArray(ev.materials)&&ev.materials.length){
+     const sd0=ev.mine?"me":"ai";
+     const _tribCap=lfCaptureTribute(sd0,ev.materials);
+     for(let k=_stagedMat.length-1;k>=0;k--){
+      const st=_stagedMat[k];
+      if(st.sd===sd0&&ev.materials.includes(st.i)){
+       if(D[sd0].monsters[st.i]===st.m)D[sd0].monsters[st.i]=null;
+       _stagedMat.splice(k,1)}}
+     if(sim)ev.materials.forEach(z=>{sim[sd0].monsters[z]=null});
+     const _zSet=Number.isInteger(ev.zone)?ev.zone:-1;
+     let _heldSet=null;
+     if(_zSet>=0&&D[sd0].monsters[_zSet]&&
+        !ev.materials.includes(_zSet)){
+      _heldSet=D[sd0].monsters[_zSet];D[sd0].monsters[_zSet]=null}
+     renderDuel();
+     await lfTributeFx(sd0,_tribCap,_zSet);
+     if(_zSet>=0){
+      const hi=_hiddenSummon.findIndex(h=>h.sd===sd0&&h.i===_zSet);
+      if(hi>=0){D[sd0].monsters[_zSet]=_hiddenSummon[hi].m;
+       _hiddenSummon.splice(hi,1)}
+      else if(_hiddenSetMon.includes(_zSet)){
+       D.ai.monsters[_zSet]=_fin.aiMons[_zSet];
+       _hiddenSetMon.splice(_hiddenSetMon.indexOf(_zSet),1)}
+      else if(_heldSet)D[sd0].monsters[_zSet]=_heldSet;
+      else{const fin=sd0==="me"?_fin.meMons[_zSet]:_fin.aiMons[_zSet];
+       if(fin)D[sd0].monsters[_zSet]={...fin}}}
+     sfx("draw");renderDuel();
+     if(_botPace&&!ev.mine)await _pace(900);
+     _dropStaged(ev);continue}
     if(_botPace&&!ev.mine&&(ev.type==="set"||ev.type==="phase"||
        ev.type==="discard"||(ev.type==="position"&&!/^Flip Summon/.test(ev.msg||"")))){
      if(ev.type==="set"){sfx("draw");
@@ -10268,7 +10418,12 @@ async function pvpApplyView(view,animate){
     else if(ev.type==="summon"&&ev.cardId&&CARDS[ev.cardId]){
      const sd0=ev.mine?"me":"ai";
      /* Bahan Tribute/Ritual/Fusion pergi tepat di event summon ini,
-        sesudah terlihat utuh selama replay sebelumnya. */
+        sesudah terlihat utuh selama replay sebelumnya.
+        lf-tumbal-v3-22des: khusus Tribute Summon (bukan Ritual/
+        Fusion) material di-capture lalu larut beranimasi dulu. */
+     const _isTribute=Array.isArray(ev.materials)&&ev.materials.length&&
+      !CARDS[ev.cardId].ritual&&!CARDS[ev.cardId].fusion;
+     const _tribCap=_isTribute?lfCaptureTribute(sd0,ev.materials):null;
      if(Array.isArray(ev.materials)&&ev.materials.length){
       for(let k=_stagedMat.length-1;k>=0;k--){
        const st=_stagedMat[k];
@@ -10291,6 +10446,11 @@ async function pvpApplyView(view,animate){
        const fin=sd0==="me"?_fin.meMons[z0]:_fin.aiMons[z0];
        if(fin&&fin.id===ev.cardId)D[sd0].monsters[z0]={...fin}}
       renderDuel()}
+     if(_tribCap&&_tribCap.length){ /* material larut dulu,
+       monster baru ditahan landing, baru showcase+turun+hologram */
+      if(z0>=0){_lfLandingZones.add(lfLandingKey(sd0,z0));
+       const _ze=zoneEl(sd0,z0);if(_ze)_ze.classList.add("lf-card-landing")}
+      await lfTributeFx(sd0,_tribCap,z0)}
      await summonFx(ev.cardId,sd0,z0>=0?z0:undefined);
      renderDuel();
      {const sd=sd0;let z=z0;
