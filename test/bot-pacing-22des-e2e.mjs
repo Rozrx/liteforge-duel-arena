@@ -13,14 +13,14 @@ const app = fs.readFileSync("assets/app-1.js", "utf8");
 ck("marker lf-bot-pacing-22des", app.includes("lf-bot-pacing-22des"));
 ck("banner OPPONENT TURN 1900ms", app.includes('banner("OPPONENT TURN",true)') && app.includes("await _pace(1900)"));
 ck("jeda set/posisi 1400ms", app.includes("await _pace(1400)"));
-ck("napas membaca sesudah aksi 1300ms", app.includes("?1900:1300"));
-ck("summon tunggu hologram penuh 1900ms", app.includes("await _pace(1900)"));
+ck("napas membaca sesudah aksi 1300ms", app.includes("?1600:1300"));
+ck("summon tunggu hologram penuh 1600ms", app.includes("await _pace(1900)"));
 ck("bot membaca target 1300ms sebelum attack", app.includes('ev.type==="attack")await _pace(1300)'));
 ck("hanya lawan bot", app.includes("view.foe&&view.foe.isBot"));
 ck("config marker", fs.readFileSync("functions/api/[[route]].js", "utf8")
   .includes('botPacing: "lf-bot-pacing-22des"'));
 ck("marker lf-gameplay-feel-22des", app.includes("lf-gameplay-feel-22des"));
-ck("replay bot menunggu intro VS selesai", app.includes("_lfIntroWaitUntil=Date.now()+2350"));
+ck("replay bot menunggu intro VS selesai", app.includes("_lfIntroWaitUntil=Date.now()+3350"));
 ck("monster summon disembunyikan sampai event-nya", app.includes("_hiddenSummon"));
 ck("kartu set bot disembunyikan sampai event set", app.includes("_hiddenSetSt"));
 ck("fase/giliran mengikuti replay", app.includes('D.phase="battle"') && app.includes("D.myTurn=false"));

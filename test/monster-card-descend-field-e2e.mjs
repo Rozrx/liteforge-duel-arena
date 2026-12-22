@@ -135,8 +135,8 @@ try {
       console.log("SAMPLE", name, side, "fieldW", s.fieldW, "zoneW", s.zoneW,
         "flyDur", dur, "firstFlyW", firstFly && firstFly.fw,
         "lastFly", JSON.stringify(lastFly));
-      ck(`${name} ${side}: kartu besar turun (bukan mini), durasi 520+1580ms (summon diperlambat Bos 21 Des 15:11)`,
-        flying.length > 20 && dur > 1900 && dur < 2400, `dur=${dur}`);
+      ck(`${name} ${side}: kartu besar turun (bukan mini), durasi 320+980ms (summon diperlambat Bos 21 Des 15:11)`,
+        flying.length > 20 && dur > 1100 && dur < 1600, `dur=${dur}`);
       ck(`${name} ${side}: ukuran saat diam = kartu popup Field Spell`,
         fieldOk, JSON.stringify(atField.slice(0, 3)) + " fieldW=" + s.fieldW);
       ck(`${name} ${side}: hologram sembunyi selama kartu turun`,

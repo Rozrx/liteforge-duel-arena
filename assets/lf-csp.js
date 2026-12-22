@@ -266,7 +266,9 @@ h259:function(event,__a){lfMode('login')},
 h260:function(event,__a){lfMode('register')},
 h261:function(event,__a){lfSubmit()},
 h262:function(event,__a){lfForgotPassword()},
-h263:function(event,__a){lfPlayGuest()}
+h263:function(event,__a){lfPlayGuest()},
+h264:function(event,__a){event.stopPropagation();migrateNft(Number(__a[0]),""+__a[1]+"")},
+h265:function(event,__a){event.stopPropagation();clearMigrateApproval(Number(__a[0]),""+__a[1]+"")}
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){

@@ -135,8 +135,8 @@ try {
     const med = dts.length ? dts[Math.floor(dts.length / 2)] : 999;
     console.log("SAMPLE", name, "flyDur", dur, "frameMed", med,
       "frames", flying.length);
-    ck(`${name}: kartu tetap turun 520+1580ms`,
-      flying.length > 20 && dur > 1900 && dur < 2400, `dur=${dur}`);
+    ck(`${name}: kartu tetap turun 320+980ms`,
+      flying.length > 20 && dur > 1100 && dur < 1600, `dur=${dur}`);
     ck(`${name}: body lf-descending selama kartu turun`,
       mid.length > 10 && mid.every(x => x.descending),
       JSON.stringify(mid.slice(0, 2)));

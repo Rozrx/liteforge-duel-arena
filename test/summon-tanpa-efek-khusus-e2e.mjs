@@ -107,8 +107,8 @@ try{
       JSON.stringify(r.rec.length?r.rec[r.rec.length-1].sfx:[]));
     if(nft)ck(name+" identitas NFT tetap tampil di kartu biasa",
       r.rec.some(x=>/NFT/.test(x.cardText||"")),JSON.stringify(r.rec.map(x=>x.cardText).slice(0,2)));
-    ck(name+" kartu turun, hologram fade 0,8 detik jeda 0,35",
-      r.done&&r.just&&r.holoDur===800&&r.holoDelay===350,JSON.stringify(r));
+    ck(name+" kartu turun, hologram fade 0,5 detik jeda 0,35",
+      r.done&&r.just&&r.holoDur===500&&r.holoDelay===350,JSON.stringify(r));
     ck(name+" tanpa overflow",r.overflow<=0,String(r.overflow));
   };
   const plans=[

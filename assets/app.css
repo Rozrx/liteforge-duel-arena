@@ -12966,25 +12966,26 @@ body:has(#scr-duel.on) .lf-amb .aur{animation-play-state:paused!important}
 #scr-predict .lm-compact .lm-trade button small{font-size:6.7px;letter-spacing:-.05em}}
 
 
-/* lf-holo-cepat-08-22des (Bos 22 Des 03:37: "Hologram nya
-   percepat aja"). Fade hologram meja 1,2 detik -> 0,8 detik;
-   jeda kartu transparan tetap 0,35 detik, plat nama seirama,
-   float idle mulai 1,15 detik. Urutan bot menunggu animasi
-   tetap: JS menunggu 1.900ms sesudah kartu mendarat
-   (0,35 + 0,8 + 0,75 napas membaca). HP/pad/laptop, dua sisi. */
+/* lf-animasi-cepat-22des (Bos 22 Des 15:12: gameplay sudah
+   bagus, percepat kartu turun + hologram muncul). Kartu turun
+   520+1.580ms -> 320+980ms di JS; fade hologram 0,8 -> 0,5
+   detik; jeda kartu transparan TETAP 0,35 detik, plat nama
+   seirama, float idle mulai 0,85 detik. Bot menunggu 1.600ms
+   sesudah kartu mendarat (0,35 + 0,5 + 0,75 napas membaca).
+   HP/pad/laptop, dua sisi, posisi/ukuran arena tidak berubah. */
 #scr-duel .zrow .zone.justsummoned .holo,
 #scr-duel .zrow.opp .zone.justsummoned .holo{
- animation:holoraise .8s cubic-bezier(.25,.1,.25,1) both,
-           holofloat 4.4s cubic-bezier(.37,0,.63,1) 1.15s infinite alternate;
- animation-delay:.35s,1.15s;
+ animation:holoraise .5s cubic-bezier(.25,.1,.25,1) both,
+           holofloat 4.4s cubic-bezier(.37,0,.63,1) .85s infinite alternate;
+ animation-delay:.35s,.85s;
  animation-play-state:running,running}
 body.lf-fx-busy #scr-duel .zone.justsummoned .holo{
- animation:holoraise .8s cubic-bezier(.25,.1,.25,1) both,
-           holofloat 4.4s cubic-bezier(.37,0,.63,1) 1.15s infinite alternate!important;
- animation-delay:.35s,1.15s!important;
+ animation:holoraise .5s cubic-bezier(.25,.1,.25,1) both,
+           holofloat 4.4s cubic-bezier(.37,0,.63,1) .85s infinite alternate!important;
+ animation-delay:.35s,.85s!important;
  animation-play-state:running,running!important}
 #scr-duel .zone.justsummoned .nameplate{
- animation:lfNameplateFade .8s cubic-bezier(.25,.1,.25,1) both;
+ animation:lfNameplateFade .5s cubic-bezier(.25,.1,.25,1) both;
  animation-delay:.35s}
 @media(prefers-reduced-motion:reduce){
  #scr-duel .zone.justsummoned .holo{

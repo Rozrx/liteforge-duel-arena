@@ -83,6 +83,8 @@ const CONTRACT_ADDRESS = "0x82867295C582e14AaE15e4dBc60BdE340B226B09"; // v1: 6 
 const DRAGON_CONTRACT_ADDRESS = "0x0b665C05d30d44ecD9346f211927557B610a69b0"; // LFDRAGON, owner-only burn()
 const MECHA_CONTRACT_ADDRESS = "0x70243FbEf21a3F756eB49d70171688478B7726ea"; // LFMECHA, owner-only burn() (Bos 18 Des)
 const FUSION_CONTRACT_ADDRESS = "0x08f4FAe3a8588801eC6517e403Ff4fe7d3645Ece"; // LFFUSION, owner-only burn() (Bos 19 Des)
+const NFT_V2_CONTRACT_ADDRESS = "0xB6ba8fbCDEaB7e076c7672DBfF7C120Ff96fa211"; // LFNFT, owner Safe 2-of-3, supply cap 1,240
+const NFT_V2_SAFE_ADDRESS = "0x2c7a661d9BE4C55965Ad293bB0036cb1cc00c92c";
 const UR_CARDS = ["hydra", "fenrir", "cerberus", "zeus", "odin", "poseidon"];
 const DRAGON_CARDS = ["aurelion", "voidragon", "voltragon"];
 const MECHA_CARDS = ["aegisprime", "voidreaper", "stormtitan"];
@@ -117,15 +119,32 @@ const FUSION_COMBINE_ODDS = 100;   // % success, guaranteed
 const PRED_BONUS_MULT = 2;         // ordinary NFT holder Gems bonus
 const FUSION_BONUS_MULT = 4;       // Fusion NFT holder Gems bonus
 const BURN_DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD";
-/* Voucher digest binds the contract, so every voucher/mint/burn must be
-   issued and verified against the contract that owns that cardId. */
-function contractForCard(cardId) {
+/* NFT v2 integration (Bos 22 Des): new mint vouchers are issued ONLY
+   against LFNFT v2 (EIP-712, capped supply, Safe owner). The four
+   legacy contracts are read/burn/market/migration paths only; the
+   server never signs a new legacy voucher again (legacy mint freeze).
+   contractForCard = where a NEW mint goes; legacyContractForCard =
+   where that card lived before v2. */
+function contractForCard(cardId) { return NFT_V2_CONTRACT_ADDRESS; }
+function legacyContractForCard(cardId) {
   return FUSION_CARDS.includes(cardId) ? FUSION_CONTRACT_ADDRESS
     : MECHA_CARDS.includes(cardId) ? MECHA_CONTRACT_ADDRESS
     : DRAGON_CARDS.includes(cardId) ? DRAGON_CONTRACT_ADDRESS : CONTRACT_ADDRESS;
 }
-const NFT_CONTRACTS = [CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
+const LEGACY_NFT_CONTRACTS = [CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
   MECHA_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS];
+const NFT_CONTRACTS = [...LEGACY_NFT_CONTRACTS, NFT_V2_CONTRACT_ADDRESS];
+function isLegacyNftContract(addr) {
+  return LEGACY_NFT_CONTRACTS.some(
+    (c) => c.toLowerCase() === String(addr || "").toLowerCase());
+}
+function cardValidOnContract(cardId, contract) {
+  const c = canonicalNftContract(contract);
+  if (!c) return false;
+  if (c === NFT_V2_CONTRACT_ADDRESS)
+    return ALL_UR_CARDS.includes(cardId) || FUSION_CARDS.includes(cardId);
+  return legacyContractForCard(cardId) === c;
+}
 function canonicalNftContract(addr) {
   return NFT_CONTRACTS.find(
     (c) => c.toLowerCase() === String(addr || "").toLowerCase()) || null;
@@ -517,6 +536,173 @@ function voucherDigest(contract, chainId, to, cardId, nonce, expiry) {
   for (const p of parts) { buf.set(p, off); off += p.length; }
   return keccak256(buf);
 }
+
+/* NFT v2 EIP-712 voucher (LiteForgeNFTv2.voucherDigest): domain
+   name = contract name, version "1", chain + v2 contract bound;
+   struct binds recipient/card/nonce/expiry/signerEpoch. The digest
+   is signed directly (no EIP-191 prefix). Epoch + signer are read
+   on-chain at issuance and fail closed on mismatch/revocation, so a
+   multisig signer rotation instantly stops stale issuance. */
+function _addrWord(addr) {
+  const out = new Uint8Array(32);
+  out.set(hexToBytes(addr), 12);
+  return out;
+}
+function _concatBytes(parts) {
+  const buf = new Uint8Array(parts.reduce((a, x) => a + x.length, 0));
+  let off = 0;
+  for (const x of parts) { buf.set(x, off); off += x.length; }
+  return buf;
+}
+function voucherDigestV2(to, cardId, nonce, expiry, signerEpoch) {
+  const domainType = keccak256(enc.encode(
+    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"));
+  const domain = keccak256(_concatBytes([
+    domainType,
+    keccak256(enc.encode("LiteForge Duel Arena NFT")),
+    keccak256(enc.encode("1")),
+    _u256be(CHAIN_ID),
+    _addrWord(NFT_V2_CONTRACT_ADDRESS),
+  ]));
+  const voucherType = keccak256(enc.encode(
+    "MintVoucher(address to,string cardId,uint256 nonce,uint256 expiry,uint256 signerEpoch)"));
+  const structHash = keccak256(_concatBytes([
+    voucherType, _addrWord(to), keccak256(enc.encode(cardId)),
+    _u256be(nonce), _u256be(expiry), _u256be(signerEpoch),
+  ]));
+  return keccak256(_concatBytes([
+    new Uint8Array([0x19, 0x01]), domain, structHash]));
+}
+async function nftV2SignerState() {
+  const [signerOut, epochOut] = await Promise.all([
+    rpcCall("eth_call", [{ to: NFT_V2_CONTRACT_ADDRESS,
+      data: "0x238ac933" }, "latest"]), // signer()
+    rpcCall("eth_call", [{ to: NFT_V2_CONTRACT_ADDRESS,
+      data: "0x5b814063" }, "latest"]), // signerEpoch()
+  ]);
+  return { signer: topicAddress(signerOut),
+    epoch: BigInt(epochOut).toString(10) };
+}
+/* Sign a fresh v2 voucher. Returns null (fail closed) when the
+   server signer key is missing, the on-chain signer was rotated /
+   revoked away from the server signer, or RPC cannot prove it. */
+async function signVoucherV2(signerKey, to, cardId, nonce, expiry) {
+  if (!signerKey) return null;
+  let state;
+  try { state = await nftV2SignerState(); } catch (e) { return null; }
+  if (state.signer !== SIGNER_ADDRESS.toLowerCase()) return null;
+  return signDigest(signerKey,
+    voucherDigestV2(to, cardId, nonce, expiry, state.epoch));
+}
+function voucherPublic(v, contractAddress) {
+  return { id: v.id, contractAddress, chainId: CHAIN_ID, to: v.wallet,
+    cardId: v.card_id, nonce: v.nonce, expiry: v.expiry,
+    signature: v.signature, status: v.status, tokenId: v.token_id };
+}
+/* Convert a pending LEGACY voucher row to v2 in place (same nonce:
+   the v2 nonce space is fresh, and the DB nonce stays unique so the
+   order can never hold two live rows). Already-minted legacy
+   vouchers (nonce used on the legacy contract) are NOT converted —
+   that would double-mint; the caller must confirm the legacy mint
+   from chain instead. Returns the public voucher or null. */
+async function convertPendingVoucherToV2(db, v) {
+  const contract = canonicalNftContract(v.contract_address) ||
+    legacyContractForCard(v.card_id);
+  if (contract === NFT_V2_CONTRACT_ADDRESS) {
+    if (v.expiry > Math.floor(Date.now() / 1000) + 300)
+      return voucherPublic(v, contract);
+    const signerKey = await signerKeyValidated();
+    const expiry = Math.floor(Date.now() / 1000) + 7 * 86400;
+    const signature = await signVoucherV2(signerKey, v.wallet,
+      v.card_id, v.nonce, expiry);
+    if (!signature) return null;
+    const upd = await db.prepare(`UPDATE mint_vouchers
+      SET expiry = ?, signature = ?
+      WHERE id = ? AND status = 'pending' AND nonce = ?`)
+      .bind(expiry, signature, v.id, v.nonce).run();
+    if (!upd.meta || upd.meta.changes !== 1) return null;
+    return voucherPublic({ ...v, expiry, signature }, contract);
+  }
+  // Legacy pending: prove the legacy nonce was never used.
+  try {
+    const nonceKey = bytesToHex(keccak256(_concatBytes([
+      hexToBytes(v.wallet), _u256be(v.nonce)])));
+    const used = await rpcCall("eth_call", [{ to: contract,
+      data: "0xfeb61724" + nonceKey }, "latest"]); // usedNonces(bytes32)
+    if (BigInt(used) !== 0n) {
+      // Discover the exact legacy mint from its Minted event (nonce in
+      // event data) and confirm the DB row; never issue a v2 double.
+      const walletTopic = "0x" + v.wallet.toLowerCase().replace("0x", "").padStart(64, "0");
+      const logs = await rpcCall("eth_getLogs", [{
+        address: contract, fromBlock: "0x0", toBlock: "latest",
+        topics: [MINTED_TOPIC, walletTopic] }]);
+      for (const log of logs || []) {
+        const data = String(log.data || "0x").replace(/^0x/, "");
+        const eventNonce = data.length >= 128
+          ? BigInt("0x" + data.slice(64, 128)).toString(10) : null;
+        if (eventNonce !== String(v.nonce)) continue;
+        if (decodeAbiString(log.data) !== v.card_id) continue;
+        const tokenId = Number(BigInt(log.topics[2]));
+        const txHash = String(log.transactionHash || "").toLowerCase();
+        const clash = await db.prepare(
+          `SELECT id FROM mint_vouchers WHERE token_id = ?
+             AND status = 'confirmed' AND id != ?
+             AND COALESCE(contract_address, ?) = ?`)
+          .bind(tokenId, v.id, CONTRACT_ADDRESS, contract).first();
+        if (clash) break;
+        const upd = await db.prepare(
+          `UPDATE mint_vouchers SET status = 'confirmed', tx_hash = ?,
+             token_id = ?, confirmed_at = ?, contract_address = ?
+           WHERE id = ? AND status = 'pending'`)
+          .bind(txHash, tokenId, Date.now(), contract, v.id).run();
+        if (upd.meta && upd.meta.changes === 1) {
+          await ledger(db, v.user_id, "mint_confirmed",
+            { cardId: v.card_id, tokenId, txHash, voucherId: v.id,
+              contract, legacyRecovered: true });
+          await completeFusionOrder(db, { id: v.user_id },
+            { ...v, token_id: tokenId, contract_address: contract });
+          const grantSeen = await db.prepare(
+            "SELECT 1 AS x FROM claims WHERE user_id = ? AND claim_key = 'holder_aegis'")
+            .bind(v.user_id).first();
+          if (!grantSeen && await aegisIssue(db, HOLDER_AEGIS_GRANT_TENTHS)) {
+            const grant = await db.prepare(`INSERT OR IGNORE INTO claims
+              (user_id, claim_key, created_at) VALUES (?, 'holder_aegis', ?)`)
+              .bind(v.user_id, Date.now()).run();
+            if (grant.meta && grant.meta.changes === 1 &&
+                await adjustBalance(db, v.user_id, "token_tenths", HOLDER_AEGIS_GRANT_TENTHS)) {
+              await ledger(db, v.user_id, "holder_aegis_grant",
+                { token: HOLDER_AEGIS_GRANT_TENTHS / 10, source: "ecosystem_pool" });
+            } else {
+              await aegisReturn(db, HOLDER_AEGIS_GRANT_TENTHS);
+              if (grant.meta && grant.meta.changes === 1)
+                await db.prepare("DELETE FROM claims WHERE user_id = ? AND claim_key = 'holder_aegis'")
+                  .bind(v.user_id).run();
+            }
+          }
+        }
+        return { legacyMinted: true, recovered: true, id: v.id,
+          contractAddress: contract, cardId: v.card_id,
+          status: "confirmed", tokenId, txHash, to: v.wallet };
+      }
+      return { legacyMinted: true, id: v.id,
+        contractAddress: contract, cardId: v.card_id, status: v.status,
+        to: v.wallet };
+    }
+  } catch (e) { return null; } // RPC unproven: fail closed
+  const signerKey = await signerKeyValidated();
+  const expiry = Math.floor(Date.now() / 1000) + 7 * 86400;
+  const signature = await signVoucherV2(signerKey, v.wallet,
+    v.card_id, v.nonce, expiry);
+  if (!signature) return null;
+  const upd = await db.prepare(`UPDATE mint_vouchers
+    SET contract_address = ?, expiry = ?, signature = ?
+    WHERE id = ? AND status = 'pending' AND nonce = ?`)
+    .bind(NFT_V2_CONTRACT_ADDRESS, expiry, signature, v.id, v.nonce).run();
+  if (!upd.meta || upd.meta.changes !== 1) return null;
+  return voucherPublic({ ...v, expiry, signature },
+    NFT_V2_CONTRACT_ADDRESS);
+}
+
 /*ETH-CRYPTO-END*/
 
 
@@ -543,13 +729,17 @@ function publicConfig() {
     dragonContractAddress: DRAGON_CONTRACT_ADDRESS,
     mechaContractAddress: MECHA_CONTRACT_ADDRESS,
     fusionContractAddress: FUSION_CONTRACT_ADDRESS,
-    nftContracts: { v1: CONTRACT_ADDRESS, dragon: DRAGON_CONTRACT_ADDRESS, mecha: MECHA_CONTRACT_ADDRESS, fusion: FUSION_CONTRACT_ADDRESS },
+    nftV2ContractAddress: NFT_V2_CONTRACT_ADDRESS,
+    nftV2SafeAddress: NFT_V2_SAFE_ADDRESS,
+    nftV2_22des: "lf-nft-v2-22des",
+    legacyMintFrozen: true,
+    nftContracts: { v1: CONTRACT_ADDRESS, dragon: DRAGON_CONTRACT_ADDRESS, mecha: MECHA_CONTRACT_ADDRESS, fusion: FUSION_CONTRACT_ADDRESS, v2: NFT_V2_CONTRACT_ADDRESS },
     urCards: ALL_UR_CARDS,
     fusionCombine: { cost: FUSION_COMBINE_COST, currency: "aegis",
       aegisCost: FUSION_COMBINE_COST, odds: FUSION_COMBINE_ODDS,
       cards: FUSION_CARDS, recipes: FUSION_RECIPES,
       bonusMult: FUSION_BONUS_MULT, holderBonusMult: PRED_BONUS_MULT,
-      contractAddress: FUSION_CONTRACT_ADDRESS },
+      contractAddress: NFT_V2_CONTRACT_ADDRESS },
     dragonCards: DRAGON_CARDS,
     mechaCards: MECHA_CARDS,
     nftBurn: { aegis: NFT_BURN_AEGIS_TENTHS / 10, fusionAegis: FUSION_BURN_AEGIS_TENTHS / 10, deadAddress: BURN_DEAD_ADDRESS,
@@ -596,6 +786,11 @@ function publicConfig() {
       direct: { price: NFT_GACHA.direct.price, odds: NFT_GACHA.direct.odds, cards: NFT_GACHA.direct.cards } },
     serverEconomy: true, serverCasualStory: "lf-server-casual-story-21des",
     botPacing: "lf-bot-pacing-22des",
+    botDifficulty: "normal",
+    botNormal22des: "lf-bot-normal-22des",
+    botFirstChance: 0.55, playerFirstChance: 0.45,
+    botCoinFlip55_22des: "lf-bot-coinflip-55-22des",
+    graveEventSync22des: "lf-grave-event-sync-22des",
     botCoinFlip22des: "lf-bot-coinflip-22des",
     coinFlip5s22des: "lf-coinflip-5s-22des",
     kedipCleanupTrap22des: "lf-kedip-cleanup-trap-22des",
@@ -2002,6 +2197,20 @@ const MIGRATIONS = [
     // pickCasualAI lokal pra-server). Aditif, nullable.
     `ALTER TABLE economy ADD COLUMN casual_bag TEXT`,
   ]},
+  { version: 32, statements: [
+    // lf-nft-v2-22des: migrasi sukarela legacy -> LFNFT v2.
+    // Satu baris per token legacy selamanya (PK), tx unik; record
+    // v2 masuk mint_vouchers confirmed, record legacy disembunyikan
+    // dari Collection/holder supaya tidak dobel. Aditif saja.
+    `CREATE TABLE IF NOT EXISTS nft_migrations (
+      legacy_contract TEXT NOT NULL, legacy_token_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL, wallet TEXT NOT NULL,
+      card_id TEXT NOT NULL, new_token_id INTEGER NOT NULL,
+      tx_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL,
+      PRIMARY KEY (legacy_contract, legacy_token_id))`,
+    `CREATE INDEX IF NOT EXISTS idx_nft_migrations_user
+     ON nft_migrations (user_id, created_at)`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -3328,21 +3537,31 @@ const FUSION_OWNER_CACHE = new Map();
 async function fusionNftUnlocked(db, userId) {
   try {
     const rows = await db.prepare(
-      `SELECT v.card_id, v.token_id FROM mint_vouchers v
+      `SELECT v.card_id, v.token_id,
+              COALESCE(v.contract_address, ?) AS contract_address
+       FROM mint_vouchers v
        WHERE v.user_id = ? AND v.status = 'confirmed'
          AND v.card_id IN ('typhon','allfather','eclipsedragon','omegaforge')
-         AND lower(COALESCE(v.contract_address, ?)) = lower(?)
+         AND lower(COALESCE(v.contract_address, ?)) IN (lower(?), lower(?))
          AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
-           WHERE lower(b.contract_address) = lower(?) AND b.token_id = v.token_id
-             AND b.status = 'credited')
+           WHERE lower(b.contract_address) =
+                   lower(COALESCE(v.contract_address, ?))
+             AND b.token_id = v.token_id AND b.status = 'credited')
+         AND NOT EXISTS (SELECT 1 FROM nft_migrations mg
+           WHERE lower(mg.legacy_contract) =
+                   lower(COALESCE(v.contract_address, ?))
+             AND mg.legacy_token_id = v.token_id)
          AND NOT EXISTS (SELECT 1 FROM nft_market_listings l
            WHERE l.seller_id = v.user_id
-             AND lower(l.contract_address) = lower(?)
+             AND lower(l.contract_address) =
+                   lower(COALESCE(v.contract_address, ?))
              AND l.token_id = v.token_id
              AND l.status IN ('awaiting_escrow','open','reserved',
                               'sold_pending_release','returning'))`)
-      .bind(userId, FUSION_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS,
-        FUSION_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS).all();
+      .bind(FUSION_CONTRACT_ADDRESS, userId, FUSION_CONTRACT_ADDRESS,
+        FUSION_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS,
+        FUSION_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS,
+        FUSION_CONTRACT_ADDRESS).all();
     const recs = (rows.results || []).filter((r) => FUSION_CARDS.includes(r.card_id));
     if (!recs.length) return [];
     const wallet = await linkedWallet(db, userId).catch(() => null);
@@ -3350,13 +3569,15 @@ async function fusionNftUnlocked(db, userId) {
     const mine = wallet.address.toLowerCase();
     const unlocked = new Set();
     await Promise.all(recs.map(async (r) => {
-      const key = FUSION_CONTRACT_ADDRESS.toLowerCase() + ":" + r.token_id;
+      const contract = canonicalNftContract(r.contract_address) ||
+        FUSION_CONTRACT_ADDRESS;
+      const key = contract.toLowerCase() + ":" + r.token_id;
       const hit = FUSION_OWNER_CACHE.get(key);
       let owner;
       if (hit && Date.now() - hit.at < 60000) owner = hit.owner;
       else {
         try {
-          owner = await nftOwnerOf(FUSION_CONTRACT_ADDRESS, r.token_id);
+          owner = await nftOwnerOf(contract, r.token_id);
           FUSION_OWNER_CACHE.set(key, { owner, at: Date.now() });
         } catch (e) { owner = undefined; } // RPC down: fallback record
       }
@@ -3768,8 +3989,12 @@ async function syncMirror(db, user) {
      WHERE v.user_id = ? AND v.status = 'confirmed'
        AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
          WHERE b.contract_address = COALESCE(v.contract_address, ?)
-           AND b.token_id = v.token_id AND b.status = 'credited')`)
-    .bind(CONTRACT_ADDRESS, user.id, CONTRACT_ADDRESS).all();
+           AND b.token_id = v.token_id AND b.status = 'credited')
+       AND NOT EXISTS (SELECT 1 FROM nft_migrations mg
+         WHERE mg.legacy_contract = COALESCE(v.contract_address, ?)
+           AND mg.legacy_token_id = v.token_id)`)
+    .bind(CONTRACT_ADDRESS, user.id, CONTRACT_ADDRESS,
+      CONTRACT_ADDRESS).all();
   state.nfts = (confirmed.results || []).map((v) => ({
     id: v.card_id, token: v.token_id, onchain: true,
     tx: v.tx_hash, contract: v.contract_address, wallet: v.wallet,
@@ -5266,17 +5491,37 @@ async function isNftHolderOnChain(db, userId) {
       return mergeRental({ ...cached.info, wallet: wallet.address });
     const data = "0x70a08231" + ck.replace("0x", "").padStart(64, "0");
     const outs = await Promise.allSettled(
-      [FUSION_CONTRACT_ADDRESS, CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS, MECHA_CONTRACT_ADDRESS]
+      [FUSION_CONTRACT_ADDRESS, CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
+       MECHA_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS]
         .map((to) => rpcCall("eth_call", [{ to, data }, "latest"])));
     const bal = outs.map((o) => o.status === "fulfilled" ? BigInt(o.value) > 0n : null);
-    const fusion = bal[0];
+    let fusion = bal[0];
     let ordinary = bal.slice(1).some((v) => v === true) ? true
       : bal.slice(1).every((v) => v === false) ? false : null;
     const cacheInfo = (info) => { HOLDER_TIER_CACHE.set(ck, { at: Date.now(), info }); return info; };
     if (fusion === true)
       return mergeRental(cacheInfo({ holder: true, fusion: true, via: "onchain" }));
-    if (ordinary === true && fusion === false)
-      return mergeRental(cacheInfo({ holder: true, fusion: false, via: "onchain" }));
+    if (ordinary === true && fusion === false) {
+      // v2 balanceOf mixes UR + Fusion: a v2 Fusion holder is proven
+      // by a confirmed v2 Fusion record whose ownerOf is this wallet.
+      if (bal[4] === true) {
+        try {
+          const rows = await db.prepare(
+            `SELECT token_id FROM mint_vouchers
+             WHERE user_id = ? AND status = 'confirmed'
+               AND lower(contract_address) = lower(?)
+               AND card_id IN ('typhon','allfather','eclipsedragon','omegaforge')`)
+            .bind(userId, NFT_V2_CONTRACT_ADDRESS).all();
+          for (const r of rows.results || []) {
+            const owner = await nftOwnerOf(NFT_V2_CONTRACT_ADDRESS,
+              r.token_id).catch(() => null);
+            if (owner === ck) { fusion = true; break; }
+          }
+        } catch (e) {}
+      }
+      return mergeRental(cacheInfo({ holder: true,
+        fusion: fusion === true, via: "onchain" }));
+    }
     if (ordinary === false && fusion === false)
       return mergeRental(cacheInfo({ holder: false, fusion: false, via: "onchain" }));
     // RPC partially down: fall through to mint records below.
@@ -5287,12 +5532,16 @@ async function isNftHolderOnChain(db, userId) {
        AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
          WHERE b.contract_address = COALESCE(v.contract_address, ?)
            AND b.token_id = v.token_id AND b.status = 'credited')
+       AND NOT EXISTS (SELECT 1 FROM nft_migrations mg
+         WHERE mg.legacy_contract = COALESCE(v.contract_address, ?)
+           AND mg.legacy_token_id = v.token_id)
        AND NOT EXISTS (SELECT 1 FROM nft_market_listings l
          WHERE l.contract_address = COALESCE(v.contract_address, ?)
            AND l.token_id = v.token_id AND l.seller_id = v.user_id
            AND l.status IN ('awaiting_escrow','open','reserved',
                             'sold_pending_release','returning'))`)
-    .bind(userId, CONTRACT_ADDRESS, CONTRACT_ADDRESS).all()
+    .bind(userId, CONTRACT_ADDRESS, CONTRACT_ADDRESS,
+      CONTRACT_ADDRESS).all()
     .catch(async () => db.prepare(
       `SELECT v.card_id FROM mint_vouchers v
        WHERE v.user_id = ? AND v.status = 'confirmed'
@@ -5324,12 +5573,16 @@ async function holderPoolMintRecordCounts(db, userId = null) {
        AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
          WHERE b.contract_address = COALESCE(v.contract_address, ?)
            AND b.token_id = v.token_id AND b.status = 'credited')
+       AND NOT EXISTS (SELECT 1 FROM nft_migrations mg
+         WHERE mg.legacy_contract = COALESCE(v.contract_address, ?)
+           AND mg.legacy_token_id = v.token_id)
        AND NOT EXISTS (SELECT 1 FROM nft_market_listings l
          WHERE l.contract_address = COALESCE(v.contract_address, ?)
            AND l.token_id = v.token_id AND l.seller_id = v.user_id
            AND l.status IN ('awaiting_escrow','open','reserved',
                             'sold_pending_release','returning'))`)
-    .bind(...(userId ? [userId] : []), CONTRACT_ADDRESS, CONTRACT_ADDRESS)
+    .bind(...(userId ? [userId] : []), CONTRACT_ADDRESS,
+      CONTRACT_ADDRESS, CONTRACT_ADDRESS)
     .all().catch(() => ({ results: [] }));
   const seen = new Set(); let ordinary = 0, fusion = 0;
   for (const r of rows.results || []) {
@@ -5362,6 +5615,28 @@ async function holderPoolMyWeight(db, userId) {
       const out = await rpcCall("eth_call",
         [{ to: FUSION_CONTRACT_ADDRESS, data }, "latest"]);
       fusion = Number(BigInt(out));
+      // v2: classify by confirmed record + ownerOf (balanceOf mixes
+      // UR and Fusion in one contract).
+      const v2rows = await db.prepare(
+        `SELECT card_id, token_id FROM mint_vouchers v
+         WHERE v.user_id = ? AND v.status = 'confirmed'
+           AND lower(v.contract_address) = lower(?)
+           AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
+             WHERE lower(b.contract_address) = lower(?)
+               AND b.token_id = v.token_id AND b.status = 'credited')
+           AND NOT EXISTS (SELECT 1 FROM nft_market_listings l
+             WHERE lower(l.contract_address) = lower(?)
+               AND l.token_id = v.token_id AND l.seller_id = v.user_id
+               AND l.status IN ('awaiting_escrow','open','reserved',
+                                'sold_pending_release','returning'))`)
+        .bind(userId, NFT_V2_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS,
+          NFT_V2_CONTRACT_ADDRESS).all();
+      for (const r of v2rows.results || []) {
+        const owner = await nftOwnerOf(NFT_V2_CONTRACT_ADDRESS,
+          r.token_id).catch(() => null);
+        if (owner !== wallet.address.toLowerCase()) continue;
+        if (FUSION_CARDS.includes(r.card_id)) fusion++; else ordinary++;
+      }
       value = { ordinary, fusion,
         weight: ordinary * HOLDER_POOL_WEIGHT.ordinary +
           fusion * HOLDER_POOL_WEIGHT.fusion, via: "onchain" };
@@ -5464,20 +5739,25 @@ async function gachaVoucher(db, user, order) {
   if (order.voucher_id) {
     const v = await db.prepare("SELECT * FROM mint_vouchers WHERE id = ?")
       .bind(order.voucher_id).first();
-    if (v) return { id: v.id,
-      contractAddress: v.contract_address || contractForCard(v.card_id), chainId: CHAIN_ID,
-      to: v.wallet, cardId: v.card_id, nonce: v.nonce, expiry: v.expiry,
-      signature: v.signature, status: v.status, tokenId: v.token_id };
+    if (v && v.status === "confirmed")
+      return voucherPublic(v, canonicalNftContract(v.contract_address) ||
+        legacyContractForCard(v.card_id));
+    if (v && v.status === "pending") {
+      const converted = await convertPendingVoucherToV2(db, v);
+      if (converted && !converted.legacyMinted) return converted;
+      if (converted && converted.legacyMinted) return converted;
+      return null;
+    }
   }
   const signerKey = await signerKeyValidated();
       const signerRow = signerKey ? { value: signerKey } : null;
   if (!signerRow) return null;
   const nonce = deterministicVoucherNonce("gacha", order.id);
   const expiry = Math.floor(Date.now() / 1000) + 7 * 86400; // paid: 7 days to mint
-  const contractAddress = contractForCard(order.result_card_id);
-  const digest = voucherDigest(contractAddress, CHAIN_ID, order.wallet,
+  const contractAddress = NFT_V2_CONTRACT_ADDRESS;
+  const signature = await signVoucherV2(signerRow.value, order.wallet,
     order.result_card_id, nonce, expiry);
-  const signature = signDigest(signerRow.value, eip191Hash(digest));
+  if (!signature) return null;
   await db.prepare(`INSERT OR IGNORE INTO mint_vouchers
     (user_id, wallet, card_id, nonce, expiry, signature, status, created_at, contract_address)
     VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
@@ -5490,10 +5770,11 @@ async function gachaVoucher(db, user, order) {
     "UPDATE nft_gacha_orders SET voucher_id = ? WHERE id = ? AND voucher_id IS NULL")
     .bind(vrow.id, order.id).run();
   order.voucher_id = vrow.id;
-  return { id: vrow.id, contractAddress: vrow.contract_address || contractAddress,
-    chainId: CHAIN_ID, to: vrow.wallet, cardId: vrow.card_id,
-    nonce: vrow.nonce, expiry: vrow.expiry, signature: vrow.signature,
-    status: vrow.status, tokenId: vrow.token_id };
+  if (vrow.status === "pending" &&
+      canonicalNftContract(vrow.contract_address) !== NFT_V2_CONTRACT_ADDRESS)
+    return convertPendingVoucherToV2(db, vrow);
+  return voucherPublic(vrow, canonicalNftContract(vrow.contract_address) ||
+    contractAddress);
 }
 
 /* ---------- FUSION NFT COMBINE (Bos 19 Des) ----------
@@ -5517,7 +5798,8 @@ async function completeFusionOrder(db, user, voucher) {
   if (upd && upd.meta && upd.meta.changes === 1)
     await ledger(db, user.id, "fusion_combine_completed",
       { fusionCardId: voucher.card_id, tokenId: voucher.token_id,
-        voucherId: voucher.id, contract: FUSION_CONTRACT_ADDRESS,
+        voucherId: voucher.id,
+        contract: voucher.contract_address || NFT_V2_CONTRACT_ADDRESS,
         bonusMult: FUSION_BONUS_MULT });
 }
 function fusionOrderPublic(o, voucher) {
@@ -5548,33 +5830,31 @@ async function fusionVoucherFor(db, user, order) {
     const v = await db.prepare("SELECT * FROM mint_vouchers WHERE id = ?")
       .bind(order.voucher_id).first();
     if (v && v.status === "confirmed")
-      return { id: v.id, contractAddress: FUSION_CONTRACT_ADDRESS,
-        chainId: CHAIN_ID, to: v.wallet, cardId: v.card_id,
-        nonce: v.nonce, expiry: v.expiry, signature: v.signature,
-        status: v.status, tokenId: v.token_id };
-    if (v && v.status === "pending" &&
-        v.expiry > Math.floor(Date.now() / 1000) + 60)
-      return { id: v.id, contractAddress: FUSION_CONTRACT_ADDRESS,
-        chainId: CHAIN_ID, to: v.wallet, cardId: v.card_id,
-        nonce: v.nonce, expiry: v.expiry, signature: v.signature,
-        status: v.status, tokenId: v.token_id };
+      return voucherPublic(v, canonicalNftContract(v.contract_address) ||
+        FUSION_CONTRACT_ADDRESS);
+    if (v && v.status === "pending") {
+      const converted = await convertPendingVoucherToV2(db, v);
+      if (converted) return converted;
+      return null;
+    }
     if (v && (v.status === "pending" || v.status === "expired")) {
       // Perpanjang voucher yang sama, nonce tetap: tidak ada dua
       // voucher hidup untuk satu order Fusion.
       const signerKey0 = await signerKeyValidated();
       if (!signerKey0) return null;
       const expiry0 = Math.floor(Date.now() / 1000) + 7 * 86400;
-      const digest0 = voucherDigest(FUSION_CONTRACT_ADDRESS, CHAIN_ID,
-        v.wallet, v.card_id, v.nonce, expiry0);
-      const signature0 = signDigest(signerKey0, eip191Hash(digest0));
+      const signature0 = await signVoucherV2(signerKey0, v.wallet,
+        v.card_id, v.nonce, expiry0);
+      if (!signature0) return null;
       await db.prepare(`UPDATE mint_vouchers
-        SET status = 'pending', expiry = ?, signature = ?
+        SET status = 'pending', contract_address = ?, expiry = ?,
+            signature = ?
         WHERE id = ? AND status IN ('pending','expired')`)
-        .bind(expiry0, signature0, v.id).run();
+        .bind(NFT_V2_CONTRACT_ADDRESS, expiry0, signature0, v.id).run();
       await db.prepare(`UPDATE fusion_combine_orders
         SET status = 'voucher_issued', updated_at = ? WHERE id = ?`)
         .bind(Date.now(), order.id).run();
-      return { id: v.id, contractAddress: FUSION_CONTRACT_ADDRESS,
+      return { id: v.id, contractAddress: NFT_V2_CONTRACT_ADDRESS,
         chainId: CHAIN_ID, to: v.wallet, cardId: v.card_id,
         nonce: v.nonce, expiry: expiry0, signature: signature0,
         status: "pending", tokenId: null };
@@ -5585,14 +5865,14 @@ async function fusionVoucherFor(db, user, order) {
   if (!signerRow) return null;
   const nonce = deterministicVoucherNonce("fusion", order.id);
   const expiry = Math.floor(Date.now() / 1000) + 7 * 86400; // materials burned: 7 days
-  const digest = voucherDigest(FUSION_CONTRACT_ADDRESS, CHAIN_ID,
-    order.wallet, order.fusion_card_id, nonce, expiry);
-  const signature = signDigest(signerRow.value, eip191Hash(digest));
+  const signature = await signVoucherV2(signerRow.value, order.wallet,
+    order.fusion_card_id, nonce, expiry);
+  if (!signature) return null;
   await db.prepare(`INSERT OR IGNORE INTO mint_vouchers
     (user_id, wallet, card_id, nonce, expiry, signature, status, created_at, contract_address)
     VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
     .bind(user.id, order.wallet, order.fusion_card_id, nonce, expiry,
-      signature, Date.now(), FUSION_CONTRACT_ADDRESS).run();
+      signature, Date.now(), NFT_V2_CONTRACT_ADDRESS).run();
   const vrow = await db.prepare("SELECT * FROM mint_vouchers WHERE nonce = ?")
     .bind(nonce).first();
   if (!vrow) return null;
@@ -5604,13 +5884,14 @@ async function fusionVoucherFor(db, user, order) {
   if (upd.meta && upd.meta.changes === 1)
     await ledger(db, user.id, "fusion_voucher_issued",
       { orderId: order.id, fusionCardId: order.fusion_card_id,
-        voucherId: vrow.id, contract: FUSION_CONTRACT_ADDRESS });
+        voucherId: vrow.id, contract: NFT_V2_CONTRACT_ADDRESS });
   order.voucher_id = vrow.id;
   order.status = "voucher_issued";
-  return { id: vrow.id, contractAddress: FUSION_CONTRACT_ADDRESS,
-    chainId: CHAIN_ID, to: vrow.wallet, cardId: vrow.card_id,
-    nonce: vrow.nonce, expiry: vrow.expiry, signature: vrow.signature,
-    status: vrow.status, tokenId: vrow.token_id };
+  if (vrow.status === "pending" &&
+      canonicalNftContract(vrow.contract_address) !== NFT_V2_CONTRACT_ADDRESS)
+    return convertPendingVoucherToV2(db, vrow);
+  return voucherPublic(vrow, canonicalNftContract(vrow.contract_address) ||
+    NFT_V2_CONTRACT_ADDRESS);
 }
 /* Verify one material burn tx on-chain. Returns {ok} or {error,status}.
    Same fail-closed checks as the ordinary NFT burn claim. */
@@ -6860,10 +7141,13 @@ function pvpNewPlayerState(deckList, uidSeq, extra, lp, antiBrick) {
 }
 async function pvpCreateMatch(db, a, b, mode, opts) {
   opts = opts || {};
-  // a/b: {userId, username, deck:[ids]} — coin flip adil semua
-  // mode (Bos 22 Des: vs bot jangan pemain duluan terus).
+  // a/b: {userId, username, deck:[ids]} — coin flip manusia
+  // 50/50; vs bot Normal musuh 55% / pemain 45% (Bos 22 Des).
+  // Event/animasi coin flip tidak berubah, hanya peluangnya.
   const first = opts.firstUserId === a.userId ? a
-    : opts.firstUserId === b.userId ? b : rand01() < 0.5 ? a : b;
+    : opts.firstUserId === b.userId ? b
+    : b.userId === PVP_BOT_ID ? (rand01() < 0.55 ? b : a)
+    : rand01() < 0.5 ? a : b;
   const second = first === a ? b : a;
   const uidSeq = { v: 1 };
   const now = Date.now();
@@ -6942,7 +7226,23 @@ async function pvpActiveMatch(db, userId) {
   return a.created_at >= b.created_at ? a : b;
 }
 function pvpEvent(state, type, by, cardId, msg, extra) {
+  /* lf-grave-event-sync-22des (Bos: monster kena Trap/serang/
+     tumbal semua masuk Graveyard dan terhitung): snapshot isi
+     Graveyard + Banished kedua pihak SESUDAH mutasi event ini.
+     Replay klien menerapkannya tepat sesudah animasi event, jadi
+     hitungan/isi tidak menunggu seluruh batch bot selesai.
+     actor = pihak `by`, other = lawannya; identitas kartu Set/
+     tangan/deck pemain tidak ikut terkirim. */
+  const otherId = (state.order || []).find((id) => id !== by);
+  const snap = (id) => {
+    const pl = state.players && state.players[id];
+    return pl ? { graveCards: [...(pl.graveCards || [])],
+      graveUnknown: pl.graveUnknown || 0,
+      banished: [...(pl.banished || [])] }
+      : { graveCards: [], graveUnknown: 0, banished: [] };
+  };
   state.events.push({ seq: ++state.eventSeq, type, by, cardId: cardId || null, msg,
+    graveSnap: { actor: snap(by), other: snap(otherId) },
     ...(extra || {}) });
   if (state.events.length > 120) state.events = state.events.slice(-120);
   state.log = msg;
@@ -8496,6 +8796,8 @@ function pvpApplyActionInner(state, userId, action) {
   }
   if (state.pending) return "Waiting for a Trap response — the attack is paused.";
   if (type === "botDig") {
+    /* lf-bot-normal-22des: aksi istimewa bot dimatikan total. */
+    return "That action is not available.";
     /* lf-pemulihan-bot-22des: anti-brick bot lokal lama, internal
        server saja. Klien manusia tidak bisa memakai aksi ini. */
     if (userId !== PVP_BOT_ID || state.turnUser !== PVP_BOT_ID ||
@@ -9123,16 +9425,33 @@ function pvpApplyActionInner(state, userId, action) {
       : ["snare","facedown"].includes(pvpCard(id).fx) ? 1 : 2;
     const respWorth = (i) => {
       if (foeId !== PVP_BOT_ID) return true;
-      /* lf-restorasi-22des: bot lokal lama menahan Trap 8% —
-         tidak selalu 100% dapat diprediksi (lethal tetap dijawab). */
-      if (!(direct && pvpAtk(state, att) >= foe.lp) && rand01() >= 0.92)
-        return false;
+      /* lf-bot-normal-22des: difficulty Normal — tidak ada lagi
+         tahan Trap acak 8% gaya Easy. Bot menilai hasil serangan
+         dari papan publik saja: Trap dipakai bila menyelamatkan
+         monster/LP atau membalik hasil clash, ditahan bila
+         penyerang memang kalah sendiri / target tetap aman. */
       const fx = pvpCard(foe.st[i].id).fx;
-      const lethal = direct && pvpAtk(state, att) >= foe.lp;
-      if (fx === "facedown") return pvpAtk(state, att) >= 1600 || lethal;
-      if (fx === "destroy" || fx === "mirror") return pvpAtk(state, att) >= 1300 || lethal;
-      if (fx === "weaken") return pvpAtk(state, att) >= 1500 || lethal;
-      return true;
+      const atk = pvpAtk(state, att);
+      const lethal = direct && atk >= foe.lp;
+      const def = direct ? null : foe.monsters[di];
+      const defVal = !def ? 0 : def.faceup && def.pos === "atk"
+        ? pvpAtk(state, def) : pvpDef(state, def);
+      const losesMonster = !!def && (def.pos === "atk" ? atk >= defVal : atk > defVal);
+      const takesDamage = direct ? atk
+        : def && def.pos === "atk" && atk > defVal ? atk - defVal : 0;
+      if (fx === "destroy" || fx === "mirror")
+        return lethal || losesMonster || takesDamage >= 700 || atk >= 1900;
+      if (fx === "snare" || fx === "facedown")
+        return lethal || losesMonster || takesDamage >= 500 || atk >= 2100;
+      if (fx === "weaken")
+        return lethal || (def && atk - 800 < defVal && losesMonster) ||
+          (direct && atk >= 1800);
+      if (fx === "boost")
+        return !!def && def.faceup && def.pos === "atk" &&
+          atk >= defVal && atk < defVal + 500;
+      if (fx === "stkill")
+        return !!pvpFieldOf(state, userId) && atk >= 1700;
+      return lethal || losesMonster;
     };
     const trapIdx = foe.st.map((x,i)=>pvpResponseOk(state,foe,x,direct?null:di,userId)&&respWorth(i)?i:-1)
       .filter(i=>i>=0).sort((a,b)=>respRank(foe.st[a].id)-respRank(foe.st[b].id))[0] ?? -1;
@@ -9265,8 +9584,18 @@ function pvpBotAction(state) {
     const fieldCard = hand.find((h) => h.c.fx === "field" &&
       !(pvpFieldOf(state, PVP_BOT_ID) &&
         pvpFieldOf(state, PVP_BOT_ID).id === h.id));
-    if (fieldCard && !pvpFieldOf(state, PVP_BOT_ID))
-      return { type: "field", handUid: fieldCard.uid, cardId: fieldCard.id };
+    if (fieldCard) {
+      const curField = pvpFieldOf(state, PVP_BOT_ID);
+      const matchCount = (fid) => {
+        const pack = CARD_INFO[fid] && CARD_INFO[fid].pack;
+        return myMons.filter((x) => x.m.faceup && CARD_INFO[x.m.id] &&
+          CARD_INFO[x.m.id].pack === pack).length * 2 +
+          hand.filter((h) => h.c.kind === "monster" && CARD_INFO[h.id] &&
+            CARD_INFO[h.id].pack === pack).length;
+      };
+      if (!curField || matchCount(fieldCard.id) > matchCount(curField.id) + 1)
+        return { type: "field", handUid: fieldCard.uid, cardId: fieldCard.id };
+    }
     if (!me.extraUsed && me.extra && me.extra.length) {
       const cand = me.extra.map((id) => ({ id, zones: pvpFusionZones(me, id) }))
         .filter((x) => x.zones)
@@ -9284,9 +9613,12 @@ function pvpBotAction(state) {
     const tome = (!fxUsed("discarddraw") && hand.find((h) => h.c.fx === "discarddraw"));
     const summonable = hand.some((h) => h.c.kind === "monster" && !h.c.ritual &&
       pvpTributeMonstersNeeded(state, me, h.c) <= myMons.length);
-    if (tome && me.deck.length >= 2 && me.hand.length >= 3 && !summonable) {
+    if (tome && me.deck.length >= 2 && me.hand.length >= 3 &&
+        (!summonable || me.hand.length >= 6)) {
       const discard = hand.filter((h) => h.c.fx !== "discarddraw" && h.c.fx !== "handtrap")
-        .sort((a, b) => (a.c.atk || 700) - (b.c.atk || 700))[0];
+        .sort((a, b) => ((b.c.fx === "field" && pvpFieldOf(state, PVP_BOT_ID)) ? 1 : 0) -
+          ((a.c.fx === "field" && pvpFieldOf(state, PVP_BOT_ID)) ? 1 : 0) ||
+          (a.c.atk || 700) - (b.c.atk || 700))[0];
       if (discard) return { type: "spell", handUid: tome.uid, cardId: tome.id,
         discardUid: discard.uid };
     }
@@ -9298,8 +9630,11 @@ function pvpBotAction(state) {
     const freeZone = me.monsters.findIndex((m) => !m);
     const namedUr = myMons.some((x) => x.m.faceup &&
       pvpCard(x.m.id).rar === "UR");
+    const reviveFusion = graveBest && (me.extra || []).some((fid) =>
+      (FUSION_MATS[fid] || []).includes(graveBest.id) &&
+      myMons.filter((x) => x.m.faceup && pvpCard(x.m.id).lv === 4).length >= 2);
     if (call && graveBest && freeZone >= 0 &&
-        (pvpCard(graveBest.id).atk >= 1700 || !myMons.length ||
+        (pvpCard(graveBest.id).atk >= 1500 || !myMons.length || reviveFusion ||
          (pvpCard(graveBest.id).lv === 4 && namedUr)))
       return { type: "spell", handUid: call.uid, cardId: call.id,
         graveIndex: graveBest.gi, zone: freeZone };
@@ -9312,13 +9647,20 @@ function pvpBotAction(state) {
         zones: freeZones.slice(0, 2) };
     const moonlit = (!fxUsed("facedown") && hand.find((h) => h.c.fx === "facedown"));
     const strongFoe = foeFace.sort((a, b) => pvpAtk(state, b.m) - pvpAtk(state, a.m))[0];
-    if (moonlit && strongFoe && (pvpAtk(state, strongFoe.m) >= 2000 ||
-        FUSION_IDS.includes(strongFoe.m.id)))
+    if (moonlit && strongFoe && (pvpAtk(state, strongFoe.m) > myBestAtk &&
+        pvpAtk(state, strongFoe.m) >= 1700 ||
+        FUSION_IDS.includes(strongFoe.m.id) ||
+        pvpAtk(state, strongFoe.m) >= me.lp))
       return { type: "spell", handUid: moonlit.uid, cardId: moonlit.id,
         targetZone: strongFoe.i };
     const warhorn = (!fxUsed("equip") && hand.find((h) => h.c.fx === "equip"));
     const equipTarget = myMons.filter((x) => x.m.faceup && x.m.pos === "atk" && !x.m.attacked)
-      .sort((a, b) => pvpAtk(state, b.m) - pvpAtk(state, a.m))[0];
+      .sort((a, b) => {
+        const cross = (x) => foeFace.some((y) => y.m.pos === "atk"
+          ? pvpAtk(state, x.m) <= pvpAtk(state, y.m) && pvpAtk(state, x.m) + 400 > pvpAtk(state, y.m)
+          : pvpAtk(state, x.m) <= pvpDef(state, y.m)) ? 1 : 0;
+        return cross(b) - cross(a) || pvpAtk(state, b.m) - pvpAtk(state, a.m);
+      })[0];
     if (warhorn && equipTarget && me.st.some((x) => !x) &&
         (foe.monsters.some((m) => m && m.pos === "def") || foeFace.length ||
          pvpAtk(state, equipTarget.m) + 400 >= foe.lp))
@@ -9326,8 +9668,9 @@ function pvpBotAction(state) {
         targetZone: equipTarget.i };
     const banner = (!fxUsed("banner") && hand.find((h) => h.c.fx === "banner"));
     if (banner && me.st.some((x) => !x) &&
-        (myMons.length || hand.some((h) => h.c.kind === "monster" && !h.c.ritual &&
-          pvpTributeMonstersNeeded(state, me, h.c) <= myMons.length)))
+        (myMons.filter((x) => x.m.faceup).length >= 2 ||
+         (myMons.length && hand.some((h) => h.c.kind === "monster" && !h.c.ritual &&
+          pvpTributeMonstersNeeded(state, me, h.c) <= myMons.length))))
       return { type: "spell", handUid: banner.uid, cardId: banner.id };
     // 2) Destroy the biggest face-up threat we cannot beat by battle.
     const destroy = (!fxUsed("destroy") && hand.find((h) => h.c.fx === "destroy"));
@@ -9335,10 +9678,12 @@ function pvpBotAction(state) {
       .sort((a, b) => Math.max(pvpAtk(state, b.m), pvpDef(state, b.m)) -
         Math.max(pvpAtk(state, a.m), pvpDef(state, a.m)))[0];
     const threatVal = threat ? Math.max(pvpAtk(state, threat.m), pvpDef(state, threat.m)) : 0;
-    if (destroy && threat && threatVal >= 1900)
+    if (destroy && threat && (threatVal > myBestAtk && threatVal >= 1500 ||
+        FUSION_IDS.includes(threat.m.id) || pvpAtk(state, threat.m) >= me.lp))
       return { type: "spell", handUid: destroy.uid, cardId: destroy.id, targetZone: threat.i };
     const banish = (!fxUsed("banish") && hand.find((h) => h.c.fx === "banish"));
-    if (banish && threat && threatVal >= 1700)
+    if (banish && threat && (threatVal > myBestAtk && threatVal >= 1400 ||
+        FUSION_IDS.includes(threat.m.id) || pvpAtk(state, threat.m) >= me.lp))
       return { type: "spell", handUid: banish.uid, cardId: banish.id, targetZone: threat.i };
     // 2b) Oath: only when it opens/saves a real Lv.7+ Tribute
     // Summon (1 monster out, or 2 with one worth keeping).
@@ -9351,22 +9696,38 @@ function pvpBotAction(state) {
         me.oathUsedTurn !== state.turnCount &&
         bigOath.c.atk > Math.min(...myMons.map((x) => pvpAtk(state, x.m))) + 200)
       return { type: "spell", handUid: oath.uid, cardId: oath.id };
-    // 3) Normal Summon: strongest affordable; tribute only for gain.
+    // 3) Normal Summon (Normal): nilai papan, bukan ATK mentah.
+    // Tribute dipilih eksplisit: korbankan yang paling tidak
+    // berharga, jaga bahan Fusion bernama + monster ber-Equip.
     if (!state.summonUsed) {
+      const fusionMats = new Set((me.extra || []).flatMap((fid) =>
+        FUSION_MATS[fid] || []));
+      const tributeValue = (x) => (x.m.faceup ? pvpAtk(state, x.m) : 900) +
+        (fusionMats.has(x.m.id) ? 900 : 0) +
+        (me.st.some((st) => st && st.equip && st.equipZone === x.i) ? 500 : 0);
+      const pickTributes = (need) => [...myMons]
+        .sort((a, b) => tributeValue(a) - tributeValue(b))
+        .slice(0, need);
       const cands = hand.filter((h) => h.c.kind === "monster" && !h.c.ritual)
-        .map((h) => ({ h, need: pvpTributeMonstersNeeded(state, me, h.c) }))
+        .map((h) => {
+          const need = pvpTributeMonstersNeeded(state, me, h.c);
+          const tribs = need ? pickTributes(need) : [];
+          const cost = tribs.reduce((a, x) => a + tributeValue(x), 0);
+          const score = h.c.atk + Math.max(0, h.c.def - 1500) / 3 +
+            (h.c.fx === "flipbounce" ? 250 : 0) +
+            (h.c.lv >= 7 ? 450 : h.c.lv >= 5 ? 200 : 0) +
+            (fusionMats.has(h.id) ? 350 : 0) - cost * 0.5;
+          return { h, need, tribs, score };
+        })
         .filter((x) => x.need <= myMons.length &&
           (me.monsters.some((m) => !m) || x.need > 0))
         .filter((x) => {
           if (!x.need) return true;
-          /* lf-restorasi-22des: aturan Tribute lokal lama — lewati
-             hanya bila ATK <= monster sendiri terkuat DAN ada
-             alternatif Lv<=4 di tangan. */
           const hasAlt = hand.some((h) => h.c.kind === "monster" &&
             !h.c.ritual && h.c.lv <= 4);
-          return !(x.h.c.atk <= myBestAtk && hasAlt);
+          return !(x.h.c.atk <= myBestAtk && hasAlt) && x.score > 0;
         })
-        .sort((a, b) => b.h.c.atk - a.h.c.atk);
+        .sort((a, b) => b.score - a.score);
       if (cands.length) {
         const top = cands[0].h;
         const foeBest = foeFace.length
@@ -9375,25 +9736,37 @@ function pvpBotAction(state) {
         const pos = top.c.fx === "flipbounce" &&
           (foe.monsters.some(Boolean) || foe.st.some(Boolean) ||
            pvpFieldOf(state, foeId)) ? "def"
-          : !foe.monsters.some(Boolean) || top.c.atk >= foeBest ? "atk" : "def";
-        return { type: "summon", handUid: top.uid, cardId: top.id, pos };
+          : !foe.monsters.some(Boolean) || top.c.atk >= foeBest ||
+            (top.c.def < 1500 && top.c.atk >= 1500) ? "atk" : "def";
+        return { type: "summon", handUid: top.uid, cardId: top.id, pos,
+          ...(cands[0].need ? { tributes: cands[0].tribs.map((x) => x.i) } : {}) };
       }
     }
-    if (!myMons.length && state.botDigTurn !== state.turnCount &&
-        !hand.some((h) => h.c.kind === "monster" && !h.c.ritual && h.c.lv <= 4) &&
-        me.hand.length && me.deck.length)
-      return { type: "botDig" };
+    /* lf-bot-normal-22des: botDig (buang+draw khusus bot) dihapus
+       dari otak bot — Normal yang adil, tanpa aksi istimewa yang
+       tidak dimiliki pemain. Brick diatasi keputusan/deck, bukan
+       draw gratis. */
     // 4) Set every Trap we hold (zones permitting).
-    const trap = hand.find((h) => h.c.kind === "trap" && h.c.fx !== "handtrap") ||
-      hand.find((h) => pvpIsQuick(h.c) && h.c.fx !== "boost");
-    if (trap && me.st.some((x) => !x) &&
-        (state.botSetsTurn !== state.turnCount || (state.botSetsCount || 0) < 2))
+    const trapRank = (h) => ({ mirror: 0, destroy: 1, snare: 2, facedown: 3,
+      counter: 4, fieldcounter: 5, weaken: 6, stkill: 7 }[h.c.fx] ?? 8);
+    const trap = hand.filter((h) => h.c.kind === "trap" && h.c.fx !== "handtrap")
+      .sort((a, b) => trapRank(a) - trapRank(b))[0] ||
+      hand.filter((h) => pvpIsQuick(h.c) && h.c.fx !== "boost")
+        .sort((a, b) => trapRank(a) - trapRank(b))[0];
+    const freeSt = me.st.filter((x) => !x).length;
+    const reserveSt = freeSt <= 1 && hand.some((h) =>
+      ["equip", "banner"].includes(h.c.fx)) && myMons.some((x) => x.m.faceup);
+    if (trap && freeSt && !reserveSt &&
+        (state.botSetsTurn !== state.turnCount || (state.botSetsCount || 0) < 3))
       return { type: "setTrap", handUid: trap.uid };
     // 5) Clear a Set card before attacking into it.
     const stkill = (!fxUsed("stkill") && hand.find((h) => h.c.fx === "stkill"));
-    if (stkill && pvpFieldOf(state, foeId))
+    const canAttackNow = !state.firstTurn && myMons.some((x) =>
+      x.m.faceup && x.m.pos === "atk" && !x.m.attacked);
+    if (stkill && pvpFieldOf(state, foeId) &&
+        (canAttackNow || foeFace.length >= 2))
       return { type: "spell", handUid: stkill.uid, cardId: stkill.id, targetZone: 3 };
-    if (stkill && foe.st.some(Boolean))
+    if (stkill && foe.st.some(Boolean) && canAttackNow)
       return { type: "spell", handUid: stkill.uid, cardId: stkill.id,
                /* lf-bos-ai-tidak-intip-tangan: identitas Set card
                   pemain (termasuk continuous) tidak dipakai bot;
@@ -9412,21 +9785,19 @@ function pvpBotAction(state) {
         const breaksDef = foeFace.some((x) => x.m.pos === "def" &&
           pvpAtk(state, attacker.m) <= pvpDef(state, x.m) &&
           pvpAtk(state, attacker.m) + 500 > pvpDef(state, x.m));
-        const direct = !foe.monsters.some(Boolean);
         const probe = foeDown.length && pvpAtk(state, attacker.m) < 1000 &&
           pvpAtk(state, attacker.m) + 500 >= 1000;
-        if (kills || lethal || breaksDef || direct || probe)
+        if (kills || lethal || breaksDef || probe)
           return { type: "spell", handUid: boost.uid, cardId: boost.id, targetZone: attacker.i };
       }
     }
     // 7) Heal when low; search ritual pieces when holding one half.
     const heal = (!fxUsed("healspell") && hand.find((h) => h.c.fx === "healspell"));
-    if (heal && (me.lp <= 3250 || me.hand.length > 6))
+    if (heal && me.lp <= 3250)
       return { type: "spell", handUid: heal.uid, cardId: heal.id };
     const search = (!fxUsed("ritualsearch") && hand.find((h) => h.c.fx === "ritualsearch"));
     const ritualIncomplete = Object.entries(RITUAL_PAIRS).some(([mon, rite]) =>
-      me.deck.some((id) => id === mon || id === rite) &&
-      !(hand.some((h) => h.id === mon) && hand.some((h) => h.id === rite)));
+      (hand.some((h) => h.id === mon) !== hand.some((h) => h.id === rite)));
     if (search && ritualIncomplete)
       return { type: "spell", handUid: search.uid, cardId: search.id };
     // 7b) Flip Defense monsters that can fight into Attack Position.
@@ -9449,26 +9820,42 @@ function pvpBotAction(state) {
     }
     return { type: "endTurn" };
   }
-  // Battle Phase: one favourable attack at a time.
-  /* lf-restorasi-22des: penyerang urutan zona 0->2 seperti lokal
-     lama, bukan terkuat dulu memakan Trap pemain. */
-  const attackers = myMons.filter((x) => x.m.faceup && x.m.pos === "atk" && !x.m.attacked);
-  for (const a of attackers) {
-    if (!foe.monsters.some(Boolean))
-      return { type: "attack", attacker: a.i, target: null };
-    const killable = foeFace.filter((y) => y.m.pos === "atk"
-        ? pvpAtk(state, a.m) >= pvpAtk(state, y.m) : pvpAtk(state, a.m) > pvpDef(state, y.m))
-      .sort((x, y) => pvpAtk(state, y.m) - pvpAtk(state, x.m))[0];
-    if (killable) return { type: "attack", attacker: a.i, target: killable.i };
-    if (foeDown.length && pvpAtk(state, a.m) >= 1000)
-      return { type: "attack", attacker: a.i, target: foeDown[0] };
-    // Agresif: serang yang terlemah bila selisihnya kecil (trade),
-    // jangan diam total hanya karena tidak unggul mutlak.
-    const weakest = [...foeFace].sort((x, y) => pvpAtk(state, x.m) - pvpAtk(state, y.m))[0];
-    if (weakest && weakest.m.pos === "atk" && pvpAtk(state, a.m) >= 1400 &&
-        pvpAtk(state, a.m) === pvpAtk(state, weakest.m) &&
-        myMons.length > foeFace.length)
-      return { type: "attack", attacker: a.i, target: weakest.i };
+  // Battle Phase (Normal): rencanakan pasangan penyerang-target
+  // secara global dari papan publik. Penyerang terlemah yang cukup
+  // membunuh target terkuat dipakai dulu, penyerang besar disimpan
+  // untuk target besar/direct; trade setara diambil bila membuang
+  // ancaman nyata atau bot unggul jumlah/LP.
+  const attackers = myMons.filter((x) => x.m.faceup && x.m.pos === "atk" && !x.m.attacked)
+    .sort((a, b) => pvpAtk(state, a.m) - pvpAtk(state, b.m));
+  if (attackers.length && !foe.monsters.some(Boolean))
+    return { type: "attack", attacker: attackers[attackers.length - 1].i, target: null };
+  const pairs = [];
+  for (const a of attackers) for (const y of foeFace) {
+    const atk = pvpAtk(state, a.m);
+    const val = y.m.pos === "atk" ? pvpAtk(state, y.m) : pvpDef(state, y.m);
+    const kills = y.m.pos === "atk" ? atk >= val : atk > val;
+    const dies = y.m.pos === "atk" && atk <= val;
+    const dmg = y.m.pos === "atk" && atk > val ? atk - val
+      : y.m.pos === "def" && atk > val && pvpHasPiercing(state, a.m) ? atk - val : 0;
+    if (kills) pairs.push({ a, y, score: val + dmg * 1.4 -
+      (dies ? atk * 0.55 : 0) - atk * 0.08 +
+      (FUSION_IDS.includes(y.m.id) ? 700 : 0) });
+  }
+  pairs.sort((x, y) => y.score - x.score);
+  if (pairs.length) {
+    const best = pairs[0];
+    const atk = pvpAtk(state, best.a.m);
+    const val = best.y.m.pos === "atk" ? pvpAtk(state, best.y.m) : pvpDef(state, best.y.m);
+    const equalTrade = best.y.m.pos === "atk" && atk === val;
+    if (!equalTrade || val >= 1700 || myMons.length >= foeFace.length ||
+        me.lp >= foe.lp)
+      return { type: "attack", attacker: best.a.i, target: best.y.i };
+  }
+  if (foeDown.length && attackers.length) {
+    const probe = attackers.find((a) => pvpAtk(state, a.m) >= 1400 &&
+      pvpAtk(state, a.m) <= 1900) ||
+      attackers.find((a) => pvpAtk(state, a.m) >= 2200);
+    if (probe) return { type: "attack", attacker: probe.i, target: foeDown[0] };
   }
   return { type: "endTurn" };
 }
@@ -10063,9 +10450,9 @@ async function pvpRoute(db, request, route, method) {
     match = await pvpCreateMatch(db,
       { userId: user.id, username: user.username, deck: built.deck, extra: built.extra },
       foe, wantMode,
-      /* lf-bot-coinflip-22des (Bos 22 Des): Casual BOT, Story,
-         dan Duel Bot coin flip adil — pemain/bot bisa duluan.
-         Ranked/private memang sudah coin flip, tidak berubah. */
+      /* lf-bot-coinflip-55-22des: Casual BOT, Story, Duel Bot
+         musuh duluan 55%, pemain 45%. Ranked/private manusia
+         tetap 50/50. */
       opts);
     /* Giliran pertama bot TIDAK dijalankan sinkron: view pertama papan
        bersih, poll klien memicu bot + animasinya (rematch Mat). */
@@ -11344,11 +11731,18 @@ export async function onRequest(context) {
         let voucher = req.replay.voucher || null;
         if (voucher && voucher.nonce) {
           const vrow = await db.prepare(
-            "SELECT id FROM mint_vouchers WHERE nonce = ? AND user_id = ?")
+            "SELECT * FROM mint_vouchers WHERE nonce = ? AND user_id = ?")
             .bind(voucher.nonce, user.id).first();
           /* Voucher replay hanya sah bila tercatat di mint_vouchers;
-             voucher tanpa baris DB (celah lama) tidak dikeluarkan lagi. */
-          voucher = vrow ? { ...voucher, id: vrow.id } : null;
+             voucher tanpa baris DB (celah lama) tidak dikeluarkan lagi.
+             Pending legacy dialihkan ke v2, tidak pernah diterbitkan
+             ulang sebagai voucher legacy. */
+          if (!vrow) voucher = null;
+          else if (vrow.status === "pending")
+            voucher = await convertPendingVoucherToV2(db, vrow);
+          else voucher = voucherPublic(vrow,
+            canonicalNftContract(vrow.contract_address) ||
+              legacyContractForCard(vrow.card_id));
         }
         return json({ ...req.replay, voucher, duplicate: true,
           state: await syncMirror(db, user) });
@@ -11361,13 +11755,15 @@ export async function onRequest(context) {
           expiry: Math.floor(Date.now() / 1000) + 7 * 86400 }; // paid: 7 days to mint, resume via mint/pending
         await econRequestPlan(db, user.id, req, plan);
       }
-      const contractAddress = contractForCard(cardId);
+      const contractAddress = NFT_V2_CONTRACT_ADDRESS;
       let voucher = null;
       if (plan.success) {
-        const digest = voucherDigest(contractAddress, CHAIN_ID, wallet.address, cardId, plan.nonce, plan.expiry);
+        const signature = await signVoucherV2(signerKey, wallet.address,
+          cardId, plan.nonce, plan.expiry);
+        if (!signature)
+          return json({ error: "Mint signer is not available on NFT v2 yet. Nothing was charged — try again shortly." }, 503);
         voucher = { contractAddress, chainId: CHAIN_ID, to: wallet.address,
-          cardId, nonce: plan.nonce, expiry: plan.expiry,
-          signature: signDigest(signerKey, eip191Hash(digest)) };
+          cardId, nonce: plan.nonce, expiry: plan.expiry, signature };
       }
       const gate = econGate(user.id, req).sql;
       const split = spendSplitStmts(db, COMBINE_AEGIS_COST_TENTHS,
@@ -11473,8 +11869,7 @@ export async function onRequest(context) {
       for (const m of matsIn) {
         const contract = canonicalNftContract(m && m.contractAddress);
         const tokenId = Number(m && m.tokenId);
-        if (!contract || contract === FUSION_CONTRACT_ADDRESS ||
-            !Number.isInteger(tokenId) || tokenId <= 0)
+        if (!contract || !Number.isInteger(tokenId) || tokenId <= 0)
           return json({ error: "Invalid material NFT." }, 400);
         const record = await db.prepare(
           `SELECT card_id, wallet FROM mint_vouchers
@@ -11484,7 +11879,7 @@ export async function onRequest(context) {
         if (!record)
           return json({ error: "A material NFT is not in this account's collection." }, 404);
         const slot = recipe.indexOf(record.card_id);
-        if (slot < 0 || contractForCard(record.card_id) !== contract)
+        if (slot < 0 || !cardValidOnContract(record.card_id, contract))
           return json({ error: "Materials must be exactly " +
             recipe.join(" + ") + " for this Fusion." }, 400);
         if (slots[slot])
@@ -11757,7 +12152,7 @@ export async function onRequest(context) {
         cost: FUSION_COMBINE_COST, currency: "aegis",
         aegisCost: FUSION_COMBINE_COST, odds: FUSION_COMBINE_ODDS,
         bonusMult: FUSION_BONUS_MULT, holderBonusMult: PRED_BONUS_MULT,
-        recipes: FUSION_RECIPES, contractAddress: FUSION_CONTRACT_ADDRESS });
+        recipes: FUSION_RECIPES, contractAddress: NFT_V2_CONTRACT_ADDRESS });
     }
 
     if (route === "fusion-combine/cancel" && method === "POST") {
@@ -11837,31 +12232,13 @@ export async function onRequest(context) {
       const rows = await db.prepare(
         `SELECT * FROM mint_vouchers WHERE user_id = ? AND status = 'pending'
          ORDER BY created_at ASC LIMIT 20`).bind(user.id).all();
-      const signerKey = await signerKeyValidated();
       const out = [];
       for (const v of (rows.results || [])) {
-        let cur = v;
-        const contractAddress = v.contract_address || contractForCard(v.card_id);
-        if (signerKey && v.expiry < Math.floor(Date.now() / 1000) + 300) {
-          // Nonce SAMA: kontrak mengunci to+nonce, voucher lama dan
-          // perpanjangan tidak bisa sama-sama mint (double mint).
-          const nonce = v.nonce;
-          const expiry = Math.floor(Date.now() / 1000) + 7 * 86400;
-          const digest = voucherDigest(contractAddress, CHAIN_ID, v.wallet,
-            v.card_id, nonce, expiry);
-          const signature = signDigest(signerKey, eip191Hash(digest));
-          const upd = await db.prepare(`UPDATE mint_vouchers
-            SET expiry = ?, signature = ?
-            WHERE id = ? AND status = 'pending' AND nonce = ?`)
-            .bind(expiry, signature, v.id, v.nonce).run();
-          if (upd.meta && upd.meta.changes === 1)
-            cur = { ...v, nonce, expiry, signature };
-          else cur = await db.prepare("SELECT * FROM mint_vouchers WHERE id = ?")
-            .bind(v.id).first() || v;
-        }
-        out.push({ id: cur.id, contractAddress, chainId: CHAIN_ID,
-          to: cur.wallet, cardId: cur.card_id, nonce: cur.nonce,
-          expiry: cur.expiry, signature: cur.signature, status: cur.status });
+        // Legacy pending -> v2 (nonce sama, bukti nonce legacy belum
+        // dipakai). legacyMinted = NFT legacy sudah ter-mint, client
+        // diarahkan konfirmasi, bukan mint v2 dobel.
+        const converted = await convertPendingVoucherToV2(db, v);
+        if (converted) out.push(converted);
       }
       return json({ ok: true, vouchers: out });
     }
@@ -11881,7 +12258,8 @@ export async function onRequest(context) {
         "SELECT * FROM mint_vouchers WHERE id = ? AND user_id = ?")
         .bind(voucherId, user.id).first();
       if (!voucher) return json({ error: "Voucher not found for this account." }, 404);
-      const voucherContract = voucher.contract_address || contractForCard(voucher.card_id);
+      const voucherContract = canonicalNftContract(voucher.contract_address) ||
+        legacyContractForCard(voucher.card_id);
       if (voucher.status === "confirmed") {
         if (voucher.tx_hash === txHash) {
           await completeFusionOrder(db, user, voucher);
@@ -11963,6 +12341,201 @@ export async function onRequest(context) {
 
 
 
+
+    /* ---------- NFT v2 MIGRATION (Bos 22 Des) ----------
+       Voluntary 1:1 legacy -> LFNFT v2. The player signs exact
+       approve + migrate in their own wallet; the server only
+       verifies the mined tx and swaps the collection record.
+       Legacy mint issuance is frozen: every new voucher is v2. */
+    if (route === "nft-migrate/status" && method === "GET") {
+      const cards = [...ALL_UR_CARDS, ...FUSION_CARDS];
+      const encodeCard = (cardId) => {
+        const bytes = enc.encode(cardId);
+        const padded = new Uint8Array(Math.ceil(bytes.length / 32) * 32);
+        padded.set(bytes);
+        return "0x8f14bf30" + bytesToHex(_concatBytes([
+          _u256be(32), _u256be(bytes.length), padded]));
+      };
+      let block = null;
+      const reserve = {};
+      try {
+        block = Number(BigInt(await rpcCall("eth_blockNumber", [])));
+        const outs = await Promise.all(cards.map((cardId) =>
+          rpcCall("eth_call", [{ to: NFT_V2_CONTRACT_ADDRESS,
+            data: encodeCard(cardId) }, "latest"])));
+        cards.forEach((cardId, i) => {
+          const words = String(outs[i]).replace(/^0x/, "")
+            .match(/.{64}/g) || [];
+          const n = (j) => Number(BigInt("0x" + (words[j] || "0")));
+          reserve[cardId] = { exists: n(0) === 1, voucherCap: n(1),
+            migrationCap: n(2), voucherMinted: n(3),
+            migrationMinted: n(4), burned: n(5), liveSupply: n(6),
+            migrationRemaining: Math.max(0, n(2) - n(4)) };
+        });
+      } catch (e) {
+        return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502);
+      }
+      return json({ ok: true, block, chainId: CHAIN_ID,
+        nftV2ContractAddress: NFT_V2_CONTRACT_ADDRESS,
+        safeAddress: NFT_V2_SAFE_ADDRESS, legacyMintFrozen: true,
+        legacyContracts: LEGACY_NFT_CONTRACTS, reserve });
+    }
+
+    if (route === "nft-migrate/confirm" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Login to your game account first." }, 401);
+      const rateKey = `nftmigrate|${ip}|${user.id}`;
+      if (await rateLimited(db, rateKey))
+        return json({ error: "Too many failed verifications. Try again in a few minutes." }, 429);
+      const body = await request.json().catch(() => ({}));
+      const legacy = canonicalNftContract(body.legacyContract);
+      const legacyTokenId = Number(body.legacyTokenId);
+      const txHash = String(body.txHash || "").toLowerCase();
+      if (!legacy || !isLegacyNftContract(legacy))
+        return json({ error: "Unknown legacy NFT contract." }, 400);
+      if (!Number.isInteger(legacyTokenId) || legacyTokenId <= 0)
+        return json({ error: "Invalid legacy token id." }, 400);
+      if (!/^0x[0-9a-f]{64}$/.test(txHash))
+        return json({ error: "Invalid transaction hash." }, 400);
+      const wallet = await linkedWallet(db, user.id);
+      if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
+      const walletAddr = wallet.address.toLowerCase();
+      const existing = await db.prepare(
+        `SELECT * FROM nft_migrations
+         WHERE legacy_contract = ? AND legacy_token_id = ?`)
+        .bind(legacy, legacyTokenId).first().catch(() => null);
+      if (existing) {
+        if (existing.user_id === user.id && existing.tx_hash === txHash)
+          return json({ ok: true, already: true,
+            cardId: existing.card_id, legacyContract: legacy,
+            legacyTokenId, newTokenId: existing.new_token_id,
+            contractAddress: NFT_V2_CONTRACT_ADDRESS, txHash,
+            state: await syncMirror(db, user) });
+        return json({ error: "That legacy NFT was already migrated." }, 409);
+      }
+      if (await activeNftListing(db, legacy, legacyTokenId).catch(() => null))
+        return json({ error: "That NFT is listed in the marketplace. Cancel the listing first." }, 409);
+      let chainIdHex, tx, receipt;
+      try {
+        chainIdHex = await rpcCall("eth_chainId", []);
+        tx = await rpcCall("eth_getTransactionByHash", [txHash]);
+        receipt = await rpcCall("eth_getTransactionReceipt", [txHash]);
+      } catch (e) {
+        return json({ error: "Could not reach the LiteForge RPC. Your NFT is safe — tap Verify again, do not migrate again." }, 502);
+      }
+      if (parseInt(chainIdHex, 16) !== CHAIN_ID)
+        return json({ error: "RPC is on the wrong chain. Try again shortly." }, 502);
+      if (!tx || !receipt)
+        return json({ error: "Migration transaction not mined yet. Wait a few seconds and tap Verify again — do not migrate again." }, 409);
+      const reject = async (msg) => {
+        await recordFail(db, rateKey); return json({ error: msg }, 400);
+      };
+      if (receipt.status !== "0x1")
+        return reject("Migration transaction failed on-chain. Your legacy NFT is still yours.");
+      if ((tx.from || "").toLowerCase() !== walletAddr)
+        return reject("Migration must be sent from your linked wallet.");
+      if ((tx.to || "").toLowerCase() !== NFT_V2_CONTRACT_ADDRESS.toLowerCase())
+        return reject("Migration was not sent to the NFT v2 contract.");
+      if (BigInt(tx.value || "0x0") !== 0n)
+        return reject("Migration must carry 0 zkLTC value (gas only).");
+      const input = String(tx.input || "0x").toLowerCase();
+      const legacyWord = legacy.toLowerCase().replace("0x", "").padStart(64, "0");
+      const tokenWord = legacyTokenId.toString(16).padStart(64, "0");
+      if (input !== "0xad68ebf7" + legacyWord + tokenWord)
+        return reject("Transaction is not migrate(legacyContract, legacyTokenId) for this NFT.");
+      const MIGRATED_TOPIC =
+        "0xfdffa128b5f724c52dec9b2ba635cf1aeb94be2e01533e6f6aae7619d4f13d01";
+      let newTokenId = null, cardId = null, v2TransferOk = false;
+      for (const log of receipt.logs || []) {
+        if ((log.address || "").toLowerCase() !==
+            NFT_V2_CONTRACT_ADDRESS.toLowerCase() || !log.topics) continue;
+        if (log.topics[0] === MIGRATED_TOPIC &&
+            topicAddress(log.topics[1]) === walletAddr &&
+            topicAddress(log.topics[2]) === legacy.toLowerCase() &&
+            Number(BigInt(log.topics[3])) === legacyTokenId) {
+          const data = String(log.data || "0x").replace(/^0x/, "");
+          newTokenId = Number(BigInt("0x" + data.slice(0, 64)));
+          // Event data = newTokenId word + string offset(64) + tail;
+            // rebase offset to 32 for decodeAbiString.
+            cardId = decodeAbiString("0x" +
+              (32).toString(16).padStart(64, "0") + data.slice(128));
+        }
+        if (log.topics[0] === TRANSFER_TOPIC &&
+            topicAddress(log.topics[1]) ===
+              "0x0000000000000000000000000000000000000000" &&
+            topicAddress(log.topics[2]) === walletAddr &&
+            log.topics[3]) {
+          if (newTokenId === null)
+            newTokenId = Number(BigInt(log.topics[3]));
+          else if (Number(BigInt(log.topics[3])) === newTokenId)
+            v2TransferOk = true;
+        }
+      }
+      if (!newTokenId || !cardId || !cardValidOnContract(cardId, legacy))
+        return reject("No matching Migrated event for this legacy NFT in that transaction.");
+      // Transfer log order can precede Migrated; re-scan exactly.
+      v2TransferOk = (receipt.logs || []).some((log) =>
+        (log.address || "").toLowerCase() ===
+          NFT_V2_CONTRACT_ADDRESS.toLowerCase() &&
+        log.topics && log.topics[0] === TRANSFER_TOPIC &&
+        topicAddress(log.topics[1]) ===
+          "0x0000000000000000000000000000000000000000" &&
+        topicAddress(log.topics[2]) === walletAddr &&
+        log.topics[3] && Number(BigInt(log.topics[3])) === newTokenId);
+      if (!v2TransferOk)
+        return reject("No v2 NFT mint to your wallet in that transaction.");
+      try {
+        const owner = await nftOwnerOf(NFT_V2_CONTRACT_ADDRESS, newTokenId);
+        const card = await nftCardOf(NFT_V2_CONTRACT_ADDRESS, newTokenId);
+        if (owner !== walletAddr || card !== cardId)
+          return reject("On-chain v2 NFT does not match the migration event.");
+      } catch (e) {
+        return json({ error: "Could not verify the v2 NFT on-chain. Tap Verify again — do not migrate again." }, 502);
+      }
+      const now = Date.now();
+      try {
+        await db.batch([
+          db.prepare(`INSERT INTO nft_migrations
+            (legacy_contract, legacy_token_id, user_id, wallet, card_id,
+             new_token_id, tx_hash, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+            .bind(legacy, legacyTokenId, user.id, walletAddr, cardId,
+              newTokenId, txHash, now),
+          db.prepare(`INSERT OR IGNORE INTO mint_vouchers
+            (user_id, wallet, card_id, nonce, expiry, signature, status,
+             tx_hash, token_id, created_at, confirmed_at, contract_address)
+            VALUES (?, ?, ?, ?, 0, 'migration', 'confirmed', ?, ?, ?, ?, ?)`)
+            .bind(user.id, walletAddr, cardId,
+              "migration:" + legacy.toLowerCase() + ":" + legacyTokenId,
+              txHash, newTokenId, now, now, NFT_V2_CONTRACT_ADDRESS),
+        ]);
+      } catch (e) {
+        const again = await db.prepare(
+          `SELECT * FROM nft_migrations
+           WHERE legacy_contract = ? AND legacy_token_id = ?`)
+          .bind(legacy, legacyTokenId).first().catch(() => null);
+        if (again && again.user_id === user.id && again.tx_hash === txHash)
+          return json({ ok: true, already: true, cardId,
+            legacyContract: legacy, legacyTokenId,
+            newTokenId: again.new_token_id,
+            contractAddress: NFT_V2_CONTRACT_ADDRESS, txHash,
+            state: await syncMirror(db, user) });
+        return json({ error: "That legacy NFT migration was already recorded." }, 409);
+      }
+      await ledger(db, user.id, "nft_migrated_v2",
+        { cardId, legacyContract: legacy, legacyTokenId,
+          newTokenId, contract: NFT_V2_CONTRACT_ADDRESS, txHash });
+      HOLDER_TIER_CACHE.delete(user.id);
+      HOLDER_TIER_CACHE.delete(walletAddr);
+      HOLDER_POOL_WEIGHT_CACHE.delete(user.id);
+      await clearFails(db, rateKey);
+      return json({ ok: true, cardId, legacyContract: legacy,
+        legacyTokenId, newTokenId,
+        contractAddress: NFT_V2_CONTRACT_ADDRESS, txHash,
+        state: await syncMirror(db, user),
+        explorerUrl: EXPLORER_URL + "/tx/" + txHash });
+    }
+
     /* ---------- BURN NFT -> 1,000 AEGIS / Fusion 2,500 (Bos 20 Des) ----------
        Dragon NFT: owner calls burn(tokenId) on LFDRAGON.
        v1 NFT (no burn fn): owner transferFrom to the dead address.
@@ -11988,8 +12561,9 @@ export async function onRequest(context) {
       const wallet = await linkedWallet(db, user.id);
       if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
       const walletAddr = wallet.address.toLowerCase();
-      const isDragon = contract === DRAGON_CONTRACT_ADDRESS || contract === MECHA_CONTRACT_ADDRESS || contract === FUSION_CONTRACT_ADDRESS; // burn() contracts
-      const burnTenths = contract === FUSION_CONTRACT_ADDRESS ? FUSION_BURN_AEGIS_TENTHS : NFT_BURN_AEGIS_TENTHS;
+      const isDragon = contract !== CONTRACT_ADDRESS; // burn() contracts incl. v2
+      let burnTenths = contract === FUSION_CONTRACT_ADDRESS
+        ? FUSION_BURN_AEGIS_TENTHS : NFT_BURN_AEGIS_TENTHS;
 
       const existing = await db.prepare(
         "SELECT * FROM nft_burn_claims_v2 WHERE contract_address = ? AND token_id = ?")
@@ -12029,6 +12603,10 @@ export async function onRequest(context) {
         return json({ error: "That NFT is not in this account's collection." }, 404);
       if (record.wallet.toLowerCase() !== walletAddr)
         return json({ error: "That NFT was minted to a different wallet than the one linked now." }, 409);
+      if (!cardValidOnContract(record.card_id, contract))
+        return json({ error: "That NFT card does not belong to that contract." }, 400);
+      burnTenths = FUSION_CARDS.includes(record.card_id)
+        ? FUSION_BURN_AEGIS_TENTHS : NFT_BURN_AEGIS_TENTHS;
       // A listed NFT sits in marketplace escrow: it cannot be burned
       // until the listing is cancelled and the NFT is back.
       const listedNow = await activeNftListing(db, contract, tokenId).catch(() => null);
@@ -12813,10 +13391,21 @@ export async function onRequest(context) {
           FROM cards_owned WHERE user_id = ? AND qty > 0`).bind(row.id).first(),
         db.prepare(`SELECT COUNT(*) AS n FROM fusion_cards_owned
           WHERE user_id = ? AND qty > 0`).bind(row.id).first().catch(() => null),
-        db.prepare(`SELECT card_id, token_id, contract_address
-          FROM mint_vouchers WHERE user_id = ? AND status = 'confirmed'
-            AND token_id IS NOT NULL ORDER BY confirmed_at DESC LIMIT 24`)
-          .bind(row.id).all().catch(() => ({ results: [] })),
+        db.prepare(`SELECT v.card_id, v.token_id, v.contract_address
+          FROM mint_vouchers v
+          WHERE v.user_id = ? AND v.status = 'confirmed'
+            AND v.token_id IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
+              WHERE b.contract_address =
+                      COALESCE(v.contract_address, ?)
+                AND b.token_id = v.token_id AND b.status = 'credited')
+            AND NOT EXISTS (SELECT 1 FROM nft_migrations mg
+              WHERE mg.legacy_contract =
+                      COALESCE(v.contract_address, ?)
+                AND mg.legacy_token_id = v.token_id)
+          ORDER BY v.confirmed_at DESC LIMIT 24`)
+          .bind(row.id, CONTRACT_ADDRESS, CONTRACT_ADDRESS)
+          .all().catch(() => ({ results: [] })),
         db.prepare("SELECT address FROM wallets WHERE user_id = ?")
           .bind(row.id).first().catch(() => null),
         db.prepare(`SELECT COUNT(*) AS ahead FROM economy
@@ -13421,7 +14010,7 @@ export async function onRequest(context) {
           return json({ error: "Only the on-chain owner can list this NFT. " +
             "ownerOf is not your linked wallet." }, 403); }
         if ((!ALL_UR_CARDS.includes(cardId) && !FUSION_CARDS.includes(cardId)) ||
-            contractForCard(cardId) !== contract) {
+            !cardValidOnContract(cardId, contract)) {
           await recordFail(db, rateKey);
           return json({ error: "That token is not a LiteForge NFT card." }, 400);
         }

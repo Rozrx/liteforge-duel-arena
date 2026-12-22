@@ -1221,7 +1221,7 @@ function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch
  if(xp)xp.style.width=Math.round(playerXPInLevel()/10)+"%";set("homexptext","XP "+playerXPInLevel()+" / 1000");
 }
 let homePlayMode="duel";
-function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'Ranked · real duelist':'Casual · player first · BOT fallback';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 RP':'PLAYER FIRST · BOT FALLBACK'}
+function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'Ranked · real duelist':'Casual · player first · BOT Normal fallback';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 RP':'PLAYER FIRST · BOT NORMAL FALLBACK'}
 /* lf-casual-player-first (Bos 20 Des): Casual Home TIDAK lagi AI —
    akun login antre mencari player asli dulu (10 dtk), bot hanya
    fallback bila tidak ada player. Guest tanpa akun tidak bisa antre
@@ -1311,7 +1311,7 @@ function buildScreens(){
      <button data-lf-onclick="h21"><span class="rankic">III</span> RANKED</button>
      <button class="tourney-locked" data-lf-onclick="h22" aria-label="Tournament, locked, coming soon">🔒 TOURNAMENT</button>
     </div>
-    <button class="eabattle" data-lf-onclick="h23"><span class="easwords" aria-hidden="true"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1M14.5 14.5l3 3M9.5 14.5l-3 3"/></svg></span></span><span class="eaduel"><b>DUEL</b><small id="ea-sub1">Casual · player first · BOT fallback</small></span></button>
+    <button class="eabattle" data-lf-onclick="h23"><span class="easwords" aria-hidden="true"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1M14.5 14.5l3 3M9.5 14.5l-3 3"/></svg></span></span><span class="eaduel"><b>DUEL</b><small id="ea-sub1">Casual · player first · BOT Normal fallback</small></span></button>
    </div>
    <div class="lf-home-cap" id="home-duel-cap" role="status"></div>
    <div class="homepanels">
@@ -1417,7 +1417,7 @@ function buildScreens(){
      <div class="pvprow">
       <button class="claimbtn" id="rankedfind" data-lf-onclick="h41">FIND RANKED MATCH</button>
       <button class="claimbtn blue" id="rankedcancel" data-lf-onclick="h42" data-lf-style="display:none">CANCEL SEARCH</button>
-      <button class="claimbtn blue" id="botduel" data-lf-onclick="h43">DUEL BOT · NO RP</button>
+      <button class="claimbtn blue" id="botduel" data-lf-onclick="h43">DUEL BOT · NORMAL · NO RP</button>
      </div>
      <p class="rankednote" id="botnote">No opponent? Duel the&nbsp;<b>BOT</b> — win <span class="dia">◆</span> +50 Gems · Coin +2, lose <span class="dia">◆</span> +15 · Coin +0, <b>no RP</b>, max 5 rewarded/day. Instant surrender pays 0.</p>
      <p class="rankednote">90s turns · disconnect? Resume the same duel.</p>
@@ -1464,7 +1464,7 @@ function buildScreens(){
    </div>
    <div class="matchbar" aria-hidden="true"><i id="matchfill"></i></div>
    <div class="matchactions">
-    <button class="matchbot" id="matchbot" data-lf-onclick="h43" data-lf-style="display:none">DUEL BOT · NO RP</button>
+    <button class="matchbot" id="matchbot" data-lf-onclick="h43" data-lf-style="display:none">DUEL BOT · NORMAL · NO RP</button>
     <button class="matchcancel" id="matchcancel" data-lf-onclick="h45">CANCEL</button>
    </div>
   </div></div>`;
@@ -1652,6 +1652,15 @@ if("MutationObserver" in window){
   .observe(document.documentElement,{childList:true,subtree:true});
 }
 lfSlabObserve(document);
+const NFT_V2_ADDRESS="0xB6ba8fbCDEaB7e076c7672DBfF7C120Ff96fa211";
+const NFT_LEGACY_ADDRESSES=["0x82867295C582e14AaE15e4dBc60BdE340B226B09",
+ "0x0b665C05d30d44ecD9346f211927557B610a69b0",
+ "0x70243FbEf21a3F756eB49d70171688478B7726ea",
+ "0x08f4FAe3a8588801eC6517e403Ff4fe7d3645Ece"];
+function nftIsV2(n){return !!(n&&n.contract&&
+ n.contract.toLowerCase()===NFT_V2_ADDRESS.toLowerCase())}
+function nftIsLegacy(n){return !!(n&&n.contract&&
+ NFT_LEGACY_ADDRESSES.some(a=>a.toLowerCase()===n.contract.toLowerCase()))}
 function nftIsFusion(n){return !!(n&&(n.fusion||FUSION_IDS.includes(n.id)||
  (LF_CFG.fusionContractAddress&&n.contract&&
   n.contract.toLowerCase()===LF_CFG.fusionContractAddress.toLowerCase())))}
@@ -1660,24 +1669,32 @@ function nftIsMecha(n){return !!(n&&LF_CFG.mechaContractAddress&&n.contract&&
 function nftIsDragon(n){return !!(n&&((LF_CFG.dragonContractAddress&&n.contract&&
  n.contract.toLowerCase()===LF_CFG.dragonContractAddress.toLowerCase())||
  ["aurelion","voidragon","voltragon"].includes(n.id)))}
-function nftBurnable(n){return nftIsFusion(n)||nftIsDragon(n)||nftIsMecha(n)||["aegisprime","voidreaper","stormtitan"].includes(n.id)}
+function nftBurnable(n){return nftIsV2(n)||nftIsFusion(n)||nftIsDragon(n)||nftIsMecha(n)||["aegisprime","voidreaper","stormtitan"].includes(n.id)}
 function nftSeriesLabel(n){const pk=CARDS[n.id]&&PACKS[CARDS[n.id].pack];
- return (pk?pk.name:"UR")+" · "+(nftIsFusion(n)?"Fusion NFT (LFFUSION) · 4x Gems":nftIsMecha(n)?"Mecha NFT (LFMECHA)":nftIsDragon(n)?"Dragon NFT (LFDRAGON)":"NFT v1")}
+ return (pk?pk.name:"UR")+" · "+(nftIsV2(n)?"NFT v2 (LFNFT)"+(nftIsFusion(n)?" · Fusion · 4x Gems":""):nftIsFusion(n)?"Fusion NFT (LFFUSION) · 4x Gems":nftIsMecha(n)?"Mecha NFT (LFMECHA)":nftIsDragon(n)?"Dragon NFT (LFDRAGON)":"NFT v1")}
 function nftMetaHTML(n){const pk=CARDS[n.id]&&CARDS[n.id].pack;
  const seri={myth:"Mythic",gods:"Pantheon",dragon:"Dragonforge",mecha:"Mecha"}[pk]||"UR";
- const jenis=nftIsFusion(n)?"Fusion · 4x Gems":nftIsMecha(n)?"LFMECHA":nftIsDragon(n)?"LFDRAGON":"NFT v1";
+ const jenis=nftIsV2(n)?"NFT v2"+(nftIsFusion(n)?" · 4x Gems":""):nftIsFusion(n)?"Fusion · 4x Gems":nftIsMecha(n)?"LFMECHA":nftIsDragon(n)?"LFDRAGON":"NFT v1";
  return `<span class="nftmeta"><span>${seri}</span><span>${jenis} · #${n.token}</span></span>`}
 function burnBtnHTML(n){if(!n||!n.onchain)return "";
  if(n.listed)return `<button class="listedbadge" data-lf-onclick="h46">◈ LISTED · ${n.listed.currency==="aegis"?AEGIS_IC+" ":""}${n.listed.price} ${n.listed.currency==="aegis"?"AEGIS":"zkLTC"}</button>`;
  return `<button class="burnbtn" data-lf-onclick="h47" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">🔥 BURN → ${AEGIS_IC} ${nftIsFusion(n)?"2,500":"1,000"} AEGIS</button>`}
 function sellBtnHTML(n){if(!n||!n.onchain||n.listed)return "";
  return `<button class="sellbtn" data-lf-onclick="h48" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">◈ SELL NFT</button>`}
+function migrateBtnHTML(n){if(!n||!n.onchain||n.listed||!nftIsLegacy(n))return "";
+ return `<button class="sellbtn" data-lf-onclick="h264" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">⬡ MIGRATE TO v2</button>`}
+function clearApprovalBtnHTML(n){
+ try{const p=JSON.parse(localStorage.getItem("lf_pending_migrate")||"null");
+  if(!p||p.migrateTx||p.tokenId!=n.token||!p.legacy||!n.contract||
+     p.legacy.toLowerCase()!==n.contract.toLowerCase())return "";
+ }catch(e){return ""}
+ return `<button class="sellbtn" data-lf-onclick="h265" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">CLEAR APPROVAL</button>`}
 function showNftDetail(token,contract){
- const n=S.nfts.find(x=>x.token===token&&(!contract||!x.contract||
-  x.contract.toLowerCase()===String(contract).toLowerCase()))||
-  S.nfts.find(x=>x.token===token);if(!n)return;
- const cAddr=n.contract||(nftIsFusion(n)?LF_CFG.fusionContractAddress:nftIsMecha(n)?LF_CFG.mechaContractAddress:nftIsDragon(n)?LF_CFG.dragonContractAddress:LF_CFG.contractAddress);
- showDetail(n.id,`<span class="nftnote">◈ NFT #${n.token} · ${nftSeriesLabel(n)} · ${n.onchain?`LiteForge testnet${exTx(n.tx)?` · <a href="${exTx(n.tx)}" target="_blank" rel="noopener">mint tx</a>`:""}${exAddr(cAddr)?` · <a href="${exAddr(cAddr)}" target="_blank" rel="noopener">NFT contract</a>`:""}`:"preview NFT (gacha) — not on-chain"} · foil gyro — tilt your phone</span>${n.onchain?burnBtnHTML(n)+sellBtnHTML(n):""}`,{nft:true,token:n.token});
+ const n=contract?S.nfts.find(x=>x.token===token&&x.contract&&
+  x.contract.toLowerCase()===String(contract).toLowerCase())
+  :S.nfts.find(x=>x.token===token);if(!n)return;
+ const cAddr=n.contract||NFT_V2_ADDRESS;
+ showDetail(n.id,`<span class="nftnote">◈ NFT #${n.token} · ${nftSeriesLabel(n)} · ${n.onchain?`LiteForge testnet${exTx(n.tx)?` · <a href="${exTx(n.tx)}" target="_blank" rel="noopener">mint tx</a>`:""}${exAddr(cAddr)?` · <a href="${exAddr(cAddr)}" target="_blank" rel="noopener">NFT contract</a>`:""}`:"preview NFT (gacha) — not on-chain"} · foil gyro — tilt your phone</span>${n.onchain?burnBtnHTML(n)+sellBtnHTML(n)+migrateBtnHTML(n)+clearApprovalBtnHTML(n):""}`,{nft:true,token:n.token});
 }
 /* BURN NFT -> 10,000 AEGIS (in-game ledger, testnet). Dragon NFT burns
    via burn(tokenId); v1 NFT has no burn function, so it is sent to the
@@ -1714,7 +1731,7 @@ async function burnNft(token,contract){
   x.contract.toLowerCase()===String(contract).toLowerCase()));
  if(!n||!n.onchain){toast("That NFT is not in your collection",5000);sfx("error");return}
  await loadLfConfig();
- const cAddr=n.contract||(nftIsFusion(n)?LF_CFG.fusionContractAddress:nftIsMecha(n)?LF_CFG.mechaContractAddress:nftIsDragon(n)?LF_CFG.dragonContractAddress:LF_CFG.contractAddress);
+ const cAddr=n.contract||NFT_V2_ADDRESS;
  if(!cAddr){toast("NFT contract is not loaded yet — try again",5000);sfx("error");return}
  /* A burn already sent but not yet verified: verify, never burn twice. */
  try{const pend=JSON.parse(localStorage.getItem("lf_pending_burn")||"null");
@@ -1764,6 +1781,193 @@ async function burnNft(token,contract){
    :("Burn: "+((e&&e.message)||e)),8000);
  }finally{lfBurnBusy=false}
 }
+
+/* NFT v2 migration (Bos 22 Des): exact approve ONE legacy token to
+   the pinned v2 contract, simulate migrate with eth_call, then send.
+   Never setApprovalForAll. Pending state resumes by verification,
+   never by blind resend. */
+let lfMigrateBusy=false;
+function lfWordAddr(a){return String(a).toLowerCase().replace("0x","").padStart(64,"0")}
+function lfWordNum(n){return BigInt(n).toString(16).padStart(64,"0")}
+async function lfWaitReceipt(txHash){
+ for(let i=0;i<40;i++){
+  const r=await lfRpc("eth_getTransactionReceipt",[txHash]).catch(()=>null);
+  if(r)return r;
+  await new Promise(res=>setTimeout(res,2500));
+ }
+ return null;
+}
+async function lfSimulate(from,to,data){
+ try{await lfRpc("eth_call",[{from,to,value:"0x0",data},"latest"]);return true}
+ catch(e){throw new Error("Simulation failed — nothing was sent. "+((e&&e.message)||e))}
+}
+async function lfMigrateConfirm(legacy,tokenId,txHash){
+ for(let i=0;i<30;i++){
+  const r=await fetch("/api/nft-migrate/confirm",{method:"POST",
+   signal:AbortSignal.timeout(20000),
+   headers:{"content-type":"application/json"},
+   body:JSON.stringify({legacyContract:legacy,legacyTokenId:tokenId,txHash})});
+  const d=await r.json().catch(()=>({}));
+  if(r.ok)return d;
+  if(r.status!==409&&r.status!==502)
+   throw new Error(d.error||"Migration verification failed");
+  toast("Verifying migration on-chain… do not migrate again",4000);
+  await new Promise(res=>setTimeout(res,2500));
+ }
+ throw new Error("Migration sent but not verified yet — reopen Collection, it is saved");
+}
+async function finishMigrate(legacy,tokenId,txHash){
+ const d=await lfMigrateConfirm(legacy,tokenId,txHash);
+ try{localStorage.removeItem("lf_pending_migrate")}catch(e){}
+ applyServerState(d.state);closeDetail();renderCollection();
+ if(typeof renderShop==="function")renderShop();
+ if(typeof renderProfile==="function")renderProfile();
+ updateHomeBadges();sfx("gacha");
+ toast("⬡ Migrated to NFT v2 #"+d.newTokenId+" — same card, capped supply, Safe multisig owner.",8000);
+ return d;
+}
+async function clearMigrateApproval(token,contract){
+ if(lfMigrateBusy)return;
+ const legacy=NFT_LEGACY_ADDRESSES.find(a=>
+  a.toLowerCase()===String(contract||"").toLowerCase());
+ if(!legacy||!S.wallet||!S.wallet.linked)return;
+ const linked=S.wallet.addr.toLowerCase();
+ if(!(await lfConfirm("Clear the migration approval for NFT #"+token+"?\n\n"+
+  "• Removes v2 approval for this one token only\n"+
+  "• Your NFT stays in your wallet\n"+
+  "• Gas only, value 0 zkLTC","CLEAR APPROVAL")))return;
+ lfMigrateBusy=true;
+ try{
+  await ensureLiteForgeChain();
+  const data="0x095ea7b3"+lfWordAddr("0x0000000000000000000000000000000000000000")+lfWordNum(token);
+  await lfSimulate(linked,legacy,data);
+  const txHash=await window.ethereum.request({method:"eth_sendTransaction",
+   params:[{from:linked,to:legacy,value:"0x0",data}]});
+  const receipt=await lfWaitReceipt(txHash);
+  if(!receipt||receipt.status!=="0x1")
+   throw new Error("Approval cleanup not confirmed yet — check explorer before retrying");
+  try{localStorage.removeItem("lf_pending_migrate")}catch(e){}
+  toast("Migration approval cleared. Your NFT stays yours.",7000);
+  renderCollection();
+ }catch(e){sfx("error");
+  toast(e&&e.code===4001?"Rejected in wallet — approval unchanged."
+   :("Clear approval: "+((e&&e.message)||e)),8000);
+ }finally{lfMigrateBusy=false}
+}
+async function migrateNft(token,contract){
+ if(lfGuestBlock("migrate NFTs"))return;
+ if(lfMigrateBusy)return;
+ const legacy=NFT_LEGACY_ADDRESSES.find(a=>
+  a.toLowerCase()===String(contract||"").toLowerCase());
+ const n=S.nfts.find(x=>x.token==token&&x.contract&&legacy&&
+  x.contract.toLowerCase()===legacy.toLowerCase());
+ if(!legacy||!n||!n.onchain||n.listed){
+  toast("That legacy NFT cannot migrate now — cancel any listing first",6000);
+  sfx("error");return}
+ await loadLfConfig();
+ if(LF_CFG.nftV2ContractAddress&&
+    LF_CFG.nftV2ContractAddress.toLowerCase()!==NFT_V2_ADDRESS.toLowerCase()){
+  toast("NFT v2 address failed the safety check — nothing was sent",7000);
+  sfx("error");return}
+ try{const pend=JSON.parse(localStorage.getItem("lf_pending_migrate")||"null");
+  if(pend&&pend.tokenId==token&&pend.legacy&&
+     pend.legacy.toLowerCase()===legacy.toLowerCase()&&pend.migrateTx){
+   lfMigrateBusy=true;
+   toast("Migration already sent — verifying it, do not migrate again…",6000);
+   try{await finishMigrate(legacy,token,pend.migrateTx)}
+   catch(e){sfx("error");toast("Migration verify: "+((e&&e.message)||e),8000)}
+   finally{lfMigrateBusy=false}
+   return}}catch(e){}
+ if(!S.wallet||!S.wallet.linked){
+  const ok=await connectWallet();if(!ok)return;
+  toast("Wallet linked — tap MIGRATE TO v2 again");return}
+ const linked=S.wallet.addr.toLowerCase();
+ lfMigrateBusy=true;
+ try{
+  if(!window.ethereum)throw new Error("No wallet found here — open the game in your wallet browser");
+  const acc=await window.ethereum.request({method:"eth_requestAccounts"});
+  if(!acc||acc[0].toLowerCase()!==linked)
+   throw new Error("Switch your wallet to the linked address "+shortAddr(linked));
+  await ensureLiteForgeChain();
+  const tokenWord=lfWordNum(token);
+  const cardBytes=new TextEncoder().encode(n.id);
+  const cardPadded=new Uint8Array(Math.ceil(cardBytes.length/32)*32);
+  cardPadded.set(cardBytes);
+  const cardConfigData="0x8f14bf30"+lfWordNum(32)+lfWordNum(cardBytes.length)+
+   [...cardPadded].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const [code,ownerOut,cardOut,approvedOut,migratedOut,configOut]=
+   await lfRpcBatch([
+    ["eth_getCode",[NFT_V2_ADDRESS,"latest"]],
+    ["eth_call",[{to:legacy,data:"0x6352211e"+tokenWord},"latest"]],
+    ["eth_call",[{to:legacy,data:"0xc22b8d82"+tokenWord},"latest"]],
+    ["eth_call",[{to:legacy,data:"0x081812fc"+tokenWord},"latest"]],
+    ["eth_call",[{to:NFT_V2_ADDRESS,
+      data:"0x5f185dce"+lfWordAddr(legacy)+tokenWord},"latest"]],
+    ["eth_call",[{to:NFT_V2_ADDRESS,data:cardConfigData},"latest"]],
+   ]);
+  if(!code||code==="0x")throw new Error("NFT v2 contract not found on-chain");
+  const owner=ownerOut?("0x"+String(ownerOut).slice(-40)).toLowerCase():null;
+  if(owner!==linked)throw new Error("This NFT is not owned by your linked wallet on-chain");
+  if(lfDecAbiString(cardOut)!==n.id)
+   throw new Error("On-chain card does not match this NFT");
+  if(migratedOut&&BigInt(migratedOut)!==0n)
+   throw new Error("This legacy NFT was already migrated");
+  const words=String(configOut||"").replace(/^0x/,"").match(/.{64}/g)||[];
+  const cap=n2=>words[n2]?Number(BigInt("0x"+words[n2])):0;
+  if(cap(0)!==1||cap(4)>=cap(2))
+   throw new Error("Migration reserve for this card is full — your legacy NFT stays valid");
+  const approved=approvedOut?
+   ("0x"+String(approvedOut).slice(-40)).toLowerCase():null;
+  if(!(await lfConfirm("Migrate "+CARDS[n.id].name+" NFT #"+token+" to NFT v2?\n\n"+
+   "• Same card, new v2 token, supply capped\n"+
+   "• Legacy NFT is burned / sent to dead address in the same tx\n"+
+   "• Step 1: approve ONLY this token to v2\n"+
+   "• Step 2: migrate\n"+
+   "• v2 contract "+NFT_V2_ADDRESS+"\n"+
+   "• Gas only, value 0 zkLTC both steps\n"+
+   "• Never approval for all NFTs","MIGRATE TO v2")))return;
+  if(approved!==NFT_V2_ADDRESS.toLowerCase()){
+   const approveData="0x095ea7b3"+lfWordAddr(NFT_V2_ADDRESS)+tokenWord;
+   await lfSimulate(linked,legacy,approveData);
+   toast("MetaMask step 1/2: approve ONLY NFT #"+token+" to v2, value 0 zkLTC",7000);
+   const approveTx=await window.ethereum.request({
+    method:"eth_sendTransaction",
+    params:[{from:linked,to:legacy,value:"0x0",data:approveData}]});
+   try{localStorage.setItem("lf_pending_migrate",JSON.stringify(
+    {legacy,tokenId:token,approveTx,stage:"approved"}))}catch(e){}
+   const approveReceipt=await lfWaitReceipt(approveTx);
+   if(!approveReceipt||approveReceipt.status!=="0x1")
+    throw new Error("Approve not confirmed — use CLEAR APPROVAL in Collection if it landed");
+   const approvedNow=await lfRpc("eth_call",
+    [{to:legacy,data:"0x081812fc"+tokenWord},"latest"]);
+   if(("0x"+String(approvedNow).slice(-40)).toLowerCase()!==
+      NFT_V2_ADDRESS.toLowerCase())
+    throw new Error("Approval did not land for v2 — nothing migrated");
+  }
+  const migrateData="0xad68ebf7"+lfWordAddr(legacy)+tokenWord;
+  try{await lfSimulate(linked,NFT_V2_ADDRESS,migrateData)}
+  catch(e){
+   toast("Migration simulation failed — approval is still set for this token. Tap CLEAR APPROVAL to remove it.",9000);
+   throw e;
+  }
+  toast("MetaMask step 2/2: migrate to NFT v2, value 0 zkLTC (gas only)",7000);
+  const migrateTx=await window.ethereum.request({
+   method:"eth_sendTransaction",
+   params:[{from:linked,to:NFT_V2_ADDRESS,value:"0x0",data:migrateData}]});
+  try{localStorage.setItem("lf_pending_migrate",JSON.stringify(
+   {legacy,tokenId:token,migrateTx,stage:"migrating"}))}catch(e){}
+  const receipt=await lfWaitReceipt(migrateTx);
+  if(!receipt)throw new Error("Migration sent but not mined yet — reopen Collection, it is saved");
+  if(receipt.status!=="0x1")
+   throw new Error("Migration failed on-chain — legacy NFT is still yours; clear the approval if you stop");
+  await finishMigrate(legacy,token,migrateTx);
+ }catch(e){
+  sfx("error");
+  toast(e&&e.code===4001?"Rejected in wallet — NFT not migrated. If step 1 landed, clear the approval in Collection."
+   :("Migrate: "+((e&&e.message)||e)),9000);
+ }finally{lfMigrateBusy=false}
+}
+
 /* Resume verifying a burn sent in an earlier session. */
 setTimeout(async()=>{
  try{
@@ -2006,7 +2210,7 @@ async function lfRpc(method,params){
   headers:{"content-type":"application/json"},
   body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
  const d=await r.json().catch(()=>null);
- if(!d||d.error)throw new Error("RPC error");
+ if(!d||d.error)throw new Error(d&&d.error&&d.error.message?d.error.message:"RPC error");
  return d.result;
 }
 async function lfRpcBatch(calls){
@@ -2043,7 +2247,7 @@ async function loadWalletChain(force){
   await loadLfConfig();
   const v1=LF_CFG.contractAddress||"0x82867295C582e14AaE15e4dBc60BdE340B226B09";
   const dragon=LF_CFG.dragonContractAddress||"0x0b665C05d30d44ecD9346f211927557B610a69b0";
-  const contracts=[{addr:v1,label:"NFT v1"},{addr:dragon,label:"Dragon NFT (LFDRAGON)"}];
+  const contracts=[{addr:NFT_V2_ADDRESS,label:"NFT v2 (LFNFT)",v2:true},{addr:v1,label:"NFT v1"},{addr:dragon,label:"Dragon NFT (LFDRAGON)"}];
   if(LF_CFG.mechaContractAddress)contracts.push({addr:LF_CFG.mechaContractAddress,label:"Mecha NFT (LFMECHA)"});
   if(LF_CFG.fusionContractAddress)contracts.push({addr:LF_CFG.fusionContractAddress,label:"Fusion NFT (LFFUSION) · 4x Gems"});
   const [zkHex,aegisHex]=await Promise.all([
@@ -2055,7 +2259,7 @@ async function loadWalletChain(force){
      and show only tokens whose ownerOf is this wallet. */
   const nfts=[];
   for(const c of contracts){
-   const supplyHex=await lfRpc("eth_call",[{to:c.addr,data:"0x18160ddd"},"latest"])
+   const supplyHex=await lfRpc("eth_call",[{to:c.addr,data:c.v2?"0xa2309ff8":"0x18160ddd"},"latest"])
     .catch(()=>null);
    let hi=supplyHex?Number(BigInt(supplyHex)):0;
    for(const n of S.nfts)
@@ -2501,7 +2705,7 @@ async function mintGachaVoucher(v){
  await ensureLiteForgeChain();
  toast("MetaMask: mintWithVoucher to the NFT contract "+shortAddr(v.contractAddress)+", value 0 zkLTC (gas only) — never an approval",6000);
  const txHash=await window.ethereum.request({method:"eth_sendTransaction",params:[{
-  from:v.to,to:v.contractAddress,value:"0x0",data:encodeMintCalldata(v)}]});
+  from:lfCheckMintVoucher(v).to,to:v.contractAddress,value:"0x0",data:encodeMintCalldata(v)}]});
  try{localStorage.setItem("lf_pending_mint",JSON.stringify({voucherId:v.id,txHash}))}catch(e){}
  toast("Mint transaction sent — waiting for confirmation…");
  const conf=await confirmMint(v.id,txHash);
@@ -3697,11 +3901,11 @@ function pendingVoucherHTML(){
   ${LF_PENDING_VOUCHERS.map(v=>`<div class="combinerow">
    <img src="${A}${CARDS[v.cardId]?CARDS[v.cardId].img:"hero"}.webp" alt="">
    <div class="cbinfo"><b>${CARDS[v.cardId]?CARDS[v.cardId].name:v.cardId} NFT</b>
-   <small>Voucher ready · wallet ${shortAddr(v.to)}</small></div>
-   <button class="combinebtn" data-lf-onclick="h115" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(v.id)]))}">MINT NFT</button></div>`).join("")}</div>`;
+   <small>${v.legacyMinted?"Already minted on legacy contract — refresh Collection, then migrate to v2":"Voucher ready · wallet "+shortAddr(v.to)}</small></div>
+   ${v.legacyMinted?"":`<button class="combinebtn" data-lf-onclick="h115" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(v.id)]))}">MINT NFT</button>`}</div>`).join("")}</div>`;
 }
 async function resumeMintVoucher(id){
- const v=(LF_PENDING_VOUCHERS||[]).find(x=>x.id===id);if(!v)return;
+ const v=(LF_PENDING_VOUCHERS||[]).find(x=>x.id===id);if(!v||v.legacyMinted)return;
  try{const conf=await mintGachaVoucher(v);
   LF_PENDING_VOUCHERS=(LF_PENDING_VOUCHERS||[]).filter(x=>x.id!==id);
   sfx("gacha");renderCollection();renderShop();updateHomeBadges();
@@ -3847,6 +4051,16 @@ function applyServerState(state){
  try{const c={...S};delete c.minting;lfLastSaved=JSON.stringify(c)}catch(e){}
  try{syncGems()}catch(e){} /* lf-mat-burn-header: saldo header ikut state server saat itu juga */
 }
+function lfCheckMintVoucher(v){
+ const linked=S.wallet&&S.wallet.addr&&S.wallet.addr.toLowerCase();
+ if(!v||!v.contractAddress||v.contractAddress.toLowerCase()!==NFT_V2_ADDRESS.toLowerCase())
+  throw new Error("Mint blocked: voucher is not for the pinned NFT v2 contract");
+ if(!linked||!v.to||v.to.toLowerCase()!==linked)
+  throw new Error("Mint blocked: voucher recipient is not your linked wallet");
+ if(!v.signature||!/^0x[0-9a-fA-F]{130}$/.test(v.signature))
+  throw new Error("Mint blocked: voucher signature is invalid");
+ return v;
+}
 function encodeMintCalldata(v){
  const pad32=h=>h.padStart(64,"0");
  const addrWord=pad32(v.to.toLowerCase().replace("0x",""));
@@ -3913,7 +4127,7 @@ async function combineNft(id){
   await ensureLiteForgeChain();
   toast("MetaMask: mintWithVoucher to the NFT contract, value 0 zkLTC (gas only) — never an approval",6000);
   const txHash=await window.ethereum.request({method:"eth_sendTransaction",params:[{
-   from:v.to,to:v.contractAddress,value:"0x0",data:encodeMintCalldata(v)}]});
+   from:lfCheckMintVoucher(v).to,to:v.contractAddress,value:"0x0",data:encodeMintCalldata(v)}]});
   try{localStorage.setItem("lf_pending_mint",JSON.stringify({voucherId:v.id,txHash}))}catch(e){}
   toast("Mint transaction sent — waiting for confirmation…");
   const conf=await confirmMint(v.id,txHash);
@@ -4161,7 +4375,7 @@ async function runFusionOrder(order){
  if(!mintTx){
   toast("MetaMask: mint your Fusion NFT — value 0 zkLTC (gas only), never an approval",7000);
   mintTx=await window.ethereum.request({method:"eth_sendTransaction",params:[{
-   from:v.to,to:v.contractAddress,value:"0x0",data:encodeMintCalldata(v)}]});
+   from:lfCheckMintVoucher(v).to,to:v.contractAddress,value:"0x0",data:encodeMintCalldata(v)}]});
   try{localStorage.setItem("lf_pending_mint",
    JSON.stringify({voucherId:v.id,txHash:mintTx}))}catch(e){}
  }
@@ -4288,8 +4502,10 @@ function renderCollection(){
   $("#colsub").textContent=S.nfts.length
    ?`${S.nfts.length} NFT foil card${S.nfts.length>1?"s":""} in your LitVM wallet · UR NFT burn = 1,000 AEGIS · Fusion NFT = 4x Prediction Gems`
    :"NFT foil cards live here, separate from coin cards";
-  lfSetHTML($("#colgrid"),(mine.length?mine.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
-    <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join("")
+  const legacyMine=mine.filter(n=>n.onchain&&!n.listed&&nftIsLegacy(n));
+  const migPanel=legacyMine.length?`<div class="panel" data-lf-style="grid-column:1/-1;margin:0"><h3>⬡ NFT v2 migration available — ${legacyMine.length} legacy NFT</h3><p>Legacy mint is frozen. Migrate each NFT to capped NFT v2 (LFNFT), owned by a 2-of-3 Safe multisig. Same card, legacy token burned/dead in the same transaction. Exact approve for one token only — never approval for all.</p></div>`:"";
+  lfSetHTML($("#colgrid"),migPanel+(mine.length?mine.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
+    <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}${migrateBtnHTML(n)}${clearApprovalBtnHTML(n)}</div>`).join("")
    :`<div class="nftempty"><h3>◈ No NFT foil cards yet</h3>
      <p>NFT is UR tier only — 3 per series. Booster Box (${NFT_BOX_PRICE} zkLTC) is 100% NFT, Single Pack only ${NFT_PACK_ODDS}%, direct buy ${NFT_DIRECT_PRICE} zkLTC (50% of box) at ${NFT_DIRECT_ODDS}% rate.</p>
      <button class="walletbtn" data-lf-onclick="h99">OPEN NFT GACHA</button></div>`));
@@ -4752,8 +4968,8 @@ function nftPriceLabel(l){return l.currency==="aegis"
  ?AEGIS_IC+" "+fmtLedgerAegis(l.price)+" AEGIS":fmtZkltc(l.price)+" zkLTC"}
 function fmtZkltc(v){const n=Number(v)||0;
  return n.toLocaleString("en-US",{maximumFractionDigits:6})}
-function mktSeriesLabel(l){return (l.fusion||FUSION_IDS.includes(l.cardId))?"FUSION NFT · 4x GEMS":{dragon:"LFDRAGON",mecha:"LFMECHA"}[l.series]||"NFT v1"}
-function nftContractLabel(l){return ((l.fusion||FUSION_IDS.includes(l.cardId))?"Fusion NFT (LFFUSION)":l.series==="dragon"?"Dragon NFT (LFDRAGON)":l.series==="mecha"?"Mecha NFT (LFMECHA)":"NFT v1")+
+function mktSeriesLabel(l){return l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2"+((l.fusion||FUSION_IDS.includes(l.cardId))?" · FUSION · 4x GEMS":""):(l.fusion||FUSION_IDS.includes(l.cardId))?"FUSION NFT · 4x GEMS":{dragon:"LFDRAGON",mecha:"LFMECHA"}[l.series]||"NFT v1"}
+function nftContractLabel(l){return (l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2 (LFNFT)":(l.fusion||FUSION_IDS.includes(l.cardId))?"Fusion NFT (LFFUSION)":l.series==="dragon"?"Dragon NFT (LFDRAGON)":l.series==="mecha"?"Mecha NFT (LFMECHA)":"NFT v1")+
  " · "+shortAddr(l.contractAddress)}
 let nftMktLoading=null;
 async function loadNftMarket(){
@@ -4793,7 +5009,7 @@ async function renderNftMarket(){
     wakilnya yang termurah; AEGIS termurah dulu, lalu zkLTC termurah. */
  const nftGroups=(()=>{const by={};
   for(const l of NFTMKT.listings){if(!CARDS[l.cardId])continue;
-   const k=l.cardId+"|"+l.currency;
+   const k=l.cardId+"|"+l.currency+"|"+String(l.contractAddress||"").toLowerCase();
    if(!by[k])by[k]={l,qty:0};by[k].qty++;
    if(Number(l.price)<Number(by[k].l.price))by[k].l=l;}
   return Object.values(by).sort((a,b)=>
@@ -5285,7 +5501,7 @@ function startDuel(){
  const _mb=$("#matchbot");if(_mb)_mb.style.display="none";
  if(foeImg)foeImg.src="assets/card-back-v3.webp";
  title.textContent="DUEL ARENA";
- const _ms=$("#matchsub");if(_ms)_ms.textContent="Casual duel · BOT opponent";
+ const _ms=$("#matchsub");if(_ms)_ms.textContent="Casual duel · BOT Normal opponent";
  fx.classList.add("on");sfx("spell");
  const opp=pickCasualAI();
  const silhouettes=shuffle(CASUAL_AI.map(o=>o.img));
@@ -5335,9 +5551,9 @@ function beginDuel(cfg){
   const take=Math.min(n,deckLimit(id),S.owned[id]||0,30-_legalTotal);
   if(take>0){_legalDeck[id]=take;_legalTotal+=take}}
  const myDeck=(_legalTotal>=20&&_legalTotal<=30)?_legalDeck:STARTER;
- /* lf-bot-coinflip-22des (Bos 22 Des): duel lokal guest Casual/Story
-    coin flip adil seperti server — jangan pemain duluan terus. */
- const _meFirst=Math.random()<0.5;
+ /* lf-bot-coinflip-55-22des: duel lokal guest Casual/Story
+    musuh duluan 55%, pemain 45%, sama seperti server. */
+ const _meFirst=Math.random()<0.45;
  D={fields:{me:null,ai:null},me:newPlayer(myDeck,null,fusionUnlockedIds()),
     ai:newPlayer(cfg.deck||AI_DECK,cfg.lp,cfg.extra||fusionForDeck(cfg.deck||AI_DECK)),turn:1,turnSeq:1,phase:"main",myTurn:_meFirst,summonUsed:false,attacker:null,pending:null,busy:false,over:false,justSet:null,trapFx:null,aiStage:0,aiStageTurn:0,aiSetsDone:0,aiSummoned:false,aiSafe:true,log:_meFirst?"Coin flip — you go first. Your move, Duelist.":"Coin flip — opponent goes first.",
     foe:Object.assign({mat:FOE_MATS[(cfg.foe||{}).name||"Veyra"]||"forge"},cfg.foe||{name:"Veyra",title:"BOT",img:"hades"}),story:(cfg.story===undefined?null:cfg.story),
@@ -6496,9 +6712,9 @@ function attackTheme(c){return ATTACK_THEME[Object.keys(CARDS).find(k=>CARDS[k]=
   ["#ffd94d","rgba(255,215,90,.42)","spell"])}
 /* Kartu monster BESAR turun ke zona PERSIS Field Spell (Bos 20 Des
    koreksi "G sama"): sesudah showcase summon, kartu yang sama
-   diam 520ms selagi latar/label memudar (ukuran disamakan kartu
+   diam 320ms selagi latar/label memudar (ukuran disamakan kartu
    popup Field Spell: HP min(54vw,215px), pad min(36vw,245px),
-   layar pendek min(44vw,180px)), lalu turun 1.580ms easing (summon diperlambat Bos 21 Des 15:11, tidak lagi persis Field Spell)
+   layar pendek min(44vw,180px)), lalu turun 980ms easing (dipercepat Bos 22 Des 15:12; total 1.300ms)
    cubic-bezier(.45,.05,.25,1) + keyframe tengah yang sama ke
    tengah zona, mendarat seukuran zona opacity .62 (= kartu mini
    transparan di meja). Selama turun kartu mini + hologram +
@@ -6551,12 +6767,12 @@ async function lfDescendSummonCard(id,side,zones,cardEl,fx,host){
   flights.push({fly,zone,anim:fly.animate([
    {transform:"translate3d(0,0,0) rotate(0deg) scale(1)",opacity:.92,offset:0},
    {transform:`translate3d(${cx}px,${cy}px,0) rotate(0deg) scale(${sField})`,
-    opacity:.92,offset:520/2100},
+    opacity:.92,offset:320/1300},
    {transform:`translate3d(${cx+(dx-cx)*.55}px,${cy+(dy-cy)*.42}px,0) rotate(${rot*.55}deg) scale(${(sField+sEnd)/2})`,
-    opacity:.92,offset:520/2100+(1580/2100)*.55},
+    opacity:.92,offset:320/1300+(980/1300)*.55},
    {transform:`translate3d(${dx}px,${dy}px,0) rotate(${rot}deg) scale(${sEnd})`,
     opacity:.62,offset:1}],
-   {duration:2100,easing:"cubic-bezier(.45,.05,.25,1)",fill:"forwards"})});
+   {duration:1300,easing:"cubic-bezier(.45,.05,.25,1)",fill:"forwards"})});
  }
  if(!flights.length)return false;
  /* lf-kartu-turun-ringan: selama kartu turun, semua animasi CSS
@@ -6565,7 +6781,7 @@ async function lfDescendSummonCard(id,side,zones,cardEl,fx,host){
     sendiri WAAPI transform/opacity, tidak ikut dijeda. */
  window._lfDescendN=(window._lfDescendN||0)+1;
  document.body.classList.add("lf-descending");
- /* Latar showcase memudar 520ms (summon diperlambat Bos 21 Des 15:11);
+ /* Latar showcase memudar 320ms (dipercepat Bos 22 Des 15:12);
     yang terlihat tinggal kartu besar yang turun. */
  if(fx)fx.classList.add("lf-summon-descend");
  try{await Promise.all(flights.map(f=>f.anim.finished))}catch(e){}
@@ -8774,13 +8990,20 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
  let trapGo=false;
  if(defSide==="ai"&&respOpts.length){
   const _lethal=defIdx===null&&atkOf(att)>=B.lp;
+  const _atk=atkOf(att),_def=defIdx===null?null:B.monsters[defIdx];
+  const _defVal=!_def?0:_def.faceup&&_def.pos==="atk"?atkOf(_def):defOf(_def);
+  const _loses=!!_def&&(_def.pos==="atk"?_atk>=_defVal:_atk>_defVal);
+  const _dmg=defIdx===null?_atk:_def&&_def.pos==="atk"&&_atk>_defVal?_atk-_defVal:0;
   const _worth=o=>{const fx=CARDS[o.id].fx;
-   if(fx==="facedown")return atkOf(att)>=1600||_lethal;
-   if(fx==="destroy"||fx==="mirror")return atkOf(att)>=1300||_lethal;
-   if(fx==="weaken")return atkOf(att)>=1500||_lethal;
-   return true};
+   /* lf-bot-normal-22des: tanpa tahan acak 8% gaya Easy */
+   if(fx==="destroy"||fx==="mirror")return _lethal||_loses||_dmg>=700||_atk>=1900;
+   if(fx==="snare"||fx==="facedown")return _lethal||_loses||_dmg>=500||_atk>=2100;
+   if(fx==="weaken")return _lethal||(_loses&&_atk-800<_defVal)||(defIdx===null&&_atk>=1800);
+   if(fx==="boost")return !!_def&&_def.faceup&&_def.pos==="atk"&&_atk>=_defVal&&_atk<_defVal+500;
+   if(fx==="stkill")return !!fieldOf(attSide)&&_atk>=1700;
+   return _lethal||_loses};
   const _pick=respOpts.find(_worth);
-  if(_pick){trapIdx=_pick.zone;trapGo=Math.random()<0.92}}
+  if(_pick){trapIdx=_pick.zone;trapGo=true}}
  if(trapIdx>=0&&defSide==="me"){D.log=CARDS[att.id].name+" attacks — choose a response!";renderDuel();
   const _gen=_duelGen;
   const pick=await trapPrompt(respOpts[0].id,CARDS[att.id].name,false,respOpts);
@@ -9128,7 +9351,7 @@ async function aiCoreSpells(phase){
     renderDuel();await summonFx(grave.id,"ai",zi);
     if(zi>=0&&D.ai.monsters[zi])delete D.ai.monsters[zi].summoning;
     await summonFxThenVeil("ai",zi,grave.id);
-    renderDuel();if(checkEnd())return;await sleep(1900)}} /* lf-bos-bot-tunggu-animasi lokal */
+    renderDuel();if(checkEnd())return;await sleep(1600)}} /* lf-bos-bot-tunggu-animasi lokal */
   si=handIdx("tokens");
   const free=D.ai.monsters.map((m,i)=>m?-1:i).filter(i=>i>=0);
   const tributeInHand=D.ai.hand.some(h=>CARDS[h.id].kind==="monster"&&tributeNeeded(CARDS[h.id])>0);
@@ -9140,7 +9363,7 @@ async function aiCoreSpells(phase){
     D.log=foeName()+" Special Summons 2 Ember Tokens! They cannot attack this turn.";
     renderDuel();await summonFx("embertoken","ai",free.slice(0,2));
     free.slice(0,2).forEach(z=>{if(D.ai.monsters[z])delete D.ai.monsters[z].summoning});
-    renderDuel();await sleep(1900)}} /* dua Ember Token + hologram selesai */
+    renderDuel();await sleep(1600)}} /* dua Ember Token + hologram selesai */
  }
  if(phase==="battle"){
   let si=handIdx("facedown");
@@ -9358,7 +9581,7 @@ async function aiTurnInner(){
   D.justSummoned={side:"ai",i:zi};
   D.log=pos==="atk"?`${foeName()} summoned ${x.c.name}!`:foeName()+" set a monster.";
   if(pos==="atk")await summonFxThenVeil("ai",zi,x.h.id);
-  summoned=true;D.aiSummoned=true;D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?1900:1400);break;
+  summoned=true;D.aiSummoned=true;D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?1600:1400);break;
  }
  if(!summoned){D.log=foeName()+" passes the Main Phase.";renderDuel();await sleep(550)}
  _go(11);renderDuel()}
@@ -9620,7 +9843,7 @@ function pvpMatchSearchUi(searching,mode){
  if(sub)sub.textContent=mode==="casual"?"Casual · searching player first · BOT in 10s":"Ranked · "+S.rp.toLocaleString("en-US")+" RP · 0s";
  if(fill)fill.style.width="12%";
  if(bot){bot.style.display="none";
-  bot.textContent=mode==="casual"?"DUEL BOT NOW":"DUEL BOT · NO RP";
+  bot.textContent=mode==="casual"?"DUEL BOT NOW":"DUEL BOT · NORMAL · NO RP";
   bot.onclick=mode==="casual"?casualBotFallback:pvpPlayBot}
  if(cancel)cancel.style.display="";
  fx.classList.add("on");
@@ -9950,10 +10173,12 @@ async function pvpApplyView(view,animate){
    ai:D.fields&&D.fields.ai?{...D.fields.ai}:null},
   me:{lp:D.me.lp,hand:(D.me.hand||[]).map(h=>({...h})),
    grave:D.me.grave,graveCards:[...(D.me.graveCards||[])],
+   graveUnknown:D.me.graveUnknown||0,banished:[...(D.me.banished||[])],
    monsters:D.me.monsters.map(m=>m?{...m}:null),
    st:D.me.st.map(s=>s?{...s}:null)},
   ai:{lp:D.ai.lp,handCount:(D.ai.hand||[]).length,
    grave:D.ai.grave,graveCards:[...(D.ai.graveCards||[])],
+   graveUnknown:D.ai.graveUnknown||0,banished:[...(D.ai.banished||[])],
    monsters:D.ai.monsters.map(m=>m?{...m}:null),
    st:D.ai.st.map(s=>s?{...s}:null)}}:null;
  D={fields:view.fields?{me:view.fields.mine?{id:view.fields.mine.id,side:"me"}:null,
@@ -9961,7 +10186,7 @@ async function pvpApplyView(view,animate){
     :{me:view.field&&view.field.mine?{id:view.field.id,side:"me"}:null,
       ai:view.field&&!view.field.mine?{id:view.field.id,side:"ai"}:null},
     me:{lp:view.me.lp,hand:view.me.hand,deck:new Array(view.me.deckCount).fill(null),
-     grave:view.me.grave,graveCards:view.me.graveCards||[],graveUnknown:Math.max(0,(view.me.grave||0)-(view.me.graveCards||[]).length),
+     grave:view.me.grave,graveCards:view.me.graveCards||[],graveUnknown:Math.max(0,(view.me.grave||0)-(view.me.graveCards||[]).length),banished:[...(view.me.banished||[])],
      searchDeckIds:view.me.searchDeckIds||null,monsters:view.me.monsters,st:view.me.st,
      extra:[...(view.me.extra||[])],
      extraOwned:[...(view.me.extraOwned||view.me.extra||[])],
@@ -9970,7 +10195,7 @@ async function pvpApplyView(view,animate){
      ritualDeckIds:view.me.ritualDeckIds||null},
     ai:{lp:view.foe.lp,hand:new Array(view.foe.handCount).fill({}),
      deck:new Array(view.foe.deckCount).fill(null),grave:view.foe.grave,
-     graveCards:view.foe.graveCards||[],graveUnknown:Math.max(0,(view.foe.grave||0)-(view.foe.graveCards||[]).length),
+     graveCards:view.foe.graveCards||[],graveUnknown:Math.max(0,(view.foe.grave||0)-(view.foe.graveCards||[]).length),banished:[...(view.foe.banished||[])],
      monsters:view.foe.monsters.map(m=>m?(m.facedown?{id:null,pos:"def",faceup:false,atkMod:0,attacked:false}:m):null),
      st:view.foe.st,extra:new Array(view.foe.extraCount||0).fill(null),extraUsed:false,
      oathUsedTurn:view.foe.oathUsedTurn??null,oathActiveTurn:view.foe.oathActiveTurn??null},
@@ -9980,7 +10205,7 @@ async function pvpApplyView(view,animate){
     log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
     deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).filter(e=>e.seq<=(PVP.lastEventSeq||0)).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
     foe:{mat:view.foe.mat||null,name:view.foe.name,
-     title:view.foe.title||(view.foe.isBot?"BOT · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
+     title:view.foe.title||(view.foe.isBot?"BOT Normal · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
      style:view.foe.style||null,img:view.foe.img||"hades",avatar:null}};
  ["me","ai"].forEach(sd=>{let _tn=0;D[sd].monsters.forEach((m,z)=>{
    if(!m||m.id!=="embertoken")return;
@@ -10042,6 +10267,8 @@ async function pvpApplyView(view,animate){
    fields:{me:D.fields.me?{...D.fields.me}:null,ai:D.fields.ai?{...D.fields.ai}:null},
    meGrave:D.me.grave,aiGrave:D.ai.grave,
    meGraveCards:[...(D.me.graveCards||[])],aiGraveCards:[...(D.ai.graveCards||[])],
+   meGraveUnknown:D.me.graveUnknown||0,aiGraveUnknown:D.ai.graveUnknown||0,
+   meBanished:[...(D.me.banished||[])],aiBanished:[...(D.ai.banished||[])],
    meSt:D.me.st.map(s=>s?{...s}:null),aiSt:D.ai.st.map(s=>s?{...s}:null),
    meMons:D.me.monsters.map(m=>m?{...m}:null),
    aiMons:D.ai.monsters.map(m=>m?{...m}:null)};
@@ -10193,6 +10420,8 @@ async function pvpApplyView(view,animate){
     ai:sim.fields.ai?{...sim.fields.ai}:null};
    D.me.grave=sim.me.grave;D.ai.grave=sim.ai.grave;
    D.me.graveCards=[...sim.me.graveCards];D.ai.graveCards=[...sim.ai.graveCards];
+   D.me.graveUnknown=sim.me.graveUnknown||0;D.ai.graveUnknown=sim.ai.graveUnknown||0;
+   D.me.banished=[...(sim.me.banished||[])];D.ai.banished=[...(sim.ai.banished||[])];
    if(_botTurnStart){
     D.me.hand=sim.me.hand.map(h=>({...h}));
     D.ai.hand=new Array(sim.ai.handCount).fill({})}
@@ -10324,6 +10553,23 @@ async function pvpApplyView(view,animate){
     if(D[st.sd].monsters[st.i]===st.m)D[st.sd].monsters[st.i]=null;
     _stagedDead.splice(k,1);changed=true}
    if(changed)renderDuel()};
+  /* lf-grave-event-sync-22des: terapkan snapshot Graveyard/
+     Banished server tepat sesudah animasi event-nya. Monster
+     kena Trap/serangan/Spell/tumbal langsung terhitung + tampil
+     di isi Graveyard, tidak menunggu batch replay selesai. */
+  const _applyGraveSnap=ev=>{
+   if(!ev||!ev.graveSnap||!D)return;
+   const actor=ev.mine?"me":"ai",other=ev.mine?"ai":"me";
+   [[actor,ev.graveSnap.actor],[other,ev.graveSnap.other]].forEach(([sd,snap])=>{
+    if(!snap||!D[sd])return;
+    D[sd].graveCards=[...(snap.graveCards||[])];
+    D[sd].graveUnknown=snap.graveUnknown||0;
+    D[sd].banished=[...(snap.banished||[])];
+    syncGrave(D[sd]);
+    if(sim&&sim[sd]){sim[sd].graveCards=[...D[sd].graveCards];
+     sim[sd].graveUnknown=D[sd].graveUnknown;sim[sd].grave=D[sd].grave;
+     sim[sd].banished=[...D[sd].banished]}});
+   renderDuel()};
   try{
    /* lf-coinflip-tahan-bot-22des: tahan SEMUA replay (bukan hanya
       awal giliran bot) sampai coin flip + hasil + banner selesai.
@@ -10391,6 +10637,7 @@ async function pvpApplyView(view,animate){
       else{const fin=sd0==="me"?_fin.meMons[_zSet]:_fin.aiMons[_zSet];
        if(fin)D[sd0].monsters[_zSet]={...fin}}}
      sfx("draw");renderDuel();
+     _applyGraveSnap(ev);
      if(_botPace&&!ev.mine)await _pace(900);
      _dropStaged(ev);continue}
     if(_botPace&&!ev.mine&&(ev.type==="set"||ev.type==="phase"||
@@ -10572,6 +10819,7 @@ async function pvpApplyView(view,animate){
     _dropStaged(ev);
     if(["spell","trap","handtrap","effect"].includes(ev.type)&&window._lfSpellDeferredCleanup)
      await window._lfSpellDeferredCleanup();
+    _applyGraveSnap(ev);
     if(["spell","handtrap","effect"].includes(ev.type)&&/gains 700 LP|damage/i.test(ev.msg||"")){
      D.me.lp=_fin.meLp;D.ai.lp=_fin.aiLp;renderDuel()}
     if(_botPace&&ev.type==="attack"){
@@ -10580,10 +10828,10 @@ async function pvpApplyView(view,animate){
      renderDuel()}
     if(_botPace&&!ev.mine&&["summon","spell","trap","handtrap","effect","attack","position"].includes(ev.type))
      /* lf-bos-bot-tunggu-animasi: summon bot menunggu showcase+
-        turun+pause 0,35+hologram fade 0,8 dtk selesai penuh + jeda
+        turun+pause 0,35+hologram fade 0,5 dtk selesai penuh + jeda
         membaca sebelum aksi berikutnya; spell/trap/attack juga
         diberi napas membaca 900ms sesudah animasi/popup. */
-     await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?1900:1300);
+     await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?1600:1300);
    }
   }finally{PVP.busy=false;
    if(D&&D.pvpServer&&D.matchId===view.matchId){
@@ -10596,6 +10844,8 @@ async function pvpApplyView(view,animate){
      ai:_fin.fields.ai?{..._fin.fields.ai}:null};
     D.me.grave=_fin.meGrave;D.ai.grave=_fin.aiGrave;
     D.me.graveCards=[..._fin.meGraveCards];D.ai.graveCards=[..._fin.aiGraveCards];
+    D.me.graveUnknown=_fin.meGraveUnknown||0;D.ai.graveUnknown=_fin.aiGraveUnknown||0;
+    D.me.banished=[...(_fin.meBanished||[])];D.ai.banished=[...(_fin.aiBanished||[])];
     D.me.monsters=_fin.meMons.map(m=>m?{...m}:null);
     D.ai.monsters=_fin.aiMons.map(m=>m?{...m}:null);
     D.me.st=_fin.meSt.map(x=>x?{...x}:null);
