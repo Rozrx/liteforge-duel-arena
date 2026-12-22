@@ -271,7 +271,10 @@ h264:function(event,__a){event.stopPropagation();migrateNft(Number(__a[0]),""+__
 h265:function(event,__a){event.stopPropagation();clearMigrateApproval(Number(__a[0]),""+__a[1]+"")},
 h266:function(event,__a){buyCosmetic(''+__a[0]+'')},
 h267:function(event,__a){equipCosmetic(''+__a[0]+'')},
-h268:function(event,__a){equipCosmetic(null,''+__a[0]+'')}
+h268:function(event,__a){equipCosmetic(null,''+__a[0]+'')},
+h269:function(event,__a){rerollMission(''+__a[0]+'')},
+h270:function(event,__a){switchDeckSlot(Number(__a[0]))},
+h271:function(event,__a){buyDeckSlot()}
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){

@@ -2252,6 +2252,20 @@ const MIGRATIONS = [
     `CREATE INDEX IF NOT EXISTS idx_nft_migrations_user
      ON nft_migrations (user_id, created_at)`,
   ]},
+  { version: 34, statements: [
+    // lf-gems-extras-22des (Bos 22 Des 18:57-18:58): reroll misi
+    // (maks 3x/hari), slot deck tambahan (total maks 4), ganti nama
+    // (maks 1x/7 hari, pertama gratis). Aditif saja.
+    `CREATE TABLE IF NOT EXISTS mission_reroll_day (
+      user_id INTEGER NOT NULL, day TEXT NOT NULL,
+      active_json TEXT NOT NULL, rerolls INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, day))`,
+    `CREATE TABLE IF NOT EXISTS gems_extras (
+      user_id INTEGER PRIMARY KEY,
+      deck_slots INTEGER NOT NULL DEFAULT 2,
+      name_changes INTEGER NOT NULL DEFAULT 0,
+      last_name_change INTEGER)`,
+  ]},
   { version: 33, statements: [
     // lf-kosmetik-gems-22des (Bos 22 Des 18:50): toko kosmetik
     // Gems — sleeve/arena/frame/coin permanen per akun, murni
@@ -2793,6 +2807,23 @@ async function cosmeticState(db, userId) {
   } catch (e) { return { owned: [], equipped: {} }; } // pre-v33 database
 }
 
+/* lf-gems-extras-22des: slot deck + ganti nama, limit server. */
+const DECK_SLOT_PRICE = 300;
+const DECK_SLOT_MAX = 4;
+const NAME_CHANGE_COST = 200;
+const NAME_CHANGE_COOLDOWN_MS = 7 * 86400000;
+async function gemsExtras(db, userId) {
+  try {
+    const row = await db.prepare(
+      "SELECT deck_slots, name_changes, last_name_change FROM gems_extras WHERE user_id = ?")
+      .bind(userId).first();
+    if (row) return { deckSlots: Math.min(DECK_SLOT_MAX, Math.max(2, row.deck_slots || 2)),
+      nameChanges: row.name_changes || 0,
+      lastNameChange: row.last_name_change || null };
+  } catch (e) { /* pre-v34 */ }
+  return { deckSlots: 2, nameChanges: 0, lastNameChange: null };
+}
+
 /* ---------- rate limit ---------- */
 function clientIp(request) {
   // Hanya header Cloudflare yang dipercaya; X-Forwarded-For bisa
@@ -3251,6 +3282,22 @@ const MISSIONS_DEF = [
   { id: "summon", goal: 8, reward: 30 }, { id: "attack", goal: 10, reward: 30 },
   { id: "spell", goal: 3, reward: 30 }, { id: "pack", goal: 2, reward: 40 },
 ];
+/* lf-reroll-misi-22des: pool reroll — misi pengganti acak,
+   reward SAMA dengan misi yang diganti (tier 30/40), progres
+   memakai counter aksi yang sama (counter). Limit server:
+   maks 3 reroll/hari, biaya 50 Gems. */
+const MISSION_POOL_DEF = [
+  { id: "win2", counter: "win", goal: 2, reward: 30 },
+  { id: "summon12", counter: "summon", goal: 12, reward: 30 },
+  { id: "attack15", counter: "attack", goal: 15, reward: 30 },
+  { id: "spell5", counter: "spell", goal: 5, reward: 30 },
+  { id: "duel5", counter: "duel", goal: 5, reward: 40 },
+  { id: "pack3", counter: "pack", goal: 3, reward: 40 },
+  { id: "summon16", counter: "summon", goal: 16, reward: 40 },
+];
+const MISSIONS_ALL_DEF = [...MISSIONS_DEF, ...MISSION_POOL_DEF];
+const MISSION_REROLL_COST = 50;
+const MISSION_REROLL_DAILY_MAX = 3;
 const MISSION_BONUS_GEMS = 100;
 const MISSION_BONUS_COIN = 10;
 const CHAPTER_REWARDS = [200, 250, 300, 400, 500, 800];
@@ -3710,6 +3757,20 @@ async function aegisReturn(db, tenths, pool = "ecosystem") {
     "UPDATE aegis_pools SET issued_tenths = MAX(0, issued_tenths - ?) WHERE pool = ?")
     .bind(tenths, pool).run();
 }
+async function missionActive(db, userId, day) {
+  try {
+    const row = await db.prepare(
+      "SELECT active_json, rerolls FROM mission_reroll_day WHERE user_id = ? AND day = ?")
+      .bind(userId, day).first();
+    if (row) {
+      const ids = JSON.parse(row.active_json || "[]")
+        .filter((id) => MISSIONS_ALL_DEF.some((d) => d.id === id));
+      if (ids.length === MISSIONS_DEF.length)
+        return { active: ids, rerolls: row.rerolls || 0 };
+    }
+  } catch (e) { /* pre-v34 */ }
+  return { active: MISSIONS_DEF.map((d) => d.id), rerolls: 0 };
+}
 async function missionsMirror(db, userId) {
   const day = serverDay();
   const rows = await db.prepare(
@@ -3722,16 +3783,21 @@ async function missionsMirror(db, userId) {
     prog[r.mission_id] = r.prog;
     if (r.claimed) claimed[r.mission_id] = true;
   }
-  return { date: day, prog, claimed, bonus };
+  const act = await missionActive(db, userId, day);
+  return { date: day, prog, claimed, bonus, active: act.active,
+    rerolls: act.rerolls, rerollMax: MISSION_REROLL_DAILY_MAX,
+    rerollCost: MISSION_REROLL_COST };
 }
 async function missionProgress(db, userId, missionId, add) {
-  const def = MISSIONS_DEF.find((m) => m.id === missionId);
-  if (!def) return;
   const day = serverDay();
-  await db.prepare(`INSERT INTO mission_progress (user_id, day, mission_id, prog, claimed)
-    VALUES (?, ?, ?, ?, 0) ON CONFLICT(user_id, day, mission_id)
-    DO UPDATE SET prog = MIN(?, prog + ?)`)
-    .bind(userId, day, missionId, Math.min(def.goal, add), def.goal, add).run();
+  const { active } = await missionActive(db, userId, day);
+  for (const def of MISSIONS_ALL_DEF) {
+    if ((def.counter || def.id) !== missionId || !active.includes(def.id)) continue;
+    await db.prepare(`INSERT INTO mission_progress (user_id, day, mission_id, prog, claimed)
+      VALUES (?, ?, ?, ?, 0) ON CONFLICT(user_id, day, mission_id)
+      DO UPDATE SET prog = MIN(?, prog + ?)`)
+      .bind(userId, day, def.id, Math.min(def.goal, add), def.goal, add).run();
+  }
 }
 
 /* Prediction Activity = server truth, bukan state lama klien (Bos 20 Des:
@@ -4008,7 +4074,7 @@ async function syncMirror(db, user) {
       `SELECT id, kind, detail, created_at FROM transactions
        WHERE user_id = ? AND kind IN ('pack_open','nft_gacha_fulfilled',
          'exchange','buy_aegis','buy_aegis_zkltc','aegis_deposit_credited',
-         'playmat_buy','dupe_burn','cosmetic_buy')
+         'playmat_buy','dupe_burn','cosmetic_buy','mission_reroll','deck_slot_buy','name_change')
        ORDER BY id DESC LIMIT 30`).bind(user.id).all();
     const hist = [];
     for (const r of txRows.results || []) {
@@ -4050,6 +4116,18 @@ async function syncMirror(db, user) {
       } else if (r.kind === "playmat_buy") {
         hist.push({ id: "ledger-" + r.id, kind: "playmat", label: "Arena theme: " + d.mat,
           price: d.price + " Coin", at: r.created_at });
+      } else if (r.kind === "mission_reroll") {
+        hist.push({ id: "ledger-" + r.id, kind: "mission_reroll",
+          label: "Mission reroll: " + d.from + " → " + d.to,
+          price: d.cost + " Gems", at: r.created_at });
+      } else if (r.kind === "deck_slot_buy") {
+        hist.push({ id: "ledger-" + r.id, kind: "deck_slot",
+          label: "Deck slot " + d.slot + " unlocked",
+          price: d.price + " Gems", at: r.created_at });
+      } else if (r.kind === "name_change") {
+        hist.push({ id: "ledger-" + r.id, kind: "name_change",
+          label: "Display name: " + d.to,
+          price: d.cost ? d.cost + " Gems" : "Free", at: r.created_at });
       } else if (r.kind === "cosmetic_buy") {
         hist.push({ id: "ledger-" + r.id, kind: "cosmetic",
           label: "Cosmetic: " + d.item,
@@ -4066,6 +4144,12 @@ async function syncMirror(db, user) {
   } catch (e) { /* keep blob history */ }
   state.playmats = await playmatState(db, user.id);
   state.cosmetics = await cosmeticState(db, user.id);
+  state.gemsExtras = await gemsExtras(db, user.id);
+  if (!state.decks || typeof state.decks !== "object" || Array.isArray(state.decks))
+    state.decks = { "1": state.deck || {}, "2": {} };
+  if (!state.decks["1"]) state.decks["1"] = state.deck || {};
+  state.deckSlot = Math.min(state.gemsExtras.deckSlots,
+    Math.max(1, Number(state.deckSlot) || 1));
   const confirmed = await db.prepare(
     `SELECT v.card_id, v.token_id, v.tx_hash, v.wallet,
             COALESCE(v.contract_address, ?) AS contract_address
@@ -6552,11 +6636,12 @@ async function fulfillZkShopOrder(db, user, order) {
       .bind(PITY_LIMIT, def.n, now, user.id));
   }
   const packGoal = (MISSIONS_DEF.find((m) => m.id === "pack") || {}).goal || 2;
-  stmts.push(db.prepare(`INSERT INTO mission_progress
-      (user_id, day, mission_id, prog, claimed) VALUES (?, ?, 'pack', ?, 0)
+  for (const pm of [{ id: "pack", goal: packGoal }, { id: "pack3", goal: 3 }])
+    stmts.push(db.prepare(`INSERT INTO mission_progress
+      (user_id, day, mission_id, prog, claimed) VALUES (?, ?, ?, ?, 0)
     ON CONFLICT(user_id, day, mission_id)
     DO UPDATE SET prog = MIN(?, prog + ?)`)
-    .bind(user.id, serverDay(), Math.min(packGoal, def.n), packGoal, def.n));
+    .bind(user.id, serverDay(), pm.id, Math.min(pm.goal, def.n), pm.goal, def.n));
   stmts.push(ledgerStmt(db, user.id, "pack_open",
     { orderId: order.id, product: order.product, pack: order.series,
       n: def.n, premium: true, cost: 0, coin: 0, aegis: 0,
@@ -7614,9 +7699,14 @@ function pvpRewardStatements(db, match, state) {
       (state.rewards.instantSurrender || state.rewards.storyCompleteReplay ||
        (state.rewards.capped && mode !== "bot")))
       ? [] : (isWin ? ["duel", "win"] : ["duel"]);
-    for (const missionId of missionIds) {
-      const def = MISSIONS_DEF.find((m) => m.id === missionId);
-      if (!def) continue;
+    /* Builder sinkron: kredit semua varian pool juga; baris progres
+       misi tak aktif tidak berbahaya karena klaim memeriksa daftar
+       aktif server. */
+    const activeIds = MISSIONS_ALL_DEF.map((d) => d.id);
+    for (const counterId of missionIds) {
+     for (const def of MISSIONS_ALL_DEF) {
+      if ((def.counter || def.id) !== counterId || !activeIds.includes(def.id)) continue;
+      const missionId = def.id;
       stmts.push(db.prepare(`INSERT INTO mission_progress
           (user_id, day, mission_id, prog, claimed)
         SELECT ?, ?, ?, ?, 0 WHERE ${gate}
@@ -7624,11 +7714,13 @@ function pvpRewardStatements(db, match, state) {
         DO UPDATE SET prog = MIN(?, prog + ?)`)
         .bind(uid, day, missionId, Math.min(def.goal, 1),
           match.id, uid, token, def.goal, 1));
+     }
     }
     const counts = (state.missionCounts || {})[uid] || {};
-    for (const [missionId, n] of Object.entries(counts)) {
-      const def = MISSIONS_DEF.find((m) => m.id === missionId);
-      if (!def || !(n > 0)) continue;
+    for (const [counterId, n] of Object.entries(counts)) {
+     for (const def of MISSIONS_ALL_DEF) {
+      if ((def.counter || def.id) !== counterId || !activeIds.includes(def.id) || !(n > 0)) continue;
+      const missionId = def.id;
       stmts.push(db.prepare(`INSERT INTO mission_progress
           (user_id, day, mission_id, prog, claimed)
         SELECT ?, ?, ?, ?, 0 WHERE ${gate}
@@ -7636,6 +7728,7 @@ function pvpRewardStatements(db, match, state) {
         DO UPDATE SET prog = MIN(?, prog + ?)`)
         .bind(uid, day, missionId, Math.min(def.goal, n),
           match.id, uid, token, def.goal, n));
+     }
     }
     stmts.push(db.prepare(`INSERT INTO transactions
         (user_id, kind, detail, created_at)
@@ -11238,11 +11331,10 @@ export async function onRequest(context) {
                        "profTab", "predTab", "pack"])
         if (typeof client[f] === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(client[f]))
           next[f] = client[f];
-      /* Nama display seketat username (anti stored-XSS bom waktu):
-         di luar pola = nama lama dipertahankan, save tetap jalan. */
-      if (typeof client.name === "string" &&
-          /^[A-Za-z0-9_]{3,16}$/.test(client.name.trim()))
-        next.name = client.name.trim();
+      /* lf-ganti-nama-22des: nama display HANYA lewat endpoint
+         econ/name-change (gratis pertama, lalu 200 Gems, maks
+         1x/7 hari). PUT state tidak lagi menerima nama dari klien,
+         nama server dipertahankan. */
       if (typeof client.avatar === "string" && client.avatar.length <= 220000 &&
           (/^assets\/[A-Za-z0-9._/-]+$/.test(client.avatar) ||
            /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(client.avatar)))
@@ -11275,16 +11367,41 @@ export async function onRequest(context) {
         next.homeBgmVolume = clampInt(client.homeBgmVolume, 0, 100);
       for (const f of ["predStake", "predTokenStake"])
         if (client[f] !== undefined) next[f] = clampInt(client[f], 10, 500);
-      if (client.deck && typeof client.deck === "object" && !Array.isArray(client.deck)) {
-        const deck = {};
-        let deckTotal = 0;
-        for (const [cardId, qty] of Object.entries(client.deck)) {
+      const cleanDeck = (raw) => {
+        const deck = {}; let total = 0;
+        for (const [cardId, qty] of Object.entries(raw || {})) {
           if (!CARD_INFO[cardId]) continue;
           const q = clampInt(qty, 0, Math.min(cardLimit(cardId), serverState.owned[cardId] || 0));
-          if (q > 0) { deck[cardId] = q; deckTotal += q; }
+          if (q > 0) { deck[cardId] = q; total += q; }
         }
-        if (deckTotal <= 30) next.deck = repairRitualDeck(deck, serverState.owned);
+        return total <= 30 ? repairRitualDeck(deck, serverState.owned) : null;
+      };
+      if (client.deck && typeof client.deck === "object" && !Array.isArray(client.deck)) {
+        const deck = cleanDeck(client.deck);
+        if (deck) next.deck = deck;
       }
+      /* lf-slot-deck-22des: deck per slot hanya slot yang terbuka
+         server (maks total 4); slot terkunci dari klien dibuang. */
+      const unlocked = (serverState.gemsExtras || {}).deckSlots || 2;
+      if (client.decks && typeof client.decks === "object" && !Array.isArray(client.decks)) {
+        const decks = { ...(next.decks || {}) };
+        for (let slot = 1; slot <= unlocked; slot++) {
+          const raw = client.decks[String(slot)];
+          if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+            const d = cleanDeck(raw);
+            if (d) decks[String(slot)] = d;
+          }
+        }
+        next.decks = decks;
+      }
+      if (Number.isInteger(client.deckSlot) &&
+          client.deckSlot >= 1 && client.deckSlot <= unlocked) {
+        next.deckSlot = client.deckSlot;
+        const activeDeck = next.decks && next.decks[String(client.deckSlot)];
+        if (activeDeck) next.deck = activeDeck;
+      }
+      if (next.decks && next.deck)
+        next.decks[String(next.deckSlot || 1)] = next.deck;
       delete next.extra; delete next.extraTouched; // Extra Deck dari kepemilikan server, bukan pilihan klien
       for (const f of ["history"])
         if (Array.isArray(client[f]))
@@ -13585,10 +13702,14 @@ export async function onRequest(context) {
 
     if (route === "leaderboard" && method === "GET") {
       const rows = await db.prepare(
-        `SELECT u.username AS name, e.rp, e.wins, e.losses
+        `SELECT u.username AS username,
+                json_extract(u.state, '$.name') AS disp, e.rp, e.wins, e.losses
          FROM economy e JOIN users u ON u.id = e.user_id
          ORDER BY e.rp DESC, e.wins DESC LIMIT 25`).all();
-      return json({ players: rows.results || [] });
+      return json({ players: (rows.results || []).map((r) => ({
+        name: /^[A-Za-z0-9_]{3,16}$/.test(String(r.disp || ""))
+          ? r.disp : r.username,
+        rp: r.rp, wins: r.wins, losses: r.losses })) });
     }
 
     /* Profil publik pemain (Bos 20 Des): hanya statistik aman.
@@ -14966,13 +15087,14 @@ export async function onRequest(context) {
         stmts.push(db.prepare(`UPDATE gacha_pity SET counter = ?, updated_at = ?
           WHERE user_id = ? AND ${gate}`)
           .bind(plan.pityAfter, Date.now(), user.id));
-        stmts.push(db.prepare(`INSERT INTO mission_progress
+        for (const pm of [{ id: "pack", goal: (MISSIONS_DEF.find((m) => m.id === "pack") || {}).goal || 999 },
+                          { id: "pack3", goal: 3 }])
+          stmts.push(db.prepare(`INSERT INTO mission_progress
           (user_id, day, mission_id, prog, claimed)
-          SELECT ?, ?, 'pack', ?, 0 WHERE ${gate}
+          SELECT ?, ?, ?, ?, 0 WHERE ${gate}
           ON CONFLICT(user_id, day, mission_id)
           DO UPDATE SET prog = MIN(?, prog + ?)`)
-          .bind(user.id, serverDay(), n,
-            (MISSIONS_DEF.find((m) => m.id === "pack") || {}).goal || 999, n));
+          .bind(user.id, serverDay(), pm.id, n, pm.goal, n));
         stmts.push(gatedLedgerStmt(db, user.id, req, "pack_open",
           { cost, coin: cost, aegis: aegisCost,
             aegisBurned: split.burnedTenths / 10,
@@ -15537,7 +15659,7 @@ export async function onRequest(context) {
         const day = serverDay();
         const claimId = String(body.id || "");
         const def = claimId === "bonus" ? null
-          : MISSIONS_DEF.find((d) => d.id === claimId);
+          : MISSIONS_ALL_DEF.find((d) => d.id === claimId);
         if (claimId !== "bonus" && !def)
           return json({ error: "Invalid mission." }, 400);
         const req = await econRequestBegin(db, user.id,
@@ -15553,18 +15675,20 @@ export async function onRequest(context) {
               WHERE user_id = ? AND day = ?`).bind(user.id, day).all();
             const claimedIds = new Set((rows.results || [])
               .filter((r) => r.claimed).map((r) => r.mission_id));
-            if (!MISSIONS_DEF.every((d) => claimedIds.has(d.id)) || claimedIds.has("__bonus")) {
+            const actB = await missionActive(db, user.id, day);
+            if (!actB.active.every((id) => claimedIds.has(id)) || claimedIds.has("__bonus")) {
               await econRequestAbort(db, user.id, req);
               return json({ error: "Daily bonus is not ready yet." }, 400);
             }
-            plan = { gems: MISSION_BONUS_GEMS, capDay: day,
+            plan = { gems: MISSION_BONUS_GEMS, capDay: day, activeIds: actB.active,
               coin: await freeCoinCapped(db, user.id, MISSION_BONUS_COIN,
               await freeCoinTierCap(db, user.id)) };
           } else {
+            const actC = await missionActive(db, user.id, day);
             const row = await db.prepare(`SELECT prog, claimed FROM mission_progress
               WHERE user_id = ? AND day = ? AND mission_id = ?`)
               .bind(user.id, day, def.id).first();
-            if (!row || row.prog < def.goal || row.claimed) {
+            if (!actC.active.includes(def.id) || !row || row.prog < def.goal || row.claimed) {
               await econRequestAbort(db, user.id, req);
               return json({ error: "Mission is not ready or already claimed." }, 400);
             }
@@ -15576,9 +15700,11 @@ export async function onRequest(context) {
         const result = { ok: true, gems: plan.gems, coin: plan.coin };
         const stmts = [];
         if (claimId === "bonus") {
-          const prereq = MISSIONS_DEF.map((d) =>
+          const actIds = (plan.activeIds && plan.activeIds.length === MISSIONS_DEF.length)
+            ? plan.activeIds : MISSIONS_DEF.map((d) => d.id);
+          const prereq = actIds.map((mid) =>
             `EXISTS (SELECT 1 FROM mission_progress WHERE user_id = ${user.id}
-              AND day = '${day}' AND mission_id = '${d.id}' AND claimed = 1)`)
+              AND day = '${day}' AND mission_id = '${mid}' AND claimed = 1)`)
             .join(" AND ") +
             ` AND NOT EXISTS (SELECT 1 FROM mission_progress
               WHERE user_id = ${user.id} AND day = '${day}'
@@ -15612,6 +15738,192 @@ export async function onRequest(context) {
           return json({ error: claimId === "bonus"
             ? "Daily bonus is not ready yet."
             : "Mission is not ready or already claimed." }, 400);
+        }
+        return json({ ...result, state: await syncMirror(db, user) });
+      }
+
+      /* lf-ganti-nama-22des: ganti display name, gratis pertama
+         kali, lalu 200 Gems, maks 1x per 7 hari (limit server).
+         Validasi seketat username: ^[A-Za-z0-9_]{3,16}$. */
+      if (route === "econ/name-change" && method === "POST") {
+        if (await econRate("name-change", 30))
+          return json({ error: "Too many name changes. Try again in a few minutes." }, 429);
+        const to = String(body.name || "").trim();
+        if (!/^[A-Za-z0-9_]{3,16}$/.test(to))
+          return json({ error: "Name must be 3-16 characters: letters, numbers, underscore only." }, 400);
+        const req = await econRequestBegin(db, user.id, body.requestId,
+          "name-change", { to });
+        if (req.error) return json({ error: req.error }, req.status);
+        if (req.replay) return json({ ...req.replay, duplicate: true,
+          state: await syncMirror(db, user) });
+        let plan = req.plan;
+        if (!plan) {
+          const cur = await syncMirror(db, user);
+          if (String(cur.name || "").toLowerCase() === to.toLowerCase()) {
+            await econRequestAbort(db, user.id, req);
+            return json({ error: "That is already your display name." }, 400);
+          }
+          const ex = await gemsExtras(db, user.id);
+          const now = Date.now();
+          if (ex.nameChanges > 0 && ex.lastNameChange &&
+              now - ex.lastNameChange < NAME_CHANGE_COOLDOWN_MS) {
+            await econRequestAbort(db, user.id, req);
+            const days = Math.ceil((NAME_CHANGE_COOLDOWN_MS -
+              (now - ex.lastNameChange)) / 86400000);
+            return json({ error: `Name change limit — max 1 per 7 days. Try again in ${days} day${days > 1 ? "s" : ""}.` }, 400);
+          }
+          plan = { to, cost: ex.nameChanges === 0 ? 0 : NAME_CHANGE_COST,
+            changes: ex.nameChanges + 1, at: now };
+          await econRequestPlan(db, user.id, req, plan);
+        }
+        const gate = econGate(user.id, req).sql;
+        const result = { ok: true, name: plan.to, cost: plan.cost,
+          free: plan.cost === 0 };
+        const stmts = [
+          econRequestDoneStmt(db, user.id, req, result,
+            plan.cost > 0
+              ? `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND gems >= ${plan.cost})`
+              : "1=1"),
+        ];
+        if (plan.cost > 0)
+          stmts.push(gatedBalanceStmt(db, user.id, req, "gems", -plan.cost));
+        stmts.push(db.prepare(`INSERT INTO gems_extras
+            (user_id, name_changes, last_name_change)
+          SELECT ?, ?, ? WHERE ${gate}
+          ON CONFLICT(user_id) DO UPDATE SET
+            name_changes = excluded.name_changes,
+            last_name_change = excluded.last_name_change`)
+          .bind(user.id, plan.changes, plan.at));
+        stmts.push(db.prepare(`UPDATE users
+          SET state = json_set(state, '$.name', ?)
+          WHERE id = ? AND ${gate}`).bind(plan.to, user.id));
+        stmts.push(gatedLedgerStmt(db, user.id, req, "name_change",
+          { to: plan.to, cost: plan.cost, currency: "gems" }));
+        const res = await db.batch(stmts);
+        if (!res[0].meta || res[0].meta.changes !== 1) {
+          await econRequestAbort(db, user.id, req);
+          return json({ error: `Not enough Gems — a name change costs ${NAME_CHANGE_COST} Gems.` }, 400);
+        }
+        const fresh = await currentUser(db, request);
+        return json({ ...result, state: await syncMirror(db, fresh || user) });
+      }
+
+      /* lf-slot-deck-22des: beli slot deck ke-3/ke-4, 300 Gems,
+         total maks 4 deck (limit server). */
+      if (route === "econ/deck-slot-buy" && method === "POST") {
+        if (await econRate("deck-slot", 30))
+          return json({ error: "Too many shop actions. Try again in a few minutes." }, 429);
+        const req = await econRequestBegin(db, user.id, body.requestId,
+          "deck-slot-buy", {});
+        if (req.error) return json({ error: req.error }, req.status);
+        if (req.replay) return json({ ...req.replay, duplicate: true,
+          state: await syncMirror(db, user) });
+        let plan = req.plan;
+        if (!plan) {
+          const ex = await gemsExtras(db, user.id);
+          if (ex.deckSlots >= DECK_SLOT_MAX) {
+            await econRequestAbort(db, user.id, req);
+            return json({ error: `Deck slot limit reached — max ${DECK_SLOT_MAX} decks.` }, 400);
+          }
+          plan = { slot: ex.deckSlots + 1, price: DECK_SLOT_PRICE };
+          await econRequestPlan(db, user.id, req, plan);
+        }
+        const gate = econGate(user.id, req).sql;
+        const result = { ok: true, slot: plan.slot, price: plan.price,
+          deckSlots: plan.slot, deckSlotMax: DECK_SLOT_MAX };
+        const res = await db.batch([
+          econRequestDoneStmt(db, user.id, req, result,
+            `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND gems >= ${plan.price})
+             AND NOT EXISTS (SELECT 1 FROM gems_extras
+               WHERE user_id = ${user.id} AND deck_slots >= ${plan.slot})`),
+          gatedBalanceStmt(db, user.id, req, "gems", -plan.price),
+          db.prepare(`INSERT INTO gems_extras (user_id, deck_slots)
+            SELECT ?, ? WHERE ${gate}
+            ON CONFLICT(user_id) DO UPDATE SET deck_slots = excluded.deck_slots`)
+            .bind(user.id, plan.slot),
+          gatedLedgerStmt(db, user.id, req, "deck_slot_buy",
+            { slot: plan.slot, price: plan.price, currency: "gems" }),
+        ]);
+        if (!res[0].meta || res[0].meta.changes !== 1) {
+          await econRequestAbort(db, user.id, req);
+          const ex2 = await gemsExtras(db, user.id);
+          return json({ error: ex2.deckSlots >= plan.slot
+            ? "That deck slot is already unlocked."
+            : `Not enough Gems — a deck slot costs ${DECK_SLOT_PRICE} Gems.` }, 400);
+        }
+        return json({ ...result, state: await syncMirror(db, user) });
+      }
+
+      /* lf-reroll-misi-22des: reroll satu misi harian belum selesai,
+         50 Gems, maks 3x/hari (limit server), pengganti acak dari
+         pool dengan reward sama. Debit+ledger+active satu batch. */
+      if (route === "econ/mission-reroll" && method === "POST") {
+        if (await econRate("mission-reroll", 30))
+          return json({ error: "Too many rerolls. Try again in a few minutes." }, 429);
+        const day = serverDay();
+        const fromId = String(body.id || "");
+        const fromDef = MISSIONS_ALL_DEF.find((d) => d.id === fromId);
+        if (!fromDef) return json({ error: "Invalid mission." }, 400);
+        const req = await econRequestBegin(db, user.id, body.requestId,
+          "mission-reroll", { day, id: fromId });
+        if (req.error) return json({ error: req.error }, req.status);
+        if (req.replay) return json({ ...req.replay, duplicate: true,
+          state: await syncMirror(db, user) });
+        let plan = req.plan;
+        if (!plan) {
+          const act = await missionActive(db, user.id, day);
+          if (act.rerolls >= MISSION_REROLL_DAILY_MAX) {
+            await econRequestAbort(db, user.id, req);
+            return json({ error: `Reroll limit reached — max ${MISSION_REROLL_DAILY_MAX} rerolls per day.` }, 400);
+          }
+          if (!act.active.includes(fromId)) {
+            await econRequestAbort(db, user.id, req);
+            return json({ error: "That mission is not active today." }, 400);
+          }
+          const row = await db.prepare(`SELECT prog, claimed FROM mission_progress
+            WHERE user_id = ? AND day = ? AND mission_id = ?`)
+            .bind(user.id, day, fromId).first();
+          if (row && (row.claimed || row.prog >= fromDef.goal)) {
+            await econRequestAbort(db, user.id, req);
+            return json({ error: "Completed missions cannot be rerolled." }, 400);
+          }
+          const cands = MISSION_POOL_DEF.filter((d) =>
+            d.reward === fromDef.reward && !act.active.includes(d.id));
+          if (!cands.length) {
+            await econRequestAbort(db, user.id, req);
+            return json({ error: "No replacement mission available." }, 400);
+          }
+          const pick = cands[Math.floor(Math.random() * cands.length)];
+          const active = act.active.map((id) => id === fromId ? pick.id : id);
+          plan = { from: fromId, to: pick.id, active, rerolls: act.rerolls + 1,
+            cost: MISSION_REROLL_COST, day };
+          await econRequestPlan(db, user.id, req, plan);
+        }
+        const gate = econGate(user.id, req).sql;
+        const result = { ok: true, from: plan.from, to: plan.to,
+          cost: plan.cost, rerolls: plan.rerolls,
+          rerollMax: MISSION_REROLL_DAILY_MAX };
+        const res = await db.batch([
+          econRequestDoneStmt(db, user.id, req, result,
+            `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND gems >= ${plan.cost})
+             AND NOT EXISTS (SELECT 1 FROM mission_reroll_day
+               WHERE user_id = ${user.id} AND day = '${plan.day}'
+                 AND rerolls >= ${MISSION_REROLL_DAILY_MAX})`),
+          gatedBalanceStmt(db, user.id, req, "gems", -plan.cost),
+          db.prepare(`INSERT INTO mission_reroll_day (user_id, day, active_json, rerolls)
+            SELECT ?, ?, ?, ? WHERE ${gate}
+            ON CONFLICT(user_id, day) DO UPDATE SET
+              active_json = excluded.active_json, rerolls = excluded.rerolls`)
+            .bind(user.id, plan.day, JSON.stringify(plan.active), plan.rerolls),
+          gatedLedgerStmt(db, user.id, req, "mission_reroll",
+            { from: plan.from, to: plan.to, cost: plan.cost, currency: "gems" }),
+        ]);
+        if (!res[0].meta || res[0].meta.changes !== 1) {
+          await econRequestAbort(db, user.id, req);
+          const act2 = await missionActive(db, user.id, day);
+          return json({ error: act2.rerolls >= MISSION_REROLL_DAILY_MAX
+            ? `Reroll limit reached — max ${MISSION_REROLL_DAILY_MAX} rerolls per day.`
+            : `Not enough Gems — reroll costs ${MISSION_REROLL_COST} Gems.` }, 400);
         }
         return json({ ...result, state: await syncMirror(db, user) });
       }

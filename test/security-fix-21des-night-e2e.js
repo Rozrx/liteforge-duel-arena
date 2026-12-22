@@ -96,8 +96,15 @@ async function main() {
   r = await a("state", "PUT", { state: { name: "<script>alert(1)</script>" } });
   ck("nama display XSS ditolak server", r.status === 200 &&
     !String(r.data.state.name).includes("<"), JSON.stringify(r.data.state && r.data.state.name));
+  // lf-ganti-nama-22des: PUT state tidak lagi menerima nama;
+  // ganti nama hanya endpoint econ/name-change (pertama gratis).
   r = await a("state", "PUT", { state: { name: "Bos_Ryu" } });
-  ck("nama display valid tersimpan", r.data.state.name === "Bos_Ryu");
+  ck("PUT state nama diabaikan (jalur berbayar tertutup)",
+    r.data.state.name !== "Bos_Ryu");
+  r = await a("econ/name-change", "POST",
+    { name: "Bos_Ryu", requestId: "rqrename123" });
+  ck("nama display valid tersimpan via endpoint gratis pertama",
+    r.status === 200 && r.data.state.name === "Bos_Ryu");
 
   // PBKDF2 iterasi baru + login tetap jalan (rehash)
   const iter = sq.prepare("SELECT pass_iter FROM users WHERE id=?").get(uid).pass_iter;

@@ -216,7 +216,7 @@ async function lfSaveInner(force,retry){
    body:JSON.stringify({state:clean}),keepalive:true});
   if(r.ok){const d=await r.json().catch(()=>null);
    lfLastSaved=text;markSaveOk();
-   if(d&&d.state){for(const f of["gems","coin","token","owned","fusionOwned","fusionUnlocked","wins","losses","rp","story","missions","nfts","profileBorder","showcaseNft","showcaseManual"])
+   if(d&&d.state){for(const f of["gems","coin","token","owned","fusionOwned","fusionUnlocked","wins","losses","rp","story","missions","nfts","profileBorder","showcaseNft","showcaseManual","gemsExtras"])
      S[f]=d.state[f];
     normMissions(S.missions);
     if(typeof packHeld!=="undefined"&&packHeld.length)
@@ -227,7 +227,9 @@ async function lfSaveInner(force,retry){
        if(!S.fusionOwned[id]&&!fusionNftMine(id).length)
         S.fusionUnlocked=(S.fusionUnlocked||[]).filter(x=>x!==id);
       }else if(S.owned&&S.owned[id]>0)S.owned[id]--});
-    if(!deckDirty&&d.state.deck)S.deck=d.state.deck;
+    if(!deckDirty&&d.state.deck){S.deck=d.state.deck;
+     if(d.state.decks)S.decks=d.state.decks;
+     if(d.state.deckSlot)S.deckSlot=d.state.deckSlot}
     syncGems();updateHomeBadges();
     const ds=document.getElementById("scr-deck");
     if(ds&&ds.classList.contains("on"))renderDeck()}

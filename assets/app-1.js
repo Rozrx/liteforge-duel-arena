@@ -888,12 +888,23 @@ function persistProfile(){
  if(typeof lfSave==="function")return lfSave(true);
  return Promise.resolve()}
 function pickAvatar(img){S.avatar=A+img+".webp";sfx("confirm");syncProfile();renderProfile();persistProfile();toast("Profile photo updated")}
-function saveName(){
+async function saveName(){
  const inp=$("#profname");if(!inp)return;
- const v=inp.value.trim().replace(/\s+/g," ").slice(0,16);
- if(v.length<2){toast("Name needs at least 2 characters");sfx("error");return}
- if(!/^[A-Za-z0-9 _.-]+$/.test(v)){toast("Name: letters, numbers, space, _ . - only");sfx("error");return}
- S.name=v;sfx("confirm");syncProfile();renderProfile();updateHomeBadges();persistProfile();toast("Name saved — "+v);
+ const v=inp.value.trim();
+ if(!/^[A-Za-z0-9_]{3,16}$/.test(v)){toast("Name must be 3-16 characters: letters, numbers, underscore only");sfx("error");return}
+ if(v.toLowerCase()===String(S.name).toLowerCase()){toast("That is already your display name");return}
+ if(typeof lfAuthed==="undefined"||!lfAuthed){
+  S.name=v;sfx("confirm");syncProfile();renderProfile();updateHomeBadges();persistProfile();toast("Name saved — "+v);return}
+ const ex=S.gemsExtras||{};
+ const cost=(ex.nameChanges||0)===0?0:200;
+ if(!(await lfConfirm(cost===0
+   ?"Change your display name to "+v+"? First change is FREE. Limit: max 1 change per 7 days."
+   :"Change your display name to "+v+" for ◆ 200 Gems? Limit: max 1 change per 7 days.",
+   "CHANGE NAME")))return;
+ try{const d=await lfEcon("/api/econ/name-change",{name:v,requestId:"rename-"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)});
+  S.name=d.name;sfx("confirm");syncProfile();renderProfile();updateHomeBadges();syncGems();
+  toast("Name saved — "+d.name+(d.free?" (free first change)":""));
+ }catch(e){toast(e.message);sfx("error");renderProfile()}
 }
 function uploadAvatar(input){
  const f=input.files&&input.files[0];input.value="";if(!f)return;
@@ -917,8 +928,20 @@ const MISSIONS=[
  {id:"summon",ic:"✦",name:"Summoner",desc:"Summon or Set 8 monsters",goal:8,reward:30},
  {id:"attack",ic:"➤",name:"Battle Fury",desc:"Declare 10 attacks",goal:10,reward:30},
  {id:"spell",ic:"✧",name:"Spellweaver",desc:"Activate 3 Spell Cards",goal:3,reward:30},
- {id:"pack",ic:'<span class="dia">◆</span>',name:"Pack Hunter",desc:"Open 2 booster packs in the Shop",goal:2,reward:40}
+ {id:"pack",ic:'<span class="dia">◆</span>',name:"Pack Hunter",desc:"Open 2 booster packs in the Shop",goal:2,reward:40},
+ /* lf-reroll-misi-22des: pool pengganti reroll, reward sama tier */
+ {id:"win2",ic:"★",name:"Double Victory",desc:"Win 2 duels in any mode",goal:2,reward:30},
+ {id:"summon12",ic:"✦",name:"Grand Summoner",desc:"Summon or Set 12 monsters",goal:12,reward:30},
+ {id:"attack15",ic:"➤",name:"Battle Storm",desc:"Declare 15 attacks",goal:15,reward:30},
+ {id:"spell5",ic:"✧",name:"Spell Master",desc:"Activate 5 Spell Cards",goal:5,reward:30},
+ {id:"duel5",ic:"⚔",name:"Arena Veteran",desc:"Finish 5 duels in any mode",goal:5,reward:40},
+ {id:"pack3",ic:'<span class="dia">◆</span>',name:"Pack Collector",desc:"Open 3 booster packs in the Shop",goal:3,reward:40},
+ {id:"summon16",ic:"✦",name:"Summon Legend",desc:"Summon or Set 16 monsters",goal:16,reward:40}
 ];
+const MISSIONS_BASE=["win","duel","summon","attack","spell","pack"];
+function activeMissions(){const m=initMissions();
+ const ids=Array.isArray(m.active)&&m.active.length===6?m.active:MISSIONS_BASE;
+ return ids.map(id=>MISSIONS.find(x=>x.id===id)).filter(Boolean)}
 const MISSION_BONUS=100;const MISSION_BONUS_COIN=10;
 function todayKey(){return new Date(Date.now()+7*3600000).toISOString().slice(0,10)} /* UTC, sama dengan serverDay() server — tanggal lokal WIB membuat progres server ter-reset tampilan tiap pagi */
 function initMissions(){
@@ -947,7 +970,7 @@ function claimableMissions(){const m=initMissions();
  /* lf-restorasi-22des: progres aksi duel server baru terkredit
     saat duel selesai — CLAIM hanya bila server sudah punya
     progresnya, bukan angka lokal pending. */
- return MISSIONS.filter(x=>((typeof lfAuthed!=="undefined"&&lfAuthed&&m.serverProg)
+ return activeMissions().filter(x=>((typeof lfAuthed!=="undefined"&&lfAuthed&&m.serverProg)
   ?(m.serverProg[x.id]||0):(m.prog[x.id]||0))>=x.goal&&!m.claimed[x.id])}
 /* lf-mat12-busy: feedback seketika + anti klik dobel visual */
 function lfMarkBusy(){const b=document.activeElement;
@@ -968,6 +991,16 @@ async function claimMissionBonus(){lfMarkBusy();
  sfx("coin");setTimeout(()=>sfx("gacha"),260);syncGems();renderMissions();updateHomeBadges();
  toast("Daily bonus ◆ +"+MISSION_BONUS+" Gems · Coin +"+MISSION_BONUS_COIN+"!");
 }
+async function rerollMission(id){lfMarkBusy();
+ if(lfGuestBlock("reroll missions"))return;
+ const m=initMissions();
+ if((m.rerolls||0)>=(m.rerollMax||3)){toast("Reroll limit reached — max 3 rerolls per day");sfx("error");return}
+ if(!(await lfConfirm("Reroll this mission for ◆ 50 Gems? You get a random replacement with the same reward. Limit: 3 rerolls per day ("+(m.rerolls||0)+"/3 used).","REROLL MISSION")))return;
+ try{const d=await lfEcon("/api/econ/mission-reroll",{id,requestId:"reroll-"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)});
+  sfx("coin");syncGems();renderMissions();updateHomeBadges();
+  const nd=MISSIONS.find(x=>x.id===d.to);
+  toast("Mission rerolled → "+(nd?nd.name:d.to)+" ("+d.rerolls+"/3 today)");
+ }catch(e){toast(e.message);sfx("error");renderMissions()}}
 let lfMissionRefreshAt=0;
 function renderMissions(){
  if(typeof lfAuthed!=="undefined"&&lfAuthed&&Date.now()-lfMissionRefreshAt>30000){
@@ -986,18 +1019,20 @@ function renderMissions(){
     updateHomeBadges()}}).catch(()=>{})}
  const m=initMissions(),now=new Date();
  const _wib=new Date(now.getTime()+7*3600000);const left=Math.max(0,Math.floor((Date.UTC(_wib.getUTCFullYear(),_wib.getUTCMonth(),_wib.getUTCDate()+1)-7*3600000-now)/60000));
- const claimed=MISSIONS.filter(x=>m.claimed[x.id]).length,ready=claimableMissions().length;
+ const _act=activeMissions();
+ const claimed=_act.filter(x=>m.claimed[x.id]).length,ready=claimableMissions().length;
  $("#missionsub").textContent="New missions every day · resets in "+Math.floor(left/60)+"h "+(left%60)+"m";
- const bonusReady=claimed===MISSIONS.length&&!m.bonus;
+ const bonusReady=claimed===_act.length&&!m.bonus;
  $("#missionwrap").innerHTML=`
   <div class="sumbar"><div class="srow"><h3><span class="dia">◆</span> Daily Bonus Chest</h3>
    ${m.bonus?`<button class="claimbtn" disabled>CLAIMED ✓</button>`
     :bonusReady?`<button class="claimbtn" data-lf-onclick="h7">CLAIM <span class="dia">◆</span> ${MISSION_BONUS} + <span class="coinic">C</span> ${MISSION_BONUS_COIN} COIN</button>`
     :ready?`<span class="mreward">${ready} mission${ready>1?"s":""} ready — tap CLAIM on each mission below</span>`:""}
   </div>
-  <p>Claim each of the ${MISSIONS.length} missions today to open the chest: <span class="mreward"><span class="dia">◆</span> ${MISSION_BONUS} Gems + <span class="coinic">C</span> ${MISSION_BONUS_COIN} Coin</span> · ${claimed}/${MISSIONS.length} claimed</p>
-  <div class="mbar"><i data-lf-style="width:${claimed/MISSIONS.length*100}%"></i></div></div>`
- +MISSIONS.map((x,i)=>{
+  <p>Claim each of the ${_act.length} missions today to open the chest: <span class="mreward"><span class="dia">◆</span> ${MISSION_BONUS} Gems + <span class="coinic">C</span> ${MISSION_BONUS_COIN} Coin</span> · ${claimed}/${_act.length} claimed</p>
+  <p>Reroll an unfinished mission for <span class="mreward"><span class="dia">◆</span> 50 Gems</span> — limit 3 per day (${m.rerolls||0}/3 used)</p>
+  <div class="mbar"><i data-lf-style="width:${claimed/_act.length*100}%"></i></div></div>`
+ +_act.map((x,i)=>{
    const prog=m.prog[x.id]||0,done=!!m.claimed[x.id];
    const _srv=(typeof lfAuthed!=="undefined"&&lfAuthed&&m.serverProg)?(m.serverProg[x.id]||0):prog;
    const can=_srv>=x.goal&&!done,pending=prog>=x.goal&&!can&&!done;
@@ -1009,7 +1044,8 @@ function renderMissions(){
      ${done?`<button class="claimbtn" disabled>DONE ✓</button>`
       :can?`<button class="claimbtn" data-lf-onclick="h8" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.id)]))}">CLAIM</button>`
       :pending?`<button class="claimbtn" disabled title="Progress is credited when the duel finishes">FINISH DUEL</button>`
-      :`<button class="claimbtn" disabled><span class="dia">◆</span> ${x.reward}</button>`}</div></div>`;
+      :`<button class="claimbtn" disabled><span class="dia">◆</span> ${x.reward}</button>
+        <button class="claimbtn rerollbtn" data-lf-onclick="h269" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.id)]))}" ${(m.rerolls||0)>=(m.rerollMax||3)?"disabled":""} title="Reroll for 50 Gems (max 3/day)">REROLL ◆50</button>`}</div></div>`;
   }).join("");
  window._misAnimDone=true;
 }
@@ -4108,6 +4144,7 @@ function applyServerState(state){
      Stake itu state UI sesi ini, bukan data akun. */
   predStake:S.predStake,predTokenStake:S.predTokenStake};
  const localDeck=deckDirty?S.deck:null;
+ const localDecks=deckDirty?S.decks:null,localSlot=deckDirty?S.deckSlot:null;
  const localMis=S.missions;
  Object.assign(S,state);
  Object.assign(S,keep);
@@ -4126,7 +4163,9 @@ function applyServerState(state){
     if(!S.fusionOwned[id]&&!fusionNftMine(id).length)
      S.fusionUnlocked=S.fusionUnlocked.filter(x=>x!==id);
    }else if(S.owned&&S.owned[id]>0)S.owned[id]--});
- if(localDeck){S.deck=repairRitualDeck(localDeck,S.owned)}
+ if(localDeck){S.deck=repairRitualDeck(localDeck,S.owned);
+  if(localDecks)S.decks=localDecks;if(localSlot)S.deckSlot=localSlot;
+  ensureDecks();S.decks[String(S.deckSlot)]={...S.deck}}
  /* misi: jangan sampai blob server kosong menghapus progres lokal hari sama */
  if(S.missions){normMissions(S.missions);
   if(localMis&&localMis.date===S.missions.date){normMissions(localMis);
@@ -4659,6 +4698,43 @@ function fusionMatNames(id){return CARDS[id].materials.map(m=>CARDS[m].name.spli
 function fusionSummonNeed(id){return CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" or ")+" + 2 Lv.4 monsters"}
 function fusionSummonNeedUpper(id){return CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" OR ").toUpperCase()+" + 2 LV4"}
 function deckTotal(){return Object.values(S.deck).reduce((a,b)=>a+b,0)}
+/* lf-slot-deck-22des: 2 slot gratis, slot 3-4 masing-masing
+   300 Gems, total maks 4 deck (limit server). */
+function deckSlotsUnlocked(){return Math.min(4,Math.max(2,(S.gemsExtras&&S.gemsExtras.deckSlots)||2))}
+function ensureDecks(){
+ if(!S.decks||typeof S.decks!=="object"||Array.isArray(S.decks))S.decks={"1":S.deck||{},"2":{}};
+ if(!S.decks["1"])S.decks["1"]=S.deck||{};
+ S.deckSlot=Math.min(deckSlotsUnlocked(),Math.max(1,Number(S.deckSlot)||1));
+ return S.decks}
+function switchDeckSlot(slot){
+ ensureDecks();
+ if(slot>deckSlotsUnlocked()){buyDeckSlot();return}
+ if(slot===S.deckSlot)return;
+ S.decks[String(S.deckSlot)]={...S.deck};
+ S.deckSlot=slot;
+ S.deck={...(S.decks[String(slot)]||{})};
+ repairRitualDeck(S.deck,S.owned);
+ sfx("click");renderDeck();updateHomeBadges();deckTouched();
+ toast("Deck "+slot+" active"+(deckTotal()?"":" — empty, press AUTO BUILD"))}
+async function buyDeckSlot(){
+ if(lfGuestBlock("buy deck slots"))return;
+ const unlocked=deckSlotsUnlocked();
+ if(unlocked>=4){toast("Deck slot limit reached — max 4 decks");sfx("error");return}
+ if(!(await lfConfirm("Unlock Deck Slot "+(unlocked+1)+" for ◆ 300 Gems? Permanent. Limit: max 4 decks ("+unlocked+"/4 unlocked).","UNLOCK DECK SLOT")))return;
+ try{const d=await lfEcon("/api/econ/deck-slot-buy",{requestId:"deckslot-"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)});
+  sfx("coin");syncGems();
+  toast("Deck Slot "+d.slot+" unlocked ("+d.deckSlots+"/4)");
+  switchDeckSlot(d.slot);
+ }catch(e){toast(e.message);sfx("error");renderDeck()}}
+function deckSlotTabsHTML(){
+ ensureDecks();const unlocked=deckSlotsUnlocked();
+ let h='<div class="deckslots" role="tablist" aria-label="Deck slots">';
+ for(let slot=1;slot<=4;slot++){
+  const locked=slot>unlocked,active=slot===S.deckSlot;
+  const n=active?deckTotal():Object.values(S.decks[String(slot)]||{}).reduce((a,b)=>a+b,0);
+  h+=`<button class="deckslot${active?" on":""}${locked?" locked":""}" data-lf-onclick="${locked?"h271":"h270"}" data-lf-args-click="${encodeURIComponent(JSON.stringify([slot]))}" aria-label="${locked?"Unlock deck slot "+slot+" for 300 Gems":"Deck "+slot}">DECK ${slot}${locked?" 🔒 ◆300":" · "+n}</button>`;
+ }
+ return h+'<span class="deckslotnote">Max 4 decks</span></div>'}
 const KIND_ORDER={monster:0,spell:1,trap:2};
 function deckSort(a,b){const x=CARDS[a],y=CARDS[b];
  return KIND_ORDER[x.kind]-KIND_ORDER[y.kind]||(y.lv||0)-(x.lv||0)||(y.atk||0)-(x.atk||0)||x.name.localeCompare(y.name)}
@@ -4682,6 +4758,7 @@ function renderDeck(){
    :"Remove "+(total-30)+" card"+(total-30>1?"s":"")+" — a deck holds 30 at most.";
  const trayIds=Object.keys(S.deck).filter(id=>S.deck[id]>0).sort(deckSort);
  $("#decktray").innerHTML=`
+  ${deckSlotTabsHTML()}
   <div class="trayhead"><b>YOUR DECK</b>
    <span class="traychips"><span>Monsters ${kinds.monster}</span><span>✦ Spells ${kinds.spell}</span><span>✧ Traps ${kinds.trap}</span></span></div>
   <div class="deckbar ${ready?"ready":""}"><i data-lf-style="width:${Math.min(100,total/30*100)}%"></i></div>
@@ -12852,7 +12929,8 @@ function renderProfile(){
   <div class="avaedit">${AVATARS.map(img=>`<button class="${S.avatar===A+img+".webp"?"sel":""}" data-lf-onclick="h232" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(img)]))}" aria-label="Use ${img} as profile photo"><img src="${A}${img}.webp" alt=""></button>`).join("")}</div>
   <label class="uploadbtn">⬆ Upload your own photo<input type="file" accept="image/*" data-lf-style="display:none" data-lf-onchange="h233"></label>
   <div class="namerow"><input id="profname" maxlength="16" value="${esc(S.name)}" placeholder="Duelist name" aria-label="Duelist name"
-    data-lf-onkeydown="h234"><button class="claimbtn" data-lf-onclick="h235">Save Name</button></div></div>
+    data-lf-onkeydown="h234"><button class="claimbtn" data-lf-onclick="h235">Save Name</button></div>
+  <p>${(S.gemsExtras&&S.gemsExtras.nameChanges)>0?"Name change costs <span class=\"mreward\"><span class=\"dia\">◆</span> 200 Gems</span>":"First name change is <b>FREE</b>, then <span class=\"mreward\"><span class=\"dia\">◆</span> 200 Gems</span>"} · limit max 1 change per 7 days · 3-16 characters, letters/numbers/underscore</p></div>
  <div class="panel"><h3>Graphics</h3>
   <div class="setrow"><span class="setic">▦</span>
    <div class="settxt"><b>Frame Rate</b><small>30 FPS fixed — smooth and battery-friendly on every device.</small></div></div>
