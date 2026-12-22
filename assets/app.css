@@ -13428,3 +13428,6 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 /* lf-swap-pool-22des */
 #lf-swap-card select{background:#14163a;color:#fff;border:1px solid rgba(140,160,255,.4);border-radius:10px;padding:10px 6px;font-weight:700;max-width:118px}
 #lf-pool-card .wx-inrow{grid-template-columns:1fr 1fr}
+/* lf-dex-sendiri-22des: select token Swap muat zkLTC/AEGIS penuh HP */
+#lf-swap-card .wx-inrow{grid-template-columns:1fr 104px}
+#lf-swap-card select{width:100%;height:42px;background:rgba(10,14,40,.85);border:1px solid rgba(140,160,255,.4);border-radius:10px;color:#fff;padding:0 8px;font-size:15px;font-weight:800;box-sizing:border-box}
