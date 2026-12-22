@@ -805,7 +805,7 @@ function go(name,keepTab){
  if(!["coin","nft","combine","fusion","burn"].includes(S.colTab))S.colTab="coin";
  if(!["buy","sell","mine","nft","rent"].includes(S.marketTab))S.marketTab="buy";
  const render={collection:renderCollection,deck:renderDeck,market:renderMarket,
-  profile:renderProfile,wallet:renderWallet,shop:renderShop,missions:renderMissions,rank:renderRank,
+  profile:renderProfile,wallet:renderWallet,exchange:renderExchange,shop:renderShop,missions:renderMissions,rank:renderRank,
   story:renderStory,pvp:renderPvp,predict:renderPredict,home:updateHomeBadges}[name];
  if(render){try{render()}catch(e){
   /* render gagal sekali: reset tab lalu coba lagi, jangan tampil kosong */
@@ -815,7 +815,7 @@ function go(name,keepTab){
  const el=$("#scr-"+name);if(el){el.classList.add("on");
   el.querySelectorAll(".scroll").forEach(sc=>{sc.scrollTop=0})}
  toastClear();syncGems();
- if(["home","profile","rank","pvp","wallet","missions","shop","collection","deck"].includes(name))refreshServerState(name);
+ if(["home","profile","rank","pvp","wallet","exchange","missions","shop","collection","deck"].includes(name))refreshServerState(name);
  if(name==="predict"&&S.predTab==="market"&&typeof lmFetch==="function")lmFetch(true); /* Mat: timer/harga BTC tidak basi saat kembali */
  /* lf-hp-perf: grid berat dibuang saat pulang ke Home (dan saat
     masuk duel, lihat lfClearHeavyGrids) — pindah antar-menu tetap
@@ -843,7 +843,7 @@ function refreshServerState(screen,force){
   const cur=document.querySelector(".screen.on");
   if(cur&&cur.id==="scr-"+screen){
    const render={profile:renderProfile,rank:renderRank,pvp:renderPvp,
-    wallet:renderWallet,missions:renderMissions,home:updateHomeBadges,
+    wallet:renderWallet,exchange:renderExchange,missions:renderMissions,home:updateHomeBadges,
     shop:renderShop,collection:renderCollection,deck:renderDeck,market:renderMarket}[screen];
    if(render)try{render()}catch(e){}
   }
@@ -1463,8 +1463,12 @@ function buildScreens(){
    <div class="scroll" id="profilebody"></div></section>
  <section class="screen" id="scr-wallet" data-lf-style="background:radial-gradient(120% 70% at 50% 0%,#2a1052,#04081a 65%)">
    ${topbar(true)}<h2 class="screentitle">WALLET</h2>
-   <p class="sub">Balances · Exchange · On-chain</p>
+   <p class="sub">Balances · On-chain wallet</p>
    <div class="scroll"><div class="walletwrap" id="walletbody"></div></div></section>
+ <section class="screen" id="scr-exchange" data-lf-style="background:radial-gradient(120% 70% at 50% 0%,#2a1052,#04081a 65%)">
+   ${topbar(true)}<h2 class="screentitle">EXCHANGE</h2>
+   <p class="sub">Swap · Pool · Coin/Gems</p>
+   <div class="scroll"><div class="walletwrap" id="exchangebody"></div></div></section>
  <section class="screen" id="scr-story">
    ${topbar(true)}<h2 class="screentitle">STORY</h2><p class="sub">The Shattered Pantheon — clear chapters to earn Gems and unlock the next foe.</p>
    <div class="scroll"><div class="stwrap" id="storywrap"></div></div></section>
@@ -2255,7 +2259,6 @@ function walletPanelHTML(){
    actually owned by the linked wallet). On-chain numbers are never
    invented: an RPC failure shows an honest error + Refresh. */
 let lfWalletChain={addr:null,loading:false,error:null,zkltc:null,aegis:null,nfts:null,at:0};
-let lfWithdraw={info:null,history:null,error:null,busy:false};
 function fmtWeiExact(wei,maxFrac){
  const v=BigInt(wei),base=10n**18n,whole=v/base;
  let frac=(v%base).toString().padStart(18,"0").replace(/0+$/,"");
@@ -2397,16 +2400,6 @@ function walletChainHTML(){
 function paintWalletChain(){
  const el=document.getElementById("wallet-chain");
  if(el)el.innerHTML=walletChainHTML();
- paintWithdraw();
-}
-function paintWithdraw(){
- const el=document.getElementById("exchange-withdraw");
- if(!el)return;
- const inp=document.getElementById("wd-amount");
- const keep=inp?inp.value:"";
- el.innerHTML=withdrawHTML();
- const next=document.getElementById("wd-amount");
- if(next&&keep)next.value=keep;
 }
 function copyWalletAddr(){
  const addr=S.wallet&&S.wallet.addr;if(!addr)return;
@@ -2423,50 +2416,15 @@ function fallbackCopy(text,done){
  ta.remove();
 }
 function refreshWallet(){sfx("click");loadWalletChain(true)}
-/* ---- Withdraw AEGIS: in-game ledger -> linked on-chain wallet ---- */
-function withdrawHTML(){
- if(typeof lfAuthed==="undefined"||!lfAuthed)
-  return `<div class="wdbox lf-sub"><h4>WITHDRAW<small>account required</small></h4>
-   <p class="wx-dwnote">Guests cannot withdraw. Register or login first.</p>
-   <button class="walletbtn" data-lf-onclick="h49">Register</button>
-   <button class="walletbtn ghost" data-lf-onclick="h50">Login</button></div>`;
- const info=lfWithdraw.info;
- const min=info?info.min:((LF_CFG.aegisWithdraw||{}).min??10);
- const cap=info?info.dailyCap:((LF_CFG.aegisWithdraw||{}).dailyCap??10000);
- const left=info?info.remainingToday:null;
- if(!S.wallet||!S.wallet.linked)return `<div class="wdbox lf-sub"><h4>WITHDRAW<small>Min ${min.toLocaleString("en-US")} · Max ${cap.toLocaleString("en-US")}/day</small></h4>
-  <p class="wx-dwnote">To your linked wallet</p>
-  <div class="wdrow">
-   <input id="wd-amount" type="number" inputmode="decimal" placeholder="Amount"
-    aria-label="Withdrawal amount in AEGIS" disabled>
-   <button class="walletbtn lf-exch-withdraw" disabled>WITHDRAW</button>
-  </div></div>`; /* lf-wallet-connect-duplikat-hapus: CONNECT WALLET di kotak
-   Withdraw dihapus (Bos 21 Des) — di bawah sudah ada di On-Chain Wallet */
- return `<div class="wdbox lf-sub"><h4>WITHDRAW<small>Min ${min.toLocaleString("en-US")} · Max ${cap.toLocaleString("en-US")}/day</small></h4>
-  <p class="wx-dwnote">To <b>${shortAddr(S.wallet.addr)}</b>${left!==null?` · ${fmtLedgerAegis(left)} left today`:""}</p>
-  <div class="wdrow">
-   <input id="wd-amount" type="number" inputmode="decimal" min="${min}" step="0.1"
-    placeholder="Amount" aria-label="Withdrawal amount in AEGIS">
-   <button class="walletbtn lf-exch-withdraw" data-lf-onclick="h59" ${lfWithdraw.busy?"disabled":""}>${lfWithdraw.busy?"SENDING…":"WITHDRAW"}</button>
-  </div>
-  ${lfWithdraw.error?`<p class="wstatus err">⚠ ${esc(lfWithdraw.error)}</p>`:""}
-  </div>`;
-}
-async function loadWithdrawals(){
- if(!S.wallet||!S.wallet.linked)return;
- try{
-  const r=await fetch("/api/wallet/withdrawals");
-  const d=await r.json().catch(()=>({}));
-  if(r.ok){lfWithdraw.info=d.info||null;lfWithdraw.history=d.withdrawals||[];}
- }catch(e){}
- paintWalletChain();
-}
+/* lf-exchange-menu-22des (Bos 22 Des 23:34-23:35): deposit/withdraw
+   saldo in-game DIHAPUS total. Dana di wallet pemain sendiri lewat
+   Swap/Pool; saldo in-game lama tetap bisa dibelanjakan di game. */
 /* ---- Riwayat AEGIS gabungan: deposit + withdraw + beli zkLTC ---- */
 let lfAegisHistBusy=null;
 function aegisHistoryHTML(){
  if(typeof lfAuthed==="undefined"||!lfAuthed)
   return `<div class="aeghist" id="aegis-history"><h4>Account History</h4>
-   <p class="aegempty">🔒 Login to see your deposit, withdraw, exchange and zkLTC purchase history.</p></div>`;
+   <p class="aegempty">🔒 Login to see your exchange and zkLTC purchase history.</p></div>`;
  return `<div class="aeghist" id="aegis-history"><h4>Account History</h4>
   <p class="aegempty">Loading your AEGIS history…</p></div>`;
 }
@@ -2522,7 +2480,7 @@ async function loadAegisHistory(){
     seenHist.add(key);if(txKey)seenHist.add(txKey);return true});
    const html=`<h4>Account History</h4>`+(list.length
     ?list.map(aegisHistItemHTML).join("")
-    :`<p class="aegempty">No deposits, withdrawals, exchanges or zkLTC purchases yet.</p>`);
+    :`<p class="aegempty">No exchanges or zkLTC purchases yet.</p>`);
    document.querySelectorAll("#aegis-history").forEach(el=>el.innerHTML=html);
   }catch(e){
    document.querySelectorAll("#aegis-history").forEach(el=>
@@ -2532,48 +2490,6 @@ async function loadAegisHistory(){
   }finally{lfAegisHistBusy=null}
  })();
  return lfAegisHistBusy;
-}
-async function doWithdraw(){
- if(lfGuestBlock("withdraw AEGIS"))return;
- if(lfWithdraw.busy)return;
- const inp=document.getElementById("wd-amount");
- const amount=inp?inp.value.trim():"";
- const info=lfWithdraw.info||LF_CFG.aegisWithdraw||{};
- const min=info.min??10;
- if(!/^\d+(\.\d)?$/.test(amount)||Number(amount)<min){
-  toast("Enter at least "+min+" AEGIS (one decimal max)",4500);sfx("error");return}
- if(Number(amount)>S.token){
-  toast("Not enough in-game AEGIS — your balance is "+fmtLedgerAegis(S.token),4500);
-  sfx("error");return}
- if(!(await lfConfirm("Withdraw "+amount+" AEGIS from your in-game balance to your linked wallet "+
-   shortAddr(S.wallet.addr)+" on LiteForge testnet?\n\n"+
-   "Daily limit: "+(info.dailyCap??10000).toLocaleString("en-US")+" AEGIS. "+
-   "Network fee is paid by the game treasury.")))return;
- lfWithdraw.busy=true;lfWithdraw.error=null;paintWalletChain();
- try{
-  const key=lfStableReqId("withdraw:"+amount);
-  const r=await fetch("/api/wallet/withdraw",{method:"POST",signal:AbortSignal.timeout(20000),
-   headers:{"content-type":"application/json"},
-   body:JSON.stringify({amount,idempotencyKey:key})});
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(d.error||"Withdrawal failed — tap Withdraw to try again");
-  /* lf-ekonomi-audit-22des: key resume jangan dibuang pada 202
-     pending/sent; hanya status final yang membersihkannya. */
-  if(d.withdrawal&&["confirmed","refunded","failed"].includes(d.withdrawal.status))
-   lfClearReqId("withdraw:"+amount);
-  if(typeof d.token==="number"){S.token=d.token;syncGems()}
-  if(d.withdrawal&&d.withdrawal.status==="confirmed"){
-   sfx("gacha");toast("✓ "+fmtLedgerAegis(d.withdrawal.amount)+
-    " AEGIS sent to your wallet",6000);
-  }else if(d.withdrawal&&d.withdrawal.status==="refunded"){
-   sfx("error");toast("Withdrawal could not be sent — AEGIS returned to your in-game balance",6000);
-  }else toast("Withdrawal is processing — check Profile → History in a moment",6000);
- }catch(e){
-  lfWithdraw.error=String((e&&e.message)||e);sfx("error");
- }finally{
-  lfWithdraw.busy=false;
-  await loadWithdrawals();lfAfterExchange();syncGems();
- }
 }
 function renderWalletKeepChain(){
  const el=document.getElementById("wallet-ingame");
@@ -2597,8 +2513,10 @@ function walletInGameHTML(){
    Fungsi/server/cap tidak berubah. */
 let lfExchTab="gems";
 function lfExchTabSet(t){lfExchTab=t;sfx("click");
- const el=document.getElementById("wallet-exchange");
+ const el=document.getElementById("exchange-coin");
  if(el)el.innerHTML=walletExchangeHTML();try{lfExchPreview()}catch(e){}}
+let lfExchMainTab="swap";
+function lfExchMainTabSet(t){lfExchMainTab=t;sfx("click");renderExchange()}
 function walletExchangeHTML(){
  const cap=lfExchangeTierCaps(),t=lfExchTab;
  const seg=[["gems","Gems → Coin"],["buy","Buy AEGIS"],["sell","Sell AEGIS"]]
@@ -2629,44 +2547,36 @@ function walletExchangeHTML(){
     <button type="button" class="wx-max" data-lf-onclick="h67" aria-label="Fill the largest AEGIS sell amount your balance and daily cap allow" title="Fills the largest amount your balance and daily cap allow">MAX</button></div>
    <button class="wx-primary" id="exch-sell-btn" ${S.token<1||(cap.sellLeft!=null&&cap.sellLeft<1)?"disabled":""} data-lf-onclick="h68">SELL AEGIS → COIN</button><p class="wx-err" id="exch-err" role="alert"></p>`;
  }
- return `<div class="wx-sec">EXCHANGE</div>
-  <div class="wx-card">
-   <div class="wx-seg" role="tablist" aria-label="Exchange">${seg}</div>
+ return `<div class="wx-card">
+   <div class="wx-seg" role="tablist" aria-label="Coin and Gems exchange">${seg}</div>
    ${act}
    <div class="wx-divider"></div>
    <button class="wx-zk" data-lf-onclick="h69"><span>Buy 100 AEGIS with zkLTC</span><b>0.001 zkLTC</b></button>
-   <button class="wx-zk" data-lf-onclick="h275"><span>Deposit zkLTC balance · in-game ${(S.zkltcBalance||0)} zkLTC</span><b>+0.001 zkLTC</b></button>
-   <p class="wx-limit">In-game zkLTC balance pays Tournament entry + Premium Pack/Box. Deposit max 20/day. Prizes land here.</p>
-   <div class="wx-dw">
-    <div class="wx-dwbox"><h4>DEPOSIT<small>Min 10 · Max 100,000 AEGIS</small></h4>
-     <p class="wx-dwnote">${S.wallet&&S.wallet.linked?"From your linked wallet":"Connect a wallet first to deposit"}</p>
-     <input id="deposit-aegis-amount" type="number" inputmode="decimal" min="10" max="100000" step="0.1" placeholder="Amount" aria-label="Deposit amount in AEGIS" ${S.wallet&&S.wallet.linked?"":"disabled"}>
-     <button class="wx-dep" ${S.wallet&&S.wallet.linked?`data-lf-onclick="h70"`:"disabled"}>DEPOSIT</button></div>
-    <div class="wx-dwbox" id="exchange-withdraw">${withdrawHTML()}</div>
-   </div>
-   ${(typeof lfAuthed==="undefined"||!lfAuthed)?`<p class="wx-guest">🔒 Guests cannot deposit, withdraw, or buy with zkLTC — register or login first.</p>`:""}
-  </div>
-  <div class="wx-sec">HOLDER POOL · SEASON 1</div>
-  <div class="wx-card wx-poolcard">
-   ${lfHolderPoolHTML()}
-   <p class="wx-poolnote">Spent AEGIS: <b>20% burned</b> · 60% treasury · 20% Holder Pool</p>
-   <div class="wx-poolbtns">
-    <button class="wx-dex" data-lf-onclick="h71">OPEN DEX</button>
-    <button class="wx-faucet" data-lf-onclick="h72">zkLTC FAUCET</button>
-   </div>
-   <div class="wx-poolstatus" id="lf-pool-panel"><p id="lf-pool-status">Loading live AEGIS/zkLTC pool reserves…</p></div>
-  </div>
-  ${lfSwapHTML()}`;
+   ${(typeof lfAuthed==="undefined"||!lfAuthed)?`<p class="wx-guest">🔒 Guests cannot buy with zkLTC — register or login first.</p>`:""}
+  </div>`;
 }
 function renderWallet(){
  const el=document.getElementById("walletbody");if(!el)return;
  el.innerHTML=`<div id="wallet-ingame">${walletInGameHTML()}</div>
-  <div id="wallet-exchange">${walletExchangeHTML()}</div>
+  ${(S.zkltcBalance||0)>0?`<p class="wx-limit">Prize zkLTC balance: <b>${S.zkltcBalance} zkLTC</b> — spendable on Tournament entry + Premium Pack/Box.</p>`:""}
+  <button class="wx-primary" data-lf-style="width:100%;margin:10px 0" data-lf-onclick="h287">EXCHANGE · SWAP / POOL / COIN</button>
   <div class="wx-sec">ON-CHAIN WALLET</div>
   <div id="wallet-chain">${walletChainHTML()}</div>`;
- try{lfExchPreview()}catch(e){} /* lf-restorasi-22des: validasi Exchange sejak render awal */
- loadHolderPool();
- if(S.wallet&&S.wallet.linked){loadWalletChain(false);loadWithdrawals();}
+ if(S.wallet&&S.wallet.linked)loadWalletChain(false);
+}
+/* lf-exchange-menu-22des (Bos 22 Des 23:35): satu menu Exchange,
+   tab Swap | Pool | Coin/Gems. Wallet tinggal saldo + connect. */
+function renderExchange(){
+ const el=document.getElementById("exchangebody");if(!el)return;
+ const t=lfExchMainTab;
+ const seg=[["swap","Swap"],["pool","Pool"],["coin","Coin / Gems"]]
+  .map(([k,l])=>`<button type="button" class="${t===k?"on":""}" data-lf-onclick="h288" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-pressed="${t===k}">${l}</button>`).join("");
+ el.innerHTML=`<div id="wallet-ingame">${walletInGameHTML()}</div>
+  <div class="wx-card"><div class="wx-seg" role="tablist" aria-label="Exchange">${seg}</div></div>
+  ${t==="swap"?lfSwapCardHTML():t==="pool"?lfPoolCardHTML():`<div id="exchange-coin">${walletExchangeHTML()}</div>`}`;
+ if(t==="coin"){try{lfExchPreview()}catch(e){}}
+ if(t==="pool"){loadHolderPool();lfPoolListLoad()}
+ if(t==="swap")lfSwapQuoteUpdate();
 }
 /* lf-boxpack-ref: wajah pack foil + display box gaya referensi Bos */
 function packFace(pk,ribbon){return `<img src="${A}${pk.img}.webp" alt="${pk.name} booster pack"><span class="shine"></span><span class="fp-wrap"></span>
@@ -3086,7 +2996,7 @@ function lfFmtUnits(v,dec,maxFrac){v=BigInt(v);const base=10n**BigInt(dec);
  let f=(v%base).toString().padStart(dec,"0").replace(/0+$/,"");
  if(f.length>(maxFrac||6))f=f.slice(0,maxFrac||6).replace(/0+$/,"");
  return (v/base).toLocaleString("en-US")+(f?"."+f:"")}
-function lfSwapHTML(){
+function lfSwapCardHTML(){
  const opts=sel=>LF_SWAP_TOKENS.map(t=>`<option value="${t.s}" ${t.s===sel?"selected":""}>${t.s}</option>`).join("");
  return `<div class="wx-sec">SWAP · LitVMSwap</div><div class="wx-card" id="lf-swap-card">
   <div class="wx-labrow"><label>FROM</label><span class="wx-out" id="lf-swap-rate"></span></div>
@@ -3099,6 +3009,19 @@ function lfSwapHTML(){
   <p class="wx-limit" id="lf-swap-info">Live quote from LitVMSwap pools · slippage max 0.5% · your own wallet signs</p>
   <button class="wx-primary" id="lf-swap-btn" data-lf-onclick="h284">SWAP</button>
   <p class="wx-err" id="lf-swap-err" role="alert"></p></div>
+`;
+}
+function lfPoolCardHTML(){
+ return `<div class="wx-sec">HOLDER POOL · SEASON 1</div>
+  <div class="wx-card wx-poolcard">
+   ${lfHolderPoolHTML()}
+   <p class="wx-poolnote">Spent AEGIS: <b>20% burned</b> · 60% treasury · 20% Holder Pool</p>
+   <div class="wx-poolbtns">
+    <button class="wx-dex" data-lf-onclick="h71">OPEN DEX</button>
+    <button class="wx-faucet" data-lf-onclick="h72">zkLTC FAUCET</button>
+   </div>
+   <div class="wx-poolstatus" id="lf-pool-panel"><p id="lf-pool-status">Loading live AEGIS/zkLTC pool reserves…</p></div>
+  </div>
  <div class="wx-sec">POOL / LIQUIDITY · LitVMSwap V3</div><div class="wx-card" id="lf-pool-card">
   <div id="lf-pool-list"><p class="wx-limit">Loading live pools…</p></div>
   <div class="wx-divider"></div>
@@ -3107,8 +3030,7 @@ function lfSwapHTML(){
    <input id="lf-lp-zk" type="number" inputmode="decimal" min="0" step="any" placeholder="zkLTC amount" aria-label="zkLTC liquidity amount"></div>
   <button class="wx-primary" data-lf-onclick="h285">ADD LIQUIDITY</button>
   <p class="wx-limit" id="lf-lp-mine">Your LP positions load when wallet connected.</p>
-  <p class="wx-err" id="lf-lp-err" role="alert"></p></div>`;
-}
+  <p class="wx-err" id="lf-lp-err" role="alert"></p></div>`;;}
 async function lfSwapQuoteUpdate(){
  const amtEl=document.getElementById("lf-swap-amount");if(!amtEl)return;
  const from=lfTok(lfSwapFrom),to=lfTok(lfSwapTo),amtStr=amtEl.value;
@@ -3297,10 +3219,14 @@ async function lfLpRemove(idStr){
  }catch(e){err.textContent=(e&&e.code===4001)?"Cancelled in wallet.":("Remove failed: "+(e.message||e));sfx("error")}
 }
 setInterval(()=>{const c=document.getElementById("lf-swap-card");
- if(c&&!c.dataset.loaded){c.dataset.loaded="1";lfSwapQuoteUpdate();lfPoolListLoad();}},900);
+ if(c&&!c.dataset.loaded){c.dataset.loaded="1";lfSwapQuoteUpdate();}
+ const pc=document.getElementById("lf-pool-card");
+ if(pc&&!pc.dataset.loaded){pc.dataset.loaded="1";lfPoolListLoad();}},900);
 
 
-function lfAfterExchange(){const w=document.getElementById("scr-wallet");
+function lfAfterExchange(){const x=document.getElementById("scr-exchange");
+ if(x&&x.classList.contains("on")){renderExchange();return}
+ const w=document.getElementById("scr-wallet");
  if(w&&w.classList.contains("on"))renderWallet();
  else{const sh=document.getElementById("scr-shop");
   if(sh&&sh.classList.contains("on"))renderShop();}}
@@ -3406,13 +3332,13 @@ async function buyAegisCoin(){lfMarkBusy();
  syncGems();sfx("coin");lfAfterExchange();
  toast("Bought "+amt+" $AEGIS for "+cost+" Coin · balance "+fmtLedgerAegis(S.token)+" $AEGIS"+(d&&d.remainingToday!=null?" · "+d.remainingToday+" $AEGIS left to buy today":""),5000);
 }
-/* ---- Deposit AEGIS + beli zkLTC (Bos 20 Des 2026) ----
+/* ---- Beli zkLTC shop (Bos 20 Des 2026) ----
    Order server dulu -> bayar dari wallet terhubung (plain transfer,
    TIDAK PERNAH approval/seed) -> server verifikasi on-chain ->
    kredit/grant sekali saja. Pending order+tx disimpan lokal supaya
    refresh tidak membuat Bos bayar dua kali. Connect wallet lama
    tidak diubah sama sekali. */
-let lfZkShopBusy=false,lfDepositBusy=false;
+let lfZkShopBusy=false;
 function lfZkCfg(product){
  const z=(LF_CFG&&LF_CFG.zkltcShop)||{};
  if(product==="premium_pack")return{price:"0.0001",dailyCap:10,cards:3,...(z.premiumPack||{})};
@@ -3462,17 +3388,17 @@ function lfShowZkPackReveal(d,series,n){
 async function buyZkltcShop(product,series){
  if(lfZkShopBusy){toast("Purchase in progress — please wait");return}
  const cfg=lfZkCfg(product);
- const isPack=product!=="aegis"&&product!=="zkltc_credit";
+ const isPack=product!=="aegis";
  const n=product==="premium_box"?10:1;
  const what=product==="premium_pack"
    ?"Premium Pack (3 cards) — "+PACKS[series].name
    :product==="premium_box"
    ?"Premium Box (30 cards) — "+PACKS[series].name
-   :product==="zkltc_credit"?"0.001 zkLTC in-game balance":"100 $AEGIS";
+   :"100 $AEGIS";
  if(!(await lfEnsureLinkedWallet(isPack?"buy premium packs with zkLTC":"buy AEGIS with zkLTC")))return;
  await loadLfConfig();
  const treasury=(LF_CFG.zkltcShop&&LF_CFG.zkltcShop.treasury)||"the game treasury";
- const capTxt=product==="aegis"?"max 200 $AEGIS/day":product==="zkltc_credit"?"max 5/day"
+ const capTxt=product==="aegis"?"max 200 $AEGIS/day"
    :"max "+cfg.dailyCap+"/day";
  const fusionTxt=""; /* Fusion tidak di pack (Bos 20 Des) */
  const pityTxt=isPack&&S.gachaPity&&S.gachaPity.due
@@ -3511,9 +3437,6 @@ async function buyZkltcShop(product,series){
   applyServerState(d.state);syncGems();updateHomeBadges();
   if(isPack){
    lfShowZkPackReveal(d,series,n);
-  }else if(product==="zkltc_credit"){
-   sfx("coin");lfAfterExchange();
-   toast("Deposited 0.001 zkLTC balance · in-game "+(S.zkltcBalance||0)+" zkLTC",6000);
   }else{
    sfx("coin");lfAfterExchange();
    const left=d.caps&&d.caps.aegis?d.caps.aegis.remainingToday:null;
@@ -3533,75 +3456,8 @@ async function buyZkltcShop(product,series){
   lfAfterExchange();
  }finally{lfZkShopBusy=false}
 }
-async function depositAegis(){
- if(lfDepositBusy){toast("Deposit in progress — please wait");return}
- const inp=document.getElementById("deposit-aegis-amount");
- const amount=inp?inp.value.trim():"";
- const dep=(LF_CFG&&LF_CFG.aegisDeposit)||{};
- const min=dep.min??10,max=dep.max??100000;
- if(!/^\d+(\.\d)?$/.test(amount)||Number(amount)<min||Number(amount)>max){
-  toast("Enter "+min+" to "+Number(max).toLocaleString("en-US")+
-   " AEGIS (one decimal max)",5000);sfx("error");return}
- if(!(await lfEnsureLinkedWallet("deposit AEGIS")))return;
- await loadLfConfig();
- const treasury=(LF_CFG.aegisDeposit&&LF_CFG.aegisDeposit.treasury)||"the game treasury";
- if(!(await lfConfirm("Deposit "+amount+" $AEGIS from your linked wallet "+
-   shortAddr(S.wallet.addr)+" to the game treasury "+
-   (String(treasury).startsWith("0x")?shortAddr(treasury):treasury)+
-   " on LiteForge testnet?\n"+
-   "Plain ERC-20 transfer · 0 zkLTC value (gas only) · never an approval.\n"+
-   "In-game balance after credit: "+fmtLedgerAegis(S.token+Number(amount))+" $AEGIS.",
-   "DEPOSIT "+amount+" AEGIS")))return;
- lfDepositBusy=true;
- let order=null,txSent=false;
- try{
-  toast("Creating deposit order…");
-  const or=await fetch("/api/aegis-deposit/order",{method:"POST",signal:AbortSignal.timeout(20000),
-   headers:{"content-type":"application/json"},
-   body:JSON.stringify({amount})});
-  const od=await or.json().catch(()=>({}));
-  if(!or.ok)throw new Error(od.error||"Could not create deposit order");
-  order=od.order;
-  if(!window.ethereum)
-   throw new Error("Order saved, but no wallet found here — open the game in your wallet browser");
-  const acc=await window.ethereum.request({method:"eth_requestAccounts"});
-  if(!acc||acc[0].toLowerCase()!==order.wallet.toLowerCase())
-   throw new Error("Switch your wallet to the linked address "+shortAddr(order.wallet)+" to deposit");
-  await ensureLiteForgeChain();
-  toast("Confirm the "+amount+" AEGIS transfer in your wallet…",6000);
-  const depTenths=Math.round(Number(amount)*10);
-  const depData="0xa9059cbb"+String(treasury).toLowerCase().replace("0x","").padStart(64,"0")+
-   (BigInt(depTenths)*10n**17n).toString(16).padStart(64,"0");
-  if(!/^0x[0-9a-fA-F]{40}$/.test(String(treasury))||
-     !/^0x[0-9a-fA-F]{40}$/.test(od.pay.to||"")||
-     String(od.pay.value||"").toLowerCase()!=="0x0")
-   throw new Error("Deposit details failed the safety check — nothing was sent");
-  const payTx=await window.ethereum.request({method:"eth_sendTransaction",params:[{
-   from:order.wallet,to:od.pay.to,value:"0x0",data:depData}]});
-  txSent=true;
-  try{localStorage.setItem("lf_pending_deposit",
-   JSON.stringify({orderId:order.id,txHash:payTx,amount}))}catch(e){}
-  toast("Deposit sent — verifying on-chain, do not send again…",6000);
-  const d=await lfVerifyPaidOrder("/api/aegis-deposit/verify",order.id,payTx);
-  try{localStorage.removeItem("lf_pending_deposit")}catch(e){}
-  applyServerState(d.state);syncGems();updateHomeBadges();sfx("coin");
-  lfAfterExchange();
-  toast("✓ Deposit credited: +"+fmtLedgerAegis(d.order.amount)+
-   " $AEGIS · balance "+fmtLedgerAegis(S.token)+" $AEGIS",7000);
- }catch(e){
-  sfx("error");
-  if(e&&e.code===4001&&order&&!txSent){
-   await lfCancelPaidOrder("/api/aegis-deposit/cancel",order.id);
-   toast("Rejected in wallet — nothing was sent.",6000);
-  }else if(txSent){
-   toast("Deposit: "+((e&&e.message)||e)+
-    " — your order is saved, do not send again.",8000);
-  }else toast("Deposit: "+((e&&e.message)||e),7000);
-  lfAfterExchange();
- }finally{lfDepositBusy=false}
-}
-/* Resume deposit / zkLTC shop yang sudah dibayar sesi sebelumnya:
-   keduanya dicek, diulang sampai auth pulih (maks ~30 dtk). */
+/* Resume zkLTC shop yang sudah dibayar sesi sebelumnya:
+   dicek ulang sampai auth pulih (maks ~30 dtk). */
 let _lfResumePaidTries=0;
 async function lfResumePaidOrders(){
  if(typeof lfAuthed==="undefined"||!lfAuthed){
@@ -3618,15 +3474,6 @@ async function lfResumePaidOrders(){
     toast("✓ 100 $AEGIS credited · balance "+fmtLedgerAegis(S.token)+" $AEGIS",7000);
    }else lfShowZkPackReveal(d,p.series,p.product==="premium_box"?10:1);
   }
- }catch(e){}
- try{
-  const p=JSON.parse(localStorage.getItem("lf_pending_deposit")||"null");
-  if(!p||!p.orderId||!p.txHash)return;
-  const d=await lfVerifyPaidOrder("/api/aegis-deposit/verify",p.orderId,p.txHash);
-  localStorage.removeItem("lf_pending_deposit");
-  applyServerState(d.state);syncGems();updateHomeBadges();renderShop();
-  toast("✓ Deposit credited: +"+fmtLedgerAegis(d.order.amount)+
-   " $AEGIS · balance "+fmtLedgerAegis(S.token)+" $AEGIS",7000);
  }catch(e){}
 }
 setTimeout(lfResumePaidOrders,4600);
@@ -3651,7 +3498,7 @@ async function buyPlaymat(mat){
  if(lfGuestBlock("buy arena themes"))return;
  if(!PLAYMATS[mat])return;
  if(S.coin<PLAYMATS[mat].price){
-  toast("Not enough Coin — "+PLAYMATS[mat].name+" costs "+PLAYMATS[mat].price+" Coin, you have "+S.coin+". Exchange Gems in Wallet.",6000);
+  toast("Not enough Coin — "+PLAYMATS[mat].name+" costs "+PLAYMATS[mat].price+" Coin, you have "+S.coin+". Exchange Gems in the Exchange menu.",6000);
   sfx("error");return}
  try{await lfEcon("/api/econ/playmat-buy",{mat})}
  catch(e){toast(e.message);sfx("error");return}
@@ -3936,7 +3783,7 @@ function renderShop(){
     <div class="packqty"><span>Qty packs</span><input id="prempackqty-${k}" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" aria-label="Quantity of ${pk.name} premium packs" data-lf-oninput="h104" data-lf-args-input="${encodeURIComponent(JSON.stringify([String(k)]))}"><span>1–10</span></div>
     <button class="pricebtn gold premprice" id="pricebtn-prempack-${k}" data-lf-onclick="h103" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Pack for 20 Coin plus 3 AEGIS"><span class="premline"><span class="coinic">C</span> 20 Coin +</span><span class="premline">${AEGIS_IC} 3 AEGIS</span></button>
     <button class="pricebtn violet zkpricebtn" data-lf-onclick="h105" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Pack for 0.0001 zkLTC, max 10 per day">0.0001 zkLTC</button>
-    ${S.coin<20?`<div class="needmore">Need ${20-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<3?`<div class="needmore">Need ${fmtLedgerAegis(3-S.token)} more AEGIS — exchange Coin in Wallet!</div>`:""}
+    ${S.coin<20?`<div class="needmore">Need ${20-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<3?`<div class="needmore">Need ${fmtLedgerAegis(3-S.token)} more AEGIS — exchange Coin in Exchange!</div>`:""}
    </div>`;
   const premBoxProd=([k,pk])=>`
    <div class="product boxprod" data-lf-style="--acc:#f0b93e">
@@ -3945,7 +3792,7 @@ function renderShop(){
     <div class="metachips oneline"><span>30 Cards · 1 UR guaranteed</span></div>
     <button class="pricebtn gold premprice" data-lf-onclick="h106" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Box for 130 Coin plus 18 AEGIS"><span class="premline"><span class="coinic">C</span> 130 Coin +</span><span class="premline">${AEGIS_IC} 18 AEGIS</span></button>
     <button class="pricebtn violet zkpricebtn" data-lf-onclick="h107" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Box for 0.001 zkLTC, max 1 per day">0.001 zkLTC</button>
-    ${S.coin<130?`<div class="needmore">Need ${130-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<18?`<div class="needmore">Need ${fmtLedgerAegis(18-S.token)} more AEGIS — exchange Coin in Wallet!</div>`:""}
+    ${S.coin<130?`<div class="needmore">Need ${130-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<18?`<div class="needmore">Need ${fmtLedgerAegis(18-S.token)} more AEGIS — exchange Coin in Exchange!</div>`:""}
    </div>`;
   body=`
   <div class="herobanner" data-lf-style="--acc:${bp.acc}">
@@ -4066,10 +3913,10 @@ async function buyPack(pack,n,premium){
  const aegisCost=n===10?(premium?18:0):(premium?3:0)*n;
  const priceTxt=cost+" Coin"+(aegisCost?" + "+aegisCost+" AEGIS":"");
  if(S.coin<cost){
-  toast("Not enough Coin: "+(premium?(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; ":"")+"need "+cost+" Coin, you have "+S.coin+". Win Casual/Ranked duels (+3 Coin; Instant +2), claim the daily mission chest, or exchange Gems in Wallet.",6000);
+  toast("Not enough Coin: "+(premium?(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; ":"")+"need "+cost+" Coin, you have "+S.coin+". Win Casual/Ranked duels (+3 Coin; Instant +2), claim the daily mission chest, or exchange Gems in Exchange.",6000);
   sfx("error");return}
  if(S.token<aegisCost){
-  toast("Not enough AEGIS: "+(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; you have "+fmtLedgerAegis(S.token)+" AEGIS. Exchange Coin for AEGIS in Wallet (50 Coin = 8 AEGIS, max "+lfExchangeTierCaps().buyAegis+"/day).",6000);
+  toast("Not enough AEGIS: "+(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; you have "+fmtLedgerAegis(S.token)+" AEGIS. Exchange Coin for AEGIS in Exchange (50 Coin = 8 AEGIS, max "+lfExchangeTierCaps().buyAegis+"/day).",6000);
   sfx("error");return}
  const pityDue=S.gachaPity&&S.gachaPity.due;
  if(!(await lfConfirm("Buy "+(premium?"Premium ":"")+(n===10?"Booster Box ("+(premium?"30":"15")+" cards)":n+" Single Pack"+(n>1?"s":"")+" ("+(3*n)+" cards)")+" — "+PACKS[pack].name+" — for "+priceTxt+"?\nBalance after: "+(S.coin-cost)+" Coin"+(aegisCost?" · "+fmtLedgerAegis(S.token-aegisCost)+" AEGIS":"")+"."+(aegisCost?"\nAEGIS spent: 20% burned, 60% treasury, 20% Holder Pool.":"")+(pityDue?"\n★ UR PITY: this opening guarantees a UR!":""),"BUY · "+priceTxt.toUpperCase())))return;
@@ -4347,7 +4194,7 @@ function combineHTML(){
  const w=S.wallet;
  return `<div class="combinepanel">
   <h3>◈ Combine&nbsp;${req}&nbsp;copies → NFT — Hard Mode</h3>
-  <p>Burn <b>${req} copies of the same UR card</b> + <b><span class="coinic">C</span> ${cost} Coin + ${AEGIS_IC} ${aegisCost} AEGIS</b> for a <b>${odds}%</b> chance to forge its NFT on the LitVM LiteForge testnet. Fail and the ${req} cards, Coin and AEGIS are gone (AEGIS spent: 20% burned, 60% treasury, 20% Holder Pool). Balance: <b><span class="coinic">C</span> ${S.coin.toLocaleString("en-US")} Coin · ${AEGIS_IC} ${fmtLedgerAegis(S.token)} AEGIS</b>. Premium Gacha (Coin + AEGIS, UR 15%) is the fastest way to farm copies; exchange Coin for AEGIS in Wallet (50 Coin = 8 AEGIS, max ${lfExchangeTierCaps().buyAegis}/day).</p>
+  <p>Burn <b>${req} copies of the same UR card</b> + <b><span class="coinic">C</span> ${cost} Coin + ${AEGIS_IC} ${aegisCost} AEGIS</b> for a <b>${odds}%</b> chance to forge its NFT on the LitVM LiteForge testnet. Fail and the ${req} cards, Coin and AEGIS are gone (AEGIS spent: 20% burned, 60% treasury, 20% Holder Pool). Balance: <b><span class="coinic">C</span> ${S.coin.toLocaleString("en-US")} Coin · ${AEGIS_IC} ${fmtLedgerAegis(S.token)} AEGIS</b>. Premium Gacha (Coin + AEGIS, UR 15%) is the fastest way to farm copies; exchange Coin for AEGIS in Exchange (50 Coin = 8 AEGIS, max ${lfExchangeTierCaps().buyAegis}/day).</p>
   <p>${w&&w.linked?`Wallet linked: <b>${esc(w.addr)}</b> · mint is free, you only pay testnet gas (zkLTC).`
       :`A linked LitVM wallet is required to combine and mint. <button class="walletbtn" data-lf-onclick="h117">Connect Wallet</button>`}</p>
   ${pendingVoucherHTML()}<div class="cbgrid">${rows}</div></div>`;
@@ -4511,8 +4358,8 @@ async function combineNft(id){
  await loadLfConfig();
  const req=LF_CFG.combineRequired,cost=LF_CFG.combineCost,aegisCost=LF_CFG.combineAegisCost??5;
  if((S.owned[id]||0)<req){toast("Need "+req+" copies of "+CARDS[id].name+" to combine");sfx("error");return}
- if(S.coin<cost){toast("Need "+cost+" Coin + "+aegisCost+" AEGIS to combine — win duels or exchange Gems in Wallet");sfx("error");return}
- if(S.token<aegisCost){toast("Need "+cost+" Coin + "+aegisCost+" AEGIS to combine — exchange Coin for AEGIS in Wallet (50 Coin = 8 AEGIS, max "+lfExchangeTierCaps().buyAegis+"/day)");sfx("error");return}
+ if(S.coin<cost){toast("Need "+cost+" Coin + "+aegisCost+" AEGIS to combine — win duels or exchange Gems in Exchange");sfx("error");return}
+ if(S.token<aegisCost){toast("Need "+cost+" Coin + "+aegisCost+" AEGIS to combine — exchange Coin for AEGIS in Exchange (50 Coin = 8 AEGIS, max "+lfExchangeTierCaps().buyAegis+"/day)");sfx("error");return}
  if(!S.wallet||!S.wallet.linked){
   const ok=await connectWallet();
   if(!ok)return;
@@ -4613,7 +4460,7 @@ function burnMenuHTML(){
   :`<p class="burnempty">No excess duplicate copies right now. Open packs and excess copies will appear here.</p>`}
  </div>`;
  const nftPanel=`<div class="burnpanel"><h3>◈ Burn NFT Cards</h3>
-  <p>Burning an NFT is permanent: UR NFT pays <b>${AEGIS_IC} 1,000 AEGIS</b>, Fusion NFT pays <b>${AEGIS_IC} 2,500 AEGIS</b> (in-game balance; withdraw to your wallet from Wallet). Your wallet signs the burn transaction on-chain.</p>
+  <p>Burning an NFT is permanent: UR NFT pays <b>${AEGIS_IC} 1,000 AEGIS</b>, Fusion NFT pays <b>${AEGIS_IC} 2,500 AEGIS</b> (in-game balance, spendable in game). Your wallet signs the burn transaction on-chain.</p>
   ${S.nfts.length?"":`<p class="burnempty">No NFT cards yet — mint one from Combine or the NFT Gacha in the Shop.</p>`}</div>`;
  const nftCells=S.nfts.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
    <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("");
@@ -6200,7 +6047,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "aurelion":"aurelion-solid1",
  "voidragon-v2":"voidragon-bulky1", /* lf-vexalith-bulky (Bos 21 Des 02:05 ok): kartu background void beraksi + hologram bulky transparan, badan utuh */
  "voltragon-v8":"voltragon-v8-solid1",
- "aurorawing-bidadari1":"aurorawing-bidadari5" /* lf-aurorawing-holo-bersih (Bos 22 Des 23:28 kurang bersih): cutout ulang dari gambar HD asli, isi coil marmer asli bukan kabut, tepi halus erosi+feather, spek sisa background dibuang, badan solid lubang 0 */ /* lf-aurorawing-holo-utuh (Bos 22 Des 23:13 jelek kepotong): hologram cutout ulang naga melingkar utuh surai+ekor, margin semua sisi, skala 740/1024 alas di atas nameplate tidak nutup kartu sebelah */,
+ "aurorawing-bidadari1":"aurorawing-bidadari6" /* lf-aurorawing-holo-bersih6 (Bos 22 Des 23:34 masih kurang bersih): denoise bilateral berlapis bunuh glitter marmer, kontur halus, warna jernih, badan solid */ /* lf-aurorawing-holo-bersih (Bos 22 Des 23:28 kurang bersih): cutout ulang dari gambar HD asli, isi coil marmer asli bukan kabut, tepi halus erosi+feather, spek sisa background dibuang, badan solid lubang 0 */ /* lf-aurorawing-holo-utuh (Bos 22 Des 23:13 jelek kepotong): hologram cutout ulang naga melingkar utuh surai+ekor, margin semua sisi, skala 740/1024 alas di atas nameplate tidak nutup kartu sebelah */,
  "nerion":"nerion-solid1",
  "thornwyrm":"thornwyrm-solid1",
  "dunefang":"dunefang-solid1",
@@ -10434,7 +10281,7 @@ async function renderTournament(){
     <h3>🏆 ${cur} Tournament</h3>
     <p>${statusTxt} · Single elimination, 8 duelists.</p>
     <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b> · Semifinalists <b>${tourneyPrizeText(kind,(t.prizes||[])[2]||0)}</b> each</p>
-    <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${kind==="zkltc"?" · Balance "+(S.zkltcBalance||0)+" zkLTC · deposit in Wallet":""} · Entry is lost if you lose · No-show = loss</p>
+    <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${kind==="zkltc"?" · Pay 0.0001 zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
     ${entries}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
@@ -10457,12 +10304,53 @@ async function tourneyEnter(kind){
  if(_tourneyBusy)return;_tourneyBusy=true;sfx("spell");
  try{
   if(typeof lfSave==="function")await lfSave(true);
-  const d=await pvpApi("/api/pvp/tournament/enter","POST",
-   {kind,requestId:"tourney-"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)});
+  let payTxHash=null;
+  /* lf-exchange-menu-22des: entry zkLTC bayar langsung wallet
+     (plain transfer ke treasury, server verifikasi, tx sekali
+     pakai) bila saldo hadiah tidak cukup. Resume hash tersimpan
+     supaya tidak bayar dua kali. */
+  if(kind==="zkltc"&&(S.zkltcBalance||0)<0.0001){
+   try{payTxHash=localStorage.getItem("lf_pending_tourney_zk")||null}catch(e){}
+   if(!payTxHash){
+    if(!(await lfEnsureLinkedWallet("enter the zkLTC Tournament")))return;
+    await loadLfConfig();
+    const treasury=LF_CFG.zkltcShop&&LF_CFG.zkltcShop.treasury;
+    if(!/^0x[0-9a-fA-F]{40}$/.test(String(treasury||"")))
+     throw new Error("Treasury unavailable — try again shortly");
+    if(!(await lfConfirm("Pay 0.0001 zkLTC Tournament entry from your linked wallet "+
+      shortAddr(S.wallet.addr)+" to the game treasury "+shortAddr(treasury)+
+      " on LiteForge testnet?\nPlain transfer · exact amount · never an approval. Entry is lost if you lose.",
+      "PAY 0.0001 zkLTC")))return;
+    if(!window.ethereum)throw new Error("No wallet found here — open the game in your wallet browser");
+    const acc=await window.ethereum.request({method:"eth_requestAccounts"});
+    if(!acc||acc[0].toLowerCase()!==S.wallet.addr.toLowerCase())
+     throw new Error("Switch your wallet to the linked address "+shortAddr(S.wallet.addr));
+    await ensureLiteForgeChain();
+    payTxHash=await window.ethereum.request({method:"eth_sendTransaction",params:[{
+     from:S.wallet.addr,to:treasury,value:"0x5af3107a4000"}]}); /* 0.0001 zkLTC */
+    try{localStorage.setItem("lf_pending_tourney_zk",payTxHash)}catch(e){}
+    toast("Entry payment sent — verifying on-chain, do not pay again…",6000);
+   }
+  }
+  let d=null,lastErr=null;
+  for(let i=0;i<24;i++){
+   try{
+    d=await pvpApi("/api/pvp/tournament/enter","POST",
+     {kind,payTxHash:payTxHash||undefined,
+      requestId:"tourney-"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)});
+    break;
+   }catch(e){
+    lastErr=e;
+    if(!payTxHash||!/confirm|not mined|RPC/i.test(e.message||""))throw e;
+    await new Promise(res=>setTimeout(res,2500));
+   }
+  }
+  if(!d)throw lastErr||new Error("Entry verification pending — tap ENTER again, do not pay again");
+  try{localStorage.removeItem("lf_pending_tourney_zk")}catch(e){}
   toast("Tournament seat #"+d.seat+" secured — bracket fills to 8, challengers take empty seats after 2 minutes.");
   if(typeof lfRefreshEcon==="function")lfRefreshEcon();
   await renderTournament();
- }catch(e){toast(e.message,5000);sfx("error")}
+ }catch(e){toast(e.message,6000);sfx("error")}
  finally{_tourneyBusy=false}
 }
 async function tourneyEnterMatch(){
