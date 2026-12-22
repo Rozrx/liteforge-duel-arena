@@ -2655,7 +2655,8 @@ function walletExchangeHTML(){
     <button class="wx-faucet" data-lf-onclick="h72">zkLTC FAUCET</button>
    </div>
    <div class="wx-poolstatus" id="lf-pool-panel"><p id="lf-pool-status">Loading live AEGIS/zkLTC pool reserves…</p></div>
-  </div>`;
+  </div>
+  ${lfSwapHTML()}`;
 }
 function renderWallet(){
  const el=document.getElementById("walletbody");if(!el)return;
@@ -3045,6 +3046,259 @@ async function loadAegisPool(){
  }catch(e){el.textContent="Pool status unavailable right now.";}
 }
 setInterval(()=>{const el=document.getElementById("lf-pool-status");if(el&&!el.dataset.loaded){el.dataset.loaded="1";loadAegisPool();}},800);
+/* lf-swap-pool-22des (Bos 22 Des 23:25-23:26): Swap + Pool/Liquidity di Wallet.
+   Token terverifikasi pool nyata LitVMSwap V3 chain 4441 (cek factory
+   getPool + reserves 22 Des): AEGIS fee1%, ZKUSDC/ZKUSDT/ZKBTC/LETH/
+   LitVMSwap/LXRP/brBNB/BridgedUSDC/AURA/GMI fee0.3%, CLINIC fee1%.
+   FSWP tidak ada pool wzkLTC, tidak ditampilkan. AEGIS tidak ada di
+   partner API LitVMSwap, jadi AEGIS<->zkLTC langsung SwapRouter V3 +
+   QuoterV2; token lain lewat partner API resmi (route V2/V3 terbaik,
+   partnerFeeBps=0). Dana selalu wallet pemain sendiri, approve exact
+   amount saja, simulasi eth_call sebelum kirim. Pool: reserves/harga
+   live dari chain; tambah likuiditas AEGIS/wzkLTC full-range via
+   PositionManager, kurang likuiditas posisi NFT milik pemain. */
+const LF_SWAP_TOKENS=[
+ {s:"zkLTC",a:"0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",d:18,native:1},
+ {s:"AEGIS",a:"0x211cA1aa9c5eB62CEC0561f9c4c7688B7320deD9",d:18,fee:10000},
+ {s:"ZKUSDC",a:"0xdf69970B2fE416339187aA41D39882e864984CE9",d:18,fee:3000},
+ {s:"ZKUSDT",a:"0xa338b743Ec494ebB8345f4B6F27ffC902b7EF5Aa",d:18,fee:3000},
+ {s:"ZKBTC",a:"0xca4914407868bc37ccbE324cA149DD475d39A2Bf",d:18,fee:3000},
+ {s:"LETH",a:"0xDF474006aa807598B616500d146FfF661d644138",d:18,fee:3000},
+ {s:"LitVMSwap",a:"0xCa4c7EdB398684cB4C5B3fD0cc6ced30b5a5f4d3",d:18,fee:3000},
+ {s:"LXRP",a:"0xfdf5cD6452EDC340e67cd16db6A9D74aaa4f81a3",d:18,fee:3000},
+ {s:"brBNB",a:"0x58B6CD7891cd0A682226E25607b958a6479195A6",d:18,fee:3000},
+ {s:"Bridged USDC",a:"0x6b9dE654E956AbaBA5124adCA86902a1AbCF8345",d:6,fee:3000},
+ {s:"AURA",a:"0x0B779FF5855bc4E6937EbFa64aBE7AB8207f09c3",d:18,fee:3000},
+ {s:"CLINIC",a:"0x283E9c9a2276c269eB33C29c6af0Df48Bb7388Dd",d:18,fee:10000},
+ {s:"GMI",a:"0x044E874f23F9a7e5Dad696554A116C4Bb62fEcB7",d:18,fee:3000}];
+const LF_WZK="0x315374AA9b5536037Cc1Efeea2439CCC0913A77e";
+const LF_V3_ROUTER="0x60F8A7642F0aeC06cE628224E743326B23Fe5208";
+const LF_V3_QUOTER="0x7b2F0600D70558041Ee7C271447AFAe8a5479629";
+const LF_V3_FACTORY="0xDE6763A041f8Fc94CA2EE5933736F78f6D1A11c5";
+const LF_V3_PM="0x1089f046B597f259BeFDC15Bf9C90E33616BA366";
+let lfSwapFrom="zkLTC",lfSwapTo="AEGIS",lfSwapQuote=null,lfSwapBusy=false;
+function lfTok(s){return LF_SWAP_TOKENS.find(t=>t.s===s)}
+function lfWord(v){let n=BigInt(v);if(n<0n)n=(1n<<256n)+n;return n.toString(16).padStart(64,"0")}
+function lfParseUnits(str,dec){str=String(str||"").trim();if(!/^\d+(\.\d+)?$/.test(str))return null;
+ const[a,b=""]=str.split(".");const frac=(b+"0".repeat(dec)).slice(0,dec);
+ const v=BigInt(a)*(10n**BigInt(dec))+BigInt(frac||"0");return v>0n?v:null}
+function lfFmtUnits(v,dec,maxFrac){v=BigInt(v);const base=10n**BigInt(dec);
+ let f=(v%base).toString().padStart(dec,"0").replace(/0+$/,"");
+ if(f.length>(maxFrac||6))f=f.slice(0,maxFrac||6).replace(/0+$/,"");
+ return (v/base).toLocaleString("en-US")+(f?"."+f:"")}
+function lfSwapHTML(){
+ const opts=sel=>LF_SWAP_TOKENS.map(t=>`<option value="${t.s}" ${t.s===sel?"selected":""}>${t.s}</option>`).join("");
+ return `<div class="wx-sec">SWAP · LitVMSwap</div><div class="wx-card" id="lf-swap-card">
+  <div class="wx-labrow"><label>FROM</label><span class="wx-out" id="lf-swap-rate"></span></div>
+  <div class="wx-inrow"><input id="lf-swap-amount" type="number" inputmode="decimal" min="0" step="any" value="0.001" aria-label="Swap amount" data-lf-oninput="h280">
+   <select id="lf-swap-from" aria-label="From token" data-lf-onchange="h281">${opts(lfSwapFrom)}</select></div>
+  <button type="button" class="wx-max" data-lf-onclick="h282" aria-label="Flip swap direction">⇅ FLIP</button>
+  <div class="wx-labrow"><label>TO (estimated)</label><span class="wx-out" id="lf-swap-out">—</span></div>
+  <div class="wx-inrow"><input id="lf-swap-toamount" type="text" readonly value="" aria-label="Estimated receive">
+   <select id="lf-swap-to" aria-label="To token" data-lf-onchange="h283">${opts(lfSwapTo)}</select></div>
+  <p class="wx-limit" id="lf-swap-info">Live quote from LitVMSwap pools · slippage max 0.5% · your own wallet signs</p>
+  <button class="wx-primary" id="lf-swap-btn" data-lf-onclick="h284">SWAP</button>
+  <p class="wx-err" id="lf-swap-err" role="alert"></p></div>
+ <div class="wx-sec">POOL / LIQUIDITY · LitVMSwap V3</div><div class="wx-card" id="lf-pool-card">
+  <div id="lf-pool-list"><p class="wx-limit">Loading live pools…</p></div>
+  <div class="wx-divider"></div>
+  <p class="wx-limit"><b>Add liquidity AEGIS / zkLTC</b> (full range, fee 1%, LP NFT to your wallet)</p>
+  <div class="wx-inrow"><input id="lf-lp-aegis" type="number" inputmode="decimal" min="0" step="any" placeholder="AEGIS amount" aria-label="AEGIS liquidity amount">
+   <input id="lf-lp-zk" type="number" inputmode="decimal" min="0" step="any" placeholder="zkLTC amount" aria-label="zkLTC liquidity amount"></div>
+  <button class="wx-primary" data-lf-onclick="h285">ADD LIQUIDITY</button>
+  <p class="wx-limit" id="lf-lp-mine">Your LP positions load when wallet connected.</p>
+  <p class="wx-err" id="lf-lp-err" role="alert"></p></div>`;
+}
+async function lfSwapQuoteUpdate(){
+ const amtEl=document.getElementById("lf-swap-amount");if(!amtEl)return;
+ const from=lfTok(lfSwapFrom),to=lfTok(lfSwapTo),amtStr=amtEl.value;
+ const outEl=document.getElementById("lf-swap-out"),toEl=document.getElementById("lf-swap-toamount"),
+  info=document.getElementById("lf-swap-info"),rate=document.getElementById("lf-swap-rate");
+ lfSwapQuote=null;
+ if(from.s===to.s){outEl.textContent="—";info.textContent="Pick two different tokens.";return}
+ if((from.s==="AEGIS"||to.s==="AEGIS")&&from.s!=="zkLTC"&&to.s!=="zkLTC"){
+  outEl.textContent="—";info.textContent="AEGIS swaps directly with zkLTC only (its real pool). Swap AEGIS → zkLTC first, then zkLTC → other token.";return}
+ const amt=lfParseUnits(amtStr,from.d);if(!amt){outEl.textContent="—";return}
+ try{
+  if(from.s==="AEGIS"||to.s==="AEGIS"){
+   const tin=from.s==="AEGIS"?from.a:LF_WZK,tout=to.s==="AEGIS"?to.a:LF_WZK;
+   const data="0xc6a5026a"+lfPadAddr(tin)+lfPadAddr(tout)+lfWord(amt)+lfWord(10000)+lfWord(0);
+   const ret=await lfRpc("eth_call",[{to:LF_V3_QUOTER,data},"latest"]);
+   const out=BigInt("0x"+ret.slice(2,66));
+   lfSwapQuote={out,minOut:out*995n/1000n,feePct:1,route:"LitVMSwap V3 AEGIS/wzkLTC pool"};
+   toEl.value=lfFmtUnits(out,to.d,8);outEl.textContent="≈ "+toEl.value+" "+to.s;
+   rate.textContent="1 "+from.s+" ≈ "+(Number(out)/10**to.d/(Number(amt)/10**from.d)).toLocaleString("en-US",{maximumFractionDigits:6})+" "+to.s;
+   info.textContent="Route: V3 pool fee 1% · slippage max 0.5% · min receive "+lfFmtUnits(lfSwapQuote.minOut,to.d,8)+" "+to.s;
+  }else{
+   const u="https://www.litvmswap.com/api/partner/quote?fromToken="+from.a+"&toToken="+to.a+"&amount="+encodeURIComponent(amtStr)+"&partnerFeeBps=0";
+   const r=await fetch(u,{signal:AbortSignal.timeout(10000)});const d=await r.json();
+   if(!r.ok||d.error)throw new Error(d.error||"No route");
+   lfSwapQuote={partner:d};
+   toEl.value=Number(d.toAmount).toLocaleString("en-US",{maximumFractionDigits:8});
+   outEl.textContent="≈ "+toEl.value+" "+to.s;
+   rate.textContent="1 "+from.s+" ≈ "+Number(d.exchangeRate).toLocaleString("en-US",{maximumFractionDigits:6})+" "+to.s;
+   info.textContent="Route: "+(d.route&&d.route.poolType?d.route.poolType.toUpperCase()+" pool":"LitVMSwap")+" · fee "+((d.totalFeeBps||0)/100)+"% · slippage max 0.5%";
+  }
+ }catch(e){outEl.textContent="—";info.textContent="Quote unavailable: "+(e.message||e)}
+}
+async function lfEnsureAllowance(token,owner,spender,amt){
+ const ret=await lfRpc("eth_call",[{to:token,data:"0xdd62ed3e"+lfPadAddr(owner)+lfPadAddr(spender)},"latest"]);
+ if(BigInt(ret)>=amt)return;
+ const data="0x095ea7b3"+lfPadAddr(spender)+lfWord(amt);
+ await lfRpc("eth_call",[{from:owner,to:token,data},"latest"]);
+ const tx=await window.ethereum.request({method:"eth_sendTransaction",params:[{from:owner,to:token,data}]});
+ await lfWaitTx(tx);
+}
+async function lfWaitTx(hash){for(let i=0;i<60;i++){const r=await lfRpc("eth_getTransactionReceipt",[hash]).catch(()=>null);
+ if(r){if(r.status!=="0x1")throw new Error("Transaction reverted on-chain");return r}
+ await new Promise(res=>setTimeout(res,2000))}throw new Error("Transaction still confirming — check explorer")}
+async function lfSwapExec(){
+ if(lfSwapBusy)return;const err=document.getElementById("lf-swap-err");err.textContent="";
+ if(lfGuestBlock("swap"))return;
+ if(!window.ethereum){openInMetaMask();return}
+ lfSwapBusy=true;const btn=document.getElementById("lf-swap-btn");btn.disabled=true;btn.textContent="SWAPPING…";
+ try{
+  await loadLfConfig();await ensureLiteForgeChain();
+  const acc=await window.ethereum.request({method:"eth_requestAccounts"});const me=acc[0];
+  const from=lfTok(lfSwapFrom),to=lfTok(lfSwapTo);
+  const amtStr=document.getElementById("lf-swap-amount").value;
+  const amt=lfParseUnits(amtStr,from.d);if(!amt)throw new Error("Enter a valid amount");
+  await lfSwapQuoteUpdate();if(!lfSwapQuote)throw new Error("No live quote — check pair/amount");
+  let txHash;
+  if(from.s==="AEGIS"||to.s==="AEGIS"){
+   const deadline=Math.floor(Date.now()/1000)+1200;
+   const tin=from.s==="AEGIS"?from.a:LF_WZK,tout=to.s==="AEGIS"?to.a:LF_WZK;
+   const recip=to.native?LF_V3_ROUTER:me;
+   // exactInputSingle((tokenIn,tokenOut,fee,recipient,deadline,amountIn,amountOutMinimum,sqrtPriceLimitX96))
+   const single="0x414bf389"+lfPadAddr(tin)+lfPadAddr(tout)+lfWord(10000)+lfPadAddr(recip)+lfWord(deadline)+lfWord(amt)+lfWord(lfSwapQuote.minOut)+lfWord(0);
+   let data=single,value="0x0";
+   if(from.native)value="0x"+amt.toString(16);
+   if(to.native){ // multicall(bytes[]) exactInputSingle + unwrapWETH9(uint256,address)
+    const unwrap="0x49404b7c"+lfWord(lfSwapQuote.minOut)+lfPadAddr(me);
+    const enc=b=>{const h=b.slice(2);return lfWord(h.length/2)+h.padEnd(Math.ceil(h.length/64)*64,"0")};
+    const e1=enc(single),e2=enc(unwrap);
+    data="0xac9650d8"+lfWord(32)+lfWord(2)+lfWord(64)+lfWord(64+e1.length/2)+e1+e2;
+   }
+   if(!from.native)await lfEnsureAllowance(from.a,me,LF_V3_ROUTER,amt);
+   const sim={from:me,to:LF_V3_ROUTER,data};if(value!=="0x0")sim.value=value;
+   await lfRpc("eth_call",[sim,"latest"]); // simulation gate, revert = stop
+   txHash=await window.ethereum.request({method:"eth_sendTransaction",params:[sim]});
+  }else{
+   const r=await fetch("https://www.litvmswap.com/api/partner/swap",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({fromToken:from.a,toToken:to.a,amount:amtStr,userAddress:me,slippage:0.5,partnerFeeBps:0})});
+   const d=await r.json();if(!r.ok||d.error||!d.transaction)throw new Error(d.error||"Swap route unavailable");
+   if(d.transaction.to.toLowerCase()!=="0xf664b56933f3cf0d7d69982b5a8ec9101b80059d")throw new Error("Unexpected swap contract — stopped");
+   if(!from.native)await lfEnsureAllowance(from.a,me,d.spender,amt);
+   const sim={from:me,to:d.transaction.to,data:d.transaction.data};
+   if(d.transaction.value&&d.transaction.value!=="0")sim.value="0x"+BigInt(d.transaction.value).toString(16);
+   await lfRpc("eth_call",[sim,"latest"]);
+   txHash=await window.ethereum.request({method:"eth_sendTransaction",params:[sim]});
+  }
+  await lfWaitTx(txHash);
+  toast("Swap done ✓ "+shortAddr(txHash));sfx("confirm");
+  err.textContent="Swap confirmed: "+txHash;
+  if(S.wallet&&S.wallet.linked)loadWalletChain(false);
+ }catch(e){err.textContent=(e&&e.code===4001)?"Cancelled in wallet.":("Swap failed: "+(e.message||e));sfx("error")}
+ lfSwapBusy=false;btn.disabled=false;btn.textContent="SWAP";
+}
+async function lfPoolListLoad(){
+ const el=document.getElementById("lf-pool-list");if(!el)return;
+ try{
+  const rows=[];
+  for(const t of LF_SWAP_TOKENS){if(t.native)continue;
+   const ret=await lfRpc("eth_call",[{to:LF_V3_FACTORY,data:"0x1698ee82"+lfPadAddr(t.a)+lfPadAddr(LF_WZK)+lfWord(t.fee)},"latest"]);
+   const pool="0x"+ret.slice(-40);if(/^0x0+$/.test(pool))continue;
+   const[bt,bw]=await lfRpcBatch([
+    ["eth_call",[{to:t.a,data:"0x70a08231"+lfPadAddr(pool)},"latest"]],
+    ["eth_call",[{to:LF_WZK,data:"0x70a08231"+lfPadAddr(pool)},"latest"]]]);
+   const tok=Number(BigInt(bt))/10**t.d,wzk=Number(BigInt(bw))/1e18;
+   const price=tok>0?wzk/tok:0;
+   rows.push(`<p class="wx-limit"><b>${t.s} / zkLTC</b> · fee ${t.fee/10000}% · reserves ${tok.toLocaleString("en-US",{maximumFractionDigits:4})} ${t.s} + ${wzk.toLocaleString("en-US",{maximumFractionDigits:6})} zkLTC · TVL ≈ ${(wzk*2).toLocaleString("en-US",{maximumFractionDigits:4})} zkLTC · 1 ${t.s} ≈ ${price.toLocaleString("en-US",{maximumFractionDigits:8})} zkLTC</p>`);
+  }
+  el.innerHTML=rows.join("")||"<p class='wx-limit'>No live pools found.</p>";
+ }catch(e){el.innerHTML="<p class='wx-limit'>Pool list unavailable right now.</p>"}
+ lfLpMineLoad();
+}
+async function lfLpMineLoad(){
+ const el=document.getElementById("lf-lp-mine");if(!el)return;
+ const me=S.wallet&&S.wallet.linked?S.wallet.addr:null;
+ if(!me){el.textContent="Your LP positions load when wallet connected.";return}
+ try{
+  const bal=Number(BigInt(await lfRpc("eth_call",[{to:LF_V3_PM,data:"0x70a08231"+lfPadAddr(me)},"latest"])));
+  if(!bal){el.textContent="No LP positions in this wallet yet.";return}
+  let html="Your LP positions: ";
+  for(let i=0;i<Math.min(bal,10);i++){
+   const id=BigInt(await lfRpc("eth_call",[{to:LF_V3_PM,data:"0x2f745c59"+lfPadAddr(me)+lfWord(i)},"latest"]));
+   const pos=await lfRpc("eth_call",[{to:LF_V3_PM,data:"0x99fbab88"+lfWord(id)},"latest"]);
+   const w=n=>BigInt("0x"+pos.slice(2+n*64,2+(n+1)*64));
+   const liq=w(7);
+   html+=`<br>#${id} liquidity ${liq} ${liq>0n?`<button type="button" class="wx-max" data-lf-onclick="h286" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">REMOVE + COLLECT</button>`:"(empty)"}`;
+  }
+  el.innerHTML=html;
+ }catch(e){el.textContent="LP positions unavailable right now."}
+}
+async function lfLpAdd(){
+ const err=document.getElementById("lf-lp-err");err.textContent="";
+ if(lfGuestBlock("add liquidity"))return;
+ if(!window.ethereum){openInMetaMask();return}
+ try{
+  await loadLfConfig();await ensureLiteForgeChain();
+  const acc=await window.ethereum.request({method:"eth_requestAccounts"});const me=acc[0];
+  const aegisAmt=lfParseUnits(document.getElementById("lf-lp-aegis").value,18);
+  const zkAmt=lfParseUnits(document.getElementById("lf-lp-zk").value,18);
+  if(!aegisAmt||!zkAmt)throw new Error("Enter both AEGIS and zkLTC amounts (near pool price ratio)");
+  // wrap zkLTC -> wzkLTC exact
+  const wrapData="0xd0e30db0";
+  await lfRpc("eth_call",[{from:me,to:LF_WZK,data:wrapData,value:"0x"+zkAmt.toString(16)},"latest"]);
+  let tx=await window.ethereum.request({method:"eth_sendTransaction",params:[{from:me,to:LF_WZK,data:wrapData,value:"0x"+zkAmt.toString(16)}]});
+  await lfWaitTx(tx);
+  const aegis=lfTok("AEGIS").a;
+  await lfEnsureAllowance(aegis,me,LF_V3_PM,aegisAmt);
+  await lfEnsureAllowance(LF_WZK,me,LF_V3_PM,zkAmt);
+  const t0=aegis.toLowerCase()<LF_WZK.toLowerCase()?aegis:LF_WZK;
+  const t1=t0===aegis?LF_WZK:aegis;
+  const amt0=t0===aegis?aegisAmt:zkAmt,amt1=t0===aegis?zkAmt:aegisAmt;
+  const deadline=Math.floor(Date.now()/1000)+1200;
+  // mint((token0,token1,fee,tickLower,tickUpper,amount0Desired,amount1Desired,amount0Min,amount1Min,recipient,deadline))
+  const data="0x88316456"+lfPadAddr(t0)+lfPadAddr(t1)+lfWord(10000)+lfWord(-887200)+lfWord(887200)
+   +lfWord(amt0)+lfWord(amt1)+lfWord(amt0*95n/100n)+lfWord(amt1*95n/100n)+lfPadAddr(me)+lfWord(deadline);
+  await lfRpc("eth_call",[{from:me,to:LF_V3_PM,data},"latest"]);
+  tx=await window.ethereum.request({method:"eth_sendTransaction",params:[{from:me,to:LF_V3_PM,data}]});
+  await lfWaitTx(tx);
+  toast("Liquidity added ✓ LP NFT in your wallet");sfx("confirm");
+  err.textContent="Liquidity added: "+tx;lfPoolListLoad();
+ }catch(e){err.textContent=(e&&e.code===4001)?"Cancelled in wallet.":("Add liquidity failed: "+(e.message||e));sfx("error")}
+}
+async function lfLpRemove(idStr){
+ const err=document.getElementById("lf-lp-err");err.textContent="";
+ if(!window.ethereum){openInMetaMask();return}
+ try{
+  await loadLfConfig();await ensureLiteForgeChain();
+  const acc=await window.ethereum.request({method:"eth_requestAccounts"});const me=acc[0];
+  const id=BigInt(idStr);
+  const pos=await lfRpc("eth_call",[{to:LF_V3_PM,data:"0x99fbab88"+lfWord(id)},"latest"]);
+  const liq=BigInt("0x"+pos.slice(2+7*64,2+8*64));
+  if(liq<=0n)throw new Error("Position already empty");
+  const deadline=Math.floor(Date.now()/1000)+1200;
+  // decreaseLiquidity((tokenId,liquidity,amount0Min,amount1Min,deadline))
+  let data="0x0c49ccbe"+lfWord(id)+lfWord(liq)+lfWord(0)+lfWord(0)+lfWord(deadline);
+  await lfRpc("eth_call",[{from:me,to:LF_V3_PM,data},"latest"]);
+  let tx=await window.ethereum.request({method:"eth_sendTransaction",params:[{from:me,to:LF_V3_PM,data}]});
+  await lfWaitTx(tx);
+  // collect((tokenId,recipient,amount0Max,amount1Max))
+  const MAX=(1n<<128n)-1n;
+  data="0xfc6f7865"+lfWord(id)+lfPadAddr(me)+lfWord(MAX)+lfWord(MAX);
+  await lfRpc("eth_call",[{from:me,to:LF_V3_PM,data},"latest"]);
+  tx=await window.ethereum.request({method:"eth_sendTransaction",params:[{from:me,to:LF_V3_PM,data}]});
+  await lfWaitTx(tx);
+  toast("Liquidity removed + collected ✓");sfx("confirm");
+  err.textContent="Removed + collected: "+tx;lfPoolListLoad();
+ }catch(e){err.textContent=(e&&e.code===4001)?"Cancelled in wallet.":("Remove failed: "+(e.message||e));sfx("error")}
+}
+setInterval(()=>{const c=document.getElementById("lf-swap-card");
+ if(c&&!c.dataset.loaded){c.dataset.loaded="1";lfSwapQuoteUpdate();lfPoolListLoad();}},900);
+
 
 function lfAfterExchange(){const w=document.getElementById("scr-wallet");
  if(w&&w.classList.contains("on"))renderWallet();

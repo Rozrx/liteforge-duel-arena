@@ -279,6 +279,13 @@ h272:function(event,__a){openEmotePicker()},
 h273:function(event,__a){sendEmote(''+__a[0]+'')},
 h274:function(event,__a){document.querySelectorAll(".lf-emote-picker").forEach(function(x){x.remove()})},
 h275:function(event,__a){buyZkltcShop('zkltc_credit')},
+h280:function(event,__a){lfSwapQuoteUpdate()},
+h281:function(event,__a){lfSwapFrom=this.value;lfSwapQuoteUpdate()},
+h282:function(event,__a){var t=lfSwapFrom;lfSwapFrom=lfSwapTo;lfSwapTo=t;renderWallet()},
+h283:function(event,__a){lfSwapTo=this.value;lfSwapQuoteUpdate()},
+h284:function(event,__a){lfSwapExec()},
+h285:function(event,__a){lfLpAdd()},
+h286:function(event,__a){lfLpRemove(''+__a[0]+'')},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){

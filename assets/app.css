@@ -13425,3 +13425,6 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
  bottom:30%!important;width:min(182cqw,142cqh)!important}
 #scr-duel .zone .holo.holo-aurorawing img{
  filter:contrast(1.1) saturate(1.3) drop-shadow(0 2px 7px rgba(25,60,180,.75))!important}
+/* lf-swap-pool-22des */
+#lf-swap-card select{background:#14163a;color:#fff;border:1px solid rgba(140,160,255,.4);border-radius:10px;padding:10px 6px;font-weight:700;max-width:118px}
+#lf-pool-card .wx-inrow{grid-template-columns:1fr 1fr}

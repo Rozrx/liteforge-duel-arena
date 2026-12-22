@@ -12,7 +12,7 @@ const CSP = "default-src 'self'; " +
   "style-src-attr 'none'; " +
   "font-src 'self' data: https://fonts.gstatic.com; " +
   "img-src 'self' data: blob: https:; media-src 'self' data: blob:; " +
-  "connect-src 'self' https://rpc.testnet.liteforge.zeeve.net; " +
+  "connect-src 'self' https://rpc.testnet.liteforge.zeeve.net https://www.litvmswap.com; " +
   "frame-src 'none'; frame-ancestors 'none'; " +
   "worker-src 'self'; manifest-src 'self'; child-src 'none'; " +
   "base-uri 'self'; object-src 'none'; form-action 'self'; " +
