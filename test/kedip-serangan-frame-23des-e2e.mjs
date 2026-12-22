@@ -113,6 +113,12 @@ try{
  const scenario=async(label,setup,attack,attZone,defZone,shotName,record=false)=>{
   await ev(`PVP.version=0;PVP.lastEventSeq=0;pvpEnter(${setup});true`);
   await sleep(4400);
+  for(let i=0;i<30;i++){
+   const ready=await ev(`(()=>{const d=document.getElementById("scr-duel");
+    const z=document.querySelector('[data-zone="${defZone}"]');
+    return !!(d&&d.classList.contains("on")&&z&&D&&
+     !document.querySelector(".coinflip,.banner"))})()`);
+   if(ready)break;await sleep(500)}
   await installSampler(attZone,defZone);await sleep(120);
   let castT0=0;
   if(record){castFrames.length=0;castT0=Date.now();
