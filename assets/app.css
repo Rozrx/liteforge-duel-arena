@@ -14298,3 +14298,20 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
  font-size:25px;letter-spacing:7px;text-indent:7px;line-height:1.05}
 #scr-home .hAduel small{position:relative;z-index:1;font-size:10.5px;letter-spacing:2px;opacity:.8}
 @media (prefers-reduced-motion:reduce){#scr-home .hAduel::after{animation:none}}
+
+/* lf-home-nav-label-profil-23des (Bos 23 Des 04:37): label nav bawah
+   hilang di viewport HP pendek karena total isi Home minimum 722px,
+   dan border profil melebar 17% sampai menutup nama. Border diberi
+   ruang kanan; layar pendek mengecilkan hero/jarak saja supaya nav
+   utuh masuk layar, panel dan tombol tidak diubah bentuknya. */
+#scr-home .hAtop .homeava.hasborder{margin-right:7px}
+@media(max-height:760px){
+ #scr-home .hAtitle{padding-top:4px}
+ #scr-home .hAhero.herocard{min-height:112px!important;margin-top:6px}
+ #scr-home .hAarena{margin-top:7px}
+ #scr-home .hAgrid{margin-top:7px}
+ #scr-home .hAstory{margin-top:6px}
+ #scr-home .hAnav{padding-top:5px;
+  padding-bottom:calc(5px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+ #scr-home .hAnav button{gap:1px;padding-top:2px;padding-bottom:1px}
+}
