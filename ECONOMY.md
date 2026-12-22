@@ -159,7 +159,13 @@ ignores every economy field.
   Live markets + player duels are pari-mutuel server escrow, 5% fee
   on profit only, one position per market. Legacy positions settle
   exactly as placed (`currency`/`bonus_currency` recorded).
-- Marketplace: server escrow listings (UR 350 / SR 140 / R 50 Gems).
+- Marketplace: server escrow listings (SR 140 / R 50 Gems, fee 10%
+  burned; seller nets SR 126 / R 45, above duplicate burn SR 100 /
+  R 20). UR cards were removed from the card marketplace entirely
+  (owner 2026-12-22 20:57, anti NFT farming): UR cannot be listed
+  or bought there, open UR listings are swept back to the seller,
+  and duplicate UR burn stays 500 Gems. The NFT Marketplace is
+  unchanged (UR NFTs still trade there).
   Public MQTT market removed.
 - NFT Marketplace LIVE (2026-12-17, testnet escrow — custodial, NOT
   trustless; UI says so): players list v1/LFDRAGON UR NFTs for AEGIS

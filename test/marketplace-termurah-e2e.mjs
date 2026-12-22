@@ -48,7 +48,7 @@ try {
       lfAuthed=true;S.name="rozrx";S.gems=10510;S.coin=296;S.token=7273;
       marketConnect=()=>{};loadNftMarket=async()=>{};loadNftRent=async()=>{};
       MKT.connected=true;
-      // sengaja acak: UR mahal + listing baru duluan, kartu sama 3x beda harga
+      // sengaja acak: UR mahal (wajib disaring UI, Bos 22 Des 20:57) + kartu sama 3x beda harga
       MKT.listings={
         L1:{lid:"L1",card:"voidragon",seller:"rozrx",price:350},
         L2:{lid:"L2",card:"emberwhelp",seller:"mahal",price:70},
@@ -102,14 +102,14 @@ try {
         .filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.textContent.trim());
       return {buy,srCells,nft,rent,clip,overflow:document.documentElement.scrollWidth-innerWidth};
     })()`);
-    ck(`${label} Buy termurah depan, kartu sama digabung ×3`,
-      r.buy && r.buy.cells === 4 && JSON.stringify(r.buy.prices) === "[50,50,140,350]" &&
+    ck(`${label} Buy termurah depan, kartu sama digabung ×3, UR disaring`,
+      r.buy && r.buy.cells === 3 && JSON.stringify(r.buy.prices) === "[50,50,140]" &&
       r.buy.qty.includes("×3 for sale") && r.buy.sellers.some(t => /termurah/.test(t)),
       JSON.stringify(r.buy));
     ck(`${label} Buy badge LOWEST + angka tab/sort/chip`,
       r.buy.low[0] && r.buy.low[1] && !r.buy.low[2] &&
-      /BUY CARDS · 6/.test(r.buy.tab) && /Cheapest first/.test(r.buy.sort) &&
-      /6 cards for sale/.test(r.buy.sort) && r.buy.chips.join() === "All,UR,SR,R",
+      /BUY CARDS · 5/.test(r.buy.tab) && /Cheapest first/.test(r.buy.sort) &&
+      /5 cards for sale/.test(r.buy.sort) && r.buy.chips.join() === "All,SR,R",
       JSON.stringify(r.buy));
     ck(`${label} filter SR hanya 1 kartu`, r.srCells === 1, "sr=" + r.srCells);
     ck(`${label} NFT Market digabung, AEGIS 800 termurah depan`,

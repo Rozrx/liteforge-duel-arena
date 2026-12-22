@@ -4930,7 +4930,12 @@ const MKT_TOPIC="liteforge-duel-arena/market/v1";
 const MKT_BROKERS=["wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
 const MKT={id:Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>b.toString(16).padStart(2,"0")).join(""),
  mq:null,connected:false,broker:0,listings:{},presence:{},mine:{},heart:null};
-function sellPrice(id){return Math.round({UR:500,SR:200,R:70}[CARDS[id].rar]*0.7/5)*5}
+/* lf-ur-market-hapus-22des (Bos 22 Des 20:57): UR tidak dijual di
+   marketplace kartu sama sekali (anti farming NFT). Hanya SR/R:
+   SR ◆140 (bersih 126 > burn 100), R ◆50 (bersih 45 > burn 20).
+   UR duplikat tetap bisa dibakar ◆500. NFT Market tidak berubah. */
+function sellPrice(id){return {SR:140,R:50}[CARDS[id].rar]||0}
+function mktUrBlocked(id){return !!(CARDS[id]&&CARDS[id].rar==="UR")}
 /* lf-poin3-transfer (Bos 22 Des 19:21): fee marketplace kartu 10%
    dibakar, penjual terima 90%. Angka sama dengan server. */
 function mktFee(price){return Math.floor(price*10/100)}
@@ -4959,7 +4964,7 @@ function mktRestoreCache(){ /* kembali ke tab: tampilkan cache, tanpa Loading */
 let MKT_RAR="all";
 function mktRarFilter(r){MKT_RAR=r;sfx("click");delete mktCache.buy;renderMarket()}
 function mktLiveListings(){
- return Object.values(MKT.listings).filter(m=>!m.mine&&CARDS[m.card])
+ return Object.values(MKT.listings).filter(m=>!m.mine&&CARDS[m.card]&&!mktUrBlocked(m.card))
   .sort((a,b)=>a.price-b.price||CARDS[a.card].name.localeCompare(CARDS[b.card].name))}
 function mktGroupedCards(list){
  const by={};
@@ -4973,7 +4978,7 @@ function mktGroupedCards(list){
 }
 function mktSortBar(count,label){
  return `<div class="mktsortbar"><div class="mktsortbtn"><span>⇅&nbsp; Cheapest first</span><span class="mktcountpill">${count} ${label}</span></div>${
-  ["all","UR","SR","R"].map(r=>`<button class="mktchip ${MKT_RAR===r?"on":""}" data-lf-onclick="h134" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(r)]))}">${r==="all"?"All":r}</button>`).join("")}</div>`;
+  ["all","SR","R"].map(r=>`<button class="mktchip ${MKT_RAR===r?"on":""}" data-lf-onclick="h134" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(r)]))}">${r==="all"?"All":r}</button>`).join("")}</div>`;
 }
 function renderMarket(){
  $("#mkttab-buy").classList.toggle("on",S.marketTab==="buy");
@@ -5013,12 +5018,13 @@ function renderMarket(){
   /* lf-mat-uncertain-rental-sell: Sell Cards hanya kopi biasa milik
      sendiri. Fusion/Token tidak pernah dijual di sini; NFT rental
      tetap escrow treasury dan tidak ikut terjual. */
-  const ids=Object.keys(CARDS).filter(id=>S.owned[id]>0&&!CARDS[id].fusion&&!CARDS[id].token)
-   .sort((a,b)=>({UR:0,SR:1,R:2}[CARDS[a].rar]-{UR:0,SR:1,R:2}[CARDS[b].rar])||deckSort(a,b));
+  const ids=Object.keys(CARDS).filter(id=>S.owned[id]>0&&!CARDS[id].fusion&&!CARDS[id].token&&!mktUrBlocked(id))
+   .sort((a,b)=>({SR:0,R:1}[CARDS[a].rar]-{SR:0,R:1}[CARDS[b].rar])||deckSort(a,b));
   mktSetBody(status
   /* lf-your-listings-my-listings-saja: daftar listing sendiri dihapus dari SELL CARDS, cukup MY LISTINGS (Bos 21 Des) */
-  +`<div class="decksec">SELL A CARD <small>UR <span class="dia">◆</span> 350 · SR <span class="dia">◆</span> 140 · R <span class="dia">◆</span> 50</small></div>
-  <p class="autosub" data-lf-style="margin-top:0">Tap SELL and your card is listed for every duelist. Market fee <b>10% burned</b> — you receive 90% instantly when it sells.</p>
+  +`<div class="decksec">SELL A CARD <small>SR <span class="dia">◆</span> 140 · R <span class="dia">◆</span> 50</small></div>
+  <p class="autosub" data-lf-style="margin-top:0">Tap SELL and your card is listed for every duelist. Market fee <b>10% burned</b> — you receive 90% instantly when it sells. <b>UR cards cannot be sold here</b> — burn duplicate UR cards for <span class="dia">◆</span> 500 instead.</p>
+  ${ids.length?"":`<div class="panel" data-lf-style="margin:0 0 10px"><h3>No SR or R cards to sell</h3><p>UR cards stay in your Collection — they are not sold in Sell Cards.</p></div>`}
   <div class="mktgrid">${ids.map(id=>`
    <div class="cell"><span class="ownbadge">×${S.owned[id]}</span>
     <div data-lf-onclick="h138" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${cardHTML(id,{small:true})}</div>
@@ -5064,7 +5070,7 @@ async function renderMyListings(){
   delete mktCache.mine;
   mktSetBody(`<div class="panel" data-lf-style="margin:0"><h3>Could not load your listings</h3><p>Connection hiccup — your listings are safe on the server.</p><button class="mktbtn" data-lf-onclick="h140">RETRY</button></div>`,false);
   return}
- const openCards=MKT_HISTORY.filter(h=>h.status==="open");
+ const openCards=MKT_HISTORY.filter(h=>h.status==="open"&&!mktUrBlocked(h.card));
  const soldCards=MKT_HISTORY.filter(h=>h.status==="sold");
  const nftMine=(NFTMKT.history||[]).filter(h=>h.role==="seller");
  mktSetBody(`
@@ -5092,6 +5098,7 @@ async function renderMyListings(){
 function marketBuyDetail(lid){
  if(Date.now()<_mktModalGuardUntil)return; /* Mat pad: ghost tap sesudah modal tutup tidak membuka modal lagi */
  const m=MKT.listings[lid];if(!m){toast("That card was just sold");renderMarket();return}
+ if(mktUrBlocked(m.card)){toast("UR cards cannot be bought in Buy Cards");renderMarket();return}
  const can=S.gems>=m.price&&!mktBuyBlocked();
  showDetail(m.card,`<span class="nftnote">Price ◆ ${m.price} · market fee ◆ ${mktFee(m.price)} burned · seller receives ◆ ${mktNet(m.price)}${mktBuyBlocked()?" · New accounts can buy cards after 24 hours.":""}</span><button class="actbtn" ${can?"":"disabled"} data-lf-onclick="h143" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(lid)]))}">${mktBuyBlocked()?"BUYING OPENS AFTER 24 HOURS":can?'BUY FOR <span class="dia">◆</span> '+m.price+" · from "+esc(m.seller):"NEED ◆ "+(m.price-S.gems)+" MORE GEMS"}</button>`);
 }
@@ -5101,6 +5108,7 @@ async function marketBuy(lid){
  try{
  if(lfGuestBlock("buy on the Marketplace"))return;
  const m=MKT.listings[lid];if(!m){closeDetail();toast("That card was just sold");renderMarket();return}
+ if(mktUrBlocked(m.card)){closeDetail();toast("UR cards cannot be bought in Buy Cards");renderMarket();return}
  if(S.gems<m.price){toast("Not enough Gems — win a duel or sell a card");sfx("error");return}
  try{await lfEcon("/api/market/buy",{listingId:lid})}
  catch(e){toast(e.message);sfx("error");marketConnect(true);return}
@@ -5113,6 +5121,7 @@ async function marketBuy(lid){
 function marketSellDetail(id){
  if(Date.now()<_mktModalGuardUntil)return;
  if(!CARDS[id]||CARDS[id].fusion||CARDS[id].token){toast("Fusion and Token cards cannot be sold in Sell Cards");return}
+ if(mktUrBlocked(id)){toast("UR cards cannot be sold in Sell Cards — burn duplicates for ◆ 500");return}
  const inDeck=S.deck[id]||0,spare=S.owned[id]-inDeck;
  const warn=(spare<=0&&inDeck>0?`<span data-lf-style="font-weight:800;color:#ffd28a">This copy is in your deck — listing it removes it from the deck.</span>`:"")
   +((S.nftRentals||[]).some(r=>r.cardId===id&&r.expiresAt>Date.now())?`<span class="nftnote">You also rent this NFT — only your own ordinary copy is listed; the rented NFT stays in treasury escrow and is never sold.</span>`:"");
@@ -5122,6 +5131,7 @@ async function marketSell(id){
  if(_mktBusy)return;_mktBusy=true;
  try{
  if(lfGuestBlock("sell on the Marketplace"))return;
+ if(mktUrBlocked(id)){toast("UR cards cannot be sold in Sell Cards — burn duplicates for ◆ 500");return}
  if(!S.owned[id])return;
  /* lf-sam-b8: kopi satu-satunya di deck = konfirmasi eksplisit */
  const _inDeck=S.deck[id]||0;

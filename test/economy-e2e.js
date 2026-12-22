@@ -167,10 +167,14 @@ async function main() {
   ck("market buy: penjual +45 gems fee 5 dibakar poin3", r.data.state.gems === aGemsBefore + 45);
   r = await B("market/buy", "POST", { listingId });
   ck("market buy listing terjual ditolak", r.status === 404);
+  // UR hydra tidak bisa di-listing lagi (Bos 22 Des 20:57); cancel
+  // diuji pakai pegasus R: owned 2 -> list 1 -> cancel kembali 2.
   r = await A("market/list", "POST", { cardId: "hydra" });
+  ck("market list UR hydra ditolak 400", r.status === 400, JSON.stringify(r.data));
+  r = await A("market/list", "POST", { cardId: "pegasus" });
   const lid2 = r.data.listingId;
   r = await A("market/cancel", "POST", { listingId: lid2 });
-  ck("market cancel: kartu kembali", r.status === 200 && r.data.state.owned.hydra === 3);
+  ck("market cancel: kartu kembali", r.status === 200 && r.data.state.owned.pegasus === 2);
 
   // Legacy claim: new account (post-v4) not eligible (akun C baru,
   // B sudah dituakan untuk market buy poin3)

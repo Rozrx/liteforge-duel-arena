@@ -54,11 +54,11 @@ async function main() {
   ck("register penjual", r.status === 201);
   age("p3_a"); await A("me", "GET");
   sql.prepare("UPDATE economy SET gems=1000, token_tenths=10000 WHERE user_id=?").run(uid("p3_a"));
-  sql.prepare(`INSERT INTO cards_owned (user_id, card_id, qty) VALUES (?, 'zeus', 1)
+  sql.prepare(`INSERT INTO cards_owned (user_id, card_id, qty) VALUES (?, 'medusa', 1)
     ON CONFLICT(user_id, card_id) DO UPDATE SET qty=1`).run(uid("p3_a"));
-  r = await A("market/list", "POST", { cardId: "zeus" });
-  ck("list UR 350 fee 35 sellerNet 315",
-    r.status === 200 && r.data.price === 350 && r.data.fee === 35 && r.data.sellerNet === 315,
+  r = await A("market/list", "POST", { cardId: "medusa" });
+  ck("list SR 140 fee 14 sellerNet 126 (UR keluar marketplace kartu)",
+    r.status === 200 && r.data.price === 140 && r.data.fee === 14 && r.data.sellerNet === 126,
     JSON.stringify(r.data));
   const lid = r.data.listingId;
 
@@ -68,8 +68,8 @@ async function main() {
   sql.prepare("UPDATE economy SET gems=1000 WHERE user_id=?").run(uid("p3_b"));
   r = await B("market/listings", "GET");
   const row = (r.data.listings || []).find((m) => m.id === lid);
-  ck("listings tampil fee 35 sellerNet 315 feePct 10",
-    r.data.feePct === 10 && row && row.fee === 35 && row.sellerNet === 315,
+  ck("listings tampil fee 14 sellerNet 126 feePct 10",
+    r.data.feePct === 10 && row && row.fee === 14 && row.sellerNet === 126,
     JSON.stringify(r.data));
   r = await B("market/buy", "POST", { listingId: lid });
   ck("akun baru <24 jam beli ditolak 403 saldo utuh",
@@ -79,21 +79,21 @@ async function main() {
     r.data.state && r.data.state.marketBuyAllowed === false);
   age("p3_b");
   r = await B("market/buy", "POST", { listingId: lid });
-  ck("sesudah 24 jam beli 350 fee 35 sellerNet 315",
-    r.status === 200 && r.data.price === 350 && r.data.fee === 35 && r.data.sellerNet === 315,
+  ck("sesudah 24 jam beli 140 fee 14 sellerNet 126",
+    r.status === 200 && r.data.price === 140 && r.data.fee === 14 && r.data.sellerNet === 126,
     JSON.stringify(r.data));
-  ck("pembeli -350 penjual +315 (35 hangus)",
-    bal("p3_b").gems === 650 && bal("p3_a").gems === 1315,
+  ck("pembeli -140 penjual +126 (14 hangus)",
+    bal("p3_b").gems === 860 && bal("p3_a").gems === 1126,
     JSON.stringify({ a: bal("p3_a"), b: bal("p3_b") }));
   const led = sql.prepare(
     "SELECT detail FROM transactions WHERE kind='market_buy' ORDER BY id DESC").get();
   const det = led ? JSON.parse(led.detail) : {};
-  ck("ledger feeBurned 35 sellerNet 315",
-    det.feeBurned === 35 && det.sellerNet === 315 && det.price === 350,
+  ck("ledger feeBurned 14 sellerNet 126",
+    det.feeBurned === 14 && det.sellerNet === 126 && det.price === 140,
     JSON.stringify(det));
   r = await A("market/history", "GET");
   const h = (r.data.history || []).find((x) => x.id === lid);
-  ck("history fee 35 sellerNet 315", h && h.fee === 35 && h.sellerNet === 315);
+  ck("history fee 14 sellerNet 126", h && h.fee === 14 && h.sellerNet === 126);
 
   /* Cap jual AEGIS gratis 50 */
   r = await A("econ/exchange", "POST", { kind: "aegis", amount: 51, requestId: "p3-sell-51" });

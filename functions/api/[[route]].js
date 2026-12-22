@@ -925,6 +925,7 @@ function publicConfig() {
           sellAegisDailyCap: EXCHANGE_TIER_CAPS.fusion.sellAegisTenths / 10,
           freeCoinDailyCap: EXCHANGE_TIER_CAPS.fusion.freeCoin } } },
     cardMarket: { feePct: CARD_MARKET_FEE_PCT, prices: SELL_PRICE,
+      sellableRarities: ["SR", "R"], urSellable: false,
       newAccountBuyHours: 24 },
   };
 }
@@ -2327,6 +2328,16 @@ const MIGRATIONS = [
     `CREATE INDEX IF NOT EXISTS idx_tourney_entries_user
      ON tournament_entries (user_id, tournament_id)`,
   ]},
+  { version: 37, statements: [
+    // lf-ur-market-hapus-22des (Bos 22 Des 20:57): UR keluar dari
+    // marketplace kartu. Pembatalan listing UR lama + pengembalian
+    // kartu ke penjual dilakukan sweepUrCardListings() secara atomik
+    // (satu db.batch) di ensureSchema + route market, BUKAN statement
+    // migrasi berurutan, supaya crash di tengah tidak mendobelkan
+    // kartu. Migrasi ini hanya index probe sweep. Aditif saja.
+    `CREATE INDEX IF NOT EXISTS idx_market_listings_status_card
+     ON market_listings (status, card_id)`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -2352,6 +2363,10 @@ async function ensureSchemaOnce(db) {
     await db.prepare("INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)")
       .bind(m.version, Date.now()).run();
   }
+  // lf-ur-market-hapus-22des: bersihkan listing UR lama sekali per
+  // cold start. Gagal sweep tidak boleh mematikan seluruh API;
+  // route market menyapu lagi dan gagal tertutup di sana.
+  await sweepUrCardListings(db).catch(() => 0);
 }
 
 
@@ -3409,12 +3424,61 @@ const PRED_EVENTS_DEF = [
 ];
 const PRED_FIGHTER_ODDS = [1.6, 2.3, 1.55, 2.4, 1.7, 2.15];
 const PRED_FIGHTER_NAMES = ["ZeusPrime", "HadesReaper", "AthenaGG", "FenrirFang", "MedusaQueen", "PoseidonX"];
-const SELL_PRICE = { UR: 350, SR: 140, R: 50 }; // matches frontend sellPrice()
+/* lf-ur-market-hapus-22des (Bos 22 Des 20:57): kartu UR DIHAPUS dari
+   marketplace kartu sama sekali (anti farming NFT; mengganti rencana
+   UR 600). Hanya SR/R yang bisa di-listing/dibeli. Harga tetap:
+   SR 140 (penjual bersih 126 sesudah fee 10%, di atas burn SR 100)
+   dan R 50 (bersih 45, di atas burn R 20). Burn duplikat UR tetap
+   500 Gems (DUPE_BURN_RATES). NFT Marketplace TIDAK berubah: UR NFT
+   tetap bisa dijual di sana. */
+const SELL_PRICE = { SR: 140, R: 50 }; // matches frontend sellPrice()
 /* lf-poin3-transfer (Bos 22 Des 19:21): fee marketplace kartu 10%
    dibakar supaya Gems akun alt tidak pindah utuh ke akun utama.
    Pembeli bayar harga penuh, penjual terima 90%. */
 const CARD_MARKET_FEE_PCT = 10;
 function cardMarketFee(price) { return Math.floor(price * CARD_MARKET_FEE_PCT / 100); }
+const UR_CARD_MARKET_ERROR =
+  "UR cards cannot be sold in Sell Cards. Duplicate UR cards can be burned for 500 Gems.";
+function urCardIdsSql() {
+  // Id dari CARD_POOL hardcoded server; saring pola aman sebelum SQL.
+  return CARD_POOL.filter(([, rar]) => rar === "UR")
+    .map(([id]) => id).filter((id) => /^[a-z]+$/.test(id))
+    .map((id) => "'" + id + "'").join(",");
+}
+/* Sweep listing UR lama yang masih open (lf-ur-market-hapus-22des):
+   batalkan + kartu kembali ke penjual, atomik satu db.batch supaya
+   tidak ada kartu hilang/dobel bila proses mati di tengah. Escrow
+   marketplace kartu hanya kartunya (qty penjual -1 saat listing);
+   Gems pembeli TIDAK pernah di-escrow (pembeli bayar saat buy),
+   jadi tidak ada Gems yang perlu dikembalikan. Idempoten: sesudah
+   sweep tidak ada lagi listing UR open, panggilan berikut no-op.
+   Dipanggil saat ensureSchema (cold start) + route market
+   listings/history/list, supaya listing UR dari isolate versi lama
+   saat deploy bergulir pun ikut bersih. */
+async function sweepUrCardListings(db) {
+  const urSql = urCardIdsSql();
+  if (!urSql) return 0;
+  const probe = await db.prepare(`SELECT id FROM market_listings
+    WHERE status = 'open' AND card_id IN (${urSql}) LIMIT 1`).first();
+  if (!probe) return 0;
+  const res = await db.batch([
+    db.prepare(`INSERT INTO cards_owned (user_id, card_id, qty)
+      SELECT seller_id, card_id, COUNT(*) FROM market_listings
+      WHERE status = 'open' AND card_id IN (${urSql})
+      GROUP BY seller_id, card_id
+      ON CONFLICT(user_id, card_id)
+      DO UPDATE SET qty = qty + excluded.qty`),
+    db.prepare(`INSERT INTO transactions (user_id, kind, detail, created_at)
+      SELECT seller_id, 'market_cancel',
+        json_object('listingId', id, 'cardId', card_id, 'price', price,
+          'reason', 'ur_removed_from_card_market'), ?
+      FROM market_listings
+      WHERE status = 'open' AND card_id IN (${urSql})`).bind(Date.now()),
+    db.prepare(`UPDATE market_listings SET status = 'cancelled'
+      WHERE status = 'open' AND card_id IN (${urSql})`),
+  ]);
+  return (res[2] && res[2].meta && res[2].meta.changes) || 0;
+}
 /* Duplicate burn (Bos 18 Des): copies ABOVE DUPE_KEEP burn for GEMS
    ONLY (owner simplified Coin-or-Gems to Gems only, dedicated Burn
    menu). Rates raised Bos 22 Des: R20/SR100/UR500 Gems (Fusion 500).
@@ -16883,9 +16947,11 @@ export async function onRequest(context) {
 
       /* ----- server marketplace (escrow; replaces public MQTT) ----- */
       if (route === "market/listings" && method === "GET") {
+        await sweepUrCardListings(db);
         const rows = await db.prepare(`SELECT m.id, m.card_id, m.price, m.seller_id,
           u.username AS seller, m.created_at FROM market_listings m
           JOIN users u ON u.id = m.seller_id WHERE m.status = 'open'
+            AND m.card_id NOT IN (${urCardIdsSql()})
           ORDER BY m.created_at DESC LIMIT 200`).all();
         return json({ feePct: CARD_MARKET_FEE_PCT,
           listings: (rows.results || []).map((r) => ({
@@ -16896,6 +16962,7 @@ export async function onRequest(context) {
           mine: r.seller_id === user.id, createdAt: r.created_at })) });
       }
       if (route === "market/history" && method === "GET") {
+        await sweepUrCardListings(db);
         const rows = await db.prepare(`SELECT m.id, m.card_id, m.price,
           m.status, m.created_at, m.sold_at, u.username AS buyer
           FROM market_listings m LEFT JOIN users u ON u.id = m.buyer_id
@@ -16921,6 +16988,9 @@ export async function onRequest(context) {
         if (FUSION_CARDS.includes(cardId) || cardId === "embertoken")
           return json({ error: "Fusion and Token cards cannot be sold in Sell Cards. Rented NFTs stay in treasury escrow." }, 400);
         if (!Object.hasOwn(CARD_INFO, cardId)) return json({ error: "Invalid card." }, 400);
+        await sweepUrCardListings(db);
+        if (CARD_INFO[cardId].rar === "UR")
+          return json({ error: UR_CARD_MARKET_ERROR }, 400);
         const price = SELL_PRICE[CARD_INFO[cardId].rar];
         const req = await econRequestBegin(db, user.id, body.requestId,
           "market-list", { cardId });
@@ -16971,6 +17041,12 @@ export async function onRequest(context) {
           .bind(listingId).first();
         if (!listing) { await econRequestAbort(db, user.id, req);
           return json({ error: "That card was just sold." }, 404); }
+        if (CARD_INFO[listing.card_id] &&
+            CARD_INFO[listing.card_id].rar === "UR") {
+          await econRequestAbort(db, user.id, req);
+          await sweepUrCardListings(db);
+          return json({ error: UR_CARD_MARKET_ERROR }, 400);
+        }
         if (listing.seller_id === user.id) {
           await econRequestAbort(db, user.id, req);
           return json({ error: "You cannot buy your own listing." }, 400);
