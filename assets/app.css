@@ -13182,3 +13182,20 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
  #scr-duel .nameplate .npname{font-size:10px}
  #scr-duel .nameplate .npstats{font-size:10.5px}
 }
+
+/* lf-lp-watermark-coin (Bos 22 Des 18:33, PREVIEW menunggu vonis):
+   watermark transparan dua logo di area LP yang dilingkari Bos —
+   lawan logo putih LitVM, pemain logo emas AEGIS, saling
+   berhadapan seperti dua sisi flip coin (sisi lawan terbalik
+   mengikuti kartu lawan). Di belakang angka LP, angka tetap jelas. */
+#scr-duel .hud{position:relative;overflow:hidden}
+#scr-duel .hud::after{content:"";position:absolute;right:10px;top:50%;
+ width:92px;height:92px;transform:translateY(-50%) rotate(180deg);
+ background:url("lp-wm-litvm.webp") center/contain no-repeat;
+ opacity:.5;pointer-events:none}
+#scr-duel .hud.me::after{transform:translateY(-50%);
+ background-image:url("lp-wm-aegis.webp");opacity:.42}
+#scr-duel .hud>*{position:relative;z-index:1}
+@media(min-width:768px){
+ #scr-duel .hud::after{width:120px;height:120px;right:16px}
+}
