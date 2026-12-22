@@ -13199,3 +13199,62 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 @media(min-width:768px){
  #scr-duel .hud::after{width:120px;height:120px;right:16px}
 }
+
+/* lf-close-kecil-jarak-22des (Bos 22 Des 18:36, sesudah preview
+   popup Rite of the First Dawn): tombol Close SEMUA popup
+   dikecilkan lagi dan diberi jarak napas dari isi/tepi popup,
+   tidak menempel. Target sentuh tetap >=38-40px supaya mudah
+   diketuk di HP. Gaya visual popup tidak berubah, hanya ukuran
+   tombol + jarak. HP/pad/laptop proporsional. */
+/* 1. Popup aktivasi Spell/Trap/Ritual: Close 270x50 -> 180x40,
+      gap kartu->tombol 8 -> 18px */
+#spellfx.lf-activation-popup .spellstage{gap:18px}
+#spellfx .lf-act-close{width:min(46vw,180px);min-height:40px;
+ margin-top:4px;padding:8px 18px;border-radius:11px;font-size:14px;
+ box-shadow:0 6px 16px rgba(255,140,0,.28),inset 0 1px 0 rgba(255,255,255,.65)}
+/* 2. Modal konfirmasi (Are you sure surrender dll): napas lebih
+      lega, tombol Yes/No sedikit lebih kecil */
+.lfmodal{padding:20px 18px 18px}
+.lfmodal-row{gap:10px;margin-top:20px}
+.lfmodal-ok,.lfmodal-no{min-height:40px;padding:7px 10px}
+/* 3. Victory/Defeat + resultbox lain (grave, duel log) */
+.overlay .resultbox{padding:20px 18px 18px}
+.resultbox .actrow{gap:10px;margin-top:20px;padding:12px 0 2px}
+.resultbox .actbtn{min-height:40px;padding:7px 10px}
+.lf-graveclose{margin-top:20px}
+.lf-gravebox .lf-graveclose .actbtn{width:132px;height:38px;font-size:12.5px}
+#duellogov .actrow{margin-top:18px}
+#duellogov .actbtn{padding:7px 26px!important;font-size:13px!important;min-height:38px}
+/* 4. Detail kartu: Close X 42 -> 38px, jarak dari tepi 12 -> 16px;
+      baris aksi bawah diberi napas */
+#detailx{width:38px;height:38px;top:calc(14px + env(safe-area-inset-top,0px));
+ right:16px;font-size:19px}
+#detailacts{gap:10px;margin-top:6px}
+#detailacts .actbtn{min-height:38px;padding:7px 16px;font-size:13.5px}
+#detailacts .burnbtn,#detailacts .sellbtn{min-height:40px;padding:9px 8px}
+/* 5. Trap prompt + material picker: tombol ringkas, jarak lega */
+.trapprompt{padding:16px}
+.trapprompt .tprow{gap:10px;margin-top:12px}
+.trapprompt button{min-height:40px;padding:8px 8px}
+.mprow{gap:10px;margin-top:12px}
+.mprow button{min-height:40px;padding:8px 8px}
+/* 6. Story dialog + profil publik + panel overlay lain */
+.storybox,.matchbox,.overlay .panel{padding:20px 18px 18px}
+.sbacts{gap:10px;margin-top:18px}
+.sbacts .claimbtn{padding:10px;font-size:14.5px;min-height:40px}
+.pubprof{padding:20px 18px 18px}
+.pubprof .bigbtn{height:42px;margin:18px 0 0;width:100%;font-size:15px}
+.xpanel{padding:18px 16px 16px}
+/* 7. Close X auth: sudah kecil, jarak dari tepi ditambah */
+.authclose{top:14px;right:14px}
+#lfauth .close{width:38px;height:38px;top:16px;right:16px;font-size:16px}
+@media(min-width:768px){
+ /* pad/laptop: proporsional sedikit lebih besar, tetap ringkas */
+ #spellfx .lf-act-close{width:min(30vw,196px);min-height:42px;font-size:14.5px}
+ #result .resultbox .actbtn{min-height:42px;font-size:13.5px}
+ .lfmodal-ok,.lfmodal-no{min-height:42px}
+}
+@media(max-height:700px){
+ #spellfx.lf-activation-popup .spellstage{gap:14px}
+ #spellfx .lf-act-close{min-height:38px}
+}
