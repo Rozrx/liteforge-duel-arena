@@ -277,7 +277,8 @@ h270:function(event,__a){switchDeckSlot(Number(__a[0]))},
 h271:function(event,__a){buyDeckSlot()},
 h272:function(event,__a){openEmotePicker()},
 h273:function(event,__a){sendEmote(''+__a[0]+'')},
-h274:function(event,__a){document.querySelectorAll(".lf-emote-picker").forEach(function(x){x.remove()})}
+h274:function(event,__a){document.querySelectorAll(".lf-emote-picker").forEach(function(x){x.remove()})},
+h275:function(event,__a){buyZkltcShop('zkltc_credit')},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){

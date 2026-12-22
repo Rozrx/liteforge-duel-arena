@@ -190,6 +190,13 @@ const ZK_SHOP = {
     dailyCap: 1, capAmount: 1, n: 10, cards: 30 },
   aegis: { priceWei: "1000000000000000", price: "0.001",
     dailyCap: 200, capAmount: 100, aegisTenths: 1000 },
+  /* lf-zkltc-tournament-premium-22des (Bos 22 Des 22:27): deposit
+     zkLTC terverifikasi -> saldo in-game zkltc_micro (1 micro =
+     0,000001 zkLTC). Entry Tournament zkLTC 0,001, hadiah masuk
+     saldo ini, bisa dipakai entry lagi / Premium Pack/Box.
+     Cap deposit 5x0,001/hari anti farming faucet. */
+  zkltc_credit: { priceWei: "1000000000000000", price: "0.001",
+    dailyCap: 5, capAmount: 1, creditMicro: 1000 },
 };
 const ZK_SHOP_ORDER_TTL_MS = 30 * 60 * 1000;
 
@@ -797,6 +804,10 @@ function publicConfig() {
         priceWei: ZK_SHOP.premium_box.priceWei,
         dailyCap: ZK_SHOP.premium_box.dailyCap,
         cards: ZK_SHOP.premium_box.cards },
+      credit: { price: ZK_SHOP.zkltc_credit.price,
+        priceWei: ZK_SHOP.zkltc_credit.priceWei,
+        amount: ZK_SHOP.zkltc_credit.creditMicro / 1000000,
+        dailyCap: ZK_SHOP.zkltc_credit.dailyCap },
       aegis: { price: ZK_SHOP.aegis.price,
         priceWei: ZK_SHOP.aegis.priceWei,
         amount: ZK_SHOP.aegis.aegisTenths / 10,
@@ -2337,6 +2348,10 @@ const MIGRATIONS = [
     // kartu. Migrasi ini hanya index probe sweep. Aditif saja.
     `CREATE INDEX IF NOT EXISTS idx_market_listings_status_card
      ON market_listings (status, card_id)`,
+  ]},
+  { version: 38, statements: [
+    // lf-zkltc-tournament-premium-22des: saldo zkLTC in-game.
+    `ALTER TABLE economy ADD COLUMN zkltc_micro INTEGER NOT NULL DEFAULT 0`,
   ]},
 ];
 
@@ -4122,6 +4137,7 @@ async function syncMirror(db, user) {
   const owned = await loadOwned(db, user.id);
   const state = JSON.parse(user.state || "{}");
   state.gems = econ.gems; state.coin = econ.coin; state.token = econ.token_tenths / 10;
+  state.zkltcBalance = (econ.zkltc_micro || 0) / 1000000;
   state.owned = owned; state.wins = econ.wins; state.losses = econ.losses;
   state.rp = econ.rp; state.story = econ.story;
   try {
@@ -6765,6 +6781,39 @@ async function fulfillZkShopOrder(db, user, order) {
     order.fulfilled_at = now;
     order.balance_after_tenths = await recordBalanceAfter(
       db, "zkltc_shop_orders", order.id, user.id);
+    return { order: zkShopPublic(order), cards: null, fusionCards: [], pity: null };
+  }
+  if (order.product === "zkltc_credit") {
+    const result = { zkltcCredit: def.creditMicro / 1000000,
+      fusionCards: [], pity: null };
+    try {
+      await db.batch([
+        db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
+          VALUES (?, ?, ?)`).bind(user.id, "zkltc_shop_grant_" + order.id, now),
+        db.prepare(`UPDATE economy SET zkltc_micro = zkltc_micro + ?,
+          updated_at = ? WHERE user_id = ?`)
+          .bind(def.creditMicro, now, user.id),
+        ledgerStmt(db, user.id, "zkltc_credit_deposit",
+          { orderId: order.id, zkltc: def.price,
+            creditMicro: def.creditMicro, priceWei: order.price_wei,
+            payTxHash: order.pay_tx_hash }),
+        db.prepare(`UPDATE zkltc_shop_orders SET status = 'fulfilled',
+          result_json = ?, fulfilled_at = ?, updated_at = ?
+          WHERE id = ? AND status = 'fulfilling'`)
+          .bind(JSON.stringify(result), now, now, order.id),
+      ]);
+    } catch (e) {
+      const fresh = await db.prepare(
+        "SELECT * FROM zkltc_shop_orders WHERE id = ?").bind(order.id).first();
+      if (fresh && fresh.status === "fulfilled")
+        return fulfillZkShopOrder(db, user, fresh);
+      await db.prepare(`UPDATE zkltc_shop_orders SET status = 'paid', updated_at = ?
+        WHERE id = ? AND status = 'fulfilling'`).bind(Date.now(), order.id).run();
+      return { error: "Could not credit zkLTC balance yet. Your payment is saved — " +
+        "tap Verify again, do not pay again.", status: 503, code: "fulfill" };
+    }
+    order.status = "fulfilled"; order.result_json = JSON.stringify(result);
+    order.fulfilled_at = now;
     return { order: zkShopPublic(order), cards: null, fusionCards: [], pity: null };
   }
   /* Premium Pack/Box zkLTC: plan yang sama dengan Coin+AEGIS. */
@@ -10598,6 +10647,7 @@ const TOURNEY_READY_MS = 300000;
 const TOURNEY_KINDS = {
   gems: { entry: 100, field: "gems", label: "Gems" },
   aegis: { entry: 50, field: "token_tenths", label: "AEGIS" }, // 5 AEGIS = 50 tenths
+  zkltc: { entry: 1000, field: "zkltc_micro", label: "zkLTC" }, // 0,001 zkLTC
 };
 async function tourneyCurrent(db, kind) {
   return db.prepare(`SELECT * FROM tournaments WHERE kind = ?
@@ -10619,6 +10669,9 @@ function tourneyPrizeTiers(kind, humans) {
     const pool = 100 * humans;
     const runner = Math.floor(pool / 4), semi = Math.floor(pool / 8);
     return [pool - runner - 2 * semi, runner, semi, semi];
+  }
+  if (kind === "zkltc") { // micro: pool 1000h, fee 20%, hadiah 800h
+    const h = humans; return [400 * h, 200 * h, 100 * h, 100 * h];
   }
   const h = humans; // tenths: pool 50h, fee 10h, hadiah 40h
   return [20 * h, 10 * h, 5 * h, 5 * h];
@@ -10759,9 +10812,20 @@ async function tourneyFinish(db, t, entries, matches) {
         (user_id, kind, detail, created_at)
       SELECT ?, 'tournament_prize', ?, ? WHERE ${gate}`)
       .bind(e.user_id, JSON.stringify({ tournamentId: t.id, kind: t.kind,
-        amount: t.kind === "aegis" ? amount / 10 : amount,
+        amount: t.kind === "aegis" ? amount / 10 : t.kind === "zkltc" ? amount / 1000000 : amount,
         currency: t.kind, champion: entryId === final.winner_entry }),
         now, t.id, token));
+  }
+  if (t.kind === "zkltc") {
+    /* Fee 20% zkLTC tetap di treasury (entry sudah on-chain ke
+       treasury / saldo in-game); dicatat ledger, bukan dicetak. */
+    stmts.push(db.prepare(`INSERT INTO transactions
+        (user_id, kind, detail, created_at)
+      SELECT ?, 'tournament_fee', ?, ? WHERE ${gate}`)
+      .bind(humansRanked[0].user_id, JSON.stringify({
+        tournamentId: t.id, kind: t.kind,
+        feeZkltc: 200 * humansRanked.length / 1000000,
+        currency: "zkltc", to: "treasury" }), now, t.id, token));
   }
   if (t.kind === "aegis") {
     const feeTenths = 10 * humansRanked.length;
@@ -10865,11 +10929,13 @@ async function tourneyView(db, user) {
     if (!t) { out[kind] = { kind, status: "open", entries: [], matches: [],
       seatsTaken: 0, humans: 0, fillAt: null, champion: null, myMatchId: null,
       prizes: tourneyPrizeTiers(kind, 8)
-        .map((v) => kind === "aegis" ? v / 10 : v),
+        .map((v) => kind === "aegis" ? v / 10 : kind === "zkltc" ? v / 1000000 : v),
       prizeNote: kind === "aegis"
         ? "20% fee to Holder Pool (20 burn / 60 treasury / 20 holder)"
+        : kind === "zkltc"
+        ? "20% fee to treasury · prizes paid to your in-game zkLTC balance"
         : "Prizes come from the entry pool — nothing is minted",
-      myEntry: null, entryFee: kind === "aegis" ? 5 : 100 }; continue; }
+      myEntry: null, entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.001 : 100 }; continue; }
     const entries = await tourneyEntries(db, t.id);
     const matches = await tourneyMatches(db, t.id);
     const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
@@ -10885,18 +10951,20 @@ async function tourneyView(db, user) {
       .map((e) => e.created_at)) : null;
     out[kind] = {
       kind, id: t.id, status: t.status,
-      entryFee: kind === "aegis" ? 5 : 100,
+      entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.001 : 100,
       seatsTaken: entries.length, humans,
       fillAt: t.status === "open" && oldest
         ? oldest + TOURNEY_FILL_MS : null,
       prizes: tourneyPrizeTiers(kind, Math.max(humans, 8) === 8 && t.status === "open" ? 8 : Math.max(humans, 1))
-        .map((v) => kind === "aegis" ? v / 10 : v),
+        .map((v) => kind === "aegis" ? v / 10 : kind === "zkltc" ? v / 1000000 : v),
       prizeNote: kind === "aegis"
         ? "20% fee to Holder Pool (20 burn / 60 treasury / 20 holder)"
+        : kind === "zkltc"
+        ? "20% fee to treasury · prizes paid to your in-game zkLTC balance"
         : "Prizes come from the entry pool — nothing is minted",
       entries: entries.map((e) => ({ seat: e.seat, name: e.name,
         isBot: !!e.is_bot, status: e.status, me: e.user_id === user.id,
-        prize: kind === "aegis" ? e.prize_amount / 10 : e.prize_amount })),
+        prize: kind === "aegis" ? e.prize_amount / 10 : kind === "zkltc" ? e.prize_amount / 1000000 : e.prize_amount })),
       matches: matches.map((m) => ({ round: m.round, slot: m.slot,
         a: byId[m.entry_a] ? byId[m.entry_a].name : null,
         b: byId[m.entry_b] ? byId[m.entry_b].name : null,
@@ -10904,7 +10972,7 @@ async function tourneyView(db, user) {
         status: m.status })),
       champion: byId[t.champion_entry] ? byId[t.champion_entry].name : null,
       myEntry: my ? { seat: my.seat, status: my.status,
-        prize: kind === "aegis" ? my.prize_amount / 10 : my.prize_amount } : null,
+        prize: kind === "aegis" ? my.prize_amount / 10 : kind === "zkltc" ? my.prize_amount / 1000000 : my.prize_amount } : null,
       myMatchId,
     };
   }
@@ -11013,8 +11081,8 @@ async function pvpRoute(db, request, route, method) {
     const kind = String(body.kind || "");
     const spec = TOURNEY_KINDS[kind];
     if (!spec) return json({ error: "Unknown tournament." }, 400);
-    if (kind === "aegis" && accountAgeMs(user) < 86400000)
-      return json({ error: "AEGIS Tournament opens 24 hours after account creation." }, 403);
+    if ((kind === "aegis" || kind === "zkltc") && accountAgeMs(user) < 86400000)
+      return json({ error: (kind === "aegis" ? "AEGIS" : "zkLTC") + " Tournament opens 24 hours after account creation." }, 403);
     await tourneyAdvance(db);
     const mine = await db.prepare(`SELECT e.id FROM tournament_entries e
       JOIN tournaments t ON t.id = e.tournament_id
@@ -11071,7 +11139,7 @@ async function pvpRoute(db, request, route, method) {
             now, now),
         gatedLedgerStmt(db, user.id, req, "tournament_entry",
           { tournamentId: t.id, kind,
-            amount: kind === "aegis" ? 5 : 100, currency: kind, seat }),
+            amount: kind === "aegis" ? 5 : kind === "zkltc" ? 0.001 : 100, currency: kind, seat }),
       ]);
     } catch (e) {
       await econRequestAbort(db, user.id, req);
@@ -11086,6 +11154,8 @@ async function pvpRoute(db, request, route, method) {
       if (!bal || bal.v < spec.entry)
         return json({ error: kind === "aegis"
           ? "Not enough AEGIS — entry is 5 AEGIS."
+          : kind === "zkltc"
+          ? "Not enough in-game zkLTC balance — entry is 0.001 zkLTC. Deposit zkLTC in Wallet first."
           : "Not enough Gems — entry is 100 Gems." }, 400);
       return json({ error: "Entry rejected — bracket full or seat already taken." }, 409);
     }
@@ -14142,7 +14212,7 @@ export async function onRequest(context) {
       const series = body.series ? String(body.series) : null;
       if (!Object.hasOwn(ZK_SHOP, product))
         return json({ error: "Invalid zkLTC shop product." }, 400);
-      if (product !== "aegis" &&
+      if (product !== "aegis" && product !== "zkltc_credit" &&
           !["myth", "gods", "dragon", "mecha"].includes(series))
         return json({ error: "Invalid series." }, 400);
       const wallet = await linkedWallet(db, user.id);
@@ -14157,7 +14227,7 @@ export async function onRequest(context) {
           AND price_wei = ?
         ORDER BY created_at DESC LIMIT 1`)
         .bind(user.id, wallet.address.toLowerCase(), product,
-          product === "aegis" ? null : series,
+          (product === "aegis" || product === "zkltc_credit") ? null : series,
           Date.now(), def.priceWei).first();
       if (open) return json({ order: zkShopPublic(open), reused: true,
         caps: await zkCapStatus(db, user.id),
@@ -14170,7 +14240,7 @@ export async function onRequest(context) {
       if (reserved < 0) {
         const caps = await zkCapStatus(db, user.id);
         const label = product === "premium_pack" ? "Premium Pack"
-          : product === "premium_box" ? "Premium Box" : "AEGIS";
+          : product === "premium_box" ? "Premium Box" : product === "zkltc_credit" ? "zkLTC balance deposit" : "AEGIS";
         return json({ error: `Daily zkLTC cap reached for ${label} ` +
           `(${def.dailyCap}${product === "aegis" ? " AEGIS" : ""}/day). ` +
           "Try again tomorrow.", code: "daily_cap", caps }, 429);
@@ -14184,7 +14254,7 @@ export async function onRequest(context) {
            created_at, expires_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'awaiting_payment', ?, ?, ?)`)
           .bind(id, user.id, wallet.address.toLowerCase(), product,
-            product === "aegis" ? null : series, def.priceWei,
+            (product === "aegis" || product === "zkltc_credit") ? null : series, def.priceWei,
             TREASURY_ADDRESS.toLowerCase(), def.aegisTenths || 0,
             def.capAmount, today, now, now + ZK_SHOP_ORDER_TTL_MS, now).run();
       } catch (e) {
@@ -14193,7 +14263,7 @@ export async function onRequest(context) {
         throw e;
       }
       await ledger(db, user.id, "zkltc_shop_order",
-        { orderId: id, product, series: product === "aegis" ? null : series,
+        { orderId: id, product, series: (product === "aegis" || product === "zkltc_credit") ? null : series,
           priceWei: def.priceWei, zkltc: def.price,
           aegis: (def.aegisTenths || 0) / 10,
           dailyCap: def.dailyCap, capDay: today,
@@ -14283,6 +14353,86 @@ export async function onRequest(context) {
           order: done.order || zkShopPublic(order) }, done.status || 409);
       return json({ ok: true, already: !!done.already, order: done.order,
         cards: done.cards, fusionCards: done.fusionCards, pity: done.pity,
+        caps: await zkCapStatus(db, user.id),
+        state: await syncMirror(db, user) });
+    }
+
+    if (route === "zkltc-balance/buy" && method === "POST") {
+      /* Premium Pack/Box dibayar saldo zkLTC in-game (hasil deposit
+         terverifikasi / hadiah Tournament). Harga + cap harian sama
+         persis jalur on-chain, debit + order satu batch anti dobel. */
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Login to your game account first." }, 401);
+      const body = await request.json().catch(() => ({}));
+      const product = String(body.product || "");
+      const series = body.series ? String(body.series) : null;
+      if (!["premium_pack", "premium_box"].includes(product) ||
+          !["myth", "gods", "dragon", "mecha"].includes(series))
+        return json({ error: "Invalid product or series." }, 400);
+      const wallet = await linkedWallet(db, user.id);
+      if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
+      await ensureEconomy(db, user);
+      const def = ZK_SHOP[product];
+      const costMicro = product === "premium_pack" ? 100 : 1000;
+      const req = await econRequestBegin(db, user.id, body.requestId,
+        "zkltc_balance_buy", { product, series });
+      if (req.error) return json({ error: req.error }, req.status);
+      if (req.replay) return json({ ok: true, duplicate: true,
+        state: await syncMirror(db, user) });
+      const today = serverDay();
+      const reserved = await claimCounterReserve(db, user.id,
+        zkCapKey(product, today), def.capAmount, def.dailyCap);
+      if (reserved < 0) {
+        await econRequestAbort(db, user.id, req);
+        return json({ error: "Daily zkLTC cap reached for this item (" +
+          def.dailyCap + "/day). Try again tomorrow.", code: "daily_cap",
+          caps: await zkCapStatus(db, user.id) }, 429);
+      }
+      const id = "zkb" + randomHex(12), now = Date.now();
+      const gate = econGate(user.id, req).sql;
+      let results;
+      try {
+        results = await db.batch([
+          econRequestDoneStmt(db, user.id, req, { ok: true, orderId: id },
+            `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
+              AND zkltc_micro >= ${costMicro})`),
+          gatedBalanceStmt(db, user.id, req, "zkltc_micro", -costMicro),
+          db.prepare(`INSERT INTO zkltc_shop_orders
+            (id, user_id, wallet, product, series, price_wei, treasury,
+             aegis_tenths, cap_amount, cap_day, cap_reserved, status,
+             pay_tx_hash, paid_at, created_at, expires_at, updated_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 1, 'paid',
+              ?, ?, ?, ?, ? WHERE ${gate}`)
+            .bind(id, user.id, wallet.address.toLowerCase(), product, series,
+              def.priceWei, TREASURY_ADDRESS.toLowerCase(), def.capAmount,
+              today, "balance:" + id, now, now, now + ZK_SHOP_ORDER_TTL_MS, now),
+          gatedLedgerStmt(db, user.id, req, "zkltc_balance_buy",
+            { orderId: id, product, series, zkltc: def.price,
+              costMicro }),
+        ]);
+      } catch (e) {
+        await claimCounterRelease(db, user.id, zkCapKey(product, today),
+          def.capAmount);
+        await econRequestAbort(db, user.id, req);
+        return json({ error: "Purchase failed — try again." }, 409);
+      }
+      if (!results[0].meta || results[0].meta.changes !== 1 ||
+          !results[1].meta || results[1].meta.changes !== 1 ||
+          !results[2].meta || results[2].meta.changes !== 1) {
+        await claimCounterRelease(db, user.id, zkCapKey(product, today),
+          def.capAmount);
+        await econRequestAbort(db, user.id, req);
+        return json({ error: "Not enough in-game zkLTC balance — this item is " +
+          def.price + " zkLTC. Deposit zkLTC in Wallet first." }, 400);
+      }
+      const order = await db.prepare(
+        "SELECT * FROM zkltc_shop_orders WHERE id = ?").bind(id).first();
+      const done = await fulfillZkShopOrder(db, user, order);
+      if (done.error)
+        return json({ error: done.error, code: done.code,
+          order: done.order }, done.status || 409);
+      return json({ ok: true, order: done.order, cards: done.cards,
+        fusionCards: done.fusionCards, pity: done.pity,
         caps: await zkCapStatus(db, user.id),
         state: await syncMirror(db, user) });
     }

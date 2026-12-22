@@ -2635,6 +2635,8 @@ function walletExchangeHTML(){
    ${act}
    <div class="wx-divider"></div>
    <button class="wx-zk" data-lf-onclick="h69"><span>Buy 100 AEGIS with zkLTC</span><b>0.001 zkLTC</b></button>
+   <button class="wx-zk" data-lf-onclick="h275"><span>Deposit zkLTC balance · in-game ${(S.zkltcBalance||0)} zkLTC</span><b>+0.001 zkLTC</b></button>
+   <p class="wx-limit">In-game zkLTC balance pays Tournament entry + Premium Pack/Box. Deposit max 5/day. Prizes land here.</p>
    <div class="wx-dw">
     <div class="wx-dwbox"><h4>DEPOSIT<small>Min 10 · Max 100,000 AEGIS</small></h4>
      <p class="wx-dwnote">${S.wallet&&S.wallet.linked?"From your linked wallet":"Connect a wallet first to deposit"}</p>
@@ -3206,17 +3208,17 @@ function lfShowZkPackReveal(d,series,n){
 async function buyZkltcShop(product,series){
  if(lfZkShopBusy){toast("Purchase in progress — please wait");return}
  const cfg=lfZkCfg(product);
- const isPack=product!=="aegis";
+ const isPack=product!=="aegis"&&product!=="zkltc_credit";
  const n=product==="premium_box"?10:1;
  const what=product==="premium_pack"
    ?"Premium Pack (3 cards) — "+PACKS[series].name
    :product==="premium_box"
    ?"Premium Box (30 cards) — "+PACKS[series].name
-   :"100 $AEGIS";
+   :product==="zkltc_credit"?"0.001 zkLTC in-game balance":"100 $AEGIS";
  if(!(await lfEnsureLinkedWallet(isPack?"buy premium packs with zkLTC":"buy AEGIS with zkLTC")))return;
  await loadLfConfig();
  const treasury=(LF_CFG.zkltcShop&&LF_CFG.zkltcShop.treasury)||"the game treasury";
- const capTxt=product==="aegis"?"max 200 $AEGIS/day"
+ const capTxt=product==="aegis"?"max 200 $AEGIS/day":product==="zkltc_credit"?"max 5/day"
    :"max "+cfg.dailyCap+"/day";
  const fusionTxt=""; /* Fusion tidak di pack (Bos 20 Des) */
  const pityTxt=isPack&&S.gachaPity&&S.gachaPity.due
@@ -3255,6 +3257,9 @@ async function buyZkltcShop(product,series){
   applyServerState(d.state);syncGems();updateHomeBadges();
   if(isPack){
    lfShowZkPackReveal(d,series,n);
+  }else if(product==="zkltc_credit"){
+   sfx("coin");lfAfterExchange();
+   toast("Deposited 0.001 zkLTC balance · in-game "+(S.zkltcBalance||0)+" zkLTC",6000);
   }else{
    sfx("coin");lfAfterExchange();
    const left=d.caps&&d.caps.aegis?d.caps.aegis.remainingToday:null;
@@ -10140,17 +10145,17 @@ function resultHTML(o){
 function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gems · <span class="coinic">C</span> Coin +'+(r.coin||0)+((r.rp||0)>0?" · ★ +"+r.rp+" RP":"")}
 /* ---- TOURNAMENT (Bos 22 Des 20:31): bracket 8 Gems + AEGIS ---- */
 let _tourneyTimer=null,_tourneyBusy=false;
-function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":'<span class="dia">◆</span> '+v+' Gems'}
+function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":kind==="zkltc"?v+" zkLTC":'<span class="dia">◆</span> '+v+' Gems'}
 async function renderTournament(){
  const wrap=$("#tourneywrap");if(!wrap)return;
  if(!lfAuthed){wrap.innerHTML=`<div class="pvpcard tourneycard">
   <span class="tourneybadge">BRACKET 8</span><h3>🏆 Tournament</h3>
-  <p>Log in to enter the Gems or AEGIS bracket.</p></div>`;return}
+  <p>Log in to enter the Gems, AEGIS, or zkLTC bracket.</p></div>`;return}
  try{
   const d=await pvpApi("/api/pvp/tournament/state");
   const T=d.tournaments||{};
-  wrap.innerHTML=["gems","aegis"].map(kind=>{
-   const t=T[kind]||{};const cur=kind==="aegis"?"AEGIS":"Gems";
+  wrap.innerHTML=["gems","aegis","zkltc"].map(kind=>{
+   const t=T[kind]||{};const cur=kind==="aegis"?"AEGIS":kind==="zkltc"?"zkLTC":"Gems";
    const statusTxt=t.status==="running"?"Bracket running"
     :t.status==="finished"?"Finished"+(t.champion?" · Champion "+esc(t.champion):"")
     :"Open · "+(t.seatsTaken||0)+"/8 seats";
@@ -10171,15 +10176,15 @@ async function renderTournament(){
    const myTxt=t.myEntry
     ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(t.myEntry.status)}${t.myEntry.prize?" · prize +"+tourneyPrizeText(kind,t.myEntry.prize):""}</p>`:"";
    return `<div class="pvpcard tourneycard">
-    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":"100 GEMS ENTRY"}</span>
+    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="zkltc"?"0.001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
     <h3>🏆 ${cur} Tournament</h3>
     <p>${statusTxt} · Single elimination, 8 duelists.</p>
     <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b> · Semifinalists <b>${tourneyPrizeText(kind,(t.prizes||[])[2]||0)}</b> each</p>
-    <p class="rankednote">${esc(t.prizeNote||"")}${kind==="aegis"?" · Account must be 24h+ old":""} · Entry is lost if you lose · No-show = loss</p>
+    <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${kind==="zkltc"?" · Balance "+(S.zkltcBalance||0)+" zkLTC · deposit in Wallet":""} · Entry is lost if you lose · No-show = loss</p>
     ${entries}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
-     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
+     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.001 zkLTC":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
     </div></div>`;
   }).join("");
   wrap.querySelectorAll("[data-tourney-enter]").forEach(btn=>
