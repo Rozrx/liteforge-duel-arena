@@ -4418,13 +4418,13 @@ function renderShop(){
    <div class="deckhead"><h2>MARKETPLACE</h2></div>
    <p class="sub">Live player market — buy cards other duelists listed, or sell yours for Gems.</p>
    <div class="mktwrap">
-    <nav class="mkttabs lf-mkt-rail" aria-label="Marketplace categories">
-     <button id="mkttab-buy" data-lf-onclick="h94" aria-label="Buy cards">Buy</button>
-     <button id="mkttab-sell" data-lf-onclick="h95" aria-label="Sell cards">Sell</button>
-     <button id="mkttab-mine" data-lf-onclick="h96" aria-label="My listings">Mine</button>
-     <button id="mkttab-nft" data-lf-onclick="h97" aria-label="NFT market">◈ NFT</button>
-     <button id="mkttab-rent" data-lf-onclick="h98" aria-label="Rent NFT">◈ Rent</button>
-    </nav>
+    <div class="mkttabs">
+     <button id="mkttab-buy" data-lf-onclick="h94">BUY CARDS</button>
+     <button id="mkttab-sell" data-lf-onclick="h95">SELL CARDS</button>
+     <button id="mkttab-mine" data-lf-onclick="h96">MY LISTINGS</button>
+     <button id="mkttab-nft" data-lf-onclick="h97">◈ NFT MARKET</button>
+     <button id="mkttab-rent" data-lf-onclick="h98" aria-label="Rent NFT">◈ RENT NFT · ALL 16</button>
+    </div>
     <div id="mktbody"></div>
    </div></div>`;
  }else if(S.shopTab==="nft"){
@@ -5772,8 +5772,8 @@ function renderMarket(){
  const mineTab=$("#mkttab-mine");if(mineTab)mineTab.classList.toggle("on",S.marketTab==="mine");
  const rentTab=$("#mkttab-rent");if(rentTab)rentTab.classList.toggle("on",S.marketTab==="rent");
  /* lf-marketplace-termurah: angka jumlah dijual di tab */
- const buyTab=$("#mkttab-buy");if(buyTab)buyTab.textContent="Buy · "+mktLiveListings().length;
- if(nftTab&&NFTMKT.loaded)nftTab.textContent="◈ NFT · "+NFTMKT.listings.length;
+ const buyTab=$("#mkttab-buy");if(buyTab)buyTab.textContent="BUY CARDS · "+mktLiveListings().length;
+ if(nftTab&&NFTMKT.loaded)nftTab.textContent="◈ NFT MARKET · "+NFTMKT.listings.length;
  if(S.marketTab==="rent"){renderNftRent();return}
  if(S.marketTab==="nft"){renderNftMarket();return}
  if(S.marketTab==="mine"){renderMyListings();return}
@@ -6002,7 +6002,7 @@ async function renderNftMarket(){
  if(mktBodyStale())mktSetBody(`<div class="nftmkt-note"><b>◈ NFT Marketplace — testnet escrow.</b> UR + Fusion NFT cards listed by players, paid in AEGIS or zkLTC. Fusion NFT = 4x Prediction Gems bonus. This is separate from BUY CARDS (regular cards for Gems).</div><div class="mktstatus"><span class="dot"></span>Loading NFT marketplace…</div>`);
  try{await loadNftMarket()}catch(e){}
  if(S.marketTab!=="nft")return;
- const _nftTab=$("#mkttab-nft");if(_nftTab)_nftTab.textContent="◈ NFT · "+NFTMKT.listings.length; /* lf-marketplace-termurah */
+ const _nftTab=$("#mkttab-nft");if(_nftTab)_nftTab.textContent="◈ NFT MARKET · "+NFTMKT.listings.length; /* lf-marketplace-termurah */
  const mine=NFTMKT.history.filter(h=>h.role==="seller"&&
   ["awaiting_escrow","open","reserved","sold_pending_release","returning"].includes(h.status));
  const hist=NFTMKT.history.filter(h=>!mine.includes(h));
