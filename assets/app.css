@@ -14315,3 +14315,7 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
   padding-bottom:calc(5px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
  #scr-home .hAnav button{gap:1px;padding-top:2px;padding-bottom:1px}
 }
+
+/* lf-home-olympus-23des (Bos 23 Des): background Home pilihan Olympus,
+   posisi dan gelap sama preview yang Bos setujui. */
+#scr-home.screen{background:linear-gradient(180deg,rgba(2,6,20,.38),rgba(2,6,20,.02) 30%,rgba(2,6,20,.16) 62%,rgba(2,6,20,.68)),url(home-olympus-v2.webp) center 16%/155% auto no-repeat #050a1c!important}
