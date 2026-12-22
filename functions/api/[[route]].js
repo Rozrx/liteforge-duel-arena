@@ -6884,7 +6884,7 @@ async function fulfillZkShopOrder(db, user, order) {
      springing on attack (mirror/weaken/snare) and Counter Traps
      negating them. One deliberate difference: a Set trap ALWAYS
      springs (the AI duel rolls 92%); PvP must be deterministic.
-   - Turn timer 90s: on expiry the turn auto-passes (checked on every
+   - Turn timer 60s: on expiry the turn auto-passes (checked on every
      poll/action); 3 timeouts by one player = forfeit. Disconnects
      change nothing — state is in D1, reconnecting resumes the duel.
    - Rewards are paid once, by the server, when the match finishes:
@@ -6895,13 +6895,13 @@ async function fulfillZkShopOrder(db, user, order) {
      in a day (or 15 rewarded PvP matches/day) Gems/Coin stop and
      only +10 RP for
      the winner remains. Wins/losses/RP/missions update server-side. */
-const PVP_TURN_MS = 90000;
-/* lf-restorasi-22des: Casual/Story lokal pra-server TANPA timer
-   giliran — pemain boleh berpikir/berhenti tanpa batas, tidak ada
-   auto-pass/forfeit timeout. Timer 90 dtk hanya Ranked/private/
-   Duel Bot. Deadline jauh di masa depan supaya kolom DB tetap
-   integer; view mengirim deadline null untuk mode ini. */
-const PVP_NO_TIMER_MODES = new Set(["casual", "story"]);
+const PVP_TURN_MS = 60000;
+/* Bos 22 Des 21:22-21:23: Casual ikut timer 60 dtk seperti
+   Ranked/Tournament (auto-pass, 3 timeout = forfeit), fair play
+   bila lawan ditinggal. Hanya Story TANPA timer (mode cerita
+   santai, tidak ada yang menunggu). Deadline Story jauh di masa
+   depan supaya kolom DB tetap integer; view deadline null. */
+const PVP_NO_TIMER_MODES = new Set(["story"]);
 function pvpTurnDeadline(mode, extraMs) {
   return PVP_NO_TIMER_MODES.has(mode)
     ? Date.now() + 365 * 24 * 3600 * 1000
@@ -8150,6 +8150,16 @@ async function pvpApplyTimeout(db, match) {
   if (!match || match.status !== "active") return match;
   const state = JSON.parse(match.state);
   if (state.winner) return match;
+  if (!PVP_NO_TIMER_MODES.has(state.mode) &&
+      state.deadline > Date.now() + PVP_TURN_MS + 120000) {
+    /* Match Casual lama (pra timer) deadline-nya setahun: mulai
+       hitungan 60 dtk dari sekarang, jangan langsung timeout. */
+    state.deadline = Date.now() + PVP_TURN_MS;
+    await pvpPersist(db, match, state);
+    match = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+      .bind(match.id).first() || match;
+    return pvpApplyTimeout(db, match);
+  }
   if (state.extraOwnershipV !== 1) {
     /* Match created before ordinary Fusion ownership: prune the old
        free-for-everyone Extra Deck to what each human really owns

@@ -1489,7 +1489,7 @@ function buildScreens(){
       <button class="claimbtn blue" id="rankedcancel" data-lf-onclick="h42" data-lf-style="display:none">CANCEL SEARCH</button>
      <!-- lf-duelnow-ranked-dihapus-22des: tombol DUEL NOW NORMAL NO RP di halaman PVP RANKED dihapus atas perintah Bos 22 Des 18:03; aksi utama hanya FIND RANKED MATCH, fallback challenger otomatis 15 dtk tetap. -->
      </div>
-     <p class="rankednote">90s turns · disconnect? Resume the same duel.</p>
+     <p class="rankednote">60s turns · disconnect? Resume the same duel.</p>
     </div>
     <div id="tourneywrap"></div>
     <div class="pvpsteps"><span><b>1</b>Find match</span><span><b>2</b>Paired by rank</span><span><b>3</b>Duel &amp; climb!</span></div>
@@ -10004,7 +10004,7 @@ function checkEnd(){
    client only sends actions and renders the per-player view it gets
    back. The opponent's hand, deck order and Set cards are never sent
    to this device. Polling every 1.5s with a version number; turn
-   timer 90s enforced server-side (auto-pass, 3 timeouts = forfeit).
+   timer 60s enforced server-side (auto-pass, 3 timeouts = forfeit).
    Disconnects are harmless: reopening PvP offers Resume and the duel
    continues from the stored state. */
 const PVP={matchId:null,version:0,lastEventSeq:0,queueTimer:null,pollTimer:null,
@@ -10503,8 +10503,8 @@ function pvpTick(){
  const el=$("#pvptimer");
  if(!el||!D||!D.pvpServer)return;
  if(D.over){el.textContent="Duel finished";el.classList.remove("low");return}
- if(!D.deadline){el.textContent=D.pendingTrap&&D.pendingTrap.mine?"⚡ Trap response incoming…":D.myTurn?"Your turn":"Opponent turn";el.classList.remove("low");return} /* lf-restorasi-22des: Casual/Story tanpa timer */
- const left=Math.min(90,Math.max(0,Math.round((D.deadline-(Date.now()+PVP.clockOffset))/1000))); /* lf-mat-timer-90: grace server tidak tampil 92 */
+ if(!D.deadline){el.textContent=D.pendingTrap&&D.pendingTrap.mine?"⚡ Trap response incoming…":D.myTurn?"Your turn":"Opponent turn";el.classList.remove("low");return} /* lf-restorasi-22des: Story tanpa timer */
+ const left=Math.min(60,Math.max(0,Math.round((D.deadline-(Date.now()+PVP.clockOffset))/1000))); /* timer 60: grace server tidak tampil di atas 60 */
  if(D.readingPause){el.textContent="📖 Reading card…";el.classList.remove("low");return}
  el.textContent=D.pendingTrap&&D.pendingTrap.mine&&!D.pendingTrap.acked
   ?"⚡ Trap response incoming…"
