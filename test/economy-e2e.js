@@ -158,10 +158,13 @@ async function main() {
   ck("market listings terlihat pembeli", r.data.listings.some((m) => m.id === listingId));
   const aGemsBefore = (await A("me", "GET")).data.state.gems;
   r = await B("market/buy", "POST", { listingId });
+  ck("market buy akun baru <24 jam ditolak 403 poin3", r.status === 403, JSON.stringify(r.data));
+  db._sqlite.prepare("UPDATE users SET created_at = 1 WHERE username='econ_b'").run();
+  r = await B("market/buy", "POST", { listingId });
   ck("market buy: pembeli -50 gems +1 pegasus",
     r.status === 200 && r.data.state.gems === 950 && r.data.state.owned.pegasus >= 1);
   r = await A("me", "GET");
-  ck("market buy: penjual +50 gems dari server", r.data.state.gems === aGemsBefore + 50);
+  ck("market buy: penjual +45 gems fee 5 dibakar poin3", r.data.state.gems === aGemsBefore + 45);
   r = await B("market/buy", "POST", { listingId });
   ck("market buy listing terjual ditolak", r.status === 404);
   r = await A("market/list", "POST", { cardId: "hydra" });
@@ -169,8 +172,11 @@ async function main() {
   r = await A("market/cancel", "POST", { listingId: lid2 });
   ck("market cancel: kartu kembali", r.status === 200 && r.data.state.owned.hydra === 3);
 
-  // Legacy claim: new account (post-v4) not eligible
-  r = await B("claim-legacy", "POST", { state: { gems: 50000, coin: 10000, token: 5000, owned: { hydra: 999 } } });
+  // Legacy claim: new account (post-v4) not eligible (akun C baru,
+  // B sudah dituakan untuk market buy poin3)
+  const C = client();
+  await C("register", "POST", { username: "econ_c", email: "econ_c@test.local", password: "testpass123" });
+  r = await C("claim-legacy", "POST", { state: { gems: 50000, coin: 10000, token: 5000, owned: { hydra: 999 } } });
   ck("claim-legacy akun baru ditolak 403 (anti farming save palsu)", r.status === 403);
   r = await B("me", "GET");
   ck("saldo econ_b tidak berubah sesudah claim palsu", r.data.state.gems === 950 && !r.data.state.owned.hydra);

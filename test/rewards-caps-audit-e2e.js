@@ -89,8 +89,8 @@ async function main() {
   sql.prepare("UPDATE economy SET token_tenths=1000 WHERE user_id=?").run(uid);
   r = await call("econ/exchange", "POST",
     { kind: "aegis", amount: 37, requestId: "caps-sell-37" });
-  ck("sell 37 AEGIS = 185 Coin tanpa cap harian",
-    r.status === 200 && r.data.coin === 185, JSON.stringify(r.data));
+  ck("sell 37 AEGIS = 185 Coin cap gratis 50 sisa 13 poin3",
+    r.status === 200 && r.data.coin === 185 && r.data.dailyCap === 50 && r.data.remainingToday === 13, JSON.stringify(r.data));
   r = await call("me", "GET");
   const hist = (r.data.state.history || []).find((h) => h.kind === "exchange");
   ck("history label Exchange 37 $AEGIS",
@@ -102,10 +102,10 @@ async function main() {
     fnAt > 0 && html.includes('S.profTab==="history"') &&
     html.includes("lf-history-profile") &&
     !html.includes('S.shopTab==="history"') &&
-    (html.match(/lfRewardsCapsHTML\(\)/g) || []).length === 2 &&
+    (html.match(/lfRewardsCapsHTML\(\)/g) || []).length >= 2 &&
     html.includes("S.rewardsToday") &&
     html.includes("no opposing pool = stake returned, no bonus") &&
-    html.includes("Sell AEGIS") && html.includes("no daily cap") &&
+    html.includes("Sell AEGIS") && html.includes("sellAegisUsed") && !html.includes("no daily cap") &&
     html.includes("Resets 00:00 WIB"));
   ck("fungsi panel di JS sebelum renderShop, CSS Profile transparan ada",
     fnAt < html.indexOf("function renderShop()") &&

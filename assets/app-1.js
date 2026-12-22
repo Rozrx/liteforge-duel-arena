@@ -2627,13 +2627,13 @@ function walletExchangeHTML(){
     <button type="button" class="wx-max" data-lf-onclick="h65" aria-label="Fill the largest AEGIS buy amount your balance and daily cap allow" title="Fills the largest amount your balance and daily cap allow">MAX</button></div>
    <button class="wx-primary" id="exch-buy-btn" ${S.coin<50?"disabled":""} data-lf-onclick="h66">BUY AEGIS WITH COIN</button><p class="wx-err" id="exch-err" role="alert"></p>`;
  }else{
-  const sdef=Math.min(10,Math.floor(Number(S.token)||0));
-  act=`<div class="wx-rate"><b>1 AEGIS = 5 Coin</b><span>Instant · no daily cap</span></div>
-   <p class="wx-limit">Sell up to 100,000 AEGIS at once · balance ${fmtLedgerAegis(S.token)} AEGIS</p>
+  const sdef=Math.min(10,Math.floor(Number(S.token)||0),cap.sellLeft!=null?cap.sellLeft:cap.sellAegis);
+  act=`<div class="wx-rate"><b>1 AEGIS = 5 Coin</b><span>Daily cap by tier</span></div>
+   <p class="wx-limit">${cap.label} tier · max ${cap.sellAegis}/day${cap.sellLeft!=null?" · "+cap.sellLeft+" left today":""} · balance ${fmtLedgerAegis(S.token)} AEGIS</p>
    <div class="wx-labrow"><label for="exch-sell-amount">AMOUNT (AEGIS)</label><span class="wx-out" id="exch-sell-out">= ${sdef*5} Coin</span></div>
-   <div class="wx-inrow"><input id="exch-sell-amount" type="number" inputmode="numeric" min="1" max="100000" step="1" value="${sdef||""}" placeholder="Amount" aria-label="Custom AEGIS sell amount" data-lf-oninput="h62">
+   <div class="wx-inrow"><input id="exch-sell-amount" type="number" inputmode="numeric" min="1" max="${cap.sellLeft!=null?cap.sellLeft:cap.sellAegis}" step="1" value="${sdef||""}" placeholder="Amount" aria-label="Custom AEGIS sell amount" data-lf-oninput="h62">
     <button type="button" class="wx-max" data-lf-onclick="h67" aria-label="Fill the largest AEGIS sell amount your balance and daily cap allow" title="Fills the largest amount your balance and daily cap allow">MAX</button></div>
-   <button class="wx-primary" id="exch-sell-btn" ${S.token<1?"disabled":""} data-lf-onclick="h68">SELL AEGIS → COIN</button><p class="wx-err" id="exch-err" role="alert"></p>`;
+   <button class="wx-primary" id="exch-sell-btn" ${S.token<1||(cap.sellLeft!=null&&cap.sellLeft<1)?"disabled":""} data-lf-onclick="h68">SELL AEGIS → COIN</button><p class="wx-err" id="exch-err" role="alert"></p>`;
  }
  return `<div class="wx-sec">EXCHANGE</div>
   <div class="wx-card">
@@ -3022,9 +3022,9 @@ function lfExchangeTierCaps(){
  const fusion=typeof predIsFusionHolder==="function"&&predIsFusionHolder();
  const holder=fusion||(typeof predIsHolder==="function"&&predIsHolder());
  const key=fusion?"fusion":holder?"nft":"free";
- const d={free:{gemsDailyCap:1000,buyAegisDailyCap:50},
-  nft:{gemsDailyCap:2000,buyAegisDailyCap:200},
-  fusion:{gemsDailyCap:4000,buyAegisDailyCap:400}}[key];
+ const d={free:{gemsDailyCap:1000,buyAegisDailyCap:50,sellAegisDailyCap:50},
+  nft:{gemsDailyCap:2000,buyAegisDailyCap:200,sellAegisDailyCap:200},
+  fusion:{gemsDailyCap:4000,buyAegisDailyCap:400,sellAegisDailyCap:400}}[key];
  const c=t[key]||{};
  /* lf-exchange-4000-sekali: sisa cap hari ini dari server; input max
     mengikuti sisa nyata (Fusion segar = 4.000 sekali jalan). */
@@ -3032,8 +3032,10 @@ function lfExchangeTierCaps(){
  return{tier:key,label:fusion?"Fusion NFT":holder?"NFT":"Free",
   gems:c.gemsDailyCap??d.gemsDailyCap,
   buyAegis:c.buyAegisDailyCap??d.buyAegisDailyCap,
+  sellAegis:c.sellAegisDailyCap??d.sellAegisDailyCap,
   gemsLeft:ex?ex.gemsRemaining:null,
-  buyLeft:ex?ex.buyAegisRemaining:null};
+  buyLeft:ex?ex.buyAegisRemaining:null,
+  sellLeft:ex?ex.sellAegisRemaining:null};
 }
 
 /* lf-aegis-pool: live LitVMSwap V3 reserves in Wallet */
@@ -3073,7 +3075,7 @@ function lfExchMax(kind){
   amt=Math.min(cap.buyLeft!=null?cap.buyLeft:cap.buyAegis,
    Math.floor((S.coin||0)*8/50));}
  else{id="exch-sell-amount";
-  amt=Math.min(100000,Math.floor(S.token||0));}
+  amt=Math.min(cap.sellLeft!=null?cap.sellLeft:cap.sellAegis,Math.floor(S.token||0));}
  const el=document.getElementById(id);if(!el)return;
  el.value=amt>0?amt:"";lfExchPreview();el.focus();}
 function lfExchPreview(){
@@ -3099,9 +3101,11 @@ function lfExchPreview(){
    :b>cap.buyAegis?"Daily cap is "+cap.buyAegis+" AEGIS ("+cap.label+" tier)."
    :cost>S.coin?"Not enough Coin — need "+cost+", balance "+S.coin+".":"");}
  if(document.getElementById("exch-sell-amount")){
-  const ok=Number.isInteger(sl)&&sl>=1&&sl<=100000;
+  const ok=Number.isInteger(sl)&&sl>=1;
   set("exch-sell-out","= "+(ok?sl*5:"—")+" Coin");
-  gate("exch-sell-btn",!ok?"Enter a whole AEGIS amount (1–100,000)."
+  gate("exch-sell-btn",!ok?"Enter at least 1 AEGIS."
+   :(cap.sellLeft!=null&&sl>cap.sellLeft)?"Daily cap: only "+cap.sellLeft+" AEGIS left to sell today."
+   :sl>cap.sellAegis?"Daily cap is "+cap.sellAegis+" AEGIS ("+cap.label+" tier)."
    :sl>S.token?"Not enough AEGIS — balance "+fmtLedgerAegis(S.token)+".":"");}}
 async function exchangeGemsCoin(){lfMarkBusy();
  if(lfGuestBlock("exchange currency"))return;
@@ -3121,11 +3125,13 @@ async function exchangeGemsCoin(){lfMarkBusy();
 }
 async function exchangeAegisCoin(){lfMarkBusy();
  if(lfGuestBlock("exchange currency"))return;
- const amt=lfExchAmt("exch-sell-amount",10);
- if(!Number.isInteger(amt)||amt<1||amt>100000){
-  toast("AEGIS sell amount must be a whole number (1-100,000)");sfx("error");return}
+ const amt=lfExchAmt("exch-sell-amount",10),cap=lfExchangeTierCaps();
+ if(!Number.isInteger(amt)||amt<1||amt>cap.sellAegis){
+  toast("AEGIS sell amount must be a whole number (1-"+cap.sellAegis+", "+cap.label+" tier daily cap)");sfx("error");return}
+ if(cap.sellLeft!=null&&amt>cap.sellLeft){
+  toast("Only "+cap.sellLeft+" $AEGIS left to sell today ("+cap.label+" tier)");sfx("error");return}
  if(S.token<amt){toast("Need "+amt.toLocaleString("en-US")+" $AEGIS to exchange");sfx("error");return}
- if(!(await lfConfirm("Sell "+amt.toLocaleString("en-US")+" $AEGIS for "+(amt*5).toLocaleString("en-US")+" Coin?\nBalance after: "+fmtLedgerAegis(S.token-amt)+" $AEGIS · "+(S.coin+amt*5).toLocaleString("en-US")+" Coin.","SELL · "+amt.toLocaleString("en-US")+" AEGIS")))return;
+ if(!(await lfConfirm("Sell "+amt.toLocaleString("en-US")+" $AEGIS for "+(amt*5).toLocaleString("en-US")+" Coin? (max "+cap.sellAegis+" $AEGIS/day, "+cap.label+" tier"+(cap.sellLeft!=null?", "+cap.sellLeft+" left today":"")+")\nBalance after: "+fmtLedgerAegis(S.token-amt)+" $AEGIS · "+(S.coin+amt*5).toLocaleString("en-US")+" Coin.","SELL · "+amt.toLocaleString("en-US")+" AEGIS")))return;
  if(lfExchangeBusy)return;lfExchangeBusy=true;
  try{await lfEcon("/api/econ/exchange",{kind:"aegis",amount:amt,requestId:lfExchangeReqId("aegis:"+amt)})}
  catch(e){toast(e.message);sfx("error");return}finally{lfExchangeBusy=false}
@@ -3504,7 +3510,7 @@ function lfRewardsCapsHTML(){
   ${row("Free Coin",used(r&&r.freeCoinUsed,freeCoinCap)+" Coin","Duel + mission chest + legacy Prediction bonus; Exchange &amp; AEGIS sell do not use this cap")}
   ${row("Exchange Gems",used(r&&r.exchangeGemsUsed,cap.gems)+" Gems","20 Gems = 1 Coin · 10% fee included, no extra charge")}
   ${row("Buy AEGIS",used(r&&r.buyAegisUsed,cap.buyAegis)+" AEGIS","50 Coin = 8 AEGIS · smaller amounts round Coin up")}
-  ${row("Sell AEGIS","no daily cap","1 AEGIS = 5 Coin · max 100,000 AEGIS per sale")}
+  ${row("Sell AEGIS",used(r&&r.sellAegisUsed,cap.sellAegis)+" AEGIS","1 AEGIS = 5 Coin · daily cap by tier")}
   ${row("Duplicate burn",used(r&&r.dupeBurnUsed,500)+" Gems","Above keep limit: R 10 · SR 50 · UR/Fusion 200 Gems")}
   <p class="rc-note">Welcome once: 1,000 Gems + 50 Coin. First confirmed NFT: 500 AEGIS once. Story first-clear: 200 / 250 / 300 / 400 / 500 / 800 Gems.</p>
  </div>`;
@@ -4903,6 +4909,11 @@ const MKT_BROKERS=["wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org
 const MKT={id:Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>b.toString(16).padStart(2,"0")).join(""),
  mq:null,connected:false,broker:0,listings:{},presence:{},mine:{},heart:null};
 function sellPrice(id){return Math.round({UR:500,SR:200,R:70}[CARDS[id].rar]*0.7/5)*5}
+/* lf-poin3-transfer (Bos 22 Des 19:21): fee marketplace kartu 10%
+   dibakar, penjual terima 90%. Angka sama dengan server. */
+function mktFee(price){return Math.floor(price*10/100)}
+function mktNet(price){return price-mktFee(price)}
+function mktBuyBlocked(){return S.marketBuyAllowed===false}
 function marketTab(t){S.marketTab=t;sfx("click");renderMarket()}
 /* Anti kedap-kedip (Bos 18 Des 02:24): isi Marketplace hanya digambar
    ulang bila HTML-nya benar-benar berubah; scroll dipertahankan.
@@ -4963,13 +4974,16 @@ function renderMarket(){
   const groups=mktGroupedCards(live)
    .filter(g=>MKT_RAR==="all"||CARDS[g.m.card].rar===MKT_RAR);
   const lowest=groups.length?groups[0].m.price:null;
-  mktSetBody(status+(MKT.connected?mktSortBar(live.length,"cards for sale"):"")
+  mktSetBody(status+(mktBuyBlocked()?`<div class="panel" data-lf-style="margin:0 0 10px"><h3>New account — buying opens after 24 hours</h3><p>Welcome Gems cannot be transferred right away. You can still duel, open packs and sell after 24 hours.</p></div>`:"")
+  +`<p class="autosub" data-lf-style="margin:0 0 10px">Market fee <b>10% burned</b> — buyer pays the full price, seller receives 90%.</p>`
+  +(MKT.connected?mktSortBar(live.length,"cards for sale"):"")
   +(groups.length?`<div class="decksec">BUY CARDS <small>◆ Gems · lowest first</small></div>
    <div class="mktgrid">${groups.map(({m,qty})=>`
    <div class="cell"><span class="mktqtybadge">×${qty} for sale</span>${m.price===lowest?`<span class="mktlowbadge">LOWEST</span>`:""}${S.owned[m.card]?`<span class="ownbadge">owned ×${S.owned[m.card]}</span>`:""}
     <div data-lf-onclick="h135" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.lid)]))}">${cardHTML(m.card)}</div>
     <div class="mktseller">Seller&nbsp;<b class="ppname" role="button" tabindex="0" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.seller)]))}">${esc(m.seller)}</b></div>
-    <button class="mktbtn ${S.gems<m.price?"cant":""}" data-lf-onclick="h137" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.lid)]))}">BUY <span class="dia">◆</span> ${m.price.toLocaleString("en-US")}</button>
+    <div class="mktseller">Fee ◆ ${mktFee(m.price)} burned · seller ◆ ${mktNet(m.price)}</div>
+    <button class="mktbtn ${S.gems<m.price||mktBuyBlocked()?"cant":""}" ${mktBuyBlocked()?"disabled":""} data-lf-onclick="h137" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.lid)]))}">${mktBuyBlocked()?"OPENS AFTER 24H":"BUY"} <span class="dia">◆</span> ${m.price.toLocaleString("en-US")}</button>
    </div>`).join("")}</div>`
    :!MKT.connected?`<div class="panel" data-lf-style="margin:0"><h3>Loading server market…</h3><p>Please wait a moment.</p></div>`:`<div class="panel" data-lf-style="margin:0"><h3>${live.length?"No "+MKT_RAR+" cards for sale right now":"No cards for sale right now"}</h3>
     <p>When another duelist lists a card, it appears here live, cheapest first.${mine.length?" Your own "+mine.length+" listing"+(mine.length===1?" is":"s are")+" hidden here — see <b>MY LISTINGS</b>.":" Want to be first? Sell one of yours in <b>SELL CARDS</b>."}</p></div>`));
@@ -4982,11 +4996,12 @@ function renderMarket(){
   mktSetBody(status
   /* lf-your-listings-my-listings-saja: daftar listing sendiri dihapus dari SELL CARDS, cukup MY LISTINGS (Bos 21 Des) */
   +`<div class="decksec">SELL A CARD <small>UR <span class="dia">◆</span> 350 · SR <span class="dia">◆</span> 140 · R <span class="dia">◆</span> 50</small></div>
-  <p class="autosub" data-lf-style="margin-top:0">Tap SELL and your card is listed for every duelist. When someone buys it, the Gems arrive instantly.</p>
+  <p class="autosub" data-lf-style="margin-top:0">Tap SELL and your card is listed for every duelist. Market fee <b>10% burned</b> — you receive 90% instantly when it sells.</p>
   <div class="mktgrid">${ids.map(id=>`
    <div class="cell"><span class="ownbadge">×${S.owned[id]}</span>
     <div data-lf-onclick="h138" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${cardHTML(id,{small:true})}</div>
     <div class="mktseller">${S.deck[id]?"In deck ×"+S.deck[id]:"Not in deck"}${S.deck[id]&&S.owned[id]<=(S.deck[id]||0)?' <b data-lf-style="color:#ffd28a">⚠ only deck copy</b>':""}${(S.nftRentals||[]).some(r=>r.cardId===id&&r.expiresAt>Date.now())?" · your copy — rented NFT not sellable":""}</div>
+    <div class="mktseller">Fee ◆ ${mktFee(sellPrice(id))} burned · you ◆ ${mktNet(sellPrice(id))}</div>
     <button class="mktbtn sell" data-lf-onclick="h139" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">SELL <span class="dia">◆</span> ${sellPrice(id)}</button>
    </div>`).join("")}</div>`);
  }
@@ -5009,7 +5024,7 @@ async function loadMarketHistoryInner(){
    if(h.status==="sold"&&!seen.includes(h.id)){
     seen.push(h.id);changed=true;
     try{localStorage.setItem("lf_mkt_seen",JSON.stringify(seen.slice(-80)))}catch(e){}
-    toast("★ Listing SOLD: "+(CARDS[h.card]?CARDS[h.card].name:h.card)+" — +◆ "+Number(h.price).toLocaleString("en-US")+" Gems credited"+(h.buyer?" (buyer "+h.buyer+")":""),8000);
+    toast("★ Listing SOLD: "+(CARDS[h.card]?CARDS[h.card].name:h.card)+" — +◆ "+Number(h.sellerNet??mktNet(h.price)).toLocaleString("en-US")+" Gems credited (price ◆ "+Number(h.price).toLocaleString("en-US")+", fee ◆ "+Number(h.fee??mktFee(h.price))+" burned)"+(h.buyer?" (buyer "+h.buyer+")":""),8000);
     refreshServerState("market");
    }
   }
@@ -5034,14 +5049,14 @@ async function renderMyListings(){
   <div class="decksec">MY CARD LISTINGS <small>${openCards.length} live</small></div>
   ${openCards.length?`<div class="mktgrid">${openCards.map(h=>`
     <div class="cell"><div data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.card)]))}">${cardHTML(h.card)}</div>
-     <div class="mktseller">Listed for <b><span class="dia">◆</span> ${Number(h.price).toLocaleString("en-US")} Gems</b></div>
+     <div class="mktseller">Listed for <b><span class="dia">◆</span> ${Number(h.price).toLocaleString("en-US")} Gems</b> · fee ◆ ${Number(h.fee??mktFee(h.price))} · you get ◆ ${Number(h.sellerNet??mktNet(h.price))}</div>
      <button class="mktbtn cant" data-lf-onclick="h141" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.id)]))}">CANCEL LISTING</button>
     </div>`).join("")}</div>`
    :`<div class="panel" data-lf-style="margin:0"><h3>No live card listings</h3><p>Sell a card in <b>SELL CARDS</b> — it will appear here until it sells.</p></div>`}
   ${soldCards.length?`<div class="decksec">SOLD CARDS</div><div class="nftmkt-hist">${soldCards.map(h=>`
     <div class="nftmkt-row"><img src="${A}${CARDS[h.card]?CARDS[h.card].img:"hero"}.webp" alt="">
      <div class="hn"><b>${esc(CARDS[h.card]?CARDS[h.card].name:h.card)} — <span class="dia">◆</span> ${Number(h.price).toLocaleString("en-US")} Gems</b>
-      <small>Sold${h.buyer?" to "+esc(h.buyer):""}${h.soldAt?" · "+new Date(h.soldAt).toLocaleString():""} · Gems credited</small></div>
+      <small>Sold${h.buyer?" to "+esc(h.buyer):""}${h.soldAt?" · "+new Date(h.soldAt).toLocaleString():""} · fee ◆ ${Number(h.fee??mktFee(h.price))} burned · you got ◆ ${Number(h.sellerNet??mktNet(h.price))} Gems</small></div>
      <span class="st sold">sold</span></div>`).join("")}</div>`:""}
   <div class="decksec">MY NFT LISTINGS <small>${nftMine.length}</small></div>
   ${nftMine.length?`<div class="nftmkt-hist">${nftMine.map(h=>`
@@ -5055,8 +5070,8 @@ async function renderMyListings(){
 function marketBuyDetail(lid){
  if(Date.now()<_mktModalGuardUntil)return; /* Mat pad: ghost tap sesudah modal tutup tidak membuka modal lagi */
  const m=MKT.listings[lid];if(!m){toast("That card was just sold");renderMarket();return}
- const can=S.gems>=m.price;
- showDetail(m.card,`<button class="actbtn" ${can?"":"disabled"} data-lf-onclick="h143" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(lid)]))}">${can?'BUY FOR <span class="dia">◆</span> '+m.price+" · from "+esc(m.seller):"NEED ◆ "+(m.price-S.gems)+" MORE GEMS"}</button>`);
+ const can=S.gems>=m.price&&!mktBuyBlocked();
+ showDetail(m.card,`<span class="nftnote">Price ◆ ${m.price} · market fee ◆ ${mktFee(m.price)} burned · seller receives ◆ ${mktNet(m.price)}${mktBuyBlocked()?" · New accounts can buy cards after 24 hours.":""}</span><button class="actbtn" ${can?"":"disabled"} data-lf-onclick="h143" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(lid)]))}">${mktBuyBlocked()?"BUYING OPENS AFTER 24 HOURS":can?'BUY FOR <span class="dia">◆</span> '+m.price+" · from "+esc(m.seller):"NEED ◆ "+(m.price-S.gems)+" MORE GEMS"}</button>`);
 }
 let _mktBusy=false,_mktModalGuardUntil=0;
 async function marketBuy(lid){
@@ -5079,7 +5094,7 @@ function marketSellDetail(id){
  const inDeck=S.deck[id]||0,spare=S.owned[id]-inDeck;
  const warn=(spare<=0&&inDeck>0?`<span data-lf-style="font-weight:800;color:#ffd28a">This copy is in your deck — listing it removes it from the deck.</span>`:"")
   +((S.nftRentals||[]).some(r=>r.cardId===id&&r.expiresAt>Date.now())?`<span class="nftnote">You also rent this NFT — only your own ordinary copy is listed; the rented NFT stays in treasury escrow and is never sold.</span>`:"");
- showDetail(id,warn+`<button class="actbtn" data-lf-onclick="h144" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">LIST FOR <span class="dia">◆</span> ${sellPrice(id)}</button>`);
+ showDetail(id,warn+`<span class="nftnote">Price ◆ ${sellPrice(id)} · market fee ◆ ${mktFee(sellPrice(id))} burned · you receive ◆ ${mktNet(sellPrice(id))} when it sells.</span><button class="actbtn" data-lf-onclick="h144" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">LIST FOR <span class="dia">◆</span> ${sellPrice(id)}</button>`);
 }
 async function marketSell(id){
  if(_mktBusy)return;_mktBusy=true;
@@ -5089,14 +5104,14 @@ async function marketSell(id){
  /* lf-sam-b8: kopi satu-satunya di deck = konfirmasi eksplisit */
  const _inDeck=S.deck[id]||0;
  if(_inDeck>0&&S.owned[id]<=_inDeck){
-  if(!(await lfConfirm("⚠ "+CARDS[id].name+" — this is your only copy and it is in your deck (×"+_inDeck+").\n\nListing it removes it from your deck: your deck will be short this card ("+deckTotal()+" → "+(deckTotal()-1)+" cards) until you add another.\n\nList it for ◆ "+sellPrice(id)+" anyway?","LIST · DECK LOSES THIS CARD")))return}
+  if(!(await lfConfirm("⚠ "+CARDS[id].name+" — this is your only copy and it is in your deck (×"+_inDeck+").\n\nListing it removes it from your deck: your deck will be short this card ("+deckTotal()+" → "+(deckTotal()-1)+" cards) until you add another.\n\nList it for ◆ "+sellPrice(id)+" anyway? Market fee ◆ "+mktFee(sellPrice(id))+" burned, you receive ◆ "+mktNet(sellPrice(id))+".","LIST · DECK LOSES THIS CARD")))return}
  let d;try{d=await lfEcon("/api/market/list",{cardId:id})}
  catch(e){toast(e.message);sfx("error");return}
  MKT.listings[d.listingId]={lid:d.listingId,card:id,seller:S.name,price:d.price,mine:true};
  if((S.deck[id]||0)>(S.owned[id]||0)){S.deck[id]=S.owned[id]||0;if(!S.deck[id])delete S.deck[id]}
  closeDetail();sfx("confirm");renderMarket();updateHomeBadges();
  try{markSaveOk();const _c={...S};delete _c.minting;lfLastSaved=JSON.stringify(_c)}catch(e){}
- toast(CARDS[id].name+" listed for ◆ "+d.price+" — other duelists can buy it now!");
+ toast(CARDS[id].name+" listed for ◆ "+d.price+" — fee ◆ "+(d.fee??mktFee(d.price))+" burned, you receive ◆ "+(d.sellerNet??mktNet(d.price))+" when it sells!");
  _mktModalGuardUntil=Date.now()+700; /* modal listing sukses tutup dan tetap tutup */
  }finally{_mktBusy=false}
 }

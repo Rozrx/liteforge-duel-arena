@@ -127,8 +127,10 @@ async function main() {
     r = await A("econ/exchange", "POST", { kind: "aegis", amount: bad, requestId: "exch-bad-s" + bad });
     ck("sell amount invalid " + bad + " ditolak 400", r.status === 400, "status " + r.status);
   }
-  r = await A("econ/exchange", "POST", { kind: "aegis", amount: 100, requestId: "exch-custom-s2" });
-  ck("sell melebihi saldo ditolak, saldo utuh", r.status === 400 && bal("exch_a").token_tenths === 130);
+  r = await A("econ/exchange", "POST", { kind: "aegis", amount: 14, requestId: "exch-custom-s2" });
+  ck("sell 14 lagi tembus cap gratis 50 ditolak 429 saldo utuh", r.status === 429 && bal("exch_a").token_tenths === 130, JSON.stringify(r.data));
+  r = await A("econ/exchange", "POST", { kind: "aegis", amount: 13, requestId: "exch-custom-s3" });
+  ck("sell 13 lolos cap pas 50 sisa 0", r.status === 200 && r.data.remainingToday === 0 && bal("exch_a").token_tenths === 0, JSON.stringify(r.data));
 
   /* tanpa amount = paket lama tetap jalan (user baru biar cap segar) */
   const B = client();
@@ -198,10 +200,19 @@ async function main() {
   r = await F("econ/exchange", "POST", { kind: "buy-aegis", amount: 1, requestId: "tier-fus-b2" });
   ck("Fusion buy lagi tembus cap ditolak 429", r.status === 429, JSON.stringify(r.data));
 
-  // Sell juga sekali transaksi sampai batas 100.000, tidak ecer.
+  // Sell cap tier poin3: NFT 200, Fusion 400 per hari.
+  sql.prepare("UPDATE economy SET token_tenths=100000 WHERE user_id=?").run(uid("exch_nft"));
+  r = await N("econ/exchange", "POST", { kind: "aegis", amount: 201, requestId: "tier-nft-s0" });
+  ck("NFT sell 201 di atas cap 200 ditolak 400", r.status === 400, JSON.stringify(r.data));
+  r = await N("econ/exchange", "POST", { kind: "aegis", amount: 200, requestId: "tier-nft-s1" });
+  ck("NFT sell 200 AEGIS cap pas sisa 0", r.status === 200 && r.data.coin === 1000 && r.data.tier === "nft" && r.data.dailyCap === 200 && r.data.remainingToday === 0, JSON.stringify(r.data));
+  r = await N("econ/exchange", "POST", { kind: "aegis", amount: 1, requestId: "tier-nft-s2" });
+  ck("NFT sell lagi tembus cap ditolak 429", r.status === 429, JSON.stringify(r.data));
   sql.prepare("UPDATE economy SET token_tenths=1000000 WHERE user_id=?").run(uid("exch_fusion"));
-  r = await F("econ/exchange", "POST", { kind: "aegis", amount: 100000, requestId: "tier-fus-s1" });
-  ck("Fusion sell 100000 AEGIS sekali transaksi", r.status === 200 && r.data.amount === 100000 && r.data.coin === 500000, JSON.stringify(r.data));
+  r = await F("econ/exchange", "POST", { kind: "aegis", amount: 401, requestId: "tier-fus-s0" });
+  ck("Fusion sell 401 di atas cap 400 ditolak 400", r.status === 400, JSON.stringify(r.data));
+  r = await F("econ/exchange", "POST", { kind: "aegis", amount: 400, requestId: "tier-fus-s1" });
+  ck("Fusion sell 400 AEGIS cap pas sisa 0", r.status === 200 && r.data.amount === 400 && r.data.coin === 2000 && r.data.remainingToday === 0, JSON.stringify(r.data));
   const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
   ck("UI MAX gems/buy/sell sekali limit", ["lfExchMax('gems')", "lfExchMax('buy')", "lfExchMax('sell')", "lf-exchange-max-sekali"].every((x) => html.includes(x)));
 
