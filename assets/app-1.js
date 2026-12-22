@@ -7424,6 +7424,30 @@ function renderDuel(){
      z.querySelectorAll(".setcard,.stplate,.dmgpop").forEach(e=>e.remove());
      z.classList.remove("dying","occupied");_dirty=true}});
   }
+  /* lf-target-tidak-hilang-23des (Bos: karakter ngilang ketika
+     di target): kelas attacker/targetable dipasang manual saat
+     memilih penyerang, tanpa renderDuel. Sesudah target diketuk
+     D.attacker=null tetapi kelas merahnya tertinggal di DOM —
+     render berikutnya melewati bagian papan yang HTML-nya sama,
+     jadi zona target yang sudah hancur tampil kosong berbingkai
+     merah dan penyerang tetap berbingkai. Sinkronkan kelas
+     sorotan dengan state di tiap render (murah, tanpa layout):
+     sorotan hanya hidup selama pilihan penyerang/target spell
+     benar-benar aktif. */
+  for(const _side of["me","ai"])D[_side].monsters.forEach((m,i)=>{
+   const z=_zmap["z:"+_side+"-"+i];if(!z)return;
+   const _pend=!!(D.pending&&m&&
+    (((D.pending.fx==="destroy"||D.pending.fx==="banish"||
+       D.pending.fx==="facedown")&&_side==="ai"&&
+      (D.pending.fx!=="facedown"||m.faceup))||
+     ((D.pending.fx==="boost"||D.pending.fx==="equip")&&
+      _side==="me"&&m.faceup)));
+   const _tgt=!!(D.myTurn&&D.phase==="battle"&&
+    D.attacker!==null&&_side==="ai"&&m);
+   z.classList.toggle("spelltgt",_pend);
+   z.classList.toggle("targetable",_tgt&&!_pend);
+   z.classList.toggle("attacker",
+    _side==="me"&&D.attacker===i&&!!m)});
   /* lf-monster-hilang-watchdog-23des (Bos: banyak monster meja
      menghilang): state ada tapi zona tertahan kelas sembunyi sisa
      FX (landing/atkfx-dim/dying/flip-first) atau justsummoned tua
@@ -9835,6 +9859,11 @@ async function attackFx(o){
  const direct=o.defIdx===null||o.defIdx===undefined;
  const tgtEl=direct?hudEl(o.defSide):zoneEl(o.defSide,o.defIdx);
  if(!attEl||!tgtEl){await sleep(80);return}
+ /* lf-target-tidak-hilang-23des: sorotan pilih penyerang/target
+    mati begitu serangan meluncur (jalur lokal sudah begitu);
+    zona kosong sesudah hancur tidak berbingkai merah lagi. */
+ attEl.classList.remove("attacker","targetable");
+ if(!direct)tgtEl.classList.remove("attacker","targetable","spelltgt");
  const dur=o.fast?880:950,tImpact=Math.round(dur*0.45);
  const dead=(o.destroyed||[]).filter(d=>!(d.side===o.attSide&&d.i===o.attIdx));
  /* lf-flip-defense-tanpa-holo-22des (Bos 22 Des 03:45): kartu Set
@@ -11826,8 +11855,16 @@ async function pvpApplyView(view,animate){
      satu frame sebelum serangan terlihat. */
   if(sim){
    const _killEv=fresh.filter(e=>["attack","trap","spell","handtrap","effect"].includes(e.type)&&
-    /destroy|banish|wins the clash|breaks through|returns .+ to .*hand|returns .+ to the Extra Deck|Token disappears/i.test(e.msg||"")&&
-    !/survives by its effect/i.test(e.msg||""));
+    ((/destroy|banish|wins the clash|breaks through|returns .+ to .*hand|returns .+ to the Extra Deck|Token disappears/i.test(e.msg||"")&&
+     !/survives by its effect/i.test(e.msg||""))||
+     /* lf-target-tidak-hilang-23des: clash ATK seri, satu selamat
+        oleh efek, yang lain TETAP hancur — pesannya tanpa kata
+        destroy, dulu event ini tersaring keluar sehingga monster
+        yang hancur tidak di-stage dan hilang di render pertama,
+        sebelum serangan terlihat. Yang selamat tidak ikut
+        ter-stage (state finalnya sama, dilewati di bawah). */
+     (e.type==="attack"&&/clash at equal strength/i.test(e.msg||"")&&
+      /survives by its effect/i.test(e.msg||""))));
    ["me","ai"].forEach(sd=>{
     sim[sd].monsters.forEach((was,i)=>{
      if(!was)return;
@@ -11946,8 +11983,10 @@ async function pvpApplyView(view,animate){
     if(_hiddenSummon.some(h=>h.sd===sd&&h.i===z))return;
     const killEv=fresh.find(k=>k.seq>e.seq&&
      ["attack","trap","spell","handtrap","effect"].includes(k.type)&&
-     /destroy|banish|wins the clash|breaks through|returns .+ to .*hand|returns .+ to the Extra Deck|Token disappears/i.test(k.msg||"")&&
-     !/survives by its effect/i.test(k.msg||"")&&
+     ((/destroy|banish|wins the clash|breaks through|returns .+ to .*hand|returns .+ to the Extra Deck|Token disappears/i.test(k.msg||"")&&
+      !/survives by its effect/i.test(k.msg||""))||
+      (k.type==="attack"&&/clash at equal strength/i.test(k.msg||"")&&
+       /survives by its effect/i.test(k.msg||"")))&&
      ((k.type==="attack"&&(((k.mine?"me":"ai")===sd&&k.attZone===z)||
         ((k.mine?"ai":"me")===sd&&k.defZone===z)))||
       (Number.isInteger(k.targetZone)&&k.targetZone===z)||
@@ -12634,6 +12673,14 @@ async function pvpAction(action){
    else{PVP.surrenderedMatchId=null;toast(e.message);sfx("error")}
   }
   return}
+ /* lf-target-tidak-hilang-23des: target sudah diketuk dan aksi
+    terkirim — sorotan penyerang/target mati seketika, tidak
+    menunggu replay server (zona kosong berbingkai merah sesudah
+    target hancur). Jalur lokal resolveAttack sudah begitu. */
+ if(["attack","spell","field","endTurn","phase"].includes(action.type))
+  document.querySelectorAll(
+   "#scr-duel .zone.attacker,#scr-duel .zone.targetable,#scr-duel .zone.spelltgt")
+   .forEach(e=>e.classList.remove("attacker","targetable","spelltgt"));
  if(PVP.busy){
   /* Jawaban prompt tidak boleh dibuang diam-diam saat animasi:
      antre dan kirim begitu bebas (audit gameplay 20 Des). */
