@@ -13366,3 +13366,19 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 @media(min-width:768px){
  .mktgrid .cell>.mktbtn{height:46px;min-height:46px}
 }
+
+/* lf-surrender-emote-22des (Bos 22 Des 21:26: SURRENDER terlalu
+   panjang, emote jangan di situ takut kena pencet surrender):
+   Surrender kecil di kiri, emote bintang pindah ujung kanan
+   sesudah BATTLE/END TURN, jarak aman. BATTLE/END tetap besar. */
+#scr-duel .surrenderbtn{flex:0 0 92px;width:92px;min-height:44px;
+ padding:9px 6px;font-size:12.5px;letter-spacing:0;text-align:center}
+#scr-duel .emotebtn{flex:0 0 44px;width:44px;height:44px;align-self:center}
+@media(max-width:767px){
+ #scr-duel .surrenderbtn{flex:0 0 76px;width:76px;min-height:42px;
+  padding:8px 4px;font-size:11px}
+ #scr-duel .emotebtn{flex:0 0 40px;width:40px;height:42px}
+}
+@media(min-width:768px){
+ #scr-duel .emotebtn{height:46px}
+}

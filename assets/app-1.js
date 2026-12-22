@@ -6612,8 +6612,8 @@ function renderDuel(){
   ["hand",`<div class="handrow" data-lf-style="--n:${Math.max(1,D.me.hand.length)}">${D.me.hand.map((h,i)=>`<div class="handcard" data-lf-style="--r:${((i-(D.me.hand.length-1)/2)*2.4).toFixed(1)}deg" data-lf-onclick="h171" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">${cardHTML(h.id,{small:true})}</div>`).join("")}</div>`],
   ["action",`<div class="actionbar">${D.over
    ?`<button class="quitbtn" data-lf-onclick="h172" aria-label="Leave duel">✕</button>`
-   :`<button class="surrenderbtn" data-lf-onclick="h172" aria-label="Surrender duel">Surrender</button><button class="emotebtn" data-lf-onclick="h272" aria-label="Send emote">★</button>`}
-   <div class="hint"><span class="hintline">${D.over?"Duel finished.":(D.myTurn||D.pending)?hint:esc(foeName())+" is making a move…"}${D.pvpServer?' <span id="pvptimer" class="pvptimer"></span>':""}</span></div>${logBtn}${cancelBtn}${directBtn}${directBtn2}${phaseBtn}</div>`]];
+   :`<button class="surrenderbtn" data-lf-onclick="h172" aria-label="Surrender duel">Surrender</button>`}
+   <div class="hint"><span class="hintline">${D.over?"Duel finished.":(D.myTurn||D.pending)?hint:esc(foeName())+" is making a move…"}${D.pvpServer?' <span id="pvptimer" class="pvptimer"></span>':""}</span></div>${logBtn}${cancelBtn}${directBtn}${directBtn2}${phaseBtn}${D.over?"":`<button class="emotebtn" data-lf-onclick="h272" aria-label="Send emote">😊</button>`}</div>`]];
  const _duelHtml=`<div class="duelwrap">${_secs[0][1]}<div class="board">${_secs.slice(1,6).map(x=>x[1]).join("")}</div>${_secs.slice(6).map(x=>x[1]).join("")}</div>`;
  const _lfSetAvatars=()=>{document.querySelectorAll("#scr-duel img[data-lf-av]").forEach(im=>{
    /* lf-hp-perf: avatar lawan tampil 26px — thumbnail card-sm di HP,
