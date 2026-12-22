@@ -14017,3 +14017,28 @@ button.lf-coin:active{transform:scale(.99)}
 #scr-duel .zone.lf-target-mark .mini,#scr-duel .zone.lf-target-mark .holo{opacity:1!important}
 #spellfx.lf-activation-popup[class*="lf-popup-avoid-"] .lf-act-label{font-size:16px;letter-spacing:3px;text-align:right;padding-right:4px}
 #spellfx.lf-activation-popup.lf-popup-avoid-right .lf-act-label{text-align:left;padding-left:4px;padding-right:0}
+
+/* lf-exchange-status-warna-23des (Bos): confirmed hijau, failed
+   merah, proses cyan; hash pendek link, teks tidak tembus layar. */
+.wx-err{overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+.wx-err.ok{color:#4ade80}
+.wx-err.bad{color:#ffb3b3}
+.wx-err.info{color:#7dd3fc}
+.lf-txlink{color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+
+/* lf-status-global-23des (aturan Bos seluruh game): berhasil
+   hijau, failed merah, hash/status wrap tidak tembus batas. */
+#toast{max-width:min(92vw,430px)}
+#toast .ttx{overflow-wrap:anywhere;word-break:break-word;min-width:0}
+#toast.t-ok{border-color:rgba(74,222,128,.85)}
+#toast.t-ok .ttx{color:#86efac}
+#toast.t-ok .tbar{background:linear-gradient(90deg,#4ade80,#22c55e)}
+#toast.t-err{border-color:rgba(248,113,113,.9)}
+#toast.t-err .ttx{color:#fca5a5}
+.wx-err,.wstatus,.wx-limit,.autherr,.lm-err{overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+.wstatus.err{color:#fca5af}
+.autherr{color:#fca5a5}
+.aegbadge{display:inline-block;flex:none;font-size:10.5px;font-weight:900;letter-spacing:.5px;padding:3px 8px;border-radius:999px;background:rgba(125,190,255,.16);color:#bae6fd;border:1px solid rgba(125,190,255,.5);white-space:nowrap;max-width:100%}
+.aegbadge.ok{background:rgba(52,211,153,.16);color:#6ee7b7;border-color:rgba(52,211,153,.55)}
+.aegbadge.bad{background:rgba(248,113,113,.14);color:#fca5a5;border-color:rgba(248,113,113,.55)}
+a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}

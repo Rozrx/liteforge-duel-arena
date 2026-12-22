@@ -42,7 +42,7 @@ try {
     btns[0].click();const p25=amt();btns[1].click();const p50=amt();
     btns[2].click();const p75=amt();btns[3].click();const max=amt();
     return {labels:btns.map(b=>b.textContent.trim()),p25,p50,p75,max,
-      bal:document.getElementById("lf-swap-balances").innerText,
+      bal:document.getElementById("lf-swap-balances")?"ADA":"HILANG",
       note:document.getElementById("lf-swap-bal-note").textContent,
       strip:document.querySelector(".wx-bal")?.innerText}})()`);
   console.log("zk", JSON.stringify(zk, null, 1));
@@ -60,8 +60,7 @@ try {
   console.log("aegis", JSON.stringify(aegis));
   const ok = zk && zk.p25 === "0.0625" && zk.p50 === "0.125" && zk.p75 === "0.1875" &&
     zk.max === "0.24995" && aegis && aegis.p75 === "925.875" && aegis.max === "1234.5" &&
-    /WALLET · ON-CHAIN/.test(zk.bal) && /IN-GAME BALANCE/.test(zk.bal) &&
-    /12,345/.test(zk.bal) && /678/.test(zk.bal) && /321\.5/.test(zk.bal);
+    zk.bal==="HILANG";
   console.log(ok ? "PASS swap-max-saldo" : "FAIL swap-max-saldo");
   if (!ok) process.exitCode = 1;
 } finally { chrome.kill(); server.kill(); }

@@ -206,12 +206,14 @@ const LF_ICONS={
  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5h15M9.5 6V4.2A1.2 1.2 0 0 1 10.7 3h2.6a1.2 1.2 0 0 1 1.2 1.2V6M6.5 6.5l.8 13A1.6 1.6 0 0 0 8.9 21h6.2a1.6 1.6 0 0 0 1.6-1.5l.8-13"/><path d="M10 10.5v6.5M14 10.5v6.5"/></svg>',
  fusion:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-13.7 5.6"/><path d="M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18 2.8v3.8h-3.8"/><path d="M6 21.2v-3.8h3.8"/></svg>',
  star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z"/></svg>'};
+/* lf-status-global-23des (aturan Bos seluruh game): transaksi
+   berhasil hijau, failed merah, hash/status tidak tembus batas. */
 function lfToastKind(m){const x=String(m).toLowerCase();
- if(/not enough|need |failed|fail|rejected|error|could not|cannot|can't|invalid|full \(|blocked|insufficient/.test(x))return"err";
- if(/burn|permanent|careful|warning|again to|surrender|do not|don't|locked|first to unlock|clear chapter/.test(x))return"warn";
- if(/✓|claimed|sold|won|connected|linked|copied|updated|saved|minted|complete|\+|added|exchanged|bought|earned|unlocked|ready/.test(x))return"ok";
+ if(/not enough|need |failed|fail|rejected|cancelled|canceled|reverted|error|could not|cannot|can't|invalid|full \(|blocked|insufficient|expired|denied|mismatch|wrong|unavailable|went wrong/.test(x))return"err";
+ if(/burn|permanent|careful|warning|again to|surrender|do not|don't|locked|first to unlock|clear chapter|still confirming|processing|waiting|verifying/.test(x))return"warn";
+ if(/✓|confirmed|done|success|claimed|sold|won|connected|linked|copied|updated|saved|minted|complete|\+|added|removed|exchanged|bought|purchased|earned|unlocked|ready|transferred|received|credited|listed|equipped|created|verified|approved/.test(x))return"ok";
  return"info"}
-function toast(m,ms){const t=$("#toast");if(!t)return;m=String(m);if(/Cannot read properties|TypeError|ReferenceError|is not a function|Failed to fetch/i.test(m))m="Something went wrong — please try again.";m=m.replace(/<img[^>]*>/gi,"").replace(/<[^>]+>/g,"");const dur=Math.min(ms||2400,8000),kind=lfToastKind(m); /* lf-pred-notif-fix: toast teks polos, kode ikon tidak bocor */
+function toast(m,ms){const t=$("#toast");if(!t)return;m=String(m);if(/Cannot read properties|TypeError|ReferenceError|is not a function|Failed to fetch/i.test(m))m="Something went wrong — please try again.";m=m.replace(/<img[^>]*>/gi,"").replace(/<[^>]+>/g,"").replace(/0x[0-9a-fA-F]{40,}/g,h=>h.slice(0,6)+"…"+h.slice(-4));const dur=Math.min(ms||2400,8000),kind=lfToastKind(m); /* lf-pred-notif-fix: toast teks polos, kode ikon tidak bocor */
  const tok=t._tok=(t._tok||0)+1;t._until=Date.now()+dur;
  t.className="";void t.offsetWidth;
  t.innerHTML='<span class="tic">'+LF_ICONS[kind]+'</span><span class="ttx"></span><span class="tbar" data-lf-style="animation-duration:'+dur+'ms"></span>';
@@ -2979,6 +2981,17 @@ function lfSwapWalletBal(){return lfSwapFrom==="AEGIS"?lfSwapBal.aegis:lfSwapBal
 function lfSwapUsable(){const b=lfSwapWalletBal();if(b===null)return null;
  if(lfSwapFrom!=="zkLTC")return b;
  return b>LF_SWAP_GAS_RESERVE?b-LF_SWAP_GAS_RESERVE:0n}
+/* lf-exchange-status-warna-23des (Bos: Swap confirmed merah
+   tembus layar): status Exchange berwarna menurut hasil —
+   confirmed/sukses hijau, failed merah, proses info cyan;
+   hash tampil pendek sebagai link explorer, teks wrap. */
+function lfStatus(el,kind,html){
+ if(!el)return;
+ el.classList.remove("ok","info","bad");
+ if(kind)el.classList.add(kind);
+ el.innerHTML=html||""}
+function lfTxLink(tx){
+ return `<a class="lf-txlink" href="https://explorer.testnet.liteforge.zeeve.net/tx/${esc(tx)}" target="_blank" rel="noopener">${esc(shortAddr(tx))} ↗</a>`}
 function lfSwapBalancesHTML(){
  const b=lfSwapBal;
  const wv=v=>b.loading?"Loading…":v===null?"—":lfFmtUnits(v,18,8);
@@ -3046,10 +3059,10 @@ function lfSwapSetPct(pct){
  pct=Number(pct);const bal=lfSwapWalletBal(),usable=lfSwapUsable();
  const err=document.getElementById("lf-swap-err");
  if(bal===null||usable===null){lfSwapBalancesLoad(true);
-  if(err)err.textContent="Loading wallet balance… tap again in a moment.";return}
+  lfStatus(err,"info","Loading wallet balance… tap again in a moment.");return}
  const amt=pct>=100?usable:bal*BigInt(pct)/100n;
- if(amt<=0n){if(err)err.textContent=lfSwapFrom==="zkLTC"
-  ?"Not enough zkLTC in wallet (MAX keeps 0.00005 for gas).":"No "+lfSwapFrom+" in wallet to swap.";return}
+ if(amt<=0n){lfStatus(err,"bad",esc(lfSwapFrom==="zkLTC"
+  ?"Not enough zkLTC in wallet (MAX keeps 0.00005 for gas).":"No "+lfSwapFrom+" in wallet to swap."));return}
  const el=document.getElementById("lf-swap-amount");if(!el)return;
  el.value=lfUnitsInput(amt);sfx("click");lfSwapQuoteUpdate();
 }
@@ -3065,7 +3078,6 @@ function lfDexLive(){return !/^0x0+$/.test(LF_DEX)}
 function lfSwapCardHTML(){
  const opts=sel=>["zkLTC","AEGIS"].map(s=>`<option value="${s}" ${s===sel?"selected":""}>${s}</option>`).join("");
  return `<div class="wx-sec">SWAP · LiteForge DEX</div><div class="wx-card" id="lf-swap-card">
-  <div class="lf-swap-balances" id="lf-swap-balances">${lfSwapBalancesHTML()}</div>
   <div class="wx-labrow"><label>FROM</label><span class="wx-out" id="lf-swap-rate"></span></div>
   <div class="wx-inrow"><input id="lf-swap-amount" type="number" inputmode="decimal" min="0" step="any" value="0.001" aria-label="Swap amount" data-lf-oninput="h280">
    <select id="lf-swap-from" aria-label="From token" data-lf-onchange="h281">${opts(lfSwapFrom)}</select></div>
@@ -3175,10 +3187,10 @@ function lfTransferSetPct(pct){
  const err=document.getElementById("lf-transfer-err");
  const usable=lfTransferUsableTenths();
  if(usable===null){lfTransferBalancesLoad(true);
-  if(err)err.textContent="Loading wallet balance… tap again in a moment.";return}
- if(usable<=0){if(err)err.textContent=lfTransferDir==="out"
+  lfStatus(err,"info","Loading wallet balance… tap again in a moment.");return}
+ if(usable<=0){lfStatus(err,"bad",esc(lfTransferDir==="out"
   ?"No AEGIS available to transfer (balance or daily cap is 0)."
-  :"No AEGIS in your linked wallet to transfer.";return}
+  :"No AEGIS in your linked wallet to transfer."));return}
  const tenths=pct>=100?usable:Math.floor(usable*pct/100);
  el.value=String(tenths/10);sfx("click");
 }
@@ -3189,14 +3201,14 @@ async function lfTransferLoad(){
   lfTransferPaint();
   const hist=document.getElementById("lf-transfer-history");
   if(hist&&d.withdrawals&&d.withdrawals.length)
-   hist.innerHTML=d.withdrawals.slice(0,5).map(w=>`<p class="wx-limit">→ wallet ${w.amount} AEGIS · ${w.status}${w.txHash?` · <a href="https://explorer.testnet.liteforge.zeeve.net/tx/${w.txHash}" target="_blank" rel="noopener">tx</a>`:""}</p>`).join("");
+   hist.innerHTML=d.withdrawals.slice(0,5).map(w=>`<p class="wx-limit">→ wallet ${w.amount} AEGIS · ${aegisHistStatus(w.status)}${w.txHash?" · "+lfTxLink(w.txHash):""}</p>`).join("");
  }catch(e){}
 }
 async function lfTransferExec(){
  if(lfTransferBusy)return;
  const err=document.getElementById("lf-transfer-err");
  const amt=Number((document.getElementById("lf-transfer-amount")||{}).value);
- if(!amt||amt<10){if(err)err.textContent="Minimum transfer is 10 AEGIS.";return}
+ if(!amt||amt<10){lfStatus(err,"bad","Minimum transfer is 10 AEGIS.");return}
  lfTransferBusy=true;
  const btn=document.getElementById("lf-transfer-btn");if(btn)btn.disabled=true;
  try{
@@ -3209,9 +3221,10 @@ async function lfTransferExec(){
    if(!r.ok)throw new Error(d.error||"Transfer failed.");
    if(d.token!=null){S.token=d.token;
     document.querySelectorAll(".tokennum").forEach(e=>e.textContent=fmtLedgerAegis(S.token))}
-   if(err)err.textContent=d.withdrawal&&d.withdrawal.status==="confirmed"
-    ?"Transferred to your wallet — now you can Swap it."
-    :"Transfer processing — check history below in a moment.";
+   lfStatus(err,d.withdrawal&&d.withdrawal.status==="confirmed"?"ok":"info",
+    d.withdrawal&&d.withdrawal.status==="confirmed"
+    ?"Transferred to your wallet ✓ — now you can Swap it."
+    :"Transfer processing — check history below in a moment.");
   }else{
    const or=await fetch("/api/exchange/aegis-deposit/order",{method:"POST",
     headers:{"content-type":"application/json"},
@@ -3225,7 +3238,7 @@ async function lfTransferExec(){
    await ensureLiteForgeChain();
    const txHash=await window.ethereum.request({method:"eth_sendTransaction",
     params:[{from:od.order.wallet,to:od.pay.to,value:"0x0",data:od.pay.data}]});
-   if(err)err.textContent="Sent — verifying on-chain, do not send again…";
+   lfStatus(err,"info","Sent — verifying on-chain, do not send again…");
    let done=false;
    for(let i=0;i<10&&!done;i++){
     const vr=await fetch("/api/exchange/aegis-deposit/verify",{method:"POST",
@@ -3236,11 +3249,11 @@ async function lfTransferExec(){
     else if(vr.status!==409&&vr.status!==503)throw new Error(vd.error||"Verification failed — do not send again, tap TRANSFER later to re-check.");
     else await new Promise(res=>setTimeout(res,3000));
    }
-   if(err)err.textContent=done?"Transferred into your in-game balance."
-    :"Still confirming — do not send again; it credits once verified.";
+   lfStatus(err,done?"ok":"info",done?"Transferred into your in-game balance ✓"
+    :"Still confirming — do not send again; it credits once verified.");
   }
   lfTransferLoad();lfSwapBalancesLoad(true);lfTransferBalancesLoad(true);
- }catch(e){if(err)err.textContent=(e&&e.code===4001)?"Rejected in wallet — nothing was sent.":e.message}
+ }catch(e){lfStatus(err,"bad",esc((e&&e.code===4001)?"Rejected in wallet — nothing was sent.":e.message))}
  lfTransferBusy=false;if(btn)btn.disabled=false;
 }
 function lfLpBottom(){return lfLpTop==="AEGIS"?"zkLTC":"AEGIS"}
@@ -3290,11 +3303,11 @@ function lfLpSetPct(pct){
  const bal=lfLpWalletBal(lfLpTop),usable=lfLpUsable(lfLpTop);
  const err=document.getElementById("lf-lp-err");
  if(bal===null||usable===null){lfSwapBalancesLoad(true);
-  if(err)err.textContent="Loading wallet balance… tap again in a moment.";return}
+  lfStatus(err,"info","Loading wallet balance… tap again in a moment.");return}
  const amt=pct>=100?usable:bal*BigInt(pct)/100n;
- if(amt<=0n){if(err)err.textContent=lfLpTop==="zkLTC"
+ if(amt<=0n){lfStatus(err,"bad",esc(lfLpTop==="zkLTC"
   ?"Not enough zkLTC in wallet (MAX keeps 0.00005 for gas)."
-  :"No "+lfLpTop+" in wallet.";return}
+  :"No "+lfLpTop+" in wallet."));return}
  const el=document.getElementById("lf-lp-top-amount");if(!el)return;
  el.value=lfUnitsInput(amt);sfx("click");lfLpAutoAmount();
 }
@@ -3704,9 +3717,9 @@ function lfAssertLinkedSigner(me){
    ". Switch the active account in your wallet app to the linked wallet, then swap again.");
 }
 async function lfSwapExec(){
- if(lfSwapBusy)return;const err=document.getElementById("lf-swap-err");err.textContent="";
+ if(lfSwapBusy)return;const err=document.getElementById("lf-swap-err");lfStatus(err,"","");
  if(lfGuestBlock("swap"))return;
- if(!lfDexLive()){err.textContent="LiteForge DEX is being deployed — try again shortly.";return}
+ if(!lfDexLive()){lfStatus(err,"info","LiteForge DEX is being deployed — try again shortly.");return}
  if(!window.ethereum){openInMetaMask();return}
  lfSwapBusy=true;const btn=document.getElementById("lf-swap-btn");btn.disabled=true;btn.textContent="SWAPPING…";
  try{
@@ -3725,10 +3738,10 @@ async function lfSwapExec(){
   const data="0x59542ca9"+lfWord(q.aegisIn?1:0)+lfWord(q.amt)+lfWord(q.minOut)+lfWord(deadline);
   const tx=await lfDexSend(me,data,q.aegisIn?"0x0":"0x"+q.amt.toString(16));
   toast("Swap done ✓ "+shortAddr(tx));sfx("confirm");
-  err.textContent="Swap confirmed: "+tx;
+  lfStatus(err,"ok","Swap confirmed ✓ "+lfTxLink(tx));
   lfSwapQuoteUpdate();lfSwapBalancesLoad(true);
   if(S.wallet&&S.wallet.linked)loadWalletChain(false);
- }catch(e){err.textContent=(e&&e.code===4001)?"Cancelled in wallet.":("Swap failed: "+(e.message||e));sfx("error")}
+ }catch(e){lfStatus(err,"bad",esc((e&&e.code===4001)?"Cancelled in wallet.":("Swap failed: "+(e.message||e))));sfx("error")}
  lfSwapBusy=false;btn.disabled=false;btn.textContent="SWAP";
 }
 function lfPoolAprCalc(lpFeeZk,tvlZk){
@@ -3825,9 +3838,9 @@ async function lfLpMineLoad(force){
  lfLpPaintRemove();
 }
 async function lfLpAdd(){
- const err=document.getElementById("lf-lp-err");err.textContent="";
+ const err=document.getElementById("lf-lp-err");lfStatus(err,"","");
  if(lfGuestBlock("add liquidity"))return;
- if(!lfDexLive()){err.textContent="LiteForge DEX is being deployed — try again shortly.";return}
+ if(!lfDexLive()){lfStatus(err,"info","LiteForge DEX is being deployed — try again shortly.");return}
  if(!window.ethereum){openInMetaMask();return}
  try{
   await loadLfConfig();await ensureLiteForgeChain();
@@ -3849,13 +3862,13 @@ async function lfLpAdd(){
   const data="0xaebf3e41"+lfWord(aegisAmt)+lfWord(zkAmt)+lfWord(1)+lfWord(deadline);
   const tx=await lfDexSend(me,data,"0x"+zkAmt.toString(16));
   toast("Liquidity added ✓ LP shares in DEX");sfx("confirm");
-  err.textContent="Liquidity added: "+tx;lfPoolListLoad();
- }catch(e){err.textContent=(e&&e.code===4001)?"Cancelled in wallet.":("Add liquidity failed: "+(e.message||e));sfx("error")}
+  lfStatus(err,"ok","Liquidity added ✓ "+lfTxLink(tx));lfPoolListLoad();
+ }catch(e){lfStatus(err,"bad",esc((e&&e.code===4001)?"Cancelled in wallet.":("Add liquidity failed: "+(e.message||e))));sfx("error")}
 }
 async function lfLpRemove(){
- const err=document.getElementById("lf-lp-err");err.textContent="";
+ const err=document.getElementById("lf-lp-err");lfStatus(err,"","");
  if(lfGuestBlock("remove liquidity"))return;
- if(!lfDexLive()){err.textContent="LiteForge DEX is being deployed — try again shortly.";return}
+ if(!lfDexLive()){lfStatus(err,"info","LiteForge DEX is being deployed — try again shortly.");return}
  if(!window.ethereum){openInMetaMask();return}
  try{
   await loadLfConfig();await ensureLiteForgeChain();
@@ -3875,9 +3888,9 @@ async function lfLpRemove(){
   const data="0xf88bf15a"+lfWord(sh)+lfWord(minA)+lfWord(minW)+lfWord(deadline);
   const tx=await lfDexSend(me,data,"0x0");
   toast("Liquidity removed ✓");sfx("confirm");
-  err.textContent="Removed "+pct+"%: "+tx;
+  lfStatus(err,"ok","Removed "+pct+"% ✓ "+lfTxLink(tx));
   lfLpPosition.at=0;lfPoolListLoad();lfSwapBalancesLoad(true);
- }catch(e){err.textContent=(e&&e.code===4001)?"Cancelled in wallet.":("Remove failed: "+(e.message||e));sfx("error")}
+ }catch(e){lfStatus(err,"bad",esc((e&&e.code===4001)?"Cancelled in wallet.":("Remove failed: "+(e.message||e))));sfx("error")}
 }
 setInterval(()=>{const c=document.getElementById("lf-swap-card");
  if(c&&!c.dataset.loaded){c.dataset.loaded="1";lfSwapQuoteUpdate();}},900);
@@ -3921,7 +3934,7 @@ function lfExchPreview(){
   sl=lfExchAmt("exch-sell-amount",10),cap=lfExchangeTierCaps();
  const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};
  const gate=(btnId,err)=>{const btn=document.getElementById(btnId);
-  if(btn)btn.disabled=!!err;set("exch-err",err||"")};
+  if(btn)btn.disabled=!!err;lfStatus(document.getElementById("exch-err"),err?"bad":"",esc(err||""))};
  if(document.getElementById("exch-gems-amount")){
   const ok=Number.isInteger(g)&&g>=20&&g%20===0;
   set("exch-gems-out","= "+(ok?g/20:"—")+" Coin");
