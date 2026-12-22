@@ -13106,3 +13106,79 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
  #scr-duel .directbtn .db1{font-size:11.5px;letter-spacing:.2px}
  #scr-duel .directbtn .db2{font-size:10.5px;color:#ffe9a8}
 }
+
+/* lf-pad-laptop-samakan-hp-22des (Bos 22 Des 18:19-18:22: bug
+   grafik ngilang-ngilang di pad/laptop; tiru fix HP, samakan
+   ke pad/laptop, gameplay sudah bagus jangan diubah).
+   Inventaris fix grafik HP yang selama ini HP-saja (<=767px)
+   atau berhenti di 1180px, sekarang padanannya >=768px:
+   1. lf-duel-lag-investigasi HP: foil/glitter kartu tangan+mini
+      diam, partikel field zone mati, glow field statis, shadow
+      zona/kartu ringan, hologram layer sendiri -> pad/laptop sama
+      (spark hologram tetap pad 1/laptop 2 sesuai vonis Bos).
+   2. lf-battle-smooth-ringan berhenti 1180px: backdrop-blur,
+      mix-blend/mask hologram -> laptop >1180 ikut dimatikan,
+      sumber kedip/repaint di GPU laptop.
+   3. lf-actionbar-hp-muat: tombol bawah tidak terpotong, teks
+      DIRECT ATTACK ellipsis rapi -> pad/laptop sama, ukuran
+      tombol lebih besar.
+   4. Popup victory/confirm/aktivasi tengah proporsional,
+      tombol mudah diketuk (foto pad Bos popup kecil kiri).
+   5. Banner fase tidak menutupi kartu lebih dari perlu di
+      landscape pendek; plat nama tidak kepotong.
+   6. Home laptop pendek: konten bisa scroll, kartu bawah
+      tidak kepotong permanen; featured slab tidak hitam
+      (latar slab + img decoding tetap tampil).
+   HP <=767px tidak disentuh sama sekali. */
+@media(min-width:768px){
+ /* 1+2 anti ngilang/kedip: paint berat mati seperti HP */
+ #scr-duel .handcard .foil,#scr-duel .handcard .foilshine,
+ #scr-duel .handcard .glitter,#scr-duel .mini .foil,
+ #scr-duel .mini .foilshine,#scr-duel .mini .glitter{
+  animation:none!important}
+ #scr-duel .fieldzone .fzpart{display:none!important}
+ #scr-duel .fieldzone .fzglow{animation:none!important;opacity:.8}
+ #scr-duel .holo{will-change:transform;backface-visibility:hidden;
+  -webkit-backface-visibility:hidden}
+ #scr-duel .zone,#scr-duel .fieldzone,#scr-duel .sidegap,
+ #scr-duel .hud,#scr-duel .handcard,#scr-duel .nameplate,
+ #scr-duel .board::after{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ #scr-duel .board::before{-webkit-mask-image:none!important;
+  mask-image:none!important}
+ #scr-duel .holo::before,#scr-duel .holo .beam{
+  mix-blend-mode:normal!important;filter:none!important}
+ #scr-duel .zone{box-shadow:0 3px 9px rgba(0,0,0,.45)!important}
+ #scr-duel .zone.occupied{box-shadow:0 0 14px rgba(var(--hr),var(--hg),var(--hb),.32),0 3px 9px rgba(0,0,0,.45)!important}
+ #scr-duel .zone.attacker{box-shadow:0 0 20px rgba(255,200,70,.7),0 4px 12px rgba(0,0,0,.5)!important}
+ #scr-duel .handcard{box-shadow:0 4px 10px rgba(0,0,0,.5)!important}
+ /* contain paint memotong hologram/handcard yang overflow */
+ #scr-duel .zrow,#scr-duel .hud,#scr-duel .handrow,
+ #scr-duel .actionbar,#scr-duel .handcard{contain:layout}
+ /* 3 actionbar pad/laptop muat, teks tidak terpotong */
+ #scr-duel .actionbar{gap:8px;padding-left:10px;padding-right:10px}
+ #scr-duel .actionbar .phasebtn{flex:1 1 0;min-width:0;min-height:46px}
+ #scr-duel .actionbar .phasebtn.logbtn{flex:0 0 52px;width:52px}
+ #scr-duel .actionbar .directbtn{flex:1.6 1 0;width:auto;margin-top:0;
+  padding:6px 8px;line-height:1.15}
+ #scr-duel .directbtn .db1,#scr-duel .directbtn .db2{display:block;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ /* 4 popup tengah proporsional */
+ .overlay{align-items:center;justify-content:center}
+ #result .resultbox{width:min(92vw,560px);margin:auto}
+ #result .resultbox .actbtn{min-height:50px;font-size:15px}
+ /* 5 plat nama utuh */
+ #scr-duel .nameplate{max-width:118%;box-sizing:border-box}
+ #scr-duel .nameplate .npname,#scr-duel .nameplate .npstats{
+  white-space:nowrap;overflow:visible;text-overflow:clip}
+ /* 6 featured slab Home tidak hitam kosong saat img memuat */
+ #herocard .lfslab{background:linear-gradient(168deg,#1c2c5e,#070d24)}
+ #herocard .heroslide{transition:opacity .45s ease,visibility 0s linear .45s}
+}
+@media(min-width:768px) and (max-height:860px){
+ /* landscape pad/laptop pendek: banner ramping, Home scroll */
+ .banner div{font-size:clamp(24px,4.5vw,38px)}
+ #scr-home{overflow-y:auto;overscroll-behavior:contain}
+ #scr-duel .nameplate .npname{font-size:10px}
+ #scr-duel .nameplate .npstats{font-size:10.5px}
+}
