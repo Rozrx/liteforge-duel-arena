@@ -290,6 +290,11 @@ h290:function(event,__a){lfTransferExec()},
 h291:function(event,__a){lfTransferMax()},
 h292:function(event,__a){lfTransferFlip()},
 h293:function(event,__a){lfTransferSetPct(Number(__a[0]))},
+h294:function(event,__a){lfLpAutoAmount()},
+h295:function(event,__a){lfLpTop=this.value;renderExchange();lfPoolListLoad()},
+h296:function(event,__a){lfLpFlip()},
+h297:function(event,__a){lfLpSetPct(Number(__a[0]))},
+h298:function(event,__a){lfLpScrollAdd()},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){
