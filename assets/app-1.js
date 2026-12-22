@@ -4191,10 +4191,10 @@ function playmatShopHTML(){
    harga murah total 2.250, permanen, murni visual. Harga server
    yang berlaku; katalog ini hanya tampilan. */
 const COSMETICS={
- "sleeve-cosmic":{cat:"sleeve",name:"Cosmic Purple Sleeve",price:150,sub:"Nebula purple card back"},
- "sleeve-aegis":{cat:"sleeve",name:"AEGIS Gold Sleeve",price:200,sub:"Gold AEGIS emblem card back"},
- "sleeve-litvm":{cat:"sleeve",name:"LitVM White Sleeve",price:250,sub:"White LitVM mark on navy card back"},
- "sleeve-dragonforge":{cat:"sleeve",name:"Dragonforge Flame Sleeve",price:300,sub:"Dragonforge fire card back"},
+ "sleeve-cosmic":{cat:"sleeve",name:"Cosmic Purple Sleeve",price:150,sub:"Mythic Legends · Typhon Fusion card back"},
+ "sleeve-aegis":{cat:"sleeve",name:"AEGIS Gold Sleeve",price:200,sub:"Pantheon of Gods · Allfather Fusion card back"},
+ "sleeve-litvm":{cat:"sleeve",name:"LitVM White Sleeve",price:250,sub:"Mecha Forge · Omega Forge Fusion card back"},
+ "sleeve-dragonforge":{cat:"sleeve",name:"Dragonforge Flame Sleeve",price:300,sub:"Dragonforge · Eclipse Dragon Fusion card back"},
  "arena-nebula":{cat:"arena",name:"Nebula Arena",price:400,sub:"Cosmic nebula on your half"},
  "arena-obsidian":{cat:"arena",name:"Obsidian Gold Arena",price:600,sub:"Black obsidian, gold veins"},
  "frame-silver":{cat:"frame",name:"Silver Avatar Frame",price:100,sub:"Clean silver ring"},

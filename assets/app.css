@@ -13262,10 +13262,12 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 /* lf-kosmetik-gems-22des (Bos 22 Des 18:50): kosmetik Gems murni
    visual — sleeve gradasi halus senada arena biru, tanpa frame
    ornamen emas berlebihan. */
-.cardback.sleeve-cosmic{background:radial-gradient(70% 50% at 50% 42%,rgba(157,123,255,.35),rgba(20,16,60,0) 70%),url(mat-cosmic.webp) center/cover no-repeat;border-color:#9d7bff}
-.cardback.sleeve-aegis{background:url(lp-wm-aegis.webp) center 42%/72% no-repeat,radial-gradient(90% 70% at 50% 42%,rgba(255,214,110,.35),rgba(20,16,4,0) 65%),linear-gradient(160deg,#241a05,#0d0a02 60%,#1a1204);border-color:#e8c15a}
-.cardback.sleeve-litvm{background:url(sleeve-litvm.webp) center/cover no-repeat;border-color:#dfe9f5}
-.cardback.sleeve-dragonforge{background:linear-gradient(180deg,rgba(22,6,2,.15),rgba(22,6,2,.45)),url(mat-forge.webp) center/cover no-repeat;border-color:#ff9a4d}
+/* lf-sleeve-fusion-v2-23des (Bos setujui preview): monster Fusion
+   tiap series menyatu di latar sleeve, logo tetap di depan. */
+.cardback.sleeve-cosmic{background:url(sleeve-cosmic-fusion.webp) center/cover no-repeat;border-color:#9d7bff}
+.cardback.sleeve-aegis{background:url(sleeve-aegis-fusion.webp) center/cover no-repeat;border-color:#e8c15a}
+.cardback.sleeve-litvm{background:url(sleeve-litvm-fusion.webp) center/cover no-repeat;border-color:#dfe9f5}
+.cardback.sleeve-dragonforge{background:url(sleeve-dragonforge-fusion.webp) center/cover no-repeat;border-color:#ff9a4d}
 /* lf-sleeve-pamer-pvp-22des: sleeve di Extra/Grave jangan ikut
    grayscale — pamernya harus tetap berwarna terlihat lawan. */
 #scr-duel .extrazone:not(.ready) .cardback[class*="sleeve-"]{filter:none}
@@ -13902,4 +13904,44 @@ button.lf-coin:active{transform:scale(.99)}
 @media(prefers-reduced-motion:reduce){
  #matchfx .matchradar i,#matchfx .matchradar::before,
  #matchfx .matchradar::after,#matchfx .matchbar i{animation:none!important}
+}
+
+/* lf-sleeve-fusion-foil-23des (Bos): foil prismatik ringan sleeve
+   Fusion — lapisan statis semua ukuran, sapuan kilau hanya preview
+   toko + pile/Extra duel (sedikit elemen), transform/opacity saja. */
+.cardback[class*="sleeve-"]::before{content:"";position:absolute;inset:0;
+ pointer-events:none;border-radius:inherit;mix-blend-mode:screen;opacity:.20;
+ background:linear-gradient(115deg,transparent 18%,rgba(125,211,252,.55) 34%,
+  rgba(240,199,94,.55) 47%,rgba(244,114,182,.38) 59%,transparent 76%)}
+.cardback[class*="sleeve-"]::after{content:"";position:absolute;inset:-12% -70%;
+ pointer-events:none;mix-blend-mode:screen;opacity:0;transform:translateX(-55%) rotate(8deg);
+ background:linear-gradient(100deg,transparent 42%,rgba(255,255,255,.34) 50%,transparent 58%)}
+.cosprev .cardback[class*="sleeve-"]::after,
+#scr-duel .pile .cardback[class*="sleeve-"]::after,
+#scr-duel .extrazone .cardback[class*="sleeve-"]::after{
+ animation:lfSleeveFoilSweep 3.4s ease-in-out infinite}
+@keyframes lfSleeveFoilSweep{0%,55%{transform:translateX(-55%) rotate(8deg);opacity:0}
+ 68%{opacity:.85}82%,100%{transform:translateX(55%) rotate(8deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+ .cardback[class*="sleeve-"]::after{animation:none!important;opacity:0}}
+
+/* lf-item-tab-atas-23des (Bos): tab Item Emotes/Sleeves/Arena/
+   Frames/Themes di atas horizontal, bukan rail samping. */
+.lf-item-layout{display:block}
+.lf-item-rail{position:static;flex-direction:row;overflow-x:auto;
+ padding:7px;gap:7px;scrollbar-width:none}
+.lf-item-rail::-webkit-scrollbar{display:none}
+.lf-item-tab{flex:1 0 auto;flex-direction:row;justify-content:center;
+ gap:6px;padding:8px 10px;white-space:nowrap}
+.lf-item-tab img{width:24px;height:24px;border-radius:7px}
+.lf-item-gems{flex:none;align-self:center;border-top:none;
+ border-left:1px solid rgba(201,162,74,.3);padding:4px 6px 4px 10px}
+.lf-item-main{margin-top:10px}
+@media(max-width:767px){.lf-item-main .cosgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){
+ .lf-item-rail{overflow-x:visible;gap:5px;padding:6px}
+ .lf-item-tab{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;
+  padding:6px 1px;font-size:10px}
+ .lf-item-tab img{width:22px;height:22px}
+ .lf-item-gems{display:none}
 }
