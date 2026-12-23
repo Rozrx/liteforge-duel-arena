@@ -15727,3 +15727,17 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 @media(max-width:375px){
  #scr-predict .pd-card .lm-yn button,#scr-predict .td-card .lm-yn button{min-height:34px}
 }
+
+/* lf-presisi-23des (Bos 23 Des 19:57): hanya teks keluar garis,
+   panel timpang, daftar/grid tidak presisi. Desain tidak diubah. */
+@media(max-width:560px){
+ #scr-predict .pm-cats button{font-size:clamp(7.5px,2.25vw,9.5px);padding:8px 0}
+ #scr-shop .lf-marketplace .mkttabs button,#scr-market .mkttabs button{
+  font-size:min(10px,2.55vw)!important;padding:0 1px!important}
+ #scr-home .hAnav{align-items:end}
+ #scr-home .hAnav>*{min-width:0}
+ #scr-collection .gridcards{align-items:start}
+ #scr-collection .gridcards .cell{height:100%;box-sizing:border-box}
+ #scr-deck .trayhead{flex-wrap:wrap;row-gap:6px}
+ #scr-deck .deckwrap,#scr-deck .decktray{max-width:100%;box-sizing:border-box}
+}

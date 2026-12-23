@@ -1,0 +1,23 @@
+[
+  {
+    "device": "hp390",
+    "screen": "home",
+    "step": 0,
+    "bad": [
+      "keluar-viewport [object SVGAnimatedString] [] 300..392/390",
+      "grid-timpang hAnav tinggi 44/44/47/44/44 atas 787/787/783/787/787"
+    ],
+    "overflow": 0
+  },
+  {
+    "device": "hp360",
+    "screen": "home",
+    "step": 0,
+    "bad": [
+      "keluar-viewport bg [] -30..390/360",
+      "keluar-viewport wm [] 242..478/360",
+      "keluar-viewport fill [] -47..56/360"
+    ],
+    "overflow": 0
+  }
+]
