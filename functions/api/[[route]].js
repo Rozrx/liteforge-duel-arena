@@ -1281,7 +1281,7 @@ async function escrowBroadcastPrepared(db, listing, field, rawField, txParams, w
         if (found) return { txHash };
         // Raw lama tidak akan pernah mine (gas < intrinsic) dan
         // nonce belum terpakai: kosongkan raw persis ini, kembalikan
-        // penanda nonce signer ke nonce raw lama (field RLP pertama)
+        // penanda nonce ke nonce raw lama (field RLP pertama, boleh 0)
         // supaya tx pengganti memakai nonce yang sama, tanpa celah.
         try {
           const b = hexToBytes(raw); let i = 0;
@@ -1294,16 +1294,15 @@ async function escrowBroadcastPrepared(db, listing, field, rawField, txParams, w
             for (let j = 1; j <= fh - 0x80; j++)
               oldNonce = oldNonce * 256 + b[i + j];
           }
-          if (oldNonce > 0) await db.prepare(
+          await db.prepare(
             `UPDATE secrets SET value = CAST(MIN(CAST(value AS INTEGER), ?) AS TEXT)
-             WHERE key = 'market_signer_nonce'`).bind(oldNonce).run();
+             WHERE key = ?`).bind(oldNonce, nonceKey).run();
         } catch (_) {}
-        await db.prepare(`UPDATE zkltc_prize_claims
-          SET tx_hash = NULL, raw_tx = NULL, status = 'pending',
-              updated_at = ?
-          WHERE id = ? AND tx_hash = ? AND status = 'sent'`)
-          .bind(Date.now(), claim.id, txHash).run();
-        claim.tx_hash = null; claim.raw_tx = null; claim.status = "pending";
+        await db.prepare(`UPDATE nft_market_listings
+          SET ${field} = NULL, ${rawField} = NULL, updated_at = ?
+          WHERE id = ? AND ${field} = ?`)
+          .bind(Date.now(), listing.id, txHash).run();
+        listing[field] = null; listing[rawField] = null;
         return { retry: true };
       }
       if (/insufficient funds|invalid signature|gas too low/i.test(msg))
@@ -1503,6 +1502,37 @@ async function prizeClaimBroadcast(db, claim) {
         if (found) return { txHash };
         // Nonce sudah dipakai tx signer lain; raw ini tidak akan
         // pernah mine. Kosongkan hanya hash/raw persis ini.
+        await db.prepare(`UPDATE zkltc_prize_claims
+          SET tx_hash = NULL, raw_tx = NULL, status = 'pending',
+              updated_at = ?
+          WHERE id = ? AND tx_hash = ? AND status = 'sent'`)
+          .bind(Date.now(), claim.id, txHash).run();
+        claim.tx_hash = null; claim.raw_tx = null; claim.status = "pending";
+        return { retry: true };
+      }
+      if (/intrinsic gas too low/i.test(msg)) {
+        const found = await rpcCall("eth_getTransactionByHash", [txHash])
+          .catch(() => null);
+        if (found) return { txHash };
+        // Tx lama Bos (gas 21000 < intrinsic LitVM 21430) tidak akan
+        // pernah mine dan nonce belum terpakai. Kosongkan raw persis
+        // ini + kembalikan penanda nonce ke nonce lama (boleh 0),
+        // lalu retry menandatangani ulang dengan gas estimate+buffer.
+        try {
+          const b = hexToBytes(raw); let i = 0;
+          const head = b[i++];
+          if (head >= 0xf8) i += head - 0xf7;
+          let oldNonce = 0;
+          const fh = b[i];
+          if (fh < 0x80) oldNonce = fh;
+          else if (fh > 0x80 && fh < 0xb8) {
+            for (let j = 1; j <= fh - 0x80; j++)
+              oldNonce = oldNonce * 256 + b[i + j];
+          }
+          await db.prepare(
+            `UPDATE secrets SET value = CAST(MIN(CAST(value AS INTEGER), ?) AS TEXT)
+             WHERE key = 'market_signer_nonce'`).bind(oldNonce).run();
+        } catch (_) {}
         await db.prepare(`UPDATE zkltc_prize_claims
           SET tx_hash = NULL, raw_tx = NULL, status = 'pending',
               updated_at = ?

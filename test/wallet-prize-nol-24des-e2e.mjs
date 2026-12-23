@@ -82,10 +82,15 @@ try{
     "2407529872800000000"));
   await sleep(700);
   m=await ev(measure); console.log("CONFIRMED",JSON.stringify(m));
-  ck("claim sukses banner tetap angka 0 + CLAIMED nonaktif",
-    m.banner&&m.prize==="0 zkLTC"&&/CLAIMED/.test(m.btn)&&m.btnOff,JSON.stringify(m));
+  ck("claim sukses banner tetap angka 0 + tombol claim hilang",
+    m.banner&&m.prize==="0 zkLTC"&&!m.btn,JSON.stringify(m));
   ck("saldo wallet bertambah tampil utuh 2.4075298728",
     m.zk==="2.4075298728"&&m.zkFit&&/Prize 0/.test(m.note),JSON.stringify(m));
+  await ev(setup(0,"null","2407529872800000000"));
+  await sleep(700);
+  m=await ev(measure); console.log("NOL-TANPA-CLAIM",JSON.stringify(m));
+  ck("prize 0 tanpa claim tombol hilang",
+    m.banner&&m.prize==="0 zkLTC"&&!m.btn,JSON.stringify(m));
   ck("tanpa overflow HP390",!m.overflow);
   await shot("wallet-prize-nol-confirmed-hp390.png");
 }finally{chrome.kill();if(server)server.kill()}

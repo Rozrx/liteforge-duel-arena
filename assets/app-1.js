@@ -2459,7 +2459,7 @@ async function loadWalletChain(force){
    kartu saldo zkLTC hadiah + AEGIS in-game+wallet nyata,
    bar hadiah emas CLAIM TO WALLET, grid NFT sama tinggi gambar
    semua, tombol 48px radius 14. Arena tidak disentuh. */
-let lfPrizeClaim={busy:false,claim:null};
+let lfPrizeClaim={busy:false,claim:null,autoId:null,autoAt:0};
 function fmtPrizeZk(v){
  const micro=Math.round((Number(v)||0)*1000000);
  const whole=Math.floor(micro/1000000);
@@ -2497,9 +2497,11 @@ function walletRapiHTML(){
  const addrHTML=linked
   ?`<div class="wr-addr"><div><b>${lfShortWallet(w.addr)}</b> <span>\u00b7 LitVM Testnet</span></div><button type="button" class="wr-copy" data-lf-onclick="h56">Copy \u29c9</button></div>`
   :`<div class="wr-addr"><div><b>Not connected</b> <span>\u00b7 LitVM Testnet</span></div><button type="button" class="wr-copy" data-lf-onclick="h54">Connect</button></div>`;
- const claimDone=claim&&claim.status==="confirmed"&&prize<=0;
+ /* Bos 24 Des 00:17: angka 0 tombol claim jangan tampil lagi.
+    Tombol hanya bila prize > 0 atau claim lama belum selesai. */
+ const showClaimBtn=lfPrizeClaim.busy||claimActive||prize>0;
  const prizeHTML=
-  `<div class="wr-prize"><div><div class="wr-prize-t">\u{1F3C6} TOURNAMENT PRIZE</div><div class="wr-prize-a">${fmtPrizeZk(prize)} zkLTC</div></div><button type="button" class="wr-claim" data-lf-onclick="h324" ${lfPrizeClaim.busy||(!claimActive&&prize<=0)?"disabled":""}>${lfPrizeClaim.busy?"SENDING\u2026":claimActive?"CHECK CLAIM":claimDone?"CLAIMED \u2713":"CLAIM TO WALLET"}</button></div>`;
+  `<div class="wr-prize"><div><div class="wr-prize-t">\u{1F3C6} TOURNAMENT PRIZE</div><div class="wr-prize-a">${fmtPrizeZk(prize)} zkLTC</div></div>${showClaimBtn?`<button type="button" class="wr-claim" data-lf-onclick="h324" ${lfPrizeClaim.busy?"disabled":""}>${lfPrizeClaim.busy?"SENDING\u2026":claimActive?"CHECK CLAIM":"CLAIM TO WALLET"}</button>`:""}</div>`;
  let nftHTML,count="";
  if(!linked){
   nftHTML=`<p class="wr-empty">Connect your wallet to see your NFTs on LitVM testnet.</p>`;
@@ -2546,6 +2548,16 @@ async function loadPrizeClaimStatus(){
   if(typeof d.prizeMicro==="number")
    S.zkltcBalance=d.prizeMicro/1000000;
   paintWalletChain();
+  /* Claim lama belum selesai (prize sudah 0 terdebit) dilanjutkan
+     otomatis sekali per 30 detik saat Wallet dibuka, jadi Bos
+     tidak perlu menekan CHECK CLAIM berulang. */
+  const c=lfPrizeClaim.claim;
+  if(c&&(c.status==="pending"||c.status==="sent")&&
+     S.wallet&&S.wallet.linked&&!lfPrizeClaim.busy&&
+     (lfPrizeClaim.autoId!==c.id||Date.now()-(lfPrizeClaim.autoAt||0)>30000)){
+   lfPrizeClaim.autoId=c.id;lfPrizeClaim.autoAt=Date.now();
+   claimPrizeToWallet();
+  }
  }catch(e){}
 }
 async function claimPrizeToWallet(){
