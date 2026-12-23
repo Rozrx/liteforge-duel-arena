@@ -66,6 +66,9 @@ async function main() {
   ck("html email anchor reset persis",
     (mail1.htmlContent || "").includes('<a href="https://game.test/?resetToken=' + tok1 + '">Reset password</a>'),
     mail1.htmlContent);
+  /* Cooldown reset 60 detik (audit Mat 24 Des): simulasikan
+     waktu lewat dengan menghapus baris cooldown, lalu minta lagi. */
+  db._sqlite.prepare("DELETE FROM auth_attempts WHERE key LIKE 'pwresetcd|%'").run();
   r = await call("password-reset/request", "POST", { email: "resetfix@test.local" });
   const tok2 = ((resets()[1] || {}).textContent || "").match(/resetToken=([0-9a-f]{64})/)?.[1];
   ck("minta reset 2 token beda", r.status === 200 && resets().length === 2 && tok2 && tok2 !== tok1);

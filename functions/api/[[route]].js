@@ -346,13 +346,54 @@ async function sha256(text) {
    di-rehash naik saat login sukses. */
 const PBKDF2_ITERATIONS = 200000;
 const PBKDF2_ROUND_MAX = 100000;
+/* lf-audit-mat-4fix-24des (audit Mat 24 Des): blocklist password
+   umum diperluas. Dulu cuma 8 kata, password123 lolos padahal
+   pesan error bilang password umum ditolak. Basis kata umum +
+   ekor angka/simbol (password123, qwerty2024, dragon99) ditolak,
+   pola keyboard/urutan/angka-saja ditolak, password yang memuat
+   username/email sendiri ditolak. Hanya untuk password BARU
+   (register/ganti/reset); pemain lama tidak dikunci. */
+const COMMON_PASSWORD_BASES = new Set(("password passwd qwerty letmein admin administrator " +
+  "iloveyou dragon monkey football baseball superman batman pokemon naruto " +
+  "indonesia jakarta liteforge duelarena aegis litvm rozrx welcome login " +
+  "master shadow sunshine princess charlie thomas jordan michael hunter " +
+  "soccer hockey killer george computer michelle jessica pepper1111 " +
+  "zxcvbnm asdfgh qazwsx starwars whatever freedom trustno1 hello123 " +
+  "world123 secret123 summer winter spring autumn orange banana apple " +
+  "strawberry chocolate coffee123 gaming gamer123 player123 champion " +
+  "legend warrior knight wizard ninja samurai kucing anjing sayang cinta " +
+  "bismillah assalamualaikum merdeka garuda pancasila surabaya bandung " +
+  "medan semarang makassar palembang batam bogor depok bekasi tangerang").split(" "));
 const COMMON_PASSWORDS = new Set(["password1234", "qwerty1234",
   "1234567890", "letmein123", "admin12345", "liteforge123",
-  "duelarena123", "iloveyou123"]);
-function validNewPassword(p) {
-  return typeof p === "string" && p.length >= 10 && p.length <= 128 &&
-    !COMMON_PASSWORDS.has(p.toLowerCase());
+  "duelarena123", "iloveyou123", "password123", "qwerty123",
+  "123456789", "12345678", "123123123", "1111111111", "0000000000",
+  "1q2w3e4r", "1q2w3e4r5t", "qwertyuiop", "asdfghjkl", "zxcvbnm123",
+  "abc123456", "abcd1234", "aaaa1111", "password1", "passw0rd123"]);
+function validNewPassword(p, ctx) {
+  if (typeof p !== "string" || p.length < 10 || p.length > 128) return false;
+  const low = p.toLowerCase();
+  if (COMMON_PASSWORDS.has(low)) return false;
+  if (/^\d+$/.test(low)) return false; // angka saja
+  if (/^(.)\1+$/.test(low)) return false; // satu karakter diulang
+  if ("0123456789".includes(low) || "9876543210".includes(low) ||
+      "abcdefghijklmnopqrstuvwxyz".includes(low) ||
+      "qwertyuiopasdfghjklzxcvbnm".includes(low)) return false;
+  const base = low.replace(/[0-9!@#$%^&*_.-]+$/g, "");
+  if (COMMON_PASSWORD_BASES.has(base) || COMMON_PASSWORD_BASES.has(low))
+    return false;
+  const uname = String((ctx && ctx.username) || "").toLowerCase();
+  if (uname.length >= 3 && low.includes(uname)) return false;
+  const mailLocal = String((ctx && ctx.email) || "").toLowerCase().split("@")[0];
+  if (mailLocal.length >= 5 && low.includes(mailLocal)) return false;
+  return true;
 }
+/* Nama cadangan: tidak boleh dipakai display name / username
+   pemain lain (impersonation admin/Bos). Pemilik username asli
+   (mis. rozrx sendiri) tetap boleh memakai namanya. */
+const RESERVED_NAMES = new Set(["admin", "administrator", "system",
+  "support", "liteforge", "litvm", "rozrx", "moderator", "official",
+  "staff", "owner", "root", "null", "undefined", "guest", "bot"]);
 async function hashPassword(password, saltHex, iterations) {
   const salt = Uint8Array.from(saltHex.match(/../g).map((h) => parseInt(h, 16)));
   let remaining = Math.max(1, Math.min(PBKDF2_ITERATIONS,
@@ -970,6 +1011,7 @@ function publicConfig() {
       resetTidakMuter: "lf-reset-tidak-muter-24des",
       resetPromptDepan: "lf-reset-prompt-depan-24des",
       resetLinkInvalid: "lf-reset-link-invalid-24des",
+      auditMat4Fix: "lf-audit-mat-4fix-24des",
       chapterRewards: CHAPTER_REWARDS, welcomeGems: WELCOME_GEMS,
       welcomeCoin: WELCOME_COIN, holderGrantAegis: HOLDER_AEGIS_GRANT_TENTHS / 10,
       reset: "00:00 WIB" },
@@ -3873,6 +3915,29 @@ const MIGRATIONS = [
     `ALTER TABLE zkltc_prize_claims ADD COLUMN voucher_expiry INTEGER`,
     `ALTER TABLE zkltc_prize_claims ADD COLUMN voucher_epoch TEXT`,
     `ALTER TABLE zkltc_prize_claims ADD COLUMN voucher_sig TEXT`,
+  ]},
+  { version: 53, statements: [
+    // lf-audit-mat-4fix-24des (audit Mat 24 Des): display name
+    // peniru dikembalikan ke username aslinya — nama cadangan
+    // atau nama yang sama dengan username pemain lain (kasus
+    // akun tes display name "rozrx"), lalu duplikat display
+    // name antar pemain (yang paling lama/id terkecil dipertahankan).
+    `UPDATE users SET state = json_set(state, '$.name', username)
+     WHERE lower(json_extract(state, '$.name')) != lower(username)
+       AND (lower(json_extract(state, '$.name')) IN
+              ('admin','administrator','system','support','liteforge',
+               'litvm','rozrx','moderator','official','staff','owner',
+               'root','null','undefined','guest','bot')
+            OR EXISTS (SELECT 1 FROM users u2
+                       WHERE u2.id != users.id
+                         AND lower(u2.username) =
+                             lower(json_extract(users.state, '$.name'))))`,
+    `UPDATE users SET state = json_set(state, '$.name', username)
+     WHERE lower(json_extract(state, '$.name')) != lower(username)
+       AND EXISTS (SELECT 1 FROM users u2
+                   WHERE u2.id < users.id
+                     AND lower(json_extract(u2.state, '$.name')) =
+                         lower(json_extract(users.state, '$.name')))`,
   ]},
   { version: 52, statements: [
     // King Duel 8 peserta (Bos 24 Des 02:23): bracket King open
@@ -15193,8 +15258,16 @@ export async function onRequest(context) {
         return json({ error: "Username must be 3-16 letters, numbers or _." }, 400);
       if (!email)
         return json({ error: "Enter a valid email address. One email can be used for one account." }, 400);
-      if (!validNewPassword(password))
+      if (!validNewPassword(password, { username: name, email }))
         return json({ error: "Password must be 10-128 characters and not a common password." }, 400);
+      /* lf-audit-mat-4fix-24des: username cadangan dan username
+         yang sama beda huruf besar/kecil (Rozrx vs rozrx) tidak
+         boleh didaftarkan — impersonation. Error generik sama
+         seperti tabrakan username/email. */
+      if (RESERVED_NAMES.has(name.toLowerCase()) ||
+          await db.prepare("SELECT id FROM users WHERE lower(username) = ?")
+            .bind(name.toLowerCase()).first())
+        return json({ error: "That username or email cannot be used. Try a different username, or log in if this is your account." }, 409);
       const salt = randomHex(16);
       const state = emptyState(name);
       let info;
@@ -15355,7 +15428,8 @@ export async function onRequest(context) {
       if (await rateLimited(db, rateKey))
         return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
-      if (!validNewPassword(body.newPassword))
+      if (!validNewPassword(body.newPassword,
+            { username: user.username, email: user.email }))
         return json({ error: "New password must be 10-128 characters and not a common password." }, 400);
       if (!(await verifyAccountPassword(db, user.id, body.currentPassword))) {
         await recordFail(db, rateKey);
@@ -15419,6 +15493,12 @@ export async function onRequest(context) {
       const ekey = `pwreset|${ip}|${(await sha256(email)).slice(0, 24)}`;
       if (!(await claimRateSlot(db, ekey, 5, RATE_WINDOW_MS)))
         return json(generic);
+      /* lf-audit-mat-4fix-24des: cooldown 60 detik per email
+         supaya inbox orang tidak dispam link reset. Respons
+         tetap generik (anti-enumerasi). */
+      if (!(await claimRateSlot(db,
+            `pwresetcd|${(await sha256(email)).slice(0, 24)}`, 1, 60000)))
+        return json(generic);
       if (!emailProviderConfigured()) return json(generic);
       const row = await db.prepare(
         "SELECT id, email FROM users WHERE email = ?").bind(email).first();
@@ -15443,6 +15523,24 @@ export async function onRequest(context) {
       const body = await request.json().catch(() => ({}));
       if (!validNewPassword(body.newPassword))
         return json({ error: "New password must be 10-128 characters and not a common password." }, 400);
+      /* lf-audit-mat-4fix-24des: cek password memuat username/
+         email pemilik token TANPA membakar token — intip dulu,
+         token baru dikonsumsi sesudah password lolos. */
+      {
+        const m = typeof body.token === "string"
+          ? body.token.trim().toLowerCase().match(/[0-9a-f]{64}/) : null;
+        if (m) {
+          const peek = await db.prepare(
+            `SELECT u.username, u.email FROM auth_tokens a
+             JOIN users u ON u.id = a.user_id
+             WHERE a.token_hash = ? AND a.kind = 'password_reset'
+               AND a.used_at IS NULL AND a.expires_at > ?`)
+            .bind(await sha256(m[0]), Date.now()).first().catch(() => null);
+          if (peek && !validNewPassword(body.newPassword,
+                { username: peek.username, email: peek.email }))
+            return json({ error: "New password must be 10-128 characters and not a common password." }, 400);
+        }
+      }
       const rateKey = `pwresetconfirm|${ip}`;
       if (await rateLimited(db, rateKey))
         return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
@@ -15475,7 +15573,23 @@ export async function onRequest(context) {
       const rateKey = `emailverify|${ip}|${user.id}`;
       if (!(await claimRateSlot(db, rateKey, 5, RATE_WINDOW_MS)))
         return json({ error: "Too many verification emails. Try again in a few minutes." }, 429);
+      /* lf-audit-mat-4fix-24des: cooldown 60 detik per akun +
+         cap 10/hari. Dulu 3 email bisa terkirim semenit. */
+      const cdKey = `emailverifycd|${user.id}`;
+      if (!(await claimRateSlot(db, cdKey, 1, 60000))) {
+        const rowCd = await attemptRow(db, cdKey);
+        const retry = Math.max(1, Math.ceil(
+          ((rowCd ? rowCd.window_start : Date.now()) + 60000 - Date.now()) / 1000));
+        return json({ error: `Verification email already sent. Wait ${retry} second(s) before asking again.`,
+          retryAfter: retry }, 429, { "retry-after": String(retry) });
+      }
+      if (!(await claimRateSlot(db, `emailverifyday|${user.id}`,
+            10, 24 * 3600000))) {
+        await clearFails(db, cdKey);
+        return json({ error: "Too many verification emails today. Try again tomorrow." }, 429);
+      }
       const sent = await sendVerifyEmail(db, user, new URL(request.url).origin);
+      if (!sent.sent) await clearFails(db, cdKey);
       if (!sent.sent)
         return json({ error: "Verification email could not be sent right now. Try again shortly.",
           providerStatus: sent.status || null,
@@ -19460,6 +19574,12 @@ export async function onRequest(context) {
       if (!(await claimRateSlot(db, rateKey, 30, RATE_WINDOW_MS)))
         return json({ error: "Too many predictions. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
+      /* lf-audit-mat-4fix-24des: Player Duel hanya Gems. Currency
+         lain (aegis/coin/zkltc/palsu) DITOLAK, tidak diam-diam
+         diganti Gems seperti temuan audit Mat. */
+      const wantCur = String(body.currency || "").toLowerCase();
+      if (wantCur && wantCur !== "gems")
+        return json({ error: "Player Duel prediction stake currency must be Gems." }, 400);
       const matchId = String(body.matchId || "");
       const pickSide = body.pick === "p2" ? "p2" : body.pick === "p1" ? "p1" : null;
       const stake = Number.isInteger(Number(body.stake)) ? Number(body.stake) : 0;
@@ -21791,6 +21911,22 @@ export async function onRequest(context) {
         const to = String(body.name || "").trim();
         if (!/^[A-Za-z0-9_]{3,16}$/.test(to))
           return json({ error: "Name must be 3-16 characters: letters, numbers, underscore only." }, 400);
+        /* lf-audit-mat-4fix-24des: display name unik + cadangan.
+           Dulu akun tes bisa jadi "rozrx" meniru Bos. Nama sama
+           (beda huruf besar/kecil) dengan username/display name
+           pemain lain ditolak; nama cadangan ditolak kecuali
+           pemilik username aslinya. */
+        if (RESERVED_NAMES.has(to.toLowerCase()) &&
+            String(user.username || "").toLowerCase() !== to.toLowerCase())
+          return json({ error: "That name is reserved and cannot be used." }, 400);
+        const nameTaken = async () => !!(await db.prepare(
+          `SELECT id FROM users WHERE id != ? AND
+             (lower(username) = ? OR
+              lower(json_extract(state, '$.name')) = ?)
+           LIMIT 1`).bind(user.id, to.toLowerCase(),
+             to.toLowerCase()).first().catch(() => null));
+        if (await nameTaken())
+          return json({ error: "That display name is already taken." }, 409);
         const req = await econRequestBegin(db, user.id, body.requestId,
           "name-change", { to });
         if (req.error) return json({ error: req.error }, req.status);
@@ -21819,11 +21955,17 @@ export async function onRequest(context) {
         const gate = econGate(user.id, req).sql;
         const result = { ok: true, name: plan.to, cost: plan.cost,
           free: plan.cost === 0 };
+        /* Prasyarat atomik: nama belum diambil orang lain saat
+           batch jalan (dua rename bersamaan tidak dua-duanya lolos). */
+        const nameFreeSql = `NOT EXISTS (SELECT 1 FROM users
+          WHERE id != ${user.id} AND
+            (lower(username) = '${to.toLowerCase()}' OR
+             lower(json_extract(state, '$.name')) = '${to.toLowerCase()}'))`;
         const stmts = [
           econRequestDoneStmt(db, user.id, req, result,
-            plan.cost > 0
-              ? `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND gems >= ${plan.cost})`
-              : "1=1"),
+            (plan.cost > 0
+              ? `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND gems >= ${plan.cost}) AND `
+              : "") + nameFreeSql),
         ];
         if (plan.cost > 0)
           stmts.push(gatedBalanceStmt(db, user.id, req, "gems", -plan.cost));
@@ -21842,6 +21984,8 @@ export async function onRequest(context) {
         const res = await db.batch(stmts);
         if (!res[0].meta || res[0].meta.changes !== 1) {
           await econRequestAbort(db, user.id, req);
+          if (await nameTaken())
+            return json({ error: "That display name is already taken." }, 409);
           return json({ error: `Not enough Gems — a name change costs ${NAME_CHANGE_COST} Gems.` }, 400);
         }
         const fresh = await currentUser(db, request);
