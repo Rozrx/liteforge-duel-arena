@@ -1136,7 +1136,7 @@ function renderRank(){
   <div class="tierpath">${TIERS.map(x=>`<div class="tp ${x===t?"on":""}">${tierLogo(x,42)}<b data-lf-style="color:${x.color}">${x.name}</b><small>${x.rp.toLocaleString("en-US")} RP</small></div>`).join("")}</div>`
  +`<div class="panel" data-lf-style="margin:10px 0"><h3>★ Season 1 Rewards</h3>
    <p>Climb the Arena Ladder: every tier you reach earns its <b>season tier badge</b> on your profile.
-   Ranked Victory <b>+40 RP</b> · Ranked Defeat <b>+10 RP</b> · Casual, Story and Instant duels earn no RP.
+   Ranked Victory <b>+40 RP</b> · Ranked Defeat <b>+10 RP</b> · Casual and Story duels earn no RP.
    Season prize pool (Gems/Coin/$AEGIS from the ecosystem pool) is announced before the season ends —
    testnet season, no real-money prize is promised.</p>
    <p>${TIERS.map(x=>`<span class="tierchip" data-lf-style="--tc:${x.color}">${tierLogo(x,15)}${x.name.toUpperCase()} ${x.rp.toLocaleString("en-US")} RP</span>`).join(" ")}</p></div>`
@@ -1266,7 +1266,7 @@ async function serverBotDuel(body){
    pvpEnter(d.view,{resume:true});return}
   if(d.resumeMismatch){
    const m=d.resumeMismatch;
-   const modeName=x=>x==="story"?"Story":x==="casual"?"Casual":x==="bot"?"Instant Duel":x==="private"?"Private Duel":"Ranked";
+   const modeName=x=>x==="story"?"Story":x==="casual"?"Casual":x==="bot"?"Ranked Duel":x==="private"?"Private Duel":"Ranked";
    const resume=await lfConfirm("You already have an active "+modeName(m.activeMode)+
     " duel vs "+(m.opponent||"your opponent")+".\n\nResume that duel, or surrender it and start the "+modeName(m.wantMode)+" duel you tapped?","RESUME ACTIVE DUEL");
    if(resume){pvpEnter(d.view);return}
@@ -1535,11 +1535,11 @@ function buildScreens(){
    ${topbar(true)}<h2 class="screentitle">DAILY MISSIONS</h2><p class="sub" id="missionsub"></p>
    <div class="scroll"><div class="mwrap" id="missionwrap"></div></div></section>
  <section class="screen" id="scr-rank">
-   ${topbar(true)}<h2 class="screentitle">RANKING</h2><p class="sub">Season 1 · Arena Ladder — Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/Instant: no RP.</p>
+   ${topbar(true)}<h2 class="screentitle">RANKING</h2><p class="sub">Season 1 · Arena Ladder — Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/Arena: no RP.</p>
    <div class="scroll"><div class="rwrap" id="rankwrap"></div></div></section>
  <section class="screen" id="scr-pvp">
    ${topbar(true)}<h2 class="screentitle">PVP RANKED</h2>
-   <p class="sub">Face a real duelist near your rank. Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/Instant: no RP.</p>
+   <p class="sub">Face a real duelist near your rank. Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/Arena: no RP.</p>
    <div class="scroll"><div class="pvpwrap">
     <div class="rankhero" id="pvprank"></div>
     <div class="pvpstatus" id="pvpstatus"><span class="pvpdot"></span><span id="pvpstatustext">Ready when you are, Duelist.</span></div>
@@ -1559,7 +1559,7 @@ function buildScreens(){
    </div></div></section>
  <section class="screen" id="scr-tournament">
    ${topbar(true)}<h2 class="screentitle">TOURNAMENT</h2>
-   <p class="sub">Bracket 8 · entry pool prizes · challengers fill empty seats after 2 minutes.</p>
+   <p class="sub">Bracket 8 · entry pool prizes · duelists fill empty seats after 2 minutes.</p>
    <div class="scroll"><div class="pvpwrap">
     <div id="tourneywrap"></div>
     <div class="pvpsteps"><span><b>1</b>Enter bracket</span><span><b>2</b>Win your duels</span><span><b>3</b>Claim the prize</span></div>
@@ -4470,7 +4470,7 @@ function lfRewardsCapsHTML(){
   <p class="rc-reset">${r?"Today · "+esc(r.day)+" · ":""}Resets 00:00 WIB · ${cap.label} tier${r?"":" · login to see your usage"}</p>
   ${row("Casual / Story duel",used(r&&r.duelUsed,15)+" rewarded","Win 100 Gems + 3 Coin · lose 30 + 1 · 30s cooldown")}
   ${row("Ranked / Casual PvP","max 15/day · pair max 3","Win 100 + 3 Coin + 40 RP ranked · lose 30 + 1 + 10 RP ranked")}
-  ${row("Instant duel","max 5 rewarded/day","Win 50 Gems + 2 Coin · lose 15 + 0 · no RP")}
+  ${row("Arena duel","max 5 rewarded/day","Win 50 Gems + 2 Coin · lose 15 + 0 · no RP")}
   ${row("Daily missions",used(r&&r.missionGemsClaimed,300)+" Gems claimed","6 missions 200 Gems + chest 100 Gems / 10 Coin")}
   ${row("Prediction holder bonus",bonusCap?used(r&&r.predBonusUsed,bonusCap)+" Gems":"NFT/rental only","UR NFT 2x cap 1,000/day · Fusion 4x cap 2,000/day · Rental 2x cap 500/day · bonus from real profit (smaller of stake/profit); no opposing pool = no bonus")}
   ${row("Free Coin",used(r&&r.freeCoinUsed,freeCoinCap)+" Coin","Duel + mission chest + legacy Prediction bonus; Exchange &amp; AEGIS sell do not use this cap")}
@@ -4751,7 +4751,7 @@ async function buyPack(pack,n,premium){
  const aegisCost=n===10?(premium?18:0):(premium?3:0)*n;
  const priceTxt=cost+" Coin"+(aegisCost?" + "+aegisCost+" AEGIS":"");
  if(S.coin<cost){
-  toast("Not enough Coin: "+(premium?(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; ":"")+"need "+cost+" Coin, you have "+S.coin+". Win Casual/Ranked duels (+3 Coin; Instant +2), claim the daily mission chest, or exchange Gems in Exchange.",6000);
+  toast("Not enough Coin: "+(premium?(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; ":"")+"need "+cost+" Coin, you have "+S.coin+". Win Casual/Ranked duels (+3 Coin; Arena +2), claim the daily mission chest, or exchange Gems in Exchange.",6000);
   sfx("error");return}
  if(S.token<aegisCost){
   toast("Not enough AEGIS: "+(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; you have "+fmtLedgerAegis(S.token)+" AEGIS. Exchange Coin for AEGIS in Exchange (50 Coin = 8 AEGIS, max "+lfExchangeTierCaps().buyAegis+"/day).",6000);
@@ -11779,7 +11779,7 @@ async function tourneyEnter(kind){
   }
   if(!d)throw lastErr||new Error("Entry verification pending — tap ENTER again, do not pay again");
   try{localStorage.removeItem("lf_pending_tourney_zk")}catch(e){}
-  toast("Tournament seat #"+d.seat+" secured — bracket fills to 8, challengers take empty seats after 2 minutes.");
+  toast("Tournament seat #"+d.seat+" secured — bracket fills to 8, duelists take empty seats after 2 minutes.");
   if(typeof lfRefreshEcon==="function")lfRefreshEcon();
   await renderTournament();
  }catch(e){toast(e.message,6000);sfx("error")}
@@ -11798,9 +11798,9 @@ async function pvpLoadHistory(){
  try{
   const d=await pvpApi("/api/pvp/history");
   if(!d.history.length){el.innerHTML="";return}
-  el.innerHTML=`<h3 class="pvphisttitle">Recent duels (ranked · instant · casual · story)</h3>`+d.history.slice(0,5).map(h=>
+  el.innerHTML=`<h3 class="pvphisttitle">Recent duels (ranked · casual · tournament · story)</h3>`+d.history.slice(0,5).map(h=>
    `<div class="pvphistrow"><span class="${h.win?"win":"lose"}">${h.win?"VICTORY":"DEFEAT"}</span>
-    <span>vs ${esc(h.opponent)} · ${esc(String(h.mode||"duel").toUpperCase())}</span><span>${h.turns?h.turns+" turns":""}</span>
+    <span>vs ${esc(h.opponent)} · ${esc({bot:"CASUAL",ranked:"RANKED",casual:"CASUAL",tournament:"TOURNAMENT",story:"STORY",private:"PRIVATE"}[h.mode]||String(h.mode||"duel").toUpperCase())}</span><span>${h.turns?h.turns+" turns":""}</span>
     <span>${h.reward?rewardText(h.mode==="ranked"?h.reward:{...h.reward,rp:0}):""}</span></div>`).join("");
  }catch(e){/* keep the last list on a transient fetch error */}
 }
@@ -11850,7 +11850,7 @@ function pvpQueueUi(searching,mode){
  if(cancel)cancel.style.display=searching?"":"none";
  const title=$("#rankedtitle"),sub=$("#rankedsub");
  if(title)title.textContent=searching?"Searching for Opponent":"Ranked Match";
- if(sub&&!searching)sub.textContent="Server queue: you will be paired with a duelist near your RP. Decks hold 20–30 cards — yours is "+deckTotal()+"/30, instant opponents and Story foes use full 30-card decks. Every move is validated by the server.";
+ if(sub&&!searching)sub.textContent="Server queue: you will be paired with a duelist near your RP. Decks hold 20–30 cards — yours is "+deckTotal()+"/30, arena opponents and Story foes use full 30-card decks. Every move is validated by the server.";
  pvpMatchSearchUi(searching,mode);
 }
 async function pvpFindMatch(modeArg){
@@ -11875,7 +11875,7 @@ async function pvpFindMatch(modeArg){
     /* lf-surrender-sapu-duplikat-22des: duel bot lama tidak lagi
        dimasuki diam-diam saat antre Casual — tawarkan Resume vs
        surrender & antre baru, sama seperti jalur serverBotDuel. */
-    const resume=await lfConfirm("You already have an active "+(d.view.mode==="bot"?"Instant Duel":d.view.mode)+" duel vs "+((d.view.foe||{}).name||"your opponent")+".\n\nResume that duel, or surrender it and start the "+mode+" duel you tapped?","RESUME ACTIVE DUEL");
+    const resume=await lfConfirm("You already have an active "+(d.view.mode==="bot"?"Ranked Duel":d.view.mode)+" duel vs "+((d.view.foe||{}).name||"your opponent")+".\n\nResume that duel, or surrender it and start the "+mode+" duel you tapped?","RESUME ACTIVE DUEL");
     if(resume){pvpEnter(d.view,{resume:true});return}
     PVP.surrenderedMatchId=d.view.matchId;PVP.resumeView=null;
     const sur=await pvpApi("/api/pvp/action","POST",
@@ -11987,13 +11987,13 @@ async function rankedBotFallback(){
  await pvpPlayBot();
 }
 async function pvpPlayBot(){
- if(!lfAuthed){pvpStatus("Log in with your account to duel instantly — guests cannot play server duels.","err");return}
+ if(!lfAuthed){pvpStatus("Log in with your account to duel right away — guests cannot play server duels.","err");return}
  /* lf-duel-start-singleflight-22des */ if(PVP._startBusy||PVP.matchId)return;
  PVP._startBusy=true;
  PVP.searching=false;
  if(PVP.queueTimer){clearInterval(PVP.queueTimer);PVP.queueTimer=null}
  pvpInviteStop();pvpMatchSearchUi(false);sfx("spell");
- pvpStatus("Starting instant duel…","wait");
+ pvpStatus("Starting ranked duel…","wait");
  try{
   const d=await pvpApi("/api/pvp/bot","POST",{});
   pvpQueueUi(false);
@@ -12261,7 +12261,7 @@ async function pvpApplyView(view,animate){
     log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
     deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).filter(e=>e.seq<=(PVP.lastEventSeq||0)).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
     foe:{mat:view.foe.mat||FOE_MATS[view.foe.name]||null,cosmetics:view.foe.cosmetics||null,name:view.foe.name,isBot:!!view.foe.isBot,
-     title:(view.foe.isBot&&view.mode==="bot"?(view.foe.title||"Normal Duelist")+" · Instant (no RP)":view.foe.title)||(view.foe.isBot?"Normal · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
+     title:(view.foe.isBot&&view.mode==="bot"?(view.foe.title||"Normal Duelist")+" · Ranked":view.foe.title)||(view.foe.isBot?"Normal · Arena Duelist":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
      style:view.foe.style||null,img:view.foe.img||"hades",
      avatar:view.foe.avatar||null,border:view.foe.border||null}};
  ["me","ai"].forEach(sd=>{let _tn=0;D[sd].monsters.forEach((m,z)=>{
@@ -13338,7 +13338,7 @@ async function pvpShowResult(view){
  const tierNow=tierOf(S.rp),tierWas=tierOf(Math.max(0,S.rp-(r.rp||0)));
  const chap=view.mode==="story"&&view.storyIdx!==null&&view.storyIdx!==undefined?CHAPTERS[view.storyIdx]:null;
  const xpGain=(win?200:80)+(r.rp||0)+(r.firstClear?150:0),xpAfter=playerXP(),xpBefore=Math.max(0,xpAfter-xpGain);
- const modeLabel={ranked:"Ranked",casual:"Casual",story:"Story",tournament:"Tournament",bot:"Instant",private:"Private"}[view.mode]||"Duel";
+ const modeLabel={ranked:"Ranked",casual:"Casual",story:"Story",tournament:"Tournament",bot:"Arena",private:"Private"}[view.mode]||"Duel";
  showResult(resultHTML({
   win,title:win?"VICTORY":"LOSE",
   mode:view.mode,modeLabel,foeName:view.foe.name,
@@ -13362,9 +13362,9 @@ async function pvpShowResult(view){
       :view.mode==="casual"
       ?(view.rewardCapped?(view.foe.isBot?"Daily duel reward cap reached — no Gems/Coin for this duel.":"Daily PvP reward cap reached — no Gems/Coin for this duel."):"Casual duel — no ranked RP.")
       :view.mode==="bot"
-      ?(view.instantSurrender?"Instant surrender — no reward."
-        :view.rewardCapped?"Daily instant-duel reward cap reached (5/day) — no Gems/Coin for this duel."
-        :"Instant duel — no ranked RP, max 5 rewarded instant duels/day.")
+      ?(view.instantSurrender?"Arena surrender — no reward."
+        :view.rewardCapped?"Daily arena-duel reward cap reached (5/day) — no Gems/Coin for this duel."
+        :"Ranked duel — no ranked RP, max 5 rewarded arena duels/day.")
       :view.mode==="tournament"?"Tournament duel — prizes come from the entry pool at bracket end."
       :view.rewardCapped?"Daily PvP reward cap reached — RP only.":"",
   acts:chap
@@ -13389,15 +13389,15 @@ async function pvpShowResult(view){
    Semua pemain bisa masuk. Tanpa NFT stake Gems 50-500 menang Gems
    (keputusan Bos 2026-12-17 23:27 WIB), holder NFT stake $AEGIS,
    menang token + bonus Gems 2x. Posisi lama settle mata uang asalnya. */
-/* AI fighters for the AI Duel SIMULATION (not real players/esports).
-   Names are fictional AI personas; odds are the simulation odds. */
+/* Arena duelists for the Featured Duel SIMULATION (not real players/esports).
+   Names are fictional AI personas; odds are the featured duel odds. */
 const PRED_FIGHTERS=[
- {name:"ZeusPrime",img:"zeus-v2",odds:1.6},
- {name:"HadesReaper",img:"hades",odds:2.3},
- {name:"AthenaGG",img:"athena-v2",odds:1.55},
- {name:"FenrirFang",img:"fenrir-v2",odds:2.4},
- {name:"MedusaQueen",img:"medusa",odds:1.7},
- {name:"PoseidonX",img:"poseidon",odds:2.15}];
+ {name:"RakaMahesa",img:"zeus-v2",odds:1.6},
+ {name:"GalihPrasetyo",img:"hades",odds:2.3},
+ {name:"NadiaKirana",img:"athena-v2",odds:1.55},
+ {name:"FajarNugraha",img:"fenrir-v2",odds:2.4},
+ {name:"SintaMaharani",img:"medusa",odds:1.7},
+ {name:"BayuSegara",img:"poseidon",odds:2.15}];
 /* Polymarket-style GLOBAL event markets: BTC, ETH, stocks, football.
    Real timers: each market ends at its real-world deadline (daily close,
    US market close, end of week, next match weekend, season end).
@@ -13468,7 +13468,7 @@ function fmtEnd(ts){
 const PRED={round:1,eventIdx:0,filter:"all",open:56,
  hist:[52,54,53,55,54,56,55,54,56,57,55,56,58,56,55,56,57,56,55,56],poolUp:56,
  bets:{},lastMkt:null,selM:"up",selD:"a",duelBet:null,lastDuel:null,timer:null,
- duel:{a:0,b:1,hpA:100,hpB:100,phase:"open",log:"Pick the winner of this AI simulation, then place your prediction."}};
+ duel:{a:0,b:1,hpA:100,hpB:100,phase:"open",log:"Pick the winner of this featured duel, then place your prediction."}};
 function predOpenCount(){
  let n=Object.keys(PRED.bets).length+(PRED.duelBet?1:0);
  n+=(PRED.live.markets||[]).filter(m=>m.myPosition&&m.myPosition.status==="open").length;
@@ -13752,8 +13752,8 @@ function settleEvent(i){
 async function placeDuelBet(side){
  if(lfGuestBlock("use Prediction"))return;
  const d=PRED.duel;
- if(d.phase!=="open"){toast("A simulation is already running — wait for the next one");return}
- if(PRED.duelBet){toast("Your AI Duel prediction is already placed");return}
+ if(d.phase!=="open"){toast("A featured duel is already running — wait for the next one");return}
+ if(PRED.duelBet){toast("Your Featured Duel prediction is already placed");return}
  const holder=predIsHolder(),cur=predCur(holder),stake=predStakeFor(true);
  if(!stake){toast("Enter a stake amount first");sfx("error");return}
  if(cur==="aegis"?S.token<stake:S.gems<stake){
@@ -13765,8 +13765,8 @@ async function placeDuelBet(side){
  const f=PRED_FIGHTERS[side==="a"?d.a:d.b];
  PRED.duelBet={side,stake,holder:r.holder,currency:r.currency||cur,odds:r.mult,name:f.name,betId:r.betId,settleAfter:r.settleAfter,winnerSide:r.winnerSide||null};
  PRED.lastDuel=null;d.phase="fighting";
- d.log="Simulation running: "+PRED_FIGHTERS[d.a].name+" vs "+PRED_FIGHTERS[d.b].name+" — your pick: "+f.name;
- toast("AI Duel prediction placed: "+f.name+" "+stake+((r.currency||cur)==="aegis"?" $AEGIS":" Gems"));
+ d.log="Duel running: "+PRED_FIGHTERS[d.a].name+" vs "+PRED_FIGHTERS[d.b].name+" — your pick: "+f.name;
+ toast("Featured Duel prediction placed: "+f.name+" "+stake+((r.currency||cur)==="aegis"?" $AEGIS":" Gems"));
  renderPredict();
 }
 async function predSettleServer(bet,onDone,tries){
@@ -13817,17 +13817,17 @@ function duelStep(){
     :{win:false,text:"Server resolution: your pick "+bet.name+" missed. "+bet.stake+(bet.currency==="aegis"?" $AEGIS":bet.currency==="gems"?" Gems":" Coin")+" lost."};
    syncGems();
    if(predOnScreen()){sfx(won?"pack":"error");renderPredict()}
-   toast(won?"★ AI Duel prediction WON — payout "+(predPayPlain(d2.payout)||"credited"):"✕ AI Duel prediction lost — "+predStakePlain(bet)+" lost",7000);
+   toast(won?"★ Featured Duel prediction WON — payout "+(predPayPlain(d2.payout)||"credited"):"✕ Featured Duel prediction lost — "+predStakePlain(bet)+" lost",7000);
   });
  }
- d.log="★ "+wf.name+" won the AI simulation!";
+ d.log="★ "+wf.name+" won the featured duel!";
  if(predOnScreen())renderPredict();
 }
 function nextPredDuel(){
  const d=PRED.duel;
  let a=Math.floor(Math.random()*PRED_FIGHTERS.length),b=a;
  while(b===a)b=Math.floor(Math.random()*PRED_FIGHTERS.length);
- PRED.duel={a,b,hpA:100,hpB:100,phase:"open",log:"Pick the winner of this AI simulation, then place your prediction."};
+ PRED.duel={a,b,hpA:100,hpB:100,phase:"open",log:"Pick the winner of this featured duel, then place your prediction."};
  PRED.lastDuel=null;sfx("click");renderPredict();
 }
 function stakeRowHTML(ai){
@@ -13877,7 +13877,7 @@ function pmTradeHTML(o){
   <p class="pm-terms">${cur==="aegis"
     ?"NFT/rental holder staking $AEGIS. Win = token back + profit, plus a Gems bonus from real profit: "+predBonusMult()+"x the smaller of stake and profit (daily cap applies). A rental must stay active until the market closes/settles."
     :holder?"NFT/rental holder staking Gems. Win = stake back + profit in Gems. The "+predBonusMult()+"x Gems bonus applies only to $AEGIS stakes — tap the $AEGIS logo to switch."
-    :o.ai?"Free player: AI Duel stake Gems (50–100), wins pay Gems. Holder Gems bonus cap: UR NFT 1,000 Gems/day · Fusion NFT 2,000/day · Rental 500/day.":"Free player: stake Gems (50–500), wins pay Gems. Exchange Gems to Coin for premium cards. NFT/rental holders can also stake $AEGIS and win token + profit plus a Gems bonus from real profit (2x, owned Fusion NFT 4x, rental cap 500/day)."}</p>
+    :o.ai?"Free player: Featured Duel stake Gems (50–100), wins pay Gems. Holder Gems bonus cap: UR NFT 1,000 Gems/day · Fusion NFT 2,000/day · Rental 500/day.":"Free player: stake Gems (50–500), wins pay Gems. Exchange Gems to Coin for premium cards. NFT/rental holders can also stake $AEGIS and win token + profit plus a Gems bonus from real profit (2x, owned Fusion NFT 4x, rental cap 500/day)."}</p>
  </aside>`;
 }
 function predSelM(s){PRED.selM=s;sfx("click");renderPredict()}
@@ -14433,7 +14433,7 @@ async function lmBet(pick){
    Server enforces: participants cannot bet, betting only in the first
    two turns / 5 minutes / both LP > 2500, pari-mutuel pool, 5% fee,
    result from server duel state, early surrender/timeout voids+refunds.
-   Instant duels are never listed here. */
+   Ranked duels are never listed here. */
 PRED.player={duels:[],recent:[],queueCount:0,at:0,loading:false,err:"",sel:{},stake:0,holder:false};
 async function pdFetch(force){
  if(PRED.player.loading){if(force)PRED.player.needForce=true;return}
@@ -14491,19 +14491,19 @@ function pdCardHTML(d){
  const _cur=predCur(PRED.player.holder),_py=(d.pool||{})[_cur+"P1"]||0,_pn=(d.pool||{})[_cur+"P2"]||0;
  const _y=finished?d.yesPct:(_py+_pn>0?Math.max(1,Math.min(99,Math.round(_py/(_py+_pn)*100))):50);
  d={...d,yesPct:_y,noPct:100-_y,lp1:Math.max(0,d.lp1),lp2:Math.max(0,d.lp2)}; /* lf-mat12-pct-lp + lf-rent-pred-gems */
- const side=(key,name,lp,pct,poolGems,poolAegis)=>`<div class="pm-outcome ${key==="p2"?"foe":""}">
-    <div class="on2"><b>${esc(name)}</b><small>Real player · ${Math.max(0,lp).toLocaleString("en-US")} LP · pool ${GEMS_IC} ${poolGems.toLocaleString("en-US")} Gems · ${AEGIS_IC} ${poolAegis.toLocaleString("en-US")} $AEGIS</small>
+ const side=(key,name,lp,pct,poolGems,poolAegis,rp)=>`<div class="pm-outcome ${key==="p2"?"foe":""}">
+    <div class="on2"><b role="button" tabindex="0" title="View profile" data-lf-onclick="h9" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(name)]))}">${esc(name)}</b><small>Duelist${rp!=null?" · "+Number(rp).toLocaleString("en-US")+" RP":""} · ${Math.max(0,lp).toLocaleString("en-US")} LP · pool ${GEMS_IC} ${poolGems.toLocaleString("en-US")} Gems · ${AEGIS_IC} ${poolAegis.toLocaleString("en-US")} $AEGIS</small>
      <div class="hpmini"><i data-lf-style="width:${Math.max(0,Math.min(100,lp/50))}%"></i></div></div>
     <span class="pct">${pct}%</span>
     <button class="pm-yesbtn ${sel===key?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""}
      data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId),String(key)]))}">Yes ${pct}¢</button></div>`;
  return `<div class="pm-card">
-  <div class="pm-crumb"><span class="tag">Player Duel</span><span class="tag">Ranked PvP · real players</span>
+  <div class="pm-crumb"><span class="tag">Player Duel</span><span class="tag">Ranked PvP</span>
    <span class="ends">${status}</span></div>
   <div class="pm-q"><div><h3>${esc(d.p1Name)} vs ${esc(d.p2Name)} — who wins?</h3>
    <p>Turn ${d.turnCount}${finished?"":" · "+esc(d.turnName||"")+" to move"} · pari-mutuel pool · 5% fee (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool). Free stake Gems; NFT/rental holders choose Gems or $AEGIS (bonus Gems 2x, owned Fusion 4x, rental cap 500/day, only on $AEGIS). Participants cannot bet on their own duel.</p></div>
    <div class="pm-chance">${pmChanceRing(d.yesPct,"#e8a51c")}</div></div>
-  <div class="pm-outcomes">${side("p1",d.p1Name,d.lp1,d.yesPct,d.pool.gemsP1||0,d.pool.aegisP1||0)}${side("p2",d.p2Name,d.lp2,d.noPct,d.pool.gemsP2||0,d.pool.aegisP2||0)}</div>
+  <div class="pm-outcomes">${side("p1",d.p1Name,d.lp1,d.yesPct,d.pool.gemsP1||0,d.pool.aegisP1||0,d.p1Rp)}${side("p2",d.p2Name,d.lp2,d.noPct,d.pool.gemsP2||0,d.pool.aegisP2||0,d.p2Rp)}</div>
   ${mine?`<div class="pm-position">Your position: <b>${esc(mine.pick==="p1"?d.p1Name:d.p2Name)}</b> ${curAmt(betCur(mine),mine.stake)} · ${mine.status}${finished&&(mine.payoutGems>0||mine.payoutCoin>0||mine.payoutToken>0)?" · payout "+[mine.payoutToken>0?curAmt("aegis",mine.payoutToken):"",mine.payoutGems>0?curAmt("gems",mine.payoutGems):"",mine.payoutCoin>0?curAmt("coin",mine.payoutCoin):""].filter(Boolean).join(" + "):""}</div>`:""}
   ${d.isParticipant&&!finished?`<div class="pm-position">This is your duel — betting on your own duel is not allowed.</div>`:""}
   ${d.bettingOpen&&!mine&&!d.isParticipant?`
@@ -14517,11 +14517,11 @@ function pdMainHTML(){
  if(P.err&&!P.duels.length&&!P.recent.length)
   return `<div class="pm-card"><h3>Player duels unavailable</h3><p>${esc(P.err)}</p></div>`;
  if(!P.at)
-  return `<div class="pm-card"><h3>Loading real player duels…</h3><p>Checking the ranked PvP server.</p></div>`;
+  return `<div class="pm-card"><h3>Loading player duels…</h3><p>Checking the ranked PvP server.</p></div>`;
  const live=P.duels.length?P.duels.map(pdCardHTML).join("")
-  :`<div class="pm-card"><h3>No live player duels right now</h3>
-    <p>${P.queueCount>0?P.queueCount+" player"+(P.queueCount===1?" is":"s are")+" in the ranked queue — a duel will appear here as soon as two players are matched."
-      :"Nobody is in the ranked queue yet. When two real players start a ranked duel, it appears here for predictions. Instant duels are never listed."}</p>
+  :`<div class="pm-card"><h3>No live ranked duels right now</h3>
+    <p>${P.queueCount>0?P.queueCount+" player"+(P.queueCount===1?" is":"s are")+" in the ranked queue — a duel will appear here as soon as matchmaking finishes."
+      :"Nobody is in the ranked queue yet. When two real players start a ranked duel, it appears here for predictions. Ranked duels are never listed."}</p>
     <button class="pm-cta" data-lf-onclick="h212">Play ranked PvP ›</button></div>`;
  const recent=P.recent.length?`<div class="pm-sec"><h4>Recently finished player duels</h4>${P.recent.map(pdCardHTML).join("")}</div>`:"";
  return `<div class="pm-main" data-lf-style="display:block">${live}${recent}</div>`;
@@ -14591,7 +14591,7 @@ function renderPredict(){
  const top=`<div class="pm-top">
   <div class="pm-cats" role="tablist" aria-label="Prediction category">
    <button class="${S.predTab==="market"?"on":""}" data-lf-onclick="h213"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/></svg></span><span class="live-dot"></span>Global Events</button>
-   <button class="${S.predTab==="duel"?"on":""}" data-lf-onclick="h214"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r=".6" fill="currentColor"/><circle cx="15" cy="13" r=".6" fill="currentColor"/><path d="M9.5 16.5h5"/></svg></span>AI Duel</button>
+   <button class="${S.predTab==="duel"?"on":""}" data-lf-onclick="h214"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r=".6" fill="currentColor"/><circle cx="15" cy="13" r=".6" fill="currentColor"/><path d="M9.5 16.5h5"/></svg></span>Featured Duel</button>
    <button class="${S.predTab==="player"?"on":""}" data-lf-onclick="h215"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1M14.5 14.5l3 3M9.5 14.5l-3 3"/></svg></span><span class="live-dot"></span>Player Duels</button>
    <button class="${S.predTab==="activity"?"on":""}" data-lf-onclick="h216"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Activity</button>
   </div>
@@ -14654,11 +14654,11 @@ function renderPredict(){
  }else if(S.predTab==="player"){
   main=pdMainHTML();
  }else{
-  const pos=PRED.duelBet?`<div class="pm-position">Open position: <b>${PRED.duelBet.name}</b> ${curAmt(betCur(PRED.duelBet),PRED.duelBet.stake)} · odds ${PRED.duelBet.odds.toFixed(2)}× — simulation running…</div>`
+  const pos=PRED.duelBet?`<div class="pm-position">Open position: <b>${PRED.duelBet.name}</b> ${curAmt(betCur(PRED.duelBet),PRED.duelBet.stake)} · odds ${PRED.duelBet.odds.toFixed(2)}× — duel running…</div>`
    :PRED.lastDuel?`<div class="pm-position ${PRED.lastDuel.win===true?"win":PRED.lastDuel.win===false?"lose":""}">${PRED.lastDuel.win===true?"★ WON — ":PRED.lastDuel.win===false?"✕ LOST — ":"⏳ "}${PRED.lastDuel.text}</div>`:"";
   const out=(f,side,hp,pct)=>`<div class="pm-outcome ${side==="b"?"foe":""}">
     <img src="assets/${f.img}.webp" alt="${f.name}">
-    <div class="on2"><b>${f.name}</b><small>AI fighter · odds ${f.odds.toFixed(2)}×</small>
+    <div class="on2"><b>${f.name}</b><small>Arena duelist · odds ${f.odds.toFixed(2)}×</small>
      <div class="hpmini"><i id="hp-${side}" data-lf-style="width:${hp}%"></i></div></div>
     <span class="pct">${pct}%</span>
     <button class="pm-yesbtn ${PRED.selD===side?"sel":""}" ${d.phase!=="open"?"disabled":""}
@@ -14666,21 +14666,21 @@ function renderPredict(){
   const selF=PRED.selD==="a"?A:B;
   main=`<div class="pm-main"><div>
    <div class="pm-card">
-    <div class="pm-crumb"><span class="tag">AI Duel</span><span class="tag">AI Simulation</span>
-     <span class="ends">${d.phase==="open"?"● Predictions open":d.phase==="fighting"?"● Simulation running" :"Simulation finished"}</span></div>
+    <div class="pm-crumb"><span class="tag">Featured Duel</span><span class="tag">Arena Duel</span>
+     <span class="ends">${d.phase==="open"?"● Predictions open":d.phase==="fighting"?"● Duel running" :"Duel finished"}</span></div>
     <div class="pm-q"><img class="qic" src="assets/${A.img}.webp" alt="">
      <div><h3>${A.name} vs ${B.name} — who wins?</h3>
-     <p>AI vs AI simulation — not real players. Pick Yes on your AI fighter, set the amount, then Place prediction. The simulation starts right away. Chances come from the odds (100 ÷ odds) and include margin, so both sides can total over 100%.</p></div>
+     <p>Two arena duelists face off in a featured duel. Pick Yes on your duelist, set the amount, then Place prediction. The duel starts right away. Chances come from the odds (100 ÷ odds) and include margin, so both sides can total over 100%.</p></div>
      <div class="pm-chance">${pmChanceRing(chanceA,"#2e5cff")}</div></div>
     <div class="pm-outcomes">${out(A,"a",d.hpA,chanceA)}${out(B,"b",d.hpB,chanceB)}</div>
     <div class="pm-duellog" id="duel-log">${d.log}</div>
-    ${d.phase==="done"?`<button class="pm-cta" data-lf-onclick="h218">Next simulation ›</button>`:""}
+    ${d.phase==="done"?`<button class="pm-cta" data-lf-onclick="h218">Next duel ›</button>`:""}
    </div>
    ${pmBookHTML(chanceA)}
   </div>
   ${pmTradeHTML({yesLabel:"Yes · "+A.name,noLabel:"Yes · "+B.name,yesC:chanceA,noC:chanceB,
     sel:PRED.selD==="a"?"yes":"no",selFn:"predSelD2",mult:selF.odds,
-    cta:d.phase==="fighting"?"Simulation running — wait for the result":d.phase==="done"?"Simulation finished — tap Next simulation":bal<minStake?(predCurSel==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions"):"Place prediction · "+selF.name,
+    cta:d.phase==="fighting"?"Duel running — wait for the result":d.phase==="done"?"Duel finished — tap Next duel":bal<minStake?(predCurSel==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions"):"Place prediction · "+selF.name,
     ctaFn:"placeDuelBet(PRED.selD)",disabled:d.phase!=="open"||!!PRED.duelBet||bal<minStake,position:pos,ai:true})}
   </div>`;
  }
@@ -14702,17 +14702,17 @@ function renderPredict(){
   <div class="pm-grid">${evCards}
   <button class="pm-mcard" data-lf-onclick="h214">
    <span class="mq"><img src="assets/${A.img}.webp" alt="">
-    <b>${A.name} vs ${B.name} — who wins the AI simulation?</b>
+    <b>${A.name} vs ${B.name} — who wins the featured duel?</b>
     <span class="mchance"><b>${chanceA}%</b><small>CHANCE</small></span></span>
    <span class="myn"><span class="y">${A.name} ${chanceA}\u00a2</span><span class="n">${B.name} ${chanceB}\u00a2</span></span>
-   <span class="mmeta"><span>AI Simulation</span><span>${d.phase==="open"?"Predictions open":d.phase==="fighting"?"Simulation running":"Finished"}</span><span>AI Duel</span></span>
+   <span class="mmeta"><span>Arena Duel</span><span>${d.phase==="open"?"Predictions open":d.phase==="fighting"?"Duel running":"Finished"}</span><span>Featured Duel</span></span>
   </button>
  </div></div>`;
  const reward=`<div class="pm-reward">
   <div><div class="rh">${GEMS_IC} Free player — stake Gems, win Gems</div>
-   <p>AI Duel stake <b>Gems</b> 50–100. Wins pay Gems — exchange Gems to Coin for premium cards.</p></div>
+   <p>Featured Duel stake <b>Gems</b> 50–100. Wins pay Gems — exchange Gems to Coin for premium cards.</p></div>
   <div class="token"><div class="rh"><span class="pm-coin"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span> Holder NFT/rental — choose Gems or $AEGIS</div>
-   <p>AI Duel stake <b>Gems</b> 50–100 or <b>$AEGIS</b> 10–100: win = stake + profit + <b>Gems bonus 2x</b> (owned Fusion NFT <b>4x</b>; bonus cap UR 1,000/day · Fusion 2,000/day · <b>Rental 2x cap 500/day</b>, $AEGIS stakes only).</p>
+   <p>Featured Duel stake <b>Gems</b> 50–100 or <b>$AEGIS</b> 10–100: win = stake + profit + <b>Gems bonus 2x</b> (owned Fusion NFT <b>4x</b>; bonus cap UR 1,000/day · Fusion 2,000/day · <b>Rental 2x cap 500/day</b>, $AEGIS stakes only).</p>
    ${holder?"":`<button class="pm-getnft" data-lf-onclick="h99">${AEGIS_IC} Get a UR NFT — stake $AEGIS, win token + Gems 2x (Fusion NFT 4x)</button>`}</div>
  </div>`;
  /* lf-pred-activity-server + lf-pred-activity-tab (Bos 20 Des): Activity
@@ -14724,7 +14724,7 @@ function renderPredict(){
   ${predAct.length?predAct.map(h=>{const st=h.status||(h.win?"won":"lost");
    const res=st==="won"?"★ Won":st==="refunded"?"↩ Refunded":st==="open"?"● Open":"✕ Lost";
    const noOpp=(st==="won"||st==="refunded")&&(h.noOpposingPool||(h.unit==="aegis"&&(h.payoutToken||0)>0&&(h.payoutToken||0)<=(h.stake||0))||(h.unit==="gems"&&(h.payoutGems||0)>0&&(h.payoutGems||0)<=(h.stake||0)));
-   const _bonusNote=h.kind==="AI Duel"&&st==="won"&&h.unit==="aegis"
+   const _bonusNote=h.kind==="Featured Duel"&&st==="won"&&h.unit==="aegis"
      ?((h.payoutGems||0)>0?` · holder bonus +${Number(h.payoutGems).toLocaleString("en-US")} Gems${h.bonusCapped?" (daily cap reached)":""}`
        :h.bonusCapped?" · holder bonus capped today":" · no holder bonus (no real profit or cap reached)"):"";
    const pay=(st==="won"||st==="refunded")&&((h.payoutToken||0)>0||(h.payoutGems||0)>0)
@@ -14822,7 +14822,7 @@ function renderProfile(){
   <div><b>${ownedCount}/${BASE_CARD_IDS.length}</b><small>CARDS</small></div>
   <div class="nftstat"><b>◈ ${S.nfts.length}</b><small>NFT UR</small></div>
  </div>
- <p class="profrecnote" data-lf-style="margin:4px 2px 0;font-size:12px;opacity:.75">Record covers all modes (Casual, Story, Instant, Ranked) · RP comes from Ranked only.</p>`;
+ <p class="profrecnote" data-lf-style="margin:4px 2px 0;font-size:12px;opacity:.75">Record covers all modes (Casual, Story, Arena, Ranked) · RP comes from Ranked only.</p>`;
  const nftCase=feat?`<div class="nftcase lfshow"><div class="af-in">
   <div class="lfshow-head"><span>THE MYTHIC SHOWCASE \u00b7 HALL OF LEGENDS</span></div>
   <div class="lfshow-main">
@@ -14874,7 +14874,7 @@ function renderProfile(){
   :`<button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h231">Connect Wallet</button>`}</div>`;
  }else if(S.profTab==="progress"){
   body=stats+`<div class="panel"><h3>Ranking — ${t.name} · ${S.rp.toLocaleString("en-US")} RP</h3>
-  <p>Arena Ladder #${myRankPos()} on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat +10 RP. Casual, Story and Instant duels earn no RP.</p>
+  <p>Arena Ladder #${myRankPos()} on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat +10 RP. Casual and Story duels earn no RP.</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h29">View Ranking</button></div>
  <div class="panel"><h3>Daily Missions — ${claimed}/${MISSIONS.length} claimed</h3>
   <p>Finish today's missions and claim Gems, plus a <span class="dia">◆</span> ${MISSION_BONUS} bonus chest for claiming them all.</p>
