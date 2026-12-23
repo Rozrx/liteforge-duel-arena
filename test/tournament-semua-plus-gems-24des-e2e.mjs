@@ -46,7 +46,7 @@ const viewer=await makeUser("plusviewer");
 const now=Date.now();
 const expected={
   gems:{extra:[200,100,50,50,25,25,25,25],main:[200,100,50]},
-  aegis:{extra:[500,300,200,200,100,100,100,100],main:[8,4,2]},
+  aegis:{extra:[500,300,200,200,100,100,100,100],main:[16,8,4]},
   zkltc:{extra:[500,300,200,200,100,100,100,100],main:[0.001,0.0005,0.00025]},
   king:{extra:[3000,2000,1000,1000,500,500,500,500,500,500],main:[0.01,0.005,0.0025]},
 };
@@ -126,10 +126,11 @@ for(const kind of ["gems","aegis","zkltc"]){
       JSON.stringify({before,after,extra,extraAegis:t.extraAegis,prizeNote:t.prizeNote}));
   }
   if(kind==="aegis")
-    ck("aegis hadiah utama pool 4 manusia 8/4/2",
-      after.champ.token_tenths-before.champ.token_tenths===80&&
-      after.runner.token_tenths-before.runner.token_tenths===40&&
-      after.semi.token_tenths-before.semi.token_tenths===20);
+    ck("aegis hadiah minimum 16/8/4 walau 4 manusia",
+      after.champ.token_tenths-before.champ.token_tenths===160&&
+      after.runner.token_tenths-before.runner.token_tenths===80&&
+      after.semi.token_tenths-before.semi.token_tenths===40&&
+      JSON.stringify(t.prizes)===JSON.stringify([16,8,4,4]));
   if(kind==="zkltc")
     ck("zkltc hadiah utama tetap 0,001/0,0005/0,00025",
       after.champ.zkltc_micro-before.champ.zkltc_micro===1000&&
@@ -146,14 +147,16 @@ ck("king extraGems 10 posisi total 10000",
   JSON.stringify(r.data.tournaments.king.extraGems));
 const subsidies=sqlite.prepare(`SELECT detail FROM transactions
   WHERE kind='tournament_subsidy'`).all().map(x=>JSON.parse(x.detail));
-ck("gems/aegis tanpa subsidi hadiah utama, zkltc subsidi",
-  !subsidies.some(x=>x.kind==="gems"||x.kind==="aegis")&&
+ck("gems tanpa subsidi, aegis subsidi kekurangan minimum, zkltc subsidi",
+  !subsidies.some(x=>x.kind==="gems")&&
+  subsidies.some(x=>x.kind==="aegis"&&x.amount===12)&&
   subsidies.some(x=>x.kind==="zkltc"),JSON.stringify(subsidies));
 const cfg=await viewer.api("config","GET");
 ck("config marker plus gems + pool entry",
   cfg.data.tourneyExtraGems24des==="lf-tournament-semua-plus-gems-24des"&&
   cfg.data.tourneyPoolEntry24des==="lf-tournament-gems-aegis-pool-entry-zkltc-subsidi-24des"&&
-  cfg.data.tourneyGemsPlusOnly24des==="lf-tournament-gems-plus-gems-saja-24des",
+  cfg.data.tourneyGemsPlusOnly24des==="lf-tournament-gems-plus-gems-saja-24des"&&
+  cfg.data.tourneyAegisMinPrize24des==="lf-tournament-aegis-minimum-16-8-4-subsidi-24des",
   JSON.stringify(cfg.data).slice(0,200));
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);

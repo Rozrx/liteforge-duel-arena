@@ -810,6 +810,7 @@ function publicConfig() {
     tourneyExtraGems24des: "lf-tournament-semua-plus-gems-24des",
     tourneyPoolEntry24des: "lf-tournament-gems-aegis-pool-entry-zkltc-subsidi-24des",
     tourneyGemsPlusOnly24des: "lf-tournament-gems-plus-gems-saja-24des",
+    tourneyAegisMinPrize24des: "lf-tournament-aegis-minimum-16-8-4-subsidi-24des",
     chainId: CHAIN_ID,
     chainIdHex: "0x" + CHAIN_ID.toString(16),
     chainName: "LitVM LiteForge",
@@ -12663,17 +12664,20 @@ function tourneyPrizeNote(kind) {
   if (kind === "king")
     return "10 duelists · double elimination · register first · Champion 0.01 zkLTC +3000 Gems +50 AEGIS · Runner-up 0.005 +2000 +25 · Semifinalists 0.0025 +1000 +10 each · eliminated +500 Gems +5 AEGIS each · 10,000 Gems total · predict champion before start";
   if (kind === "aegis")
-    return "Prizes from the human entry pool only · 5 AEGIS entry · 20% fee to Holder Pool · net pool split Champion 50% · Runner-up 25% · Semifinalists 12.5% each · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
+    return "Guaranteed prizes · 5 AEGIS entry · Champion 16 · Runner-up 8 · Semifinalists 4 each AEGIS even with few humans · shortfall subsidized · 20% fee to Holder Pool · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
   if (kind === "zkltc")
     return "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
   return "Prizes from the human entry pool only · 100 Gems entry · pool split Champion 50% · Runner-up 25% · Semifinalists 12.5% each · +Gems every human position: Champion +200 · Runner-up +100 · Semifinalists +50 each · eliminated +25 each";
 }
 function tourneyPrizeTiers(kind, humans = 8) {
-  /* Bos 24 Des 01:20: Gems/AEGIS hadiah utama dari pool
-     taruhan entry manusia saja, tidak disubsidi. zkLTC biasa
-     + King tetap hadiah dijamin subsidi treasury.
-     Gems pool 100/manusia split 50/25/12,5/12,5.
-     AEGIS entry 5, fee 20%, net pool 4/manusia split sama. */
+  /* Bos 24 Des 01:20: Gems hadiah utama dari pool taruhan
+     entry manusia. Bos 24 Des 01:33: AEGIS champion tidak
+     boleh rugi — hadiah minimum tetap Champion 16 ·
+     Runner-up 8 · Semifinalis 4 masing-masing walau manusia
+     sedikit, kekurangan pool disubsidi (dicatat
+     tournament_subsidy di tourneyFinish). zkLTC biasa +
+     King tetap hadiah dijamin subsidi treasury.
+     Gems pool 100/manusia split 50/25/12,5/12,5. */
   const h = Math.max(0, Math.min(8, humans || 0));
   if (kind === "gems") {
     const semi = Math.floor(12.5 * h);
@@ -12681,7 +12685,7 @@ function tourneyPrizeTiers(kind, humans = 8) {
   }
   if (kind === "king") return [10000, 5000, 2500, 2500];
   if (kind === "zkltc") return [1000, 500, 250, 250];
-  return [20 * h, 10 * h, 5 * h, 5 * h]; // tenths AEGIS net pool
+  return [160, 80, 40, 40]; // tenths AEGIS minimum 16/8/4/4
 }
 function tourneyPrizePool(kind, humans = 8) {
   if (kind === "gems") return 100 * humans;
