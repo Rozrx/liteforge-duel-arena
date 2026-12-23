@@ -2,7 +2,7 @@ import {spawn} from "child_process";import fs from "fs";import path from "path";
 let pass=0,fail=0;const ck=(n,c,x="")=>{c?(pass++,console.log("PASS",n)):(fail++,console.log("FAIL",n,x))};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),"..");
-const shots=path.join(root,"shots-home-duel-panel-naik-24des");fs.mkdirSync(shots,{recursive:true});
+const shots=path.join(root,"shots-home-panel-naik-duel-tetap-24des");fs.mkdirSync(shots,{recursive:true});
 let server=null;try{await fetch("http://localhost:8832/")}catch{server=spawn("node",["test/local-server.mjs"],{cwd:root,env:{...process.env,PORT:"8832"},stdio:"ignore"});await sleep(1500)}
 const chrome=spawn(process.env.HOME+"/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell",["--remote-debugging-port=9322","--no-sandbox","--window-size=390,844","about:blank"],{stdio:"ignore"});
 try{
@@ -22,16 +22,15 @@ try{
    return{ih:innerHeight,heroBottom:Math.round(hero.bottom),arenaTop:Math.round(arena.top),gapHeroArena:Math.round(arena.top-hero.bottom),
     gapModesDuel:Math.round(duel.top-modes.bottom),duelTop:Math.round(duel.top),duelBottom:Math.round(duel.bottom),
     gapDuelGrid:Math.round(grid.top-duel.bottom),gridTop:Math.round(grid.top),gridBottom:Math.round(grid.bottom),
-    storyTop:Math.round(story.top),navBottom:Math.round(nav.bottom),
+    storyTop:Math.round(story.top),gapGridStory:Math.round(story.top-grid.bottom),navBottom:Math.round(nav.bottom),
     panels:[...document.querySelectorAll("#scr-home .hApanel")].length}})()`);
   console.log(w+"x"+h,JSON.stringify(m));
-  ck(`jarak hero-arena rapat ${w}x${h}`,m.gapHeroArena>=0&&m.gapHeroArena<=5,JSON.stringify(m));
-  ck(`DUEL naik rapat mode ${w}x${h}`,m.gapModesDuel>=0&&m.gapModesDuel<=4,JSON.stringify(m));
-  ck(`panel naik rapat DUEL ${w}x${h}`,m.gapDuelGrid>=0&&m.gapDuelGrid<=5,JSON.stringify(m));
+  ck(`panel naik rapat DUEL ${w}x${h}`,m.gapDuelGrid>=0&&m.gapDuelGrid<=3,JSON.stringify(m));
+  ck(`jarak panel-Story melebar ${w}x${h}`,m.gapGridStory>=8,JSON.stringify(m));
   ck(`4 panel tampil ${w}x${h}`,m.panels===4);
   ck(`nav utuh ${w}x${h}`,m.navBottom<=h,JSON.stringify(m));
-  if(w===390&&h===844)await shot("home-duel-panel-naik-hp390.png");
-  if(w===390&&h===720)await shot("home-duel-panel-naik-hp390x720.png");
+  if(w===390&&h===844)await shot("home-panel-naik-duel-tetap-hp390.png");
+  if(w===390&&h===720)await shot("home-panel-naik-duel-tetap-hp390x720.png");
  }
 }finally{chrome.kill();if(server)server.kill()}
 console.log(`\n${pass} pass, ${fail} fail`);process.exit(fail?1:0);
