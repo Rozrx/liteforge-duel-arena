@@ -3386,21 +3386,22 @@ function lfTransferValidate(){
  const err=document.getElementById("lf-transfer-err");
  if(!el||!btn)return false;
  const raw=String(el.value||"").trim(),amt=Number(raw);
- let msg="";
+ const msgs=[];
  if(!lfTransferWalletAddr())
-  msg="Connect and link your wallet first to transfer AEGIS.";
- else if(raw===""||!Number.isFinite(amt)||amt<10)
-  msg="Minimum transfer is 10 AEGIS.";
+  msgs.push("Connect and link your wallet first to transfer AEGIS.");
+ if(raw===""||!Number.isFinite(amt)||amt<10){
+  if(raw!==""||lfTransferWalletAddr())msgs.push("Minimum transfer is 10 AEGIS.")}
  else if(lfTransferDir==="in"&&amt>100000)
-  msg="Maximum transfer is 100,000 AEGIS per transfer.";
+  msgs.push("Maximum transfer is 100,000 AEGIS per transfer.");
  else if(lfTransferDir==="out"&&lfTransferInfo&&amt>lfTransferInfo.remainingToday)
-  msg="Daily cap left today is "+lfTransferInfo.remainingToday.toLocaleString("en-US")+" AEGIS.";
- else{
+  msgs.push("Daily cap left today is "+lfTransferInfo.remainingToday.toLocaleString("en-US")+" AEGIS.");
+ else if(lfTransferWalletAddr()){
   const usable=lfTransferUsableTenths();
   if(usable!==null&&amt*10>usable)
-   msg=lfTransferDir==="out"
+   msgs.push(lfTransferDir==="out"
     ?"Not enough AEGIS in-game (or daily cap reached)."
-    :"Not enough AEGIS in your linked wallet."}
+    :"Not enough AEGIS in your linked wallet.")}
+ const msg=msgs.join(" ");
  const ok=!msg;
  btn.disabled=!ok||lfTransferBusy;
  if(err){
@@ -3947,8 +3948,11 @@ async function lfSwapQuoteUpdate(){
   info=document.getElementById("lf-swap-info"),rate=document.getElementById("lf-swap-rate"),
   btn=document.getElementById("lf-swap-btn");
  lfSwapQuote=null;
+ const walletLinked=!!(S.wallet&&S.wallet.linked&&S.wallet.addr);
+ const connectMsg="Connect and link your wallet first to swap.";
  const invalid=msg=>{if(toEl)toEl.value="";if(outEl)outEl.textContent="—";
-  if(rate)rate.textContent="";if(info)info.textContent=msg;
+  if(rate)rate.textContent="";
+  if(info)info.textContent=walletLinked?msg:msg+" "+connectMsg;
   if(btn)btn.disabled=true};
  if(lfSwapFrom===lfSwapTo){invalid("Pick two different tokens.");return}
  if(!lfDexLive()){invalid("LiteForge DEX is being deployed on testnet — swap opens as soon as the pool is seeded.");return}
@@ -3969,8 +3973,8 @@ async function lfSwapQuoteUpdate(){
   lfSwapQuote={out,minOut:out*995n/1000n,fee,aegisIn,amt};
   toEl.value=lfFmtUnits(out,18,8);outEl.textContent="≈ "+toEl.value+" "+lfSwapTo;
   rate.textContent="1 "+lfSwapFrom+" ≈ "+(Number(out)/Number(amt)).toLocaleString("en-US",{maximumFractionDigits:6})+" "+lfSwapTo;
-  info.textContent="LiteForge DEX · fee 1% (0.3% treasury) · slippage max 0.5% · min receive "+lfFmtUnits(lfSwapQuote.minOut,18,8)+" "+lfSwapTo;
-  if(btn)btn.disabled=lfSwapBusy;
+  info.textContent=(walletLinked?"":connectMsg+" ")+"LiteForge DEX · fee 1% (0.3% treasury) · slippage max 0.5% · min receive "+lfFmtUnits(lfSwapQuote.minOut,18,8)+" "+lfSwapTo;
+  if(btn)btn.disabled=lfSwapBusy||!walletLinked;
  }catch(e){if(seq!==lfSwapQuoteSeq)return;
   invalid("Quote unavailable: "+(e.message||e))}
 }
@@ -4009,6 +4013,9 @@ function lfAssertLinkedSigner(me){
 async function lfSwapExec(){
  if(lfSwapBusy)return;const err=document.getElementById("lf-swap-err");lfStatus(err,"","");
  if(lfGuestBlock("swap"))return;
+ if(!(S.wallet&&S.wallet.linked&&S.wallet.addr)){
+  lfStatus(err,"bad","Connect and link your wallet first to swap.");
+  lfSwapQuoteUpdate();return}
  if(!lfDexLive()){lfStatus(err,"info","LiteForge DEX is being deployed — try again shortly.");return}
  if(!window.ethereum){openInMetaMask();return}
  lfSwapBusy=true;const btn=document.getElementById("lf-swap-btn");btn.disabled=true;btn.textContent="SWAPPING…";
@@ -4032,7 +4039,7 @@ async function lfSwapExec(){
   lfSwapQuoteUpdate();lfSwapBalancesLoad(true);
   if(S.wallet&&S.wallet.linked)loadWalletChain(false);
  }catch(e){lfStatus(err,"bad",esc((e&&e.code===4001)?"Cancelled in wallet.":("Swap failed: "+(e.message||e))));sfx("error")}
- lfSwapBusy=false;btn.disabled=!lfSwapQuote;btn.textContent="SWAP";
+ lfSwapBusy=false;btn.disabled=!lfSwapQuote||!(S.wallet&&S.wallet.linked&&S.wallet.addr);btn.textContent="SWAP";
 }
 function lfPoolAprCalc(lpFeeZk,tvlZk){
  if(lpFeeZk===null||!tvlZk||tvlZk<=0n)return null;

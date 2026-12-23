@@ -60,9 +60,11 @@ try{
     overflow:document.documentElement.scrollWidth>390}})()`);
   const trState=()=>ev(`(()=>{const q=id=>document.getElementById(id);
     return{btn:q("lf-transfer-btn")?.disabled,err:q("lf-transfer-err")?.textContent}})()`);
-  let m=await swapState();console.log("SWAP valid",JSON.stringify(m));
-  ck("swap valid: estimasi tampil",/13,736/.test(m.to||""),JSON.stringify(m));
-  ck("swap valid: tombol aktif",m.btn===false);
+  let m=await swapState();console.log("SWAP valid no-wallet",JSON.stringify(m));
+  ck("swap valid no-wallet: estimasi tampil",/13,736/.test(m.to||""),JSON.stringify(m));
+  ck("swap valid no-wallet: tombol nonaktif + pesan connect",m.btn===true&&/Connect and link your wallet/i.test(m.info||""),JSON.stringify(m));
+  await setAmt("lf-swap-amount","0.001");m=await swapState();console.log("SWAP 0.001 no-wallet",JSON.stringify(m));
+  ck("swap 0.001 no-wallet: nonaktif + pesan connect",m.btn===true&&/Connect and link your wallet/i.test(m.info||""),JSON.stringify(m));
   await setAmt("lf-swap-amount","0");m=await swapState();console.log("SWAP 0",JSON.stringify(m));
   ck("swap 0: estimasi kosong",m.to===""&&m.out==="—",JSON.stringify(m));
   ck("swap 0: tombol nonaktif + pesan",m.btn===true&&/greater than 0/.test(m.info||""));
@@ -70,11 +72,17 @@ try{
   ck("swap -1: estimasi kosong",m.to===""&&m.out==="—",JSON.stringify(m));
   ck("swap -1: tombol nonaktif + pesan",m.btn===true&&/greater than 0/.test(m.info||""));
   await setAmt("lf-swap-amount","0.002");m=await swapState();
-  ck("swap valid lagi: estimasi + tombol aktif",/13,736/.test(m.to||"")&&m.btn===false,JSON.stringify(m));
+  ck("swap valid lagi no-wallet: estimasi + nonaktif connect",/13,736/.test(m.to||"")&&m.btn===true&&/Connect and link/i.test(m.info||""),JSON.stringify(m));
+  await ev(`(()=>{S.wallet={addr:"0x0c27F78f003579d2EE74685652C38E70EC0AABdd",linked:true};return lfSwapQuoteUpdate()})()`);
+  await sleep(500);m=await swapState();
+  ck("swap wallet terhubung: tombol aktif, pesan connect hilang",m.btn===false&&!/Connect and link/i.test(m.info||""),JSON.stringify(m));
+  await ev(`(()=>{S.wallet={addr:null,linked:false};return lfSwapQuoteUpdate()})()`);await sleep(500);
   ck("tanpa overflow HP390",!m.overflow);
   // Transfer: wallet belum terhubung
   await setAmt("lf-transfer-amount","3");let t=await trState();console.log("TR no-wallet 3",JSON.stringify(t));
-  ck("transfer wallet belum terhubung: nonaktif + pesan",t.btn===true&&/link your wallet/i.test(t.err||""),JSON.stringify(t));
+  ck("transfer no-wallet 3: nonaktif + connect + minimum bersama",t.btn===true&&/link your wallet/i.test(t.err||"")&&/Minimum transfer is 10/.test(t.err||""),JSON.stringify(t));
+  await setAmt("lf-transfer-amount","1");t=await trState();console.log("TR no-wallet 1",JSON.stringify(t));
+  ck("transfer no-wallet 1: nonaktif + connect + minimum bersama",t.btn===true&&/link your wallet/i.test(t.err||"")&&/Minimum transfer is 10/.test(t.err||""),JSON.stringify(t));
   await ev(`(()=>{S.wallet={addr:"0x0c27F78f003579d2EE74685652C38E70EC0AABdd",linked:true};
     lfTransferInfo=null;lfTransferPaint();return 1})()`);await sleep(300);
   await setAmt("lf-transfer-amount","3");t=await trState();console.log("TR 3",JSON.stringify(t));
@@ -96,6 +104,11 @@ try{
   ck("pad tanpa overflow",!m.overflow);
   await setAmt("lf-transfer-amount","3");t=await trState();
   ck("pad transfer 3: nonaktif + pesan min",t.btn===true&&/Minimum transfer is 10/.test(t.err||""),JSON.stringify(t));
+  await ev(`(()=>{S.wallet={addr:null,linked:false};renderExchange();return 1})()`);await sleep(900);
+  await setAmt("lf-swap-amount","0.001");m=await swapState();console.log("PAD swap 0.001 no-wallet",JSON.stringify(m));
+  ck("pad swap 0.001 no-wallet: nonaktif + connect",m.btn===true&&/Connect and link/i.test(m.info||""),JSON.stringify(m));
+  await setAmt("lf-transfer-amount","3");t=await trState();console.log("PAD TR no-wallet 3",JSON.stringify(t));
+  ck("pad transfer no-wallet 3: connect + minimum bersama",t.btn===true&&/link your wallet/i.test(t.err||"")&&/Minimum transfer is 10/.test(t.err||""),JSON.stringify(t));
   await shot("exchange-validasi-pad768.png");
 }finally{chrome.kill();if(server)server.kill()}
 console.log(`\n${pass} pass, ${fail} fail`);
