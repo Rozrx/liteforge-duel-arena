@@ -15766,3 +15766,35 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-predict .pm-stat .sub2{font-size:9px!important}
  #scr-predict .pm-wlogo{width:12px;height:12px}
 }
+
+/* lf-result-transparan-blur-23des (Bos 23 Des 20:22, pasang 20:24):
+   Victory/Lose background transparan saja + blur sedikit.
+   Lapisan gelap sangat tipis seluruh layar (bukan kotak/panel),
+   arena kelihatan, blur halus 2.5px di belakang elemen.
+   Elemen Victory/Lose tetap tajam, logo diam effect saja,
+   reward/RP/tombol tetap. Sesuai preview
+   shots-result-transparan-blur-preview-23des. */
+#result.overlay{background:rgba(2,6,20,.26)!important;background-image:none!important;
+ backdrop-filter:blur(2.5px)!important;-webkit-backdrop-filter:blur(2.5px)!important}
+#result .resultbox.lf-result-final{
+ background:transparent!important;background-image:none!important;
+ border:0!important;outline:0!important;box-shadow:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ border-radius:0!important}
+#result .lf-result-final .reswm{display:none}
+#result .lf-result-final p,
+#result .lf-result-final .resrewards-title,#result .lf-result-final .resprogress-title,
+#result .lf-result-final .resreward b,#result .lf-result-final .resreward small{
+ text-shadow:0 2px 8px rgba(0,0,0,.95),0 0 18px rgba(0,0,0,.75),0 1px 2px #000}
+#result .lf-result-final .rt{filter:drop-shadow(0 3px 6px rgba(0,0,0,.95)) drop-shadow(0 0 16px rgba(0,0,0,.7))}
+@media(max-width:560px){
+ #result .lf-result-final .resemblem{height:104px;width:min(190px,58vw)}
+ #result .lf-result-final .rt{font-size:44px!important}
+ #result .lf-result-final .rescard{width:62px!important}
+ #result .lf-result-final .resrewards-title{margin-top:8px}
+ #result .lf-result-final .resrewardicon{height:42px}
+ #result .lf-result-final .resrewardicon img,#result .lf-result-final .resexp{width:41px;height:41px}
+ #result .lf-result-final .actrow{margin-top:10px;gap:7px}
+ #result .lf-result-final .actbtn{min-height:43px}
+ #result .lf-result-final .actbtn.ghost{min-height:38px}
+}
