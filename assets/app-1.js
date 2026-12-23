@@ -11285,8 +11285,8 @@ async function renderTournament(){
   const T=d.tournaments||{};
   /* tab atas Tournament (Bos 23 Des): GEMS/AEGIS/zkLTC, isi
      hanya tournament terpilih supaya tidak scroll ke bawah */
-  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","◆ GEMS"],["aegis","AEGIS"],["zkltc","zkLTC"]].map(([k,label])=>
-   `<button type="button" role="tab" data-tourney-tab="${k}" class="${_tourneyKind===k?"on":""}" aria-selected="${_tourneyKind===k}">${label}</button>`).join("")}</div>`;
+  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"]].map(([k,logo,label])=>
+   `<button type="button" role="tab" data-tourney-tab="${k}" class="${_tourneyKind===k?"on":""}" aria-selected="${_tourneyKind===k}"><img class="tourneytablogo" src="${logo}" alt="" aria-hidden="true"><span>${label}</span></button>`).join("")}</div>`;
   wrap.innerHTML=tabs+[_tourneyKind].map(kind=>{
    const t=T[kind]||{};const cur=kind==="aegis"?"AEGIS":kind==="zkltc"?"zkLTC":"Gems";
    const statusTxt=t.status==="running"?"Bracket running"

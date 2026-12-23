@@ -78,6 +78,10 @@ try{
         const tabs=[...document.querySelectorAll("[data-tourney-tab]")];
         info.push({kind,cards:cards.length,
           tabs:tabs.map(b=>b.textContent.trim()),
+          tabLogos:tabs.map(b=>{const im=b.querySelector("img.tourneytablogo");
+            return {src:im?im.getAttribute("src"):"",loaded:!!(im&&im.complete&&im.naturalWidth>0),
+              w:im?Math.round(im.getBoundingClientRect().width):0,
+              h:im?Math.round(im.getBoundingClientRect().height):0}}),
           on:(document.querySelector("[data-tourney-tab].on")||{}).dataset?.tourneyTab||"",
           bracket:!!c.querySelector(".tbracket"),
           wm:(c.querySelector(".tbwm")||{}).getAttribute?.("src")||"",
@@ -95,6 +99,7 @@ try{
       return info})()`);
     ck(`HP${W} tab atas 1 kartu bracket MOBA`,Array.isArray(out)&&out.length===3&&out.every(c=>c.cards===1&&c.bracket&&c.cols===3&&c.on===c.kind&&c.tabs.length===3),JSON.stringify(out).slice(0,400));
     ck(`HP${W} watermark per jenis`,out[0].wm.includes("gems-logo")&&out[1].wm.includes("aegis-logo")&&out[2].wm.includes("coin-litvm"),JSON.stringify(out.map(c=>c.wm)));
+    ck(`HP${W} logo tab Gems/AEGIS/zkLTC termuat`,out.every(c=>c.tabLogos.length===3&&c.tabLogos[0].src.includes("gems-logo")&&c.tabLogos[1].src.includes("aegis-logo")&&c.tabLogos[2].src.includes("coin-litvm")&&c.tabLogos.every(l=>l.loaded&&l.w>=18&&l.h>=18)),JSON.stringify(out.map(c=>c.tabLogos)));
     ck(`HP${W} susunan 4-2-1 semua`,out.every(c=>c.qf===4&&c.sf===2&&c.fin===1),JSON.stringify(out.map(c=>[c.qf,c.sf,c.fin])));
     ck(`HP${W} champion/waiting benar`,out[0].champ==="Waiting Final"&&out[1].champ==="Veyra"&&out[2].champ==="Waiting Final",JSON.stringify(out.map(c=>c.champ)));
     ck(`HP${W} pemenang hijau ada, tanpa overflow`,out.every(c=>c.win>0&&!c.overflow),JSON.stringify(out.map(c=>[c.win,c.overflow])));
