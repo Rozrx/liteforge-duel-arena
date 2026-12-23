@@ -11924,7 +11924,7 @@ async function renderTournament(){
   const _scrollTop=_scrEl?_scrEl.scrollTop:0,_winY=window.scrollY||0;
   /* tab atas Tournament (Bos 23 Des): GEMS/AEGIS/zkLTC, isi
      hanya tournament terpilih supaya tidak scroll ke bawah */
-  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"],["king","assets/coin-litvm.webp","KING"]].map(([k,logo,label])=>{
+  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"],["king","assets/king-litvm-mahkota.webp","KING"]].map(([k,logo,label])=>{
    const pending=(T[k]&&T[k].myUnclaimedPrize&&T[k].myUnclaimedPrize.amount)||0;
    return `<button type="button" role="tab" data-tourney-tab="${k}" class="${_tourneyKind===k?"on":""}" aria-selected="${_tourneyKind===k}" aria-label="${label}${pending?" — prize waiting to claim":""}"><img class="tourneytablogo" src="${logo}" alt="" aria-hidden="true"><span>${label}</span>${pending?'<i class="tourneyclaimdot" aria-hidden="true">!</i>':""}</button>`}).join("")}</div>`;
   wrap.innerHTML=tabs+[_tourneyKind].map(kind=>{
@@ -11974,19 +11974,43 @@ async function renderTournament(){
     ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" data-tourney-claim="${kind}" data-prize="${unclaimed.amount}">🏆 CLAIM PRIZE · ${tourneyPrizeText(kind,unclaimed.amount)}</button><small>${unclaimed.count>1?unclaimed.count+" tournament prizes waiting · ":""}Prize already credited — tap to claim and confirm your balance.</small></div>`
     :(t.status==="finished"&&myPrizeEligible
       ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" disabled>PRIZE CLAIMED ✓ · ${tourneyPrizeText(kind,t.myEntry.prize)}</button></div>`:"");
+   /* King Duel logo besar Bos + teks ringkas (Bos 24 Des:
+      lingkari King Duel, kasih logo besar yang dikirim) */
+   if(kind==="king"){
+    const kp=t.prizes||[],kg=t.extraGems||[],ka=t.extraAegis||[];
+    const kbox=(label,i)=>`<div class="kingprize"><small>${label}</small><b>${kp[i]||0} zkLTC</b><span>+${(kg[i]||0).toLocaleString("en-US")} Gems · +${ka[i]||0} AEGIS</span></div>`;
+    return `<div class="pvpcard tourneycard kingcard">
+    <div class="kinghero">
+     <img class="kinglogo" src="assets/king-litvm-mahkota.webp" alt="King Duel Tournament">
+     <div class="kingherotxt">
+      <span class="tourneybadge">10 DUELISTS · DOUBLE ELIM</span>
+      <h3>King Duel Tournament</h3>
+      <p>${statusTxt}</p>
+      <p class="kingentry">Entry <b>0.001 zkLTC</b> · register first</p>
+     </div>
+    </div>
+    <div class="kingprizes">${kbox("CHAMPION",0)}${kbox("RUNNER-UP",1)}${kbox("SEMIFINAL",2)}</div>
+    <p class="kingnote">Eliminated: <b>+${(kg[kg.length-1]||0).toLocaleString("en-US")} Gems · +${ka[ka.length-1]||0} AEGIS</b> each · Predict champion in Prediction before start</p>
+    <p class="kingnote dim">Account 24h+ · pay from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""} · no-show = loss</p>
+    ${claimRow}${rounds}${myTxt}${fillTxt}
+    <div class="pvprow">
+     ${t.myMatchId?`<button class="claimbtn kingbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
+     ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="king">REGISTER · 0.001 zkLTC</button>`:""}
+    </div></div>`;
+   }
    return `<div class="pvpcard tourneycard">
     <img class="tbwm tbwm-${kind}" src="${wmSrc}" alt="" aria-hidden="true">
-    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="king"?"♛ KING DUEL · 10 · DOUBLE ELIM · 0.001 zkLTC ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
-    <h3>${kind==="king"?"♛ King Duel":"🏆 "+cur+" Tournament"}</h3>
-    <p>${statusTxt} · ${kind==="king"?"Double elimination upper/lower bracket":"Single elimination"}, ${t.bracketSize||8} duelists.</p>
+    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
+    <h3>${"🏆 "+cur+" Tournament"}</h3>
+    <p>${statusTxt} · Single elimination, ${t.bracketSize||8} duelists.</p>
     <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b>${(t.prizes||[])[2]?` · Semifinalists <b>${tourneyPrizeText(kind,t.prizes[2])}</b> each`:""}</p>
     ${(t.extraGems||[]).length?`<p class="tourneyprizes">+ Gems all human positions · Champion <b><span class="dia">◆</span> ${t.extraGems[0]}</b> · Runner-up <b><span class="dia">◆</span> ${t.extraGems[1]}</b> · Semifinalists <b><span class="dia">◆</span> ${t.extraGems[2]}</b> each · Eliminated <b><span class="dia">◆</span> ${t.extraGems[t.extraGems.length-1]}</b> each</p>`:""}
     ${(kind==="gems"||kind==="aegis")?`<p class="rankednote">Entry pool now: <b>${tourneyPrizeText(kind,t.prizePool||0)}</b> from ${t.humansPaid||0} paid human duelist${(t.humansPaid||0)===1?"":"s"}${kind==="aegis"?" net after 20% Holder Pool fee":""} · prizes grow as more humans enter</p>`:""}
-    <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${(kind==="zkltc"||kind==="king")?" · Pay "+(kind==="king"?"0.001":"0.0001")+" zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
+    <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${kind==="zkltc"?" · Pay 0.0001 zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
     ${claimRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
-     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">${kind==="king"?"REGISTER · 0.001 zkLTC":"ENTER · "+(kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS')}</button>`:""}
+     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">${"ENTER · "+(kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS')}</button>`:""}
     </div></div>`;
   }).join("");
   wrap.querySelectorAll("[data-tourney-tab]").forEach(btn=>

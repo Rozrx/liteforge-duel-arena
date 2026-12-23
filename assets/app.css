@@ -16402,3 +16402,28 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-tournament .tbracket.kingde{display:block}
 #scr-tournament .tbracket.kingde .tbround{margin:0 0 10px}
 #scr-tournament .tbracket.kingde .tbmatch{margin:0 0 6px}
+
+/* King Duel logo besar Bos + teks ringkas (Bos 24 Des) */
+#scr-tournament .kingcard{padding:14px 14px 16px}
+#scr-tournament .kinghero{display:flex;align-items:center;gap:12px}
+#scr-tournament .kinglogo{width:104px;height:auto;flex:0 0 104px;filter:drop-shadow(0 6px 16px rgba(245,184,30,.35))}
+#scr-tournament .kingherotxt{min-width:0;flex:1}
+#scr-tournament .kingherotxt .tourneybadge{margin:0 0 6px;white-space:nowrap}
+#scr-tournament .kingherotxt h3{margin:0 0 4px;font-size:21px;line-height:1.15;color:#ffe9b8}
+#scr-tournament .kingherotxt p{margin:0 0 3px;font-size:13.5px}
+#scr-tournament .kingentry{color:#c9dcf8}
+#scr-tournament .kingentry b{color:#ffd84d}
+#scr-tournament .kingprizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 9px}
+#scr-tournament .kingprize{background:rgba(18,36,92,.65);border:1px solid rgba(255,215,150,.35);border-radius:12px;padding:8px 6px;text-align:center;min-width:0}
+#scr-tournament .kingprize small{display:block;font-size:9.5px;font-weight:900;letter-spacing:.8px;color:#ffd98a}
+#scr-tournament .kingprize b{display:block;font-size:14.5px;color:#fff;margin:3px 0 2px;white-space:nowrap}
+#scr-tournament .kingprize span{display:block;font-size:10.5px;color:#c9dcf8;line-height:1.35}
+#scr-tournament .kingnote{margin:0 0 5px;font-size:12.5px;line-height:1.45;color:#eaf2ff;text-align:center}
+#scr-tournament .kingnote b{color:#ffe9b8}
+#scr-tournament .kingnote.dim{color:#aeb9d8;font-size:11.5px}
+#scr-tournament .kingbtn{width:100%;border-radius:14px;background:linear-gradient(180deg,#ffe27a,#f5b81e);color:#231600;border:1px solid #ffe27a;font-weight:900;box-shadow:0 4px 16px rgba(245,184,30,.35)}
+@media(max-width:370px){
+ #scr-tournament .kinglogo{width:88px;flex-basis:88px}
+ #scr-tournament .kingherotxt h3{font-size:19px}
+ #scr-tournament .kingprize b{font-size:13px}
+}
