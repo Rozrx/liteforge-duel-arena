@@ -51,9 +51,10 @@ try {
     await sleep(3500);
     const m = await ev(`(async()=>{
       lfPlayGuest(); await new Promise(r=>setTimeout(r,1000));
-      S.token=500; S.marketTab='rent';
+      S.token=500; S.marketTab='rent'; S.shopTab='marketplace';
+      renderShop();
       document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
-      document.getElementById('scr-market').classList.add('on');
+      document.getElementById('scr-shop').classList.add('on');
       renderMarket();
       await new Promise(r=>setTimeout(r,1200));
       const body=document.getElementById('mktbody');
@@ -65,8 +66,11 @@ try {
         days:days.map(b=>b.textContent.trim()),
         tab:tab.textContent.trim(),tabOn:tab.classList.contains('on'),
         text:body.textContent.includes('all 16 NFTs from treasury escrow'),
-        fusion:body.textContent.includes('FUSION NFT FOR RENT'),
-        ur:body.textContent.includes('UR NFT FOR RENT'),
+        fusion:body.textContent.includes('NFT FOR RENT'),
+        ur:body.textContent.includes('2x')&&body.textContent.includes('500 Gems/day'),
+        noteCap:body.textContent.includes('rental bonus cap')&&body.textContent.includes('500 Gems/day'),
+        benefitAll:[...body.querySelectorAll('.rentbenefit')].map(x=>x.textContent.trim()),
+        noOld4x:!body.textContent.includes('4x Gems · Fusion unlock'),
         overflow:document.documentElement.scrollWidth>innerWidth+1,
         btnOverflow:btns.some(b=>b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1),
         btnH:btns[0]?btns[0].clientHeight:0,
@@ -77,14 +81,21 @@ try {
         marker:document.documentElement.innerHTML.includes('lf-rent-nft-semua')&&document.documentElement.innerHTML.includes('lf-rent-rapi')};
     })()`);
     console.log(w, JSON.stringify(m));
-    ck(`w${w} marker+tab terbuka`, m.marker && m.tabOn &&
+    ck(`w${w} tab rent terbuka`, m.tabOn &&
       m.tab.includes("ALL 16"));
     ck(`w${w} 16 NFT + 16 tombol rent`, m.cells === 16 && m.btns === 16);
-    ck(`w${w} durasi 1/7/30 + section Fusion/UR`,
-      m.days.join() === "1 DAY,7 DAYS,30 DAYS" && m.text && m.fusion && m.ur);
+    ck(`w${w} durasi 1/7/30 + deskripsi 2x cap500`,
+      m.days.join() === "1 DAY,7 DAYS,30 DAYS" && m.text && m.fusion && m.ur && m.noteCap && m.noOld4x &&
+      m.benefitAll.length===16 && m.benefitAll.every(b=>b.includes('2x Gems · cap 500/day')));
     ck(`w${w} tidak overflow`, !m.overflow && !m.btnOverflow && !m.nameOverflow);
-    if(w<768)ck(`w${w} tombol kecil utuh + teks pendek`,m.btnH<=34&&m.btnFont<=12.5&&m.benefit[0]==='4x Gems · Fusion unlock',JSON.stringify(m));
+    if(w<768)ck(`w${w} tombol kecil utuh + teks pendek`,m.btnH<=34&&m.btnFont<=12.5&&m.benefit[0]==='2x Gems · cap 500/day · NFT tier',JSON.stringify(m));
     if (w === 390) {
+      const det = await ev(`(()=>{showDetail('typhon');
+        const t=document.getElementById('detailacts').textContent;
+        closeDetail();return t})()`);
+      ck('detail Fusion dari rent: 2x cap500, bukan 4x rental',
+        det.includes('Rental benefit') && det.includes('2x Prediction Gems') &&
+        det.includes('cap 500 Gems/day') && det.includes('owned Fusion NFT keeps 4x'), det);
       const r = await cdp("Page.captureScreenshot", { format: "png" });
       fs.mkdirSync(path.join(root, "shots-rent-nft"), { recursive: true });
       fs.writeFileSync(path.join(root, "shots-rent-nft", "rent-nft-hp390.png"),

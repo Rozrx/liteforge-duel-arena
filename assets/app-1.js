@@ -188,7 +188,7 @@ function fusionStatusText(id){
  if(q>0&&nft)return "Owned ×"+q+" · Fusion NFT ×"+nft;
  if(q>0)return "Owned ×"+q;
  if(nft)return "Unlocked by Fusion NFT ×"+nft;
- if(rent)return "Rented Fusion NFT until "+new Date(rent.expiresAt).toLocaleDateString();
+ if(rent)return "Rented Fusion NFT until "+new Date(rent.expiresAt).toLocaleDateString()+" · rental benefit 2x Gems, cap 500/day";
  return "🔒 Locked — NFT Gacha Box only (10%)";
 }
 let serial={};Object.keys(CARDS).forEach((k,i)=>serial[k]=CARDS[k].token?"TOKEN":CARDS[k].fusion?"LF-F"+(FUSION_IDS.indexOf(k)+1):"LF-"+String(BASE_CARD_IDS.indexOf(k)+1).padStart(3,"0"));
@@ -1642,6 +1642,13 @@ function showDetail(id,acts,opt){
  if(CARDS[id]&&CARDS[id].fusion&&!(opt&&opt.nft)){
   const o=fusionOddsText();
   _acts+=`<span class="nftnote">${fusionUnlocked(id)?"✓ ":""}<b>${fusionStatusText(id)}</b><br>Ordinary Fusion card: NFT Gacha Box only — ${o.box}% per Box for 1 random Fusion of the 4 (not in Shop packs). A Fusion NFT of this monster also unlocks it. Fusion Summon needs ${fusionSummonNeed(id)} face-up on your field. Extra Deck holds 1 copy; duplicates above 1 burn for 1,000 Gems.</span>`;
+ }
+ /* lf-rent-desc-2x-cap500 (Bos 23 Des): detail kartu yang diketuk
+    dari tab Rent wajib menyebut benefit rental apa adanya —
+    2x cap 500/hari, bukan 4x/2.000 milik Fusion NFT asli. */
+ if(S.shopTab==="marketplace"&&S.marketTab==="rent"&&
+  document.querySelector("#scr-shop.on")){
+  _acts+=`<span class="nftnote">◈ <b>Rental benefit: NFT tier · 2x Prediction Gems bonus · cap 500 Gems/day</b>${CARDS[id]&&CARDS[id].fusion?" · Fusion Summon unlock (owned Fusion NFT keeps 4x / 2,000/day)":""}. Utility only — the NFT stays in treasury escrow, not ownership.</span>`;
  }
  $("#detailacts").innerHTML=_acts+`<button class="actbtn ghost" data-lf-onclick="h44">Close</button>`;
  $("#detail").classList.add("on");
@@ -6248,7 +6255,7 @@ async function renderNftRent(){
    <span class="mktqtybadge">1 NFT</span>${price===rentLowest?`<span class="mktlowbadge">LOWEST</span>`:""}
    <div data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${nftCardOrSlab(id,0)}</div>
    <div class="mktseller rentname">${esc(CARDS[id].name.split(",")[0])}</div>
-   <div class="rentbenefit">${fusion?"2x Gems · Fusion unlock":"2x Gems · NFT tier"}</div>
+   <div class="rentbenefit">${fusion?"2x Gems · cap 500/day · Fusion unlock":"2x Gems · cap 500/day · NFT tier"}</div>
    ${exp?`<div class="rentactive">✓ RENTED · ${rentLeftLabel(exp)}<br>until ${new Date(exp).toLocaleString()}</div>`:""}
    <button class="mktbtn rentbtn ${can?"sell":"cant"}" ${NFTRENT.busy||!can?"disabled":""}
     ${can?`data-lf-onclick="h150" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}"`:`aria-label="Not enough AEGIS to rent ${esc(CARDS[id].name)}"`}>${can?(exp?"EXTEND":"RENT")+" "+days+"D · "+price+" AEGIS":"NEED "+Math.ceil(price-Number(S.token||0))+" MORE AEGIS"}</button>
@@ -14317,7 +14324,7 @@ function renderPredict(){
   <div><div class="rh">${GEMS_IC} Free player — stake Gems, win Gems</div>
    <p>AI Duel stake <b>Gems</b> 50–100. Wins pay Gems — exchange Gems to Coin for premium cards.</p></div>
   <div class="token"><div class="rh"><span class="pm-coin"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span> Holder NFT/rental — choose Gems or $AEGIS</div>
-   <p>AI Duel stake <b>Gems</b> 50–100 or <b>$AEGIS</b> 10–100: win = stake + profit + <b>Gems bonus 2x</b> (Fusion NFT <b>4x</b>, bonus cap UR 1,000/day · Fusion 2,000/day, $AEGIS stakes only).</p>
+   <p>AI Duel stake <b>Gems</b> 50–100 or <b>$AEGIS</b> 10–100: win = stake + profit + <b>Gems bonus 2x</b> (owned Fusion NFT <b>4x</b>; bonus cap UR 1,000/day · Fusion 2,000/day · <b>Rental 2x cap 500/day</b>, $AEGIS stakes only).</p>
    ${holder?"":`<button class="pm-getnft" data-lf-onclick="h99">${AEGIS_IC} Get a UR NFT — stake $AEGIS, win token + Gems 2x (Fusion NFT 4x)</button>`}</div>
  </div>`;
  /* lf-pred-activity-server + lf-pred-activity-tab (Bos 20 Des): Activity
@@ -14469,7 +14476,7 @@ function renderProfile(){
  let body="";
  if(S.profTab==="nft"){
   body=nftCase+`<div class="panel"><h3>My NFT Collection — ${S.nfts.length} NFT</h3>
-   <p>NFTs are the highest tier only (UR), 3 cards per series, full-art action artwork with animated rainbow foil and sparkle effects. NFT holders stake $AEGIS in Predictions and win token + Gems 2x (Fusion NFT 4x).</p>
+   <p>NFTs are the highest tier only (UR), 3 cards per series, full-art action artwork with animated rainbow foil and sparkle effects. NFT holders stake $AEGIS in Predictions and win token + Gems 2x (owned Fusion NFT 4x; rental 2x, cap 500 Gems/day).</p>
    ${S.nfts.length?`<div class="nftgrid">${S.nfts.map(n=>`<div class="slot" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}"><span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("")}</div>`
     :`<button class="bigbtn" data-lf-style="margin:14px 0 0;width:100%" data-lf-onclick="h99">Gacha Box</button>`}
   </div>
@@ -14487,7 +14494,7 @@ function renderProfile(){
   <p>${S.story>=CHAPTERS.length?"The Shattered Pantheon is whole again.":"Next: Chapter "+(S.story+1)+" · "+CHAPTERS[S.story].title+" vs "+CHAPTERS[S.story].foe+"."}</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h26">Play Story</button></div>
  <div class="panel"><h3><span class="dia">◆</span> Gems — ${S.gems.toLocaleString("en-US")} · Coin — ${S.coin.toLocaleString("en-US")} · ${AEGIS_IC} $AEGIS — <span class="tokennum">${fmtLedgerAegis(S.token)}</span></h3>
-  <p>Duel rewards: win <span class="dia">◆</span>+100 Gems · <span class="coinic">C</span> Coin +3 — lose <span class="dia">◆</span>+30 · <span class="coinic">C</span> Coin +1. RP is Ranked-only (win +40 · lose +10). NFT holders stake $AEGIS in Market &amp; Duel Predictions — win token + Gems 2x (Fusion NFT 4x). Free players stake Gems.</p>
+  <p>Duel rewards: win <span class="dia">◆</span>+100 Gems · <span class="coinic">C</span> Coin +3 — lose <span class="dia">◆</span>+30 · <span class="coinic">C</span> Coin +1. RP is Ranked-only (win +40 · lose +10). NFT holders stake $AEGIS in Market &amp; Duel Predictions — win token + Gems 2x (owned Fusion NFT 4x; rental 2x, cap 500 Gems/day). Free players stake Gems.</p>
   <button class="bigbtn" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h28">Open Predictions</button></div>
  <div class="panel"><h3>Duel Pass</h3><p>Season 1 Pass unlocks exclusive card sleeves, a golden arena and bonus Gems. Coming with the LiteForge Testnet launch.</p></div>`;
  }else if(S.profTab==="history"){
@@ -14528,7 +14535,7 @@ function renderProfile(){
    ${S.wallet&&S.wallet.linked?`<button class="setbtn gold" data-lf-onclick="h230">Disconnect</button>`
    :`<button class="setbtn gold" data-lf-onclick="h231">Connect</button>`}</div>
   <div class="setrow"><span class="setic">▲▼</span>
-   <div class="settxt"><b>Predictions</b><small>Market &amp; Duel — free players stake Gems, NFT holders stake $AEGIS and win token + Gems 2x (Fusion NFT 4x).</small></div>
+   <div class="settxt"><b>Predictions</b><small>Market &amp; Duel — free players stake Gems, NFT holders stake $AEGIS and win token + Gems 2x (owned Fusion NFT 4x; rental 2x, cap 500 Gems/day).</small></div>
    <button class="setbtn" data-lf-onclick="h28">Open</button></div></div>
  <div class="panel"><h3>Email &amp; Mainnet Reward</h3>
   ${AUTH.user&&typeof lfAuthed!=="undefined"&&lfAuthed
