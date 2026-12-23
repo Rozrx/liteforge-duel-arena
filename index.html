@@ -16,8 +16,8 @@
 <!-- lf-hp-perf: library MQTT dibuang — broker publik sudah tidak dipakai (Market lewat /api/market), tapi file ~330KB tetap diunduh+parse tiap boot HP. -->
 <!-- lf-auto-login-23des: kunci kritis sebelum CSS utama termuat —
      layar Login/Register tidak boleh berkedip selagi sesi dicek. -->
-<style>body.lf-boot{background:#070d24}body.lf-boot #lfauth{display:none!important}body.lf-boot #app{visibility:hidden!important}</style>
-<link rel="stylesheet" href="assets/app.css?v=tournament-watermark-pinggir23des">
+<link rel="stylesheet" href="assets/boot.css?v=loading-premium23des">
+<link rel="stylesheet" href="assets/app.css?v=loading-premium23des">
 
 
 
@@ -31,6 +31,7 @@
 
 </head>
 <body class="lf-boot">
+<div id="lfboot" aria-label="Loading LiteForge Duel Arena"><div class="bg"></div><div class="shade"></div><img class="wm" src="assets/aegis-watermark.webp" alt=""><div class="wrap"><img class="logo" src="assets/logo-liteforge-transparan.webp" alt="LiteForge Duel Arena"><h1>LITEFORGE DUEL ARENA</h1><div class="sub">Season 1 · LitVM Testnet</div><div class="bar"><div class="fill"></div></div><div class="loading">Loading<span class="dots"><i></i><i></i><i></i></span></div></div></div>
 <div id="app"></div>
 <div id="toast"></div>
 

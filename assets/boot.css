@@ -1,0 +1,23 @@
+/* Loading premium Bos 23 Des — CSS kritis boot, dimuat sebelum app.css
+   supaya overlay tampil rapi dan Login tidak berkedip (CSP memblokir style inline). */
+body.lf-boot{background:#070d24}body.lf-boot #lfauth{display:none!important}body.lf-boot #app{visibility:hidden!important}
+
+#lfboot{display:none}body.lf-boot #lfboot{display:block;position:fixed;inset:0;z-index:9999;overflow:hidden;background:#070d24;font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#fff}
+#lfboot .bg{position:absolute;inset:-4%;background:url("home-olympus-v2.webp") center/cover no-repeat;filter:brightness(.72) saturate(1.05);animation:lfbootzoom 4s ease-out both}
+#lfboot .shade{position:absolute;inset:0;background:radial-gradient(ellipse 90% 55% at 50% 42%,rgba(7,13,36,.18),rgba(7,13,36,.78) 72%),linear-gradient(180deg,rgba(7,13,36,.55),rgba(7,13,36,.12) 34%,rgba(7,13,36,.72) 82%)}
+#lfboot .wm{position:absolute;right:-118px;top:50%;width:236px;transform:translateY(-50%);opacity:.16;filter:drop-shadow(0 0 18px rgba(255,190,60,.35))}
+#lfboot .wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 34px 54px;box-sizing:border-box}
+#lfboot .logo{width:min(252px,72vw);height:auto;filter:drop-shadow(0 10px 26px rgba(0,0,0,.65)) drop-shadow(0 0 22px rgba(255,180,50,.28));animation:lfbootlogo .9s cubic-bezier(.2,.9,.25,1.15) both}
+#lfboot h1{margin:14px 0 0;font-family:Cinzel,serif;font-weight:900;font-size:clamp(15px,4.6vw,18px);letter-spacing:2.4px;white-space:nowrap;text-align:center;color:#ffd95e;text-shadow:0 2px 0 #7a3d00,0 0 24px rgba(255,170,40,.55);animation:lfbootup .7s .25s both}
+#lfboot .sub{margin-top:7px;font-size:11px;font-weight:700;letter-spacing:3px;color:#a9c8ef;text-transform:uppercase;animation:lfbootup .7s .4s both}
+#lfboot .bar{margin-top:44px;width:min(230px,64vw);height:6px;border-radius:99px;background:rgba(10,20,52,.85);border:1px solid rgba(255,210,122,.45);overflow:hidden;box-shadow:0 0 16px rgba(255,180,50,.22);animation:lfbootup .7s .55s both}
+#lfboot .fill{height:100%;width:45%;border-radius:99px;background:linear-gradient(90deg,#b97a12,#ffd95e 55%,#fff0b0);box-shadow:0 0 12px rgba(255,205,80,.85);animation:lfbootload 1.6s ease-in-out infinite;position:relative}
+#lfboot .loading{margin-top:14px;font-size:12px;font-weight:700;letter-spacing:2.5px;color:#ffe9b8;text-transform:uppercase;animation:lfbootup .7s .65s both}
+#lfboot .dots i{display:inline-block;width:4px;height:4px;margin-left:4px;border-radius:50%;background:#ffd95e;animation:lfbootdot 1.2s infinite}
+#lfboot .dots i:nth-child(2){animation-delay:.2s}#lfboot .dots i:nth-child(3){animation-delay:.4s}
+@keyframes lfbootlogo{from{opacity:0;transform:translateY(16px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes lfbootup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes lfbootload{0%{transform:translateX(-110%)}55%{transform:translateX(90%)}100%{transform:translateX(240%)}}
+@keyframes lfbootdot{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+@keyframes lfbootzoom{from{transform:scale(1.08)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){#lfboot *{animation:none!important}}
