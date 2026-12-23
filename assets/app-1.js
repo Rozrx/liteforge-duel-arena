@@ -11483,38 +11483,35 @@ function checkEnd(){
  Promise.all([claim,new Promise(r=>setTimeout(r,900))]).then(()=>{
   const acts=chap
    ?(win
-     ?`${S.story<CHAPTERS.length?`<button class="actbtn" data-lf-onclick="h183" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(S.story)]))}">NEXT CHAPTER ›</button>`:""}
-       <button class="actbtn blue" data-lf-onclick="h184">STORY MAP</button>
+     ?`${S.story<CHAPTERS.length?`<button class="actbtn" data-lf-onclick="h183" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(S.story)]))}">NEXT CHAPTER ›</button>`:`<button class="actbtn" data-lf-onclick="h184">STORY MAP</button>`}
        <button class="actbtn ghost" data-lf-onclick="h185">HOME</button>`
-     :`<button class="actbtn" data-lf-onclick="h186" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(storyIdx)]))}">RETRY CHAPTER</button>
-       <button class="actbtn blue" data-lf-onclick="h184">STORY MAP</button>
+     :`<button class="actbtn" data-lf-onclick="h186" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(storyIdx)]))}">TRY AGAIN</button>
        <button class="actbtn ghost" data-lf-onclick="h185">HOME</button>`)
    :isPvp
-   ?`<button class="actbtn" data-lf-onclick="h187">PVP REMATCH</button>
-     <button class="actbtn blue" data-lf-onclick="h188">OPEN PACKS</button>
+   ?`<button class="actbtn" data-lf-onclick="h187">${win?"REMATCH":"TRY AGAIN"}</button>
      <button class="actbtn ghost" data-lf-onclick="h185">HOME</button>`
-   :`<button class="actbtn" data-lf-onclick="h10">DUEL AGAIN</button>
-     <button class="actbtn blue" data-lf-onclick="h188">OPEN PACKS</button>
+   :`<button class="actbtn" data-lf-onclick="h10">${win?"REMATCH":"TRY AGAIN"}</button>
      <button class="actbtn ghost" data-lf-onclick="h185">HOME</button>`;
-  $("#result").innerHTML=resultHTML({
-   win,title:win?(chap?"CHAPTER CLEAR!":"VICTORY!"):"DEFEAT",
+  const xpGain=Math.max(0,playerXP()-xpBefore),xpAfter=playerXP();
+  showResult(resultHTML({
+   win,title:win?"VICTORY":"LOSE",
+   mode:chap?"story":"casual",modeLabel:chap?"Story":"Casual",
+   foeName:foe.name,lpMe:Math.max(0,D.me.lp),lpFoe:Math.max(0,D.ai.lp),
    sub:deckOut?(win?esc(foe.name)+" cannot draw — their deck is empty.":"You cannot draw — your deck is empty.")
-        :win?(chap?"“"+esc(chap.win)+"” — "+esc(foe.name):"The arena roars your name, "+esc(S.name)+".")
-        :esc(foe.name)+" takes this duel. Shuffle up and strike back.",
+        :chap&&win?"“"+esc(chap.win)+"”":"",
    extra:storyCard?`<p class="resnote">★ New card reward — added to your Collection</p>`+cardHTML(storyCard):"",
-   chips:claimErr?[]:[
-    {icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',val:"+"+reward,label:"Gems",cls:"gem"},
-    {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',val:"+"+coinReward,label:"Coin",cls:"coin"},
-    storyBonus?{icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',val:"+"+storyBonus,label:"Chapter bonus",cls:"gem"}:null,
-    {icon:"★",val:"+"+Math.max(0,playerXP()-xpBefore),label:"XP",cls:"rp"},
+   rewards:claimErr?[]:[
+    {icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:reward,label:"Gems",cls:"gem"},
+    {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',amount:coinReward,label:"Coin",cls:"coin"},
+    storyBonus?{icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:storyBonus,label:"Chapter bonus",cls:"gem"}:null,
+    {icon:'<span class="resexp">EXP</span>',amount:xpGain,label:"EXP",cls:"exp"},
     ],
    rankUp:tierAfter!==tierBefore?tierAfter:null,
+   level:playerLevel(),progressFrom:(xpBefore%1000)/10,progressTo:(xpAfter%1000)/10,
    rankLine:claimErr?"Reward not credited: "+esc(claimErr)
-    :(chap?"Story duel · no RP":"Casual duel · no RP")
-     +" "+tierLogo(tierAfter,16)+" "+tierAfter.name+" · Arena Ladder #"+myRankPos()+"",
+    :tierLogo(tierAfter,16)+" "+tierAfter.name+" · Arena Ladder #"+myRankPos(),
    note:capNote?esc(capNote):"",
-   acts});
-  setBgm("menu");$("#result").classList.add("on");sfx(win?"win":"lose");
+   acts}));
  });
  return true;
 }
@@ -11565,16 +11562,82 @@ function resultChips(list){
  return '<div class="reschips">'+items.map(c=>
   `<span class="reschip ${c.cls||""}">${c.icon||""}<small>${c.label}</small><b>${c.val}</b></span>`).join("")+"</div>";
 }
+function resultRewardHTML(list){
+ const items=(list||[]).filter(Boolean);
+ if(!items.length)return "";
+ return `<div class="resrewards">${items.map((c,i)=>
+  `<div class="resreward ${c.cls||""}" style="--rd:${i*0.16}s">
+    <span class="resrewardicon">${c.icon||""}</span>
+    <b data-res-count="${Number(c.amount)||0}">+0</b>
+    <small>${c.label}</small></div>`).join("")}</div>`;
+}
 function resultHTML(o){
- return `<div class="resultbox ${o.win?"win":"lose"}">
+ const ranked=o.mode==="ranked";
+ const rpDelta=Number(o.rpDelta)||0;
+ const rpBefore=Number.isFinite(o.rpBefore)?o.rpBefore:Math.max(0,(Number(o.rpAfter)||0)-rpDelta);
+ const rpAfter=Number.isFinite(o.rpAfter)?o.rpAfter:rpBefore+rpDelta;
+ const progFrom=Math.max(0,Math.min(100,Number(o.progressFrom)||0));
+ const progTo=Math.max(0,Math.min(100,Number.isFinite(o.progressTo)?o.progressTo:progFrom));
+ const foeLine=o.foeName?`<p class="resfoe">${esc(o.modeLabel||"Duel")} · ${o.win?esc(o.foeName)+" defeated":"Defeated by "+esc(o.foeName)} · LP ${Number(o.lpMe||0).toLocaleString("en-US")} – ${Number(o.lpFoe||0).toLocaleString("en-US")}</p>`:"";
+ const rewards=o.rewards||(o.chips||[]).filter(Boolean).map(c=>({
+  icon:c.icon,label:c.label,cls:c.cls,amount:parseInt(String(c.val).replace(/[^0-9-]/g,""),10)||0}));
+ return `<div class="resultbox lf-result-final ${o.win?"win":"lose"}">
+  <img class="reswm" src="assets/aegis-watermark.webp" alt="" aria-hidden="true">
+  <div class="resemblem" aria-hidden="true">
+   <span class="resflames"><i></i><i></i><i></i><i></i><i></i></span>
+   <img src="assets/result-${o.win?"victory":"lose"}-emblem.webp" alt="">
+   <span class="resembers"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+   ${o.win?"":`<svg class="rescrack" viewBox="0 0 200 170" aria-hidden="true"><path d="M104 4 L88 48 L116 82 L92 122 L108 166 M88 48 L48 68 L24 62 M116 82 L154 98 L178 90 M92 122 L56 142 M108 166 L142 154"/></svg>
+   <span class="resshards"><i></i><i></i><i></i><i></i></span>`}
+  </div>
   <div class="rt">${o.title}</div>
-  <p class="ressub">${o.sub}</p>
+  ${foeLine}
+  ${o.win?"":`<p class="resluck">Better Luck Next Time!</p>`}
+  ${o.sub?`<p class="ressub">${o.sub}</p>`:""}
   ${o.extra||""}
-  ${resultChips(o.chips||[])}
-  ${o.rankUp?`<div class="resrankup">${tierLogo(o.rankUp,34)}<span>RANK UP!<small>You reached ${o.rankUp.name}</small></span></div>`:""}
-  ${o.rankLine?`<p class="resrank">${o.rankLine}</p>`:""}
+  <div class="resrewards-title">Rewards</div>
+  ${resultRewardHTML(rewards)}
+  ${o.rankUp?`<div class="resrankup">${tierLogo(o.rankUp,30)}<span>RANK UP!<small>You reached ${o.rankUp.name}</small></span></div>`:""}
+  <div class="resprogress">
+   <div class="resprogress-title">Rank Progress</div>
+   <div class="resbar"><span data-res-bar data-from="${progFrom}" data-to="${progTo}" style="width:${progFrom}%"></span><i data-res-knob data-from="${progFrom}" data-to="${progTo}" style="left:${progFrom}%"></i></div>
+   <p class="resrank">${ranked
+     ?`Lv. ${o.level||playerLevel()} · <span data-res-rp data-from="${rpBefore}" data-to="${rpAfter}">${rpBefore.toLocaleString("en-US")}</span> RP (${rpDelta>=0?"+":""}${rpDelta})`
+     :`Lv. ${o.level||playerLevel()}${o.rankLine?" · "+o.rankLine:""}`}</p>
+  </div>
   ${o.note?`<p class="resnote">${o.note}</p>`:""}
   <div class="actrow">${o.acts}</div></div>`;
+}
+function animateResult(){
+ const root=$("#result .lf-result-final");if(!root)return;
+ const counts=[...root.querySelectorAll("[data-res-count]")];
+ const bar=root.querySelector("[data-res-bar]"),knob=root.querySelector("[data-res-knob]");
+ const rp=root.querySelector("[data-res-rp]");
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const finish=()=>{
+  counts.forEach(el=>el.textContent="+"+(Number(el.dataset.resCount)||0).toLocaleString("en-US"));
+  if(bar)bar.style.width=bar.dataset.to+"%";
+  if(knob)knob.style.left=knob.dataset.to+"%";
+  if(rp)rp.textContent=(Number(rp.dataset.to)||0).toLocaleString("en-US");
+ };
+ if(reduced){finish();return}
+ const start=performance.now(),dur=950;
+ const tick=now=>{
+  const p=Math.min(1,(now-start)/dur),e=1-Math.pow(1-p,3);
+  counts.forEach((el,i)=>{
+   const q=Math.min(1,Math.max(0,(p-i*0.12)/0.78)),ee=1-Math.pow(1-q,3);
+   el.textContent="+"+Math.round((Number(el.dataset.resCount)||0)*ee).toLocaleString("en-US")});
+  if(bar){const v=Number(bar.dataset.from)+(Number(bar.dataset.to)-Number(bar.dataset.from))*e;
+   bar.style.width=v+"%";if(knob)knob.style.left=v+"%"}
+  if(rp)rp.textContent=Math.round(Number(rp.dataset.from)+(Number(rp.dataset.to)-Number(rp.dataset.from))*e).toLocaleString("en-US");
+  if(p<1&&root.isConnected)requestAnimationFrame(tick);else finish();
+ };
+ requestAnimationFrame(tick);
+}
+function showResult(html){
+ $("#result").innerHTML=html;
+ setBgm("menu");$("#result").classList.add("on");
+ animateResult(); /* Bos 23 Des: Victory/Lose tanpa sound */
 }
 function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gems · <span class="coinic">C</span> Coin +'+(r.coin||0)+((r.rp||0)>0?" · ★ +"+r.rp+" RP":"")}
 /* ---- TOURNAMENT (Bos 22 Des 20:31): bracket 8 Gems + AEGIS ---- */
@@ -11615,7 +11678,7 @@ async function renderTournament(){
     :t.status==="finished"?"Finished"+(t.champion?" · Champion "+esc(t.champion):"")
     :"Open · "+(t.seatsTaken||0)+"/8 seats";
    const fillTxt=t.status==="open"&&t.fillAt&&t.seatsTaken>0
-    ?`<p class="rankednote">Challengers fill empty seats at ${new Date(t.fillAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})} if the bracket is not full.</p>`:"";
+    ?`<p class="rankednote">Duelists fill empty seats at ${new Date(t.fillAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})} if the bracket is not full.</p>`:"";
    /* bracket MOBA + watermark per Tournament (Bos 23 Des):
       Gems watermark Gems, AEGIS logo AEGIS, zkLTC logo zkLTC */
    const wmSrc=kind==="aegis"?"assets/aegis-logo.png"
@@ -13274,18 +13337,24 @@ async function pvpShowResult(view){
   :(win?"The arena roars your name, "+esc(S.name)+".":esc(view.foe.name)+" takes this duel. Shuffle up and strike back.");
  const tierNow=tierOf(S.rp),tierWas=tierOf(Math.max(0,S.rp-(r.rp||0)));
  const chap=view.mode==="story"&&view.storyIdx!==null&&view.storyIdx!==undefined?CHAPTERS[view.storyIdx]:null;
- $("#result").innerHTML=resultHTML({
-  win,title:win?(chap?"CHAPTER CLEAR!":"VICTORY!"):"DEFEAT",
-  sub:chap&&win?"“"+esc(chap.win)+"” — "+esc(view.foe.name):reason,
+ const xpGain=(win?200:80)+(r.rp||0)+(r.firstClear?150:0),xpAfter=playerXP(),xpBefore=Math.max(0,xpAfter-xpGain);
+ const modeLabel={ranked:"Ranked",casual:"Casual",story:"Story",tournament:"Tournament",bot:"Instant",private:"Private"}[view.mode]||"Duel";
+ showResult(resultHTML({
+  win,title:win?"VICTORY":"LOSE",
+  mode:view.mode,modeLabel,foeName:view.foe.name,
+  lpMe:Math.max(0,view.me&&view.me.lp||0),lpFoe:Math.max(0,view.foe&&view.foe.lp||0),
+  sub:chap&&win?"“"+esc(chap.win)+"”":reason,
   extra:r.storyCard?`<p class="resnote">★ New card reward — added to your Collection</p>`+cardHTML(r.storyCard):"",
-  chips:[
-   {icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',val:"+"+(r.gems||0),label:"Gems",cls:"gem"},
-   {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',val:"+"+(r.coin||0),label:"Coin",cls:"coin"},
-   (r.storyBonus||0)>0?{icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',val:"+"+r.storyBonus,label:"Chapter bonus",cls:"gem"}:null,
-   (r.rp||0)>0?{icon:"★",val:"+"+r.rp,label:"Ranked RP",cls:"rp"}:null,
-   {icon:"★",val:"+"+((win?200:80)+(r.rp||0)+(r.firstClear?150:0)),label:"XP",cls:"rp"}], /* lf-mat12-xp */
+  rewards:[
+   {icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:r.gems||0,label:"Gems",cls:"gem"},
+   {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',amount:r.coin||0,label:"Coin",cls:"coin"},
+   (r.storyBonus||0)>0?{icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:r.storyBonus,label:"Chapter bonus",cls:"gem"}:null,
+   {icon:'<span class="resexp">EXP</span>',amount:xpGain,label:"EXP",cls:"exp"}],
   rankUp:tierNow!==tierWas?tierNow:null,
-  rankLine:tierLogo(tierNow,16)+" "+tierNow.name+" · "+S.rp.toLocaleString("en-US")+" RP · Rank #"+myRankPos(),
+  level:playerLevel(),progressFrom:(xpBefore%1000)/10,progressTo:(xpAfter%1000)/10,
+  rpDelta:view.mode==="ranked"?(r.rp||0):0,
+  rpBefore:Math.max(0,S.rp-(r.rp||0)),rpAfter:S.rp,
+  rankLine:tierLogo(tierNow,16)+" "+tierNow.name+" · Rank #"+myRankPos(),
   note:view.storyCompleteReplay?"Story complete — replay duels pay no Gems or Coin."
       :view.rewardCooldown?"Reward cooldown — wait a few seconds between duels."+(chap&&win?" Chapter bonus is kept — clear it again after the cooldown.":"")
       :view.mode==="story"
@@ -13300,11 +13369,9 @@ async function pvpShowResult(view){
       :view.rewardCapped?"Daily PvP reward cap reached — RP only.":"",
   acts:chap
    ?(win
-     ?`${S.story<CHAPTERS.length?`<button class="actbtn" data-lf-onclick="h183" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(S.story)]))}">NEXT CHAPTER ›</button>`:""}
-       <button class="actbtn blue" data-lf-onclick="h184">STORY MAP</button>
+     ?`${S.story<CHAPTERS.length?`<button class="actbtn" data-lf-onclick="h183" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(S.story)]))}">NEXT CHAPTER ›</button>`:`<button class="actbtn" data-lf-onclick="h184">STORY MAP</button>`}
        <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`
-     :`<button class="actbtn" data-lf-onclick="h186" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.storyIdx)]))}">RETRY CHAPTER</button>
-       <button class="actbtn blue" data-lf-onclick="h184">STORY MAP</button>
+     :`<button class="actbtn" data-lf-onclick="h186" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.storyIdx)]))}">TRY AGAIN</button>
        <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`)
    :view.mode==="tournament"
    ?`<button class="actbtn" data-lf-onclick="h187">TOURNAMENT BRACKET</button>
@@ -13313,12 +13380,10 @@ async function pvpShowResult(view){
    ?`<button class="actbtn blue" data-lf-onclick="h187">RANKED LOBBY</button>
      <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`
    :view.mode==="casual"
-   ?`<button class="actbtn" data-lf-onclick="h189">REMATCH CASUAL</button>
+   ?`<button class="actbtn" data-lf-onclick="h189">${win?"REMATCH":"TRY AGAIN"}</button>
      <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`
-   :`<button class="actbtn" data-lf-onclick="h191" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.mode)]))}">${view.mode==="bot"?"REMATCH":"PVP REMATCH"}</button>
-    <button class="actbtn blue" data-lf-onclick="h187">RANKED LOBBY</button>
-    <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`});
- setBgm("menu");$("#result").classList.add("on");sfx(win?"win":"lose");
+   :`<button class="actbtn" data-lf-onclick="h191" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(view.mode)]))}">${win?"REMATCH":"TRY AGAIN"}</button>
+    <button class="actbtn ghost" data-lf-onclick="h190">HOME</button>`}));
 }
 /* ================= PREDICTION · Market & Duel =================
    Semua pemain bisa masuk. Tanpa NFT stake Gems 50-500 menang Gems
