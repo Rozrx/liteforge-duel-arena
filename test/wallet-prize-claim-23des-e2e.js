@@ -58,6 +58,7 @@ globalThis.fetch = async (url, opts = {}) => {
       case "eth_getTransactionCount":
         return ok("0x" + rpcState.nonce.toString(16));
       case "eth_gasPrice": return ok("0x3b9aca00");
+      case "eth_estimateGas": return ok("0x53b6"); // 21430 LitVM
       case "eth_sendRawTransaction": {
         const raw = params[0];
         const hash = "0x" + Buffer.from(

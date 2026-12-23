@@ -1274,6 +1274,37 @@ async function escrowBroadcastPrepared(db, listing, field, rawField, txParams, w
         }
         return { txHash };
       }
+      if (/intrinsic gas too low/i.test(msg)) {
+        const found = await rpcCall("eth_getTransactionByHash", [txHash])
+          .catch(() => null);
+        if (found) return { txHash };
+        // Raw lama tidak akan pernah mine (gas < intrinsic) dan
+        // nonce belum terpakai: kosongkan raw persis ini, kembalikan
+        // penanda nonce signer ke nonce raw lama (field RLP pertama)
+        // supaya tx pengganti memakai nonce yang sama, tanpa celah.
+        try {
+          const b = hexToBytes(raw); let i = 0;
+          const head = b[i++];
+          if (head >= 0xf8) i += head - 0xf7;
+          let oldNonce = 0;
+          const fh = b[i];
+          if (fh < 0x80) oldNonce = fh;
+          else if (fh > 0x80 && fh < 0xb8) {
+            for (let j = 1; j <= fh - 0x80; j++)
+              oldNonce = oldNonce * 256 + b[i + j];
+          }
+          if (oldNonce > 0) await db.prepare(
+            `UPDATE secrets SET value = CAST(MIN(CAST(value AS INTEGER), ?) AS TEXT)
+             WHERE key = 'market_signer_nonce'`).bind(oldNonce).run();
+        } catch (_) {}
+        await db.prepare(`UPDATE zkltc_prize_claims
+          SET tx_hash = NULL, raw_tx = NULL, status = 'pending',
+              updated_at = ?
+          WHERE id = ? AND tx_hash = ? AND status = 'sent'`)
+          .bind(Date.now(), claim.id, txHash).run();
+        claim.tx_hash = null; claim.raw_tx = null; claim.status = "pending";
+        return { retry: true };
+      }
       if (/insufficient funds|invalid signature|gas too low/i.test(msg))
         throw e;
       // Ambiguous RPC failure: tx may be in mempool. Keep hash/raw;
@@ -1420,12 +1451,21 @@ async function prizeClaimBroadcast(db, claim) {
       const valueWei = BigInt(claim.amount_wei);
       await rpcCall("eth_call", [{ from: esc.address, to: claim.wallet,
         value: "0x" + valueWei.toString(16) }, "latest"]);
+      // LitVM native transfer intrinsic >21000 (terukur 21430);
+      // estimate + buffer, jangan hardcode 21000 (claim Bos macet).
+      let gasLimit = 50000;
+      try {
+        const est = Number(BigInt(await rpcCall("eth_estimateGas",
+          [{ from: esc.address, to: claim.wallet,
+             value: "0x" + valueWei.toString(16) }])));
+        if (est > 0) gasLimit = Math.max(30000, Math.ceil(est * 1.3));
+      } catch (_) {}
       let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
       if (gasPrice < 1000000n) gasPrice = 1000000n;
       if (gasPrice > 100000000000n) gasPrice = 100000000000n;
       const bal = BigInt(await rpcCall("eth_getBalance",
         [esc.address, "latest"]));
-      if (bal < valueWei + gasPrice * 21000n)
+      if (bal < valueWei + gasPrice * BigInt(gasLimit))
         throw new Error("Payout wallet balance cannot cover prize + gas yet.");
       const stored = await db.prepare(
         "SELECT value FROM secrets WHERE key = 'market_signer_nonce'")
@@ -1434,7 +1474,7 @@ async function prizeClaimBroadcast(db, claim) {
         Number(BigInt(await rpcCall("eth_getTransactionCount",
           [esc.address, "pending"]))),
         stored ? Number(stored.value) || 0 : 0);
-      raw = signLegacyTx(esc.key, { nonce, gasPrice, gasLimit: 21000,
+      raw = signLegacyTx(esc.key, { nonce, gasPrice, gasLimit,
         to: claim.wallet, value: valueWei, data: "0x" });
       txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
       const cas = await db.prepare(`UPDATE zkltc_prize_claims
@@ -15945,7 +15985,7 @@ export async function onRequest(context) {
             if (gasPrice > 100000000000n) gasPrice = 100000000000n;
             const bal = BigInt(await rpcCall("eth_getBalance",
               [signer.address, "latest"]));
-            if (bal < amountWei + gasPrice * 21000n)
+            if (bal < amountWei + gasPrice * 50000n)
               return json({ error: "Payout wallet cannot cover prize + gas yet. Your prize balance is safe — try again later." }, 503);
           } catch (e) {
             return json({ error: "Payout check failed — nothing was debited. Try again in a minute." }, 503);
