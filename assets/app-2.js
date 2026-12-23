@@ -14,7 +14,10 @@ function lfMode(m){lfModeName=m;
  document.getElementById("lf-go").textContent=m==="login"?"LOGIN":"CREATE ACCOUNT";
  document.getElementById("lf-pass").autocomplete=m==="login"?"current-password":"new-password";
  const ef=document.getElementById("lf-email-field"),en=document.getElementById("lf-email-note");
- if(ef)ef.style.display=m==="register"?"block":"none";
+ /* lf-send-verif-login-24des (Bos 24 Des 03:16): kolom Email tampil
+    juga di Login supaya tombol SEND VERIF + Forgot password langsung
+    bisa dipakai tanpa tap dulu. Catatan email tetap Register saja. */
+ if(ef)ef.style.display="block";
  if(en)en.style.display=m==="register"?"flex":"none";
  document.getElementById("lf-err").textContent="";}
 function lfApply(data){
@@ -177,6 +180,25 @@ async function lfForgotPassword(){
   const d=await r.json().catch(()=>({}));
   if(err)err.textContent=d.message||"If that email belongs to an account, a reset link is on its way.";
  }catch(e){if(err)err.textContent="Cannot reach the account server."}}
+/* lf-send-verif-login-24des (Bos 24 Des 03:16 "Kasi tombol send verif"):
+   kirim email verifikasi dari layar Login, sebelum login. Server
+   enumeration-safe: respons sama ada/tidak ada akun / sudah verified. */
+async function lfSendVerifLogin(){
+ const emailEl=document.getElementById("lf-email");
+ const email=emailEl?emailEl.value.trim().toLowerCase():"";
+ const err=document.getElementById("lf-err");
+ const btn=document.getElementById("lf-send-verif");
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+  if(err)err.textContent="Enter your account email above first, then tap SEND VERIF.";
+  if(emailEl){emailEl.closest(".lf-field").style.display="block";emailEl.focus()}return}
+ if(btn){btn.disabled=true;btn.textContent="SENDING…"}
+ try{
+  const r=await fetch("/api/email-verify/request-public",{method:"POST",
+   headers:{"content-type":"application/json"},body:JSON.stringify({email})});
+  const d=await r.json().catch(()=>({}));
+  if(err)err.textContent=d.message||"If that email belongs to an unverified account, a verification link is on its way — check your inbox.";
+ }catch(e){if(err)err.textContent="Cannot reach the account server."}
+ finally{if(btn){btn.disabled=false;btn.textContent="SEND VERIF"}}}
 async function lfSaveEmail(){
  const el=document.getElementById("profemail");
  const email=el?el.value.trim().toLowerCase():"";

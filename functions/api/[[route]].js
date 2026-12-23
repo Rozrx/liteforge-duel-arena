@@ -968,6 +968,7 @@ function publicConfig() {
       tournamentBotHard: "lf-tournament-zkltc-king-bot-keras24des",
       battleBgmVolume: "lf-musik-battle-nyaring-085-file-plus6db-24des",
       resetTidakMuter: "lf-reset-tidak-muter-24des",
+      sendVerifLogin: "lf-send-verif-login-24des",
       chapterRewards: CHAPTER_REWARDS, welcomeGems: WELCOME_GEMS,
       welcomeCoin: WELCOME_COIN, holderGrantAegis: HOLDER_AEGIS_GRANT_TENTHS / 10,
       reset: "00:00 WIB" },
@@ -15437,6 +15438,31 @@ export async function onRequest(context) {
         .bind(row.user_id).run();
       await ledger(db, row.user_id, "password_reset", {});
       return json({ ok: true, message: "Password changed. Log in with your new password." });
+    }
+
+    /* lf-send-verif-login-24des (Bos 24 Des 03:16): tombol SEND VERIF
+       di layar Login — kirim verifikasi sebelum login. Enumeration-
+       safe seperti password-reset: respons generik sama ada/tidak ada
+       akun / sudah verified / provider mati. Rate limit per IP +
+       email-hash. Hanya akun belum verified yang benar-benar dikirim. */
+    if (route === "email-verify/request-public" && method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const email = normalizeEmail(body.email);
+      const generic = { ok: true, emailProviderConfigured: emailProviderConfigured(),
+        message: emailProviderConfigured()
+          ? "If that email belongs to an unverified account, a verification link is on its way — check your inbox."
+          : "Email verification is not active yet — the email provider is not configured. Your account and progress are safe." };
+      if (!email) return json(generic);
+      const ekey = `emailverifypub|${ip}|${(await sha256(email)).slice(0, 24)}`;
+      if (!(await claimRateSlot(db, ekey, 5, RATE_WINDOW_MS)))
+        return json(generic);
+      if (!emailProviderConfigured()) return json(generic);
+      const row = await db.prepare(
+        "SELECT id, email, email_verified_at FROM users WHERE email = ?")
+        .bind(email).first();
+      if (row && !row.email_verified_at)
+        await sendVerifyEmail(db, row, new URL(request.url).origin);
+      return json(generic);
     }
 
     if (route === "account/email-verify/request" && method === "POST") {
