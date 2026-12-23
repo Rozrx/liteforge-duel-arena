@@ -52,9 +52,9 @@ const seed=(kind,prize,status,age)=>{
   sqlite.prepare(`INSERT INTO tournaments(id,kind,status,created_at,finished_at)
     VALUES(?,?,?,?,?)`).run(id,kind,status,now-age,status==="finished"?now-age+1000:null);
   sqlite.prepare(`INSERT INTO tournament_entries
-    (tournament_id,user_id,name,seat,is_bot,status,prize_amount,prize_paid,created_at,last_seen)
-    VALUES(?,?,?,1,0,?,?,?, ?,?)`).run(id,uid,"claimbos",
-      status==="finished"?"champion":"waiting",prize,status==="finished"?1:0,now-age,now-age);
+    (tournament_id,user_id,name,seat,is_bot,status,round_reached,prize_amount,prize_paid,created_at,last_seen)
+    VALUES(?,?,?,1,0,?,?,?,?,?,?)`).run(id,uid,"claimbos",
+      status==="finished"?"champion":"waiting",status==="finished"?3:0,prize,status==="finished"?1:0,now-age,now-age);
 };
 seed("gems",400,"finished",400000); seed("gems",0,"open",100000);
 seed("aegis",160,"finished",400000); seed("aegis",0,"running",100000);
@@ -73,6 +73,25 @@ const bal=sqlite.prepare("SELECT gems,token_tenths,zkltc_micro FROM economy WHER
 ck("saldo tidak dobel sesudah claim",bal.gems===1000&&bal.token_tenths===1000&&bal.zkltc_micro===1000,JSON.stringify(bal));
 r=await api("pvp/tournament/claim","POST",{kind:"salah"});
 ck("kind salah ditolak",r.status===400);
+/* Bos 23 Des 23:42: kalah quarter tidak dapat claim, walau
+   prize lama tercatat; semifinalis kalah tetap dapat. */
+sqlite.prepare(`INSERT INTO tournaments(id,kind,status,created_at,finished_at)
+  VALUES('old_gems_quarter','gems','finished',?,?)`).run(now-500000,now-499000);
+sqlite.prepare(`INSERT INTO tournament_entries
+  (tournament_id,user_id,name,seat,is_bot,status,round_reached,prize_amount,prize_paid,created_at,last_seen)
+  VALUES('old_gems_quarter',?,'claimbos',1,0,'eliminated',1,100,1,?,?)`).run(uid,now-500000,now-500000);
+sqlite.prepare(`INSERT INTO tournaments(id,kind,status,created_at,finished_at)
+  VALUES('old_aegis_semi','aegis','finished',?,?)`).run(now-500000,now-499000);
+sqlite.prepare(`INSERT INTO tournament_entries
+  (tournament_id,user_id,name,seat,is_bot,status,round_reached,prize_amount,prize_paid,created_at,last_seen)
+  VALUES('old_aegis_semi',?,'claimbos',1,0,'eliminated',2,40,1,?,?)`).run(uid,now-500000,now-500000);
+r=await api("pvp/tournament/state","GET");
+ck("kalah quarter Gems tidak ada claim",r.data.tournaments.gems.myUnclaimedPrize.amount===0,JSON.stringify(r.data.tournaments.gems.myUnclaimedPrize));
+ck("kalah semifinal AEGIS tetap claim 4",r.data.tournaments.aegis.myUnclaimedPrize.amount===4,JSON.stringify(r.data.tournaments.aegis.myUnclaimedPrize));
+r=await api("pvp/tournament/claim","POST",{kind:"gems"});
+ck("claim quarter ditolak nol",r.status===200&&r.data.claimed===0&&r.data.count===0,JSON.stringify(r.data).slice(0,200));
+r=await api("pvp/tournament/claim","POST",{kind:"aegis"});
+ck("claim semifinal AEGIS 4",r.status===200&&r.data.claimed===4&&r.data.count===1,JSON.stringify(r.data).slice(0,200));
 
 /* ---------- UI HP390 ---------- */
 const shots=path.join(root,"shots-tournament-claim-semua-23des");

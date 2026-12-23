@@ -3331,6 +3331,20 @@ const MIGRATIONS = [
     `CREATE INDEX IF NOT EXISTS idx_tourney_entries_unclaimed
      ON tournament_entries (user_id, prize_paid, prize_claimed_at)`,
   ]},
+  { version: 45, statements: [
+    // lf-tournament-claim-posisi-23des (Bos 23 Des 23:42): kalah
+    // quarter TIDAK dapat hadiah. Logika lama memberi pool ke
+    // manusia satu-satunya walau gugur quarter, dan tombol CLAIM
+    // baru memunculkannya lagi. Claim lama posisi quarter
+    // di-void (saldo yang sudah terkredit aturan lama tidak
+    // ditarik); claim sah hanya champion/runner/semifinalis.
+    `UPDATE tournament_entries
+     SET prize_claimed_at = CAST(strftime('%s','now') AS INTEGER) * 1000
+     WHERE prize_paid = 1 AND prize_amount > 0
+       AND prize_claimed_at IS NULL
+       AND COALESCE(round_reached, 0) < 2
+       AND status != 'champion'`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -12593,6 +12607,7 @@ async function tourneyUnclaimedPrizes(db, userId) {
     JOIN tournaments t ON t.id = e.tournament_id
     WHERE e.user_id = ? AND e.prize_paid = 1
       AND e.prize_amount > 0 AND e.prize_claimed_at IS NULL
+      AND (COALESCE(e.round_reached, 0) >= 2 OR e.status = 'champion')
     GROUP BY t.kind`).bind(userId).all();
   for (const r of rows.results || []) {
     if (!out[r.kind]) continue;
@@ -13250,6 +13265,7 @@ async function pvpRoute(db, request, route, method) {
       SET prize_claimed_at = ?, prize_claim_token = ?
       WHERE user_id = ? AND prize_paid = 1 AND prize_amount > 0
         AND prize_claimed_at IS NULL
+        AND (COALESCE(round_reached, 0) >= 2 OR status = 'champion')
         AND tournament_id IN
           (SELECT id FROM tournaments WHERE kind = ?)`)
       .bind(now, token, user.id, kind).run();
