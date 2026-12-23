@@ -11786,11 +11786,11 @@ function pvpCleanAvatar(a){
  if(/^assets\/[A-Za-z0-9._/-]+$/.test(a))return a;
  if(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(a))return a;
  return null}
-async function pvpApi(path,method,body){
+async function pvpApi(path,method,body,timeoutMs){
  const r=await fetch(path,{method:method||"GET",
   headers:body?{"content-type":"application/json"}:undefined,
   body:body?JSON.stringify(body):undefined,
-  signal:AbortSignal.timeout(12000)});
+  signal:AbortSignal.timeout(timeoutMs||12000)});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){const e=new Error(d.error||"PvP server error");e.data=d;e.status=r.status;throw e}
  return d}
@@ -12121,13 +12121,34 @@ async function tourneyEnter(kind){
  }catch(e){toast(e.message,6000);sfx("error")}
  finally{_tourneyBusy=false}
 }
-async function tourneyEnterMatch(){
+async function tourneyEnterMatch(ev){
+ /* Bos 24 Des 01:59: klik ENTER kena "signal timed out" mentah.
+    Masuk duel bisa memicu giliran bot server dulu: beri 20 dtk,
+    coba lagi otomatis maks 3x (GET idempoten), tombol dikunci
+    selama proses, pesan gagal bahasa manusia. */
+ const btn=ev&&ev.currentTarget;
+ const matchId=btn&&btn.dataset?btn.dataset.tourneyMatch:"";
+ if(btn){if(btn.disabled)return;btn.disabled=true;btn.textContent="ENTERING DUEL…"}
  try{
-  const d=await pvpApi("/api/pvp/active");
-  if(d.view){pvpEnter(d.view);return}
-  toast("Your tournament duel is being prepared — refresh the bracket in a few seconds.");
-  renderTournament();
- }catch(e){toast(e.message,5000);sfx("error")}
+  let lastErr=null;
+  for(let i=0;i<3;i++){
+   try{
+    const d=await pvpApi("/api/pvp/active"+(matchId?"?matchId="+encodeURIComponent(matchId):""),
+     "GET",undefined,20000);
+    if(d.view){pvpEnter(d.view);return}
+    toast("Your tournament duel is being prepared — refresh the bracket in a few seconds.");
+    renderTournament();return;
+   }catch(e){
+    lastErr=e;
+    if(e&&e.status)throw e; /* error server jelas: jangan ulang */
+    await new Promise(res=>setTimeout(res,1000));
+   }
+  }
+  throw lastErr||new Error("enter failed");
+ }catch(e){
+  toast(e&&e.status?e.message:"Connection slow — tap ENTER TOURNAMENT DUEL again.",6000);
+  sfx("error");renderTournament();
+ }
 }
 async function pvpLoadHistory(){
  const el=$("#pvphistory");if(!el||!lfAuthed)return;

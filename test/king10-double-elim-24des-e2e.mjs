@@ -28,7 +28,7 @@ async function makeUser(name){
         ...(cookie?{cookie}:{})},
       body:body===undefined?undefined:JSON.stringify(body)});
     const res=await onRequest({request:req,env:{DB:db},
-      params:{route:route.split("/")}});
+      params:{route:route.split("?")[0].split("/")}});
     const sc=res.headers.get("set-cookie");
     if(sc&&sc.includes("lf_session=")&&!sc.includes("Max-Age=0"))
       cookie=sc.split(";")[0];
@@ -63,6 +63,14 @@ for(let seat=1;seat<=10;seat++){
     VALUES('king10_de',?,?,?,?, 'waiting',?,?)`)
     .run(human?human.id:null,name,seat,human?0:1,now-1000,now).lastInsertRowid));
 }
+// Pemain asli masuk King membawa deck tersimpan di entry; tanpa
+// deck manusia langsung deckout sesudah giliran bot.
+sqlite.prepare("UPDATE tournament_entries SET deck=? WHERE tournament_id='king10_de' AND user_id=?")
+  .run(JSON.stringify({deck:["pegasus","pegasus","harpy","harpy","amaterasu","amaterasu",
+    "pyrewing","pyrewing","emberwhelp","emberwhelp","pyrejet","pyrejet","emberbot","griffin",
+    "ares","cerberus","fenrir","ritelabyrinth","wratholympus","shattersnare","ambrosia",
+    "mirrormedusa","sealfates","nectargods","fieldmyth","fieldgods","fielddragon","fieldmecha",
+    "pegasus","harpy"],extra:[]}),runner.id);
 let r=await bettorA.api("pvp/tournament/state","GET");
 let t=r.data.tournaments.king;
 ck("King bracketSize 10",t.bracketSize===10,JSON.stringify(t).slice(0,200));
@@ -76,6 +84,30 @@ sqlite.prepare("UPDATE tournaments SET prediction_closes_at=? WHERE id='king10_d
 r=await bettorA.api("pvp/tournament/state","GET"); t=r.data.tournaments.king;
 ck("Upper R1 5 match",t.status==="running"&&t.matches.length===5&&t.matches.every(m=>m.round===1),
   JSON.stringify(t.matches));
+// Bos 24 Des 01:59: ENTER TOURNAMENT DUEL "signal timed out".
+// Match manusia seat2 harus bisa dimasuki lewat matchId bracket,
+// orang lain tidak bisa, matchId ngawur 404.
+r=await runner.api("pvp/tournament/state","GET");
+const myMatchId=r.data.tournaments.king.myMatchId;
+ck("King myMatchId tampil untuk ENTER",!!myMatchId,JSON.stringify(r.data.tournaments.king).slice(0,240));
+const t0=Date.now();
+r=await runner.api("pvp/active?matchId="+encodeURIComponent(myMatchId),"GET");
+ck("ENTER duel King dapat view tournament",
+  r.status===200&&r.data.view&&r.data.view.matchId===myMatchId&&r.data.view.mode==="tournament",
+  JSON.stringify({d:r.data,row:sqlite.prepare("SELECT id,p1,p2,status,winner,version FROM pvp_matches WHERE id=?").get(myMatchId),st:(()=>{const x=JSON.parse(sqlite.prepare("SELECT state FROM pvp_matches WHERE id=?").get(myMatchId).state);return{mode:x.mode,turnUser:x.turnUser,winner:x.winner,endReason:x.endReason,deadline:x.deadline,now:Date.now(),log:String(x.log||"").slice(-300)}})()}).slice(0,900));
+ck("ENTER duel King cepat (<5 dtk lokal)",Date.now()-t0<5000,String(Date.now()-t0));
+r=await bettorA.api("pvp/active?matchId="+encodeURIComponent(myMatchId),"GET");
+ck("bukan peserta tidak bisa masuk match King",r.status===404,JSON.stringify(r.data));
+r=await runner.api("pvp/active?matchId=ngawur","GET");
+ck("matchId ngawur 404",r.status===404,JSON.stringify(r.data));
+const appSrc=fs.readFileSync(path.join(root,"assets/app-1.js"),"utf8");
+ck("klien ENTER retry 20 dtk tanpa pesan signal mentah",
+  appSrc.includes("ENTERING DUEL")&&appSrc.includes('"GET",undefined,20000')&&
+  appSrc.includes("Connection slow"));
+const routeSrc=fs.readFileSync(path.join(root,"functions/api/[[route]].js"),"utf8");
+ck("server aksi bot satu batch + poll bracket tidak drive bot",
+  routeSrc.includes("db.batch(actions.map")&&
+  routeSrc.includes("Poll bracket 5 dtk jangan ikut menjalankan giliran bot"));
 // seat1 selalu menang, match lain entry_a menang; tandai done lalu advance
 for(let guard=0;guard<30;guard++){
   const open=sqlite.prepare(`SELECT * FROM tournament_matches

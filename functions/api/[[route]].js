@@ -824,6 +824,7 @@ function publicConfig() {
     tourneyAegisMinPrize24des: "lf-tournament-aegis-minimum-16-8-4-subsidi-24des",
     prizeClaimContract24des: "lf-prize-claim-contract-24des",
     kingStart24des: "lf-king-penuh-prediction-countdown-start24des",
+    kingEnterTimeout24des: "lf-king-enter-duel-anti-signal-timeout24des",
     prizeClaim: { contract: PRIZE_CLAIM_CONTRACT,
       owner: NFT_V2_SAFE_ADDRESS, treasury: TREASURY_ADDRESS,
       signer: SIGNER_ADDRESS, maxPerClaim: "0.01",
@@ -12602,10 +12603,15 @@ async function pvpRunBotTurn(db, match) {
       Date.now() + PVP_TURN_MS + Math.min(30000, actions.length * 1800));
   if (!(await pvpPersist(db, match, state)))
     return db.prepare("SELECT * FROM pvp_matches WHERE id = ?").bind(match.id).first();
-  for (const action of actions)
-    await db.prepare(`INSERT INTO pvp_actions (match_id, user_id, action, version_after, created_at)
-      VALUES (?, ?, ?, ?, ?)`)
-      .bind(match.id, PVP_BOT_ID, JSON.stringify(action), match.version, Date.now()).run();
+  /* Bos 24 Des 01:59: ENTER TOURNAMENT DUEL "signal timed out".
+     Giliran bot menulis aksinya ke D1 satu-satu berurutan (sampai
+     30 round-trip) sebelum view duel kembali ke klien, lewat
+     timeout fetch 12 dtk. Satu batch = satu round-trip. */
+  if (actions.length)
+    await db.batch(actions.map((action) =>
+      db.prepare(`INSERT INTO pvp_actions (match_id, user_id, action, version_after, created_at)
+        VALUES (?, ?, ?, ?, ?)`)
+        .bind(match.id, PVP_BOT_ID, JSON.stringify(action), match.version, Date.now())));
   return match;
 }
 /* Private invite rooms: one-time code, 30-minute expiry. The table is
@@ -13219,8 +13225,21 @@ async function tourneyAdvanceOne(db, t) {
       if (tm.match_id) {
         let match = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
           .bind(tm.match_id).first();
-        if (match && match.status === "active")
-          match = await pvpApplyTimeout(db, match);
+        if (match && match.status === "active") {
+          /* Poll bracket 5 dtk jangan ikut menjalankan giliran bot:
+             bersamaan klik ENTER pemain, dua request menjalankan bot
+             yang sama dan berebut CAS/persist (salah satu sebab
+             "signal timed out" Bos 24 Des). Giliran bot jalan saat
+             pemain masuk/poll duelnya; lewat batas ready (no-show)
+             bracket tetap menggerakkan supaya tidak macet. */
+          let botTurn = false;
+          try { const st = JSON.parse(match.state);
+            botTurn = st.turnUser === PVP_BOT_ID && !st.pending && !st.winner;
+          } catch (e) {}
+          if (!botTurn ||
+              Date.now() - (tm.ready_at || tm.created_at) > TOURNEY_READY_MS)
+            match = await pvpApplyTimeout(db, match);
+        }
         if (match && match.status === "finished" && match.winner !== null) {
           const w = match.winner === PVP_BOT_ID
             ? (a.is_bot ? a.id : b.id)
@@ -14274,7 +14293,15 @@ async function pvpRoute(db, request, route, method) {
     return json({ ok: true, seat, tournaments: await tourneyView(db, user) });
   }
   if (route === "pvp/active" && method === "GET") {
-    let match = await pvpActiveMatch(db, user.id);
+    /* ENTER TOURNAMENT DUEL membawa matchId bracketnya: ambil match
+       itu persis (cek peserta), bukan dua scan match aktif. */
+    const wantId = new URL(request.url).searchParams.get("matchId") || "";
+    let match = wantId
+      ? await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+          .bind(wantId).first()
+      : await pvpActiveMatch(db, user.id);
+    if (wantId && (!match || (match.p1 !== user.id && match.p2 !== user.id)))
+      return json({ error: "Match not found." }, 404);
     if (!match) return json({ ok: true, view: null });
     match = await pvpApplyTimeout(db, match);
     return json({ ok: true, view: match.status === "active" ? pvpView(match, user.id) : null });
