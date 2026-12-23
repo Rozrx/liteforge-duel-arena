@@ -965,6 +965,7 @@ function publicConfig() {
         fusion: EXCHANGE_TIER_CAPS.fusion.freeCoin },
       pvpDailyCap: PVP_DAILY_FULL, pvpPairDailyCap: PVP_PAIR_DAILY_FULL,
       pvpBotDailyCap: PVP_BOT_DAILY_FULL,
+      tournamentBotHard: "lf-tournament-zkltc-king-bot-keras24des",
       chapterRewards: CHAPTER_REWARDS, welcomeGems: WELCOME_GEMS,
       welcomeCoin: WELCOME_COIN, holderGrantAegis: HOLDER_AEGIS_GRANT_TENTHS / 10,
       reset: "00:00 WIB" },
@@ -9027,6 +9028,56 @@ const FUSION_IDS = FUSION_CARDS;
 const FUSION_MATS = FUSION_RECIPES;
 const FUSION_PACK = FUSION_SERIES;
 const PVP_BOT_EXTRA = ["allfather", "eclipsedragon"]; // named UR + Lv.4 materials are in PVP_BOT_DECK
+/* lf-tournament-bot-keras-24des (Bos 24 Des 02:36): Tournament
+   zkLTC + King bot-nya KERAS — deck teroptimasi 30 kartu (kurva
+   rendah padat Lv4 ATK 1800-1900, removal, Trap, bahan Fusion
+   lengkap), otak hard di pvpBotAction. Gems TIDAK diperkuat,
+   AEGIS normal — dua-duanya tetap persona lama persis. Fair:
+   bot hanya membaca tangan sendiri + papan publik, tidak
+   mengintip hand/deck/Set pemain, tanpa draw gratis. */
+const TOURNEY_HARD_DECKS = [
+  ["amaterasu","amaterasu","amaterasu","artemis","artemis","griffin","griffin",
+   "dunefang","dunefang","dunestriker","athena","ares","zeus","odin",
+   "ritepantheon","poseidon","hades","fieldgods","counterfieldgods",
+   "divinethunderbolt","divinethunderbolt","banishingrift","moonlitshackles",
+   "blessingathena","callancestors","twinemberservants","oathdoubleoffering",
+   "mirroraegis","decreefate","chainshades"],
+  ["dunefang","dunefang","dunefang","pyrewing","pyrewing","amaterasu","amaterasu",
+   "griffin","griffin","mirrorbackgolem","aurorawing","nerion","voltragon",
+   "voidragon","aurelion","riteofdawn","fielddragon","counterfielddragon",
+   "dragonfirejudgment","dragonfirejudgment","banishingrift","moonlitshackles",
+   "scaleancients","callancestors","twinemberservants","oathdoubleoffering",
+   "mirrordragonglass","voidscaledecree","lotussnare","veilfallenstar"],
+  ["dunestriker","dunestriker","dunestriker","pyrejet","pyrejet","amaterasu",
+   "amaterasu","griffin","griffin","mirrorbackgolem","prismara","hydrojuggernaut",
+   "stormtitan","voidreaper","aegisprime","riteofforge","fieldmecha",
+   "counterfieldmecha","orbitaljudgment","orbitaljudgment","banishingrift",
+   "moonlitshackles","titanplating","callancestors","twinemberservants",
+   "oathdoubleoffering","mirrormech","voidcircuitdecree","magnetsnare",
+   "veilfallenstar"],
+  ["griffin","griffin","griffin","amaterasu","amaterasu","pegasus","pegasus",
+   "mirrorbackgolem","flipwoodtrickster","sphinx","minotaur","medusa",
+   "cerberus","hydra","fenrir","ritelabyrinth","fieldmyth","counterfieldmyth",
+   "wratholympus","wratholympus","banishingrift","moonlitshackles","ambrosia",
+   "callancestors","twinemberservants","oathdoubleoffering","mirrormedusa",
+   "sealfates","webarachne","veilfallenstar"],
+];
+function tourneyHardKind(kind) { return kind === "zkltc" || kind === "king"; }
+function tourneyHardDeck(seed) {
+  return [...TOURNEY_HARD_DECKS[lbHash(String(seed || "hard")) %
+    TOURNEY_HARD_DECKS.length]];
+}
+function tourneyPersona(kind, seat, tid) {
+  if (!tourneyHardKind(kind))
+    return personaForRp(250 + seat * 90, tid + "|" + seat);
+  const persona = personaForRp(kind === "king" ? 1200 + seat * 40
+    : 1000 + seat * 40, tid + "|" + seat);
+  persona.deck = tourneyHardDeck(tid + "|" + seat);
+  persona.extra = [...FUSION_IDS];
+  persona.tier = 4;
+  persona.title = kind === "king" ? "King Duelist" : "zkLTC Duelist";
+  return persona;
+}
 /* lf-server-casual-story: roster/deck Casual BOT + Story persis klien lama,
    kini hanya server yang memilih lawan, mengocok, dan menjalankan AI. */
 const CASUAL_BOTS = [{"name":"ingridv","title":"Mythic Duelist","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"calebs","title":"Mythic Duelist","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"eleanorh","title":"Pantheon Duelist","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","griffin","mirroraegis","chainshades","harpy","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"felixb","title":"Pantheon Duelist","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","griffin","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"kenjis","title":"Dragonforge Duelist","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","griffin","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","pegasus","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"seomina","title":"Dragonforge Duelist","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","dunefang","pegasus","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"rafaelc","title":"Mecha Duelist","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"tariqa","title":"Mecha Duelist","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]}];
@@ -9583,6 +9634,7 @@ async function pvpCreateMatch(db, a, b, mode, opts) {
     log: `${first.username} goes first.`,
     winner: null, endReason: null, rewards: null, startedAt: now,
     mode: mode || "ranked", extraOwnershipV: 1,
+    botHard: !!opts.botHard,
     storyIdx: Number.isInteger(opts.storyIdx) ? opts.storyIdx : null,
     foeMeta: opts.foeMeta || null, persona: opts.persona || null,
     missionCounts: {},
@@ -12216,6 +12268,7 @@ async function pvpTryMatch(db, user, myRp, mode) {
    traps, boost to win a clash, heal when low, attack only favourable
    or direct battles (face-downs only with a strong attacker). */
 function pvpBotAction(state) {
+  const hard = !!state.botHard;
   const me = state.players[PVP_BOT_ID];
   /* lf-restorasi-22des: bot lokal lama tiap jenis spell maksimal
      1x per giliran (2x Divine Thunderbolt/Blessing dalam satu
@@ -12265,7 +12318,16 @@ function pvpBotAction(state) {
       const cand = me.extra.map((id) => ({ id, zones: pvpFusionZones(me, id) }))
         .filter((x) => x.zones)
         .sort((a, b) => pvpCard(b.id).atk - pvpCard(a.id).atk)[0];
-      if (cand) return { type: "fusionSummon", cardId: cand.id, materials: cand.zones };
+      if (cand) {
+        /* Hard: Fusion mengorbankan 3 monster dan tidak bisa
+           menyerang giliran itu — hanya bila hasilnya benar-benar
+           melewati ancaman papan lawan / LP kritis, bukan boros. */
+        const foeBestVal = foeFace.length ? Math.max(...foeFace.map((y) =>
+          y.m.pos === "atk" ? pvpAtk(state, y.m) : pvpDef(state, y.m))) : 0;
+        if (!hard || pvpCard(cand.id).atk > foeBestVal + 100 ||
+            me.lp <= 2000 || myMons.length >= 3 && foeBestVal >= 2300)
+          return { type: "fusionSummon", cardId: cand.id, materials: cand.zones };
+      }
     }
     // 1) Ritual Summon when spell + ritual monster + tributes line up.
     const ritMon = hand.filter((h) => h.c.kind === "monster" && h.c.ritual)
@@ -12284,7 +12346,10 @@ function pvpBotAction(state) {
        kartu legalnya sendiri, bukan draw gratis/intip tangan. */
     if (tome && me.deck.length >= 2 &&
         ((!summonable && me.hand.length >= 2) ||
-         (me.hand.length >= 3 && me.hand.length >= 6))) {
+         (me.hand.length >= 3 && me.hand.length >= 6) ||
+         (hard && me.hand.length >= 4 && foeFace.some((y) =>
+            pvpAtk(state, y.m) > myBestAtk + 300) &&
+          !hand.some((h) => ["destroy","banish","facedown"].includes(h.c.fx))))) {
       const discard = hand.filter((h) => h.c.fx !== "discarddraw" && h.c.fx !== "handtrap")
         .sort((a, b) => ((b.c.fx === "field" && pvpFieldOf(state, PVP_BOT_ID)) ? 1 : 0) -
           ((a.c.fx === "field" && pvpFieldOf(state, PVP_BOT_ID)) ? 1 : 0) ||
@@ -12355,10 +12420,12 @@ function pvpBotAction(state) {
         Math.max(pvpAtk(state, a.m), pvpDef(state, a.m)))[0];
     const threatVal = threat ? Math.max(pvpAtk(state, threat.m), pvpDef(state, threat.m)) : 0;
     if (destroy && threat && (threatVal > myBestAtk && threatVal >= 1500 ||
+        hard && threatVal >= 2300 ||
         FUSION_IDS.includes(threat.m.id) || pvpAtk(state, threat.m) >= me.lp))
       return { type: "spell", handUid: destroy.uid, cardId: destroy.id, targetZone: threat.i };
     const banish = (!fxUsed("banish") && hand.find((h) => h.c.fx === "banish"));
     if (banish && threat && (threatVal > myBestAtk && threatVal >= 1400 ||
+        hard && threatVal >= 2400 ||
         FUSION_IDS.includes(threat.m.id) || pvpAtk(state, threat.m) >= me.lp))
       return { type: "spell", handUid: banish.uid, cardId: banish.id, targetZone: threat.i };
     // 2b) Oath: only when it opens/saves a real Lv.7+ Tribute
@@ -12413,7 +12480,9 @@ function pvpBotAction(state) {
         const foeBest = foeFace.length
           ? Math.max(...foeFace.map((y) => y.m.pos === "atk"
               ? pvpAtk(state, y.m) : pvpDef(state, y.m))) : 0;
-        const pos = top.c.fx === "flipbounce" &&
+        const pos = hard && foeBest > top.c.atk && top.c.def >= 1700 &&
+            foeFace.length ? "def"
+          : top.c.fx === "flipbounce" &&
           (foe.monsters.some(Boolean) || foe.st.some(Boolean) ||
            pvpFieldOf(state, foeId)) ? "def"
           : !foe.monsters.some(Boolean) || top.c.atk >= foeBest ||
@@ -12473,7 +12542,7 @@ function pvpBotAction(state) {
     }
     // 7) Heal when low; search ritual pieces when holding one half.
     const heal = (!fxUsed("healspell") && hand.find((h) => h.c.fx === "healspell"));
-    if (heal && me.lp <= 3250)
+    if (heal && me.lp <= (hard ? 4000 : 3250))
       return { type: "spell", handUid: heal.uid, cardId: heal.id };
     const search = (!fxUsed("ritualsearch") && hand.find((h) => h.c.fx === "ritualsearch"));
     const ritualIncomplete = Object.entries(RITUAL_PAIRS).some(([mon, rite]) =>
@@ -12489,6 +12558,22 @@ function pvpBotAction(state) {
         (pvpAtk(state, x.m) >= 1500 ||
          pvpAtk(state, x.m) >= Math.max(0, ...foeFace.map((y) => pvpAtk(state, y.m))) - 600))));
     if (flip) return { type: "position", zone: flip.i };
+    /* Hard: monster ATK lemah yang pasti mati lawan ancaman
+       besar diputar Defense dulu (DEF lebih tinggi), jangan
+       kasih damage gratis. */
+    if (hard && foeFace.length) {
+      const foeBestAtk = Math.max(...foeFace.filter((y) => y.m.pos === "atk")
+        .map((y) => pvpAtk(state, y.m)), 0);
+      const weak = myMons.find((x) => x.m.faceup && x.m.pos === "atk" &&
+        !x.m.attacked && (x.m.posTurn === undefined ||
+          x.m.posTurn < state.turnCount) &&
+        foeBestAtk > pvpAtk(state, x.m) + 500 &&
+        pvpDef(state, x.m) > pvpAtk(state, x.m) &&
+        !foeFace.some((y) => y.m.pos === "atk"
+          ? pvpAtk(state, x.m) >= pvpAtk(state, y.m)
+          : pvpAtk(state, x.m) > pvpDef(state, y.m)));
+      if (weak) return { type: "position", zone: weak.i };
+    }
     // 8) Battle if anyone can swing favourably (or directly).
     if (!state.firstTurn) {
       const canSwing = myMons.some((x) => x.m.faceup && x.m.pos === "atk" && !x.m.attacked &&
@@ -12518,7 +12603,8 @@ function pvpBotAction(state) {
     const dmg = y.m.pos === "atk" && atk > val ? atk - val
       : y.m.pos === "def" && atk > val && pvpHasPiercing(state, a.m) ? atk - val : 0;
     if (kills) pairs.push({ a, y, score: val + dmg * 1.4 -
-      (dies ? atk * 0.55 : 0) - atk * 0.08 +
+      (dies ? atk * (hard ? 0.8 : 0.55) : 0) -
+      atk * (hard ? 0.25 : 0.08) +
       (FUSION_IDS.includes(y.m.id) ? 700 : 0) });
   }
   pairs.sort((x, y) => y.score - x.score);
@@ -12527,14 +12613,18 @@ function pvpBotAction(state) {
     const atk = pvpAtk(state, best.a.m);
     const val = best.y.m.pos === "atk" ? pvpAtk(state, best.y.m) : pvpDef(state, best.y.m);
     const equalTrade = best.y.m.pos === "atk" && atk === val;
-    if (!equalTrade || val >= 1700 || myMons.length >= foeFace.length ||
-        me.lp >= foe.lp)
+    if (!equalTrade || val >= (hard ? 1900 : 1700) ||
+        myMons.length > foeFace.length ||
+        (!hard && (myMons.length >= foeFace.length || me.lp >= foe.lp)))
       return { type: "attack", attacker: best.a.i, target: best.y.i };
   }
   if (foeDown.length && attackers.length) {
-    const probe = attackers.find((a) => pvpAtk(state, a.m) >= 1400 &&
-      pvpAtk(state, a.m) <= 1900) ||
-      attackers.find((a) => pvpAtk(state, a.m) >= 2200);
+    const probe = hard
+      ? attackers.find((a) => pvpAtk(state, a.m) >= 1900 &&
+          pvpAtk(state, a.m) <= 2400)
+      : attackers.find((a) => pvpAtk(state, a.m) >= 1400 &&
+          pvpAtk(state, a.m) <= 1900) ||
+        attackers.find((a) => pvpAtk(state, a.m) >= 2200);
     if (probe) return { type: "attack", attacker: probe.i, target: foeDown[0] };
   }
   return { type: "endTurn" };
@@ -12946,7 +13036,7 @@ async function tourneyFillAndStart(db, t) {
     const usedNames = new Set(entries.map((e) => personaGlobalName(e.name, !!e.is_bot)));
     let seat = entries.length;
     while (seat < size) {
-      const persona = personaForRp(250 + seat * 90, t.id + "|" + seat);
+      const persona = tourneyPersona(t.kind, seat, t.id);
       if (usedNames.has(persona.name)) {
         persona.name = PERSONA_NAMES[(PERSONA_NAMES.indexOf(persona.name) + seat + 1) % PERSONA_NAMES.length];
         persona.profile = { ...persona.profile, name: persona.name };
@@ -13013,17 +13103,21 @@ async function tourneyMarkWinner(db, tm, winnerEntry, entriesById) {
   return true;
 }
 async function tourneyTryCreateMatch(db, t, tm, a, b) {
+  const hard = tourneyHardKind(t.kind);
   const mk = (e) => {
     const d = tourneyEntryDeck(e);
     return { userId: e.is_bot ? PVP_BOT_ID : e.user_id,
       username: personaGlobalName(e.name, !!e.is_bot),
-      deck: d.deck, extra: d.extra,
+      deck: e.is_bot && hard ? tourneyHardDeck(t.id + "|" + e.seat) : d.deck,
+      extra: e.is_bot && hard ? [...FUSION_IDS] : d.extra,
       antiBrick: !!e.is_bot };
   };
   const botEntry = a.is_bot ? a : b.is_bot ? b : null;
-  const opts = botEntry ? { foeMeta: (() => { const d = tourneyEntryDeck(botEntry);
-    return { title: d.title || "Tournament Duelist", img: d.img, mat: d.mat,
-      style: d.style, rp: d.rp, tier: d.tier,
+  const opts = botEntry ? { botHard: hard, foeMeta: (() => { const d = tourneyEntryDeck(botEntry);
+    return { title: hard ? (t.kind === "king" ? "King Duelist" : "zkLTC Duelist")
+        : d.title || "Tournament Duelist", img: d.img, mat: d.mat,
+      style: d.style, rp: hard ? Math.max(d.rp || 0, t.kind === "king" ? 1200 : 1000) : d.rp,
+      tier: hard ? 4 : d.tier,
       profile: personaGlobalProfile(d.profile, true) ||
         personaProfile(personaGlobalName(botEntry.name, true), d.rp || 300) }; })() } : {};
   const match = await pvpCreateMatch(db, mk(a), mk(b), "tournament", opts);
