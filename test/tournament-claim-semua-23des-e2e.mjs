@@ -162,7 +162,7 @@ ck("manusia kalah quarter zkLTC tidak ada claim/prize",
 const balPersona=sqlite.prepare(
   "SELECT gems,token_tenths,zkltc_micro FROM economy WHERE user_id=?").get(uid);
 ck("saldo hanya manusia pemenang yang naik",
-  balPersona.gems===1200&&balPersona.token_tenths===1040&&
+  balPersona.gems===1600&&balPersona.token_tenths===1040&&
   balPersona.zkltc_micro===1000,JSON.stringify(balPersona));
 for(const [kind,amount] of [["gems",200],["aegis",4],["zkltc",0]]){
   r=await api("pvp/tournament/claim","POST",{kind});

@@ -11980,6 +11980,7 @@ async function renderTournament(){
     <h3>${kind==="king"?"♛ King Duel":"🏆 "+cur+" Tournament"}</h3>
     <p>${statusTxt} · ${kind==="king"?"Double elimination upper/lower bracket":"Single elimination"}, ${t.bracketSize||8} duelists.</p>
     <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b>${(t.prizes||[])[2]?` · Semifinalists <b>${tourneyPrizeText(kind,t.prizes[2])}</b> each`:""}</p>
+    ${(t.extraGems||[]).length?`<p class="tourneyprizes">+ Gems all human positions · Champion <b><span class="dia">◆</span> ${t.extraGems[0]}</b> · Runner-up <b><span class="dia">◆</span> ${t.extraGems[1]}</b> · Semifinalists <b><span class="dia">◆</span> ${t.extraGems[2]}</b> each · Eliminated <b><span class="dia">◆</span> ${t.extraGems[t.extraGems.length-1]}</b> each</p>`:""}
     <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${(kind==="zkltc"||kind==="king")?" · Pay "+(kind==="king"?"0.001":"0.0001")+" zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
     ${claimRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
