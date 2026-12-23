@@ -91,8 +91,9 @@ async function main() {
   }
 
   /* ===== GEMS: 8 akun ===== */
-  const G = await mkUsers("toug", 8, 0);
-  sq.prepare("UPDATE economy SET gems = 1000").run();
+  const G = await mkUsers("toug", 8, 2);
+  sq.prepare("UPDATE users SET email_verified_at = ? WHERE username LIKE 'toug%'").run(Date.now());
+  sq.prepare("UPDATE economy SET gems = 1000, gems_welcome_locked = 0").run();
   let r = await G[0].c("pvp/tournament/enter", "POST",
     { kind: "gems", requestId: "bad'id" });
   ck("requestId berkutip ditolak", r.status === 400);
@@ -134,6 +135,7 @@ async function main() {
     { kind: "aegis", requestId: rid() });
   ck("akun <24 jam ditolak AEGIS 403", r.status === 403);
   const A = await mkUsers("toua", 8, 2);
+  sq.prepare("UPDATE users SET email_verified_at = ? WHERE username LIKE 'toua%'").run(Date.now());
   sq.prepare(`UPDATE economy SET token_tenths = 100
     WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'toua%')`).run();
   sq.prepare(`UPDATE economy SET token_tenths = 10
@@ -165,8 +167,9 @@ async function main() {
     JSON.stringify(fee));
 
   /* ===== Challenger fill: 1 manusia ===== */
-  const solo = (await mkUsers("tousolo", 1, 0))[0];
-  sq.prepare(`UPDATE economy SET gems = 500 WHERE user_id =
+  const solo = (await mkUsers("tousolo", 1, 2))[0];
+  sq.prepare("UPDATE users SET email_verified_at = ? WHERE username = 'tousolo1'").run(Date.now());
+  sq.prepare(`UPDATE economy SET gems = 500, gems_welcome_locked = 0 WHERE user_id =
     (SELECT id FROM users WHERE username = 'tousolo1')`).run();
   r = await solo.c("pvp/tournament/enter", "POST",
     { kind: "gems", requestId: rid() });

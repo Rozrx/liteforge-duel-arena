@@ -2593,6 +2593,13 @@ const MIGRATIONS = [
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_nft_market_list_tx
      ON nft_market_listings (list_tx_hash) WHERE list_tx_hash IS NOT NULL`,
   ]},
+  { version: 40, statements: [
+    // lf-tournament-sybil-23des (Bos 23 Des 07:29): Gems welcome
+    // akun BARU dicatat terkunci, tidak bisa membayar entry
+    // Tournament. Akun lama default 0 (welcome sudah tercampur
+    // hasil main, tidak ditarik mundur). Aditif saja.
+    `ALTER TABLE economy ADD COLUMN gems_welcome_locked INTEGER NOT NULL DEFAULT 0`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -4002,7 +4009,15 @@ function econGate(userId, req) {
       AND claim_token = '${req.token}' AND status = 'done')` };
 }
 function gatedBalanceStmt(db, userId, req, field, delta, extraWhere = "1=1") {
-  return db.prepare(`UPDATE economy SET ${field} = ${field} + ?, updated_at = ?
+  /* lf-tournament-sybil-23des: setiap pengurangan Gems menjaga
+     invarian gems_welcome_locked <= gems sesudah debit, jadi
+     belanja biasa menghabiskan Gems TIDAK terkunci lebih dulu
+     dan sisa welcome tetap terkunci proporsional. Entry
+     Tournament sendiri digerbang gems - locked >= entry. */
+  const lockExpr = field === "gems" && Number.isInteger(delta) && delta < 0
+    ? `, gems_welcome_locked = MIN(gems_welcome_locked, gems + ${delta})`
+    : "";
+  return db.prepare(`UPDATE economy SET ${field} = ${field} + ?${lockExpr}, updated_at = ?
     WHERE user_id = ? AND ${field} + ? >= 0 AND (${extraWhere})
       AND ${econGate(userId, req).sql}`)
     .bind(delta, Date.now(), userId, delta);
@@ -11308,8 +11323,20 @@ async function pvpRoute(db, request, route, method) {
     const kind = String(body.kind || "");
     const spec = TOURNEY_KINDS[kind];
     if (!spec) return json({ error: "Unknown tournament." }, 400);
-    if ((kind === "aegis" || kind === "zkltc") && accountAgeMs(user) < 86400000)
-      return json({ error: (kind === "aegis" ? "AEGIS" : "zkLTC") + " Tournament opens 24 hours after account creation." }, 403);
+    /* lf-tournament-sybil-23des (Bos 23 Des 07:29): SEMUA
+       Tournament wajib akun >=24 jam + email terverifikasi,
+       termasuk Gems. Akun boneka dadakan berhenti di sini. */
+    if (accountAgeMs(user) < 86400000)
+      return json({ error: spec.label + " Tournament opens 24 hours after account creation." }, 403);
+    if (!user.email_verified_at)
+      return json({ error: "Verify your email first — Tournament entry needs a verified email (Profile → Settings)." }, 403);
+    if (kind === "gems") {
+      const gb = await db.prepare(
+        "SELECT gems, gems_welcome_locked AS locked FROM economy WHERE user_id = ?")
+        .bind(user.id).first();
+      if (gb && gb.gems >= spec.entry && gb.gems - (gb.locked || 0) < spec.entry)
+        return json({ error: "Welcome Gems cannot pay Tournament entry — earn 100 Gems from playing first." }, 403);
+    }
     await tourneyAdvance(db);
     const mine = await db.prepare(`SELECT e.id FROM tournament_entries e
       JOIN tournaments t ON t.id = e.tournament_id
@@ -11372,7 +11399,9 @@ async function pvpRoute(db, request, route, method) {
     const gate = econGate(user.id, req).sql;
     const now = Date.now();
     const prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-        AND ${spec.field} >= ${paidDirect ? 0 : spec.entry})
+        AND ${kind === "gems"
+          ? `gems - gems_welcome_locked >= ${spec.entry}`
+          : `${spec.field} >= ${paidDirect ? 0 : spec.entry}`})
       AND EXISTS (SELECT 1 FROM tournaments WHERE id = '${t.id}'
         AND status = 'open')
       AND (SELECT COUNT(*) FROM tournament_entries
@@ -11406,8 +11435,12 @@ async function pvpRoute(db, request, route, method) {
         !results[1].meta || results[1].meta.changes !== 1 ||
         !results[2].meta || results[2].meta.changes !== 1) {
       await econRequestAbort(db, user.id, req);
-      const bal = await db.prepare(`SELECT ${spec.field} AS v FROM economy
+      const bal = await db.prepare(`SELECT ${spec.field} AS v,
+          gems_welcome_locked AS locked FROM economy
         WHERE user_id = ?`).bind(user.id).first();
+      if (kind === "gems" && bal && bal.v >= spec.entry &&
+          bal.v - (bal.locked || 0) < spec.entry)
+        return json({ error: "Welcome Gems cannot pay Tournament entry — earn 100 Gems from playing first." }, 403);
       if (!bal || bal.v < spec.entry)
         return json({ error: kind === "aegis"
           ? "Not enough AEGIS — entry is 5 AEGIS."
@@ -12050,9 +12083,9 @@ export async function onRequest(context) {
       }
       // Slot register sudah diklaim atomik di atas (akun spam berhenti).
       await db.prepare(`INSERT OR IGNORE INTO economy
-        (user_id, gems, coin, token_tenths, wins, losses, rp, story, snapshot_at, updated_at)
-        VALUES (?, ?, ?, 0, 0, 0, 0, 0, ?, ?)`)
-        .bind(info.meta.last_row_id, WELCOME_GEMS, WELCOME_COIN, Date.now(), Date.now()).run();
+        (user_id, gems, gems_welcome_locked, coin, token_tenths, wins, losses, rp, story, snapshot_at, updated_at)
+        VALUES (?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)`)
+        .bind(info.meta.last_row_id, WELCOME_GEMS, WELCOME_GEMS, WELCOME_COIN, Date.now(), Date.now()).run();
       for (const cardId of STARTER_DECK)
         await adjustCards(db, info.meta.last_row_id, cardId, 1);
       await db.prepare("INSERT OR IGNORE INTO claims (user_id, claim_key, created_at) VALUES (?, 'starter_grant', ?)")
