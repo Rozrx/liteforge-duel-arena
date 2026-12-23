@@ -16368,3 +16368,4 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-deck #deckfilter button.on{background:#fff!important;color:#14102a!important;box-shadow:none!important}
 #scr-pvp::before{display:none!important}
 @media(max-width:370px){#scr-deck .deckslot.locked{font-size:8.8px}}
+#scr-deck .deckslot.locked{font-size:8.8px;letter-spacing:-.6px;gap:2px;padding:0}
