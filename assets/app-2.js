@@ -257,7 +257,10 @@ if(_lfEmailEl)_lfEmailEl.addEventListener("keydown",e=>{if(e.key==="Enter")lfSub
  /* lf-security-fix-21des-round2: tautan reset/verify dari email */
  try{
   const qs=new URLSearchParams(location.search);
-  const resetToken=qs.get("resetToken"),verifyToken=qs.get("verifyToken");
+  /* lf-reset-link-invalid-24des: ekstrak 64-hex pertama, buang ekor
+     junk dari klien email yang menyatukan link dengan teks sesudahnya. */
+  const _tok64=v=>{const m=String(v||"").toLowerCase().match(/[0-9a-f]{64}/);return m?m[0]:null};
+  const resetToken=_tok64(qs.get("resetToken")),verifyToken=_tok64(qs.get("verifyToken"));
   if(resetToken||verifyToken){
    history.replaceState(null,"",location.pathname+location.hash);
    /* lf-reset-tidak-muter-24des (Bos 24 Des 03:10): prompt sandi baru

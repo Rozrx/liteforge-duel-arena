@@ -969,6 +969,7 @@ function publicConfig() {
       battleBgmVolume: "lf-musik-battle-nyaring-085-file-plus6db-24des",
       resetTidakMuter: "lf-reset-tidak-muter-24des",
       resetPromptDepan: "lf-reset-prompt-depan-24des",
+      resetLinkInvalid: "lf-reset-link-invalid-24des",
       chapterRewards: CHAPTER_REWARDS, welcomeGems: WELCOME_GEMS,
       welcomeCoin: WELCOME_COIN, holderGrantAegis: HOLDER_AEGIS_GRANT_TENTHS / 10,
       reset: "00:00 WIB" },
@@ -4922,7 +4923,7 @@ async function verifySignedBackup(backup) {
       error: "Backup signature is invalid — nothing was changed." };
   return { ok: true, username: backup.orphan.user };
 }
-async function sendAuthEmail(to, subject, text) {
+async function sendAuthEmail(to, subject, text, html) {
   if (!emailProviderConfigured()) return { sent: false, configured: false };
   const fromRaw = SERVER_ENV.EMAIL_FROM.trim();
   const m = fromRaw.match(/^(.*?)<([^>]+)>$/);
@@ -4935,7 +4936,8 @@ async function sendAuthEmail(to, subject, text) {
       headers: { "content-type": "application/json",
         "api-key": SERVER_ENV.BREVO_API_KEY.trim() },
       body: JSON.stringify({ sender, to: [{ email: to }],
-        subject, textContent: text }),
+        subject, textContent: text,
+        ...(html ? { htmlContent: html } : {}) }),
       signal: AbortSignal.timeout(10000),
     });
     if (r.ok) return { sent: true, configured: true, status: r.status };
@@ -4948,11 +4950,13 @@ async function sendAuthEmail(to, subject, text) {
   } catch (e) { return { sent: false, configured: true }; }
 }
 async function issueAuthToken(db, userId, kind, email, ttlMs) {
+  /* lf-reset-link-invalid-24des (Bos 24 Des 03:28): token lama TIDAK
+     dibatalkan saat link baru diterbitkan — Bos membuka email yang
+     bukan paling baru selalu kena "invalid". Token 256-bit, TTL
+     pendek, rate limit request tetap; saudara baru dimatikan sesudah
+     satu token berhasil dipakai (consumeAuthToken). */
   const token = randomHex(32);
   const now = Date.now();
-  await db.prepare(`UPDATE auth_tokens SET used_at = ?
-    WHERE user_id = ? AND kind = ? AND used_at IS NULL`)
-    .bind(now, userId, kind).run();
   await db.prepare(`INSERT INTO auth_tokens
     (user_id, kind, token_hash, email, expires_at, used_at, created_at)
     VALUES (?, ?, ?, ?, ?, NULL, ?)`)
@@ -4960,8 +4964,13 @@ async function issueAuthToken(db, userId, kind, email, ttlMs) {
   return token;
 }
 async function consumeAuthToken(db, kind, token) {
-  if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const hash = await sha256(token);
+  /* Toleran ekor junk dari klien email (mis. token menyatu teks
+     sesudahnya): ambil run 64-hex pertama. Tetap wajib tahu token
+     penuh 256-bit, jadi tidak melemahkan keamanan. */
+  const m = typeof token === "string"
+    ? token.trim().toLowerCase().match(/[0-9a-f]{64}/) : null;
+  if (!m) return null;
+  const hash = await sha256(m[0]);
   const row = await db.prepare(
     "SELECT * FROM auth_tokens WHERE token_hash = ? AND kind = ?")
     .bind(hash, kind).first();
@@ -4969,7 +4978,12 @@ async function consumeAuthToken(db, kind, token) {
   const upd = await db.prepare(`UPDATE auth_tokens SET used_at = ?
     WHERE id = ? AND used_at IS NULL AND expires_at > ?`)
     .bind(Date.now(), row.id, Date.now()).run();
-  return upd.meta && upd.meta.changes === 1 ? row : null;
+  if (!(upd.meta && upd.meta.changes === 1)) return null;
+  /* Satu token berhasil dipakai: matikan semua saudara sejenis. */
+  await db.prepare(`UPDATE auth_tokens SET used_at = ?
+    WHERE user_id = ? AND kind = ? AND used_at IS NULL`)
+    .bind(Date.now(), row.user_id, kind).run();
+  return row;
 }
 async function sendVerifyEmail(db, user, origin) {
   if (!user.email || !emailProviderConfigured())
@@ -4980,7 +4994,11 @@ async function sendVerifyEmail(db, user, origin) {
   return sendAuthEmail(user.email, "Verify your LiteForge Duel Arena email",
     "Verify this email for your LiteForge Duel Arena account:\n" + link +
     "\n\nThe link works once and expires in 24 hours. " +
-    "If you did not ask for this, ignore this email.");
+    "If you did not ask for this, ignore this email.",
+    '<p>Verify this email for your LiteForge Duel Arena account:</p>' +
+    '<p><a href="' + link + '">Verify email</a></p>' +
+    '<p>The link works once and expires in 24 hours. ' +
+    'If you did not ask for this, ignore this email.</p>');
 }
 
 /* ---------- SERVER-AUTHORITATIVE ECONOMY ----------
@@ -15408,11 +15426,15 @@ export async function onRequest(context) {
         const token = await issueAuthToken(db, row.id, "password_reset",
           email, 3600000);
         const origin = new URL(request.url).origin;
+        const resetLink = origin + "/?resetToken=" + token;
         await sendAuthEmail(email, "Reset your LiteForge Duel Arena password",
-          "Reset your LiteForge Duel Arena password:\\n" +
-          origin + "/?resetToken=" + token +
-          "\\n\\nThe link works once and expires in 1 hour. " +
-          "If you did not ask for this, ignore this email — your password stays unchanged.");
+          "Reset your LiteForge Duel Arena password:\n" + resetLink +
+          "\n\nThe link works once and expires in 1 hour. " +
+          "If you did not ask for this, ignore this email — your password stays unchanged.",
+          '<p>Reset your LiteForge Duel Arena password:</p>' +
+          '<p><a href="' + resetLink + '">Reset password</a></p>' +
+          '<p>The link works once and expires in 1 hour. ' +
+          'If you did not ask for this, ignore this email — your password stays unchanged.</p>');
       }
       return json(generic);
     }
