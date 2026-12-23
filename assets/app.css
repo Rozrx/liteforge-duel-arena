@@ -15302,3 +15302,101 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-exchange .lf-holderpool p{margin:0;font-size:12px;line-height:1.5}
 #scr-exchange .hp-big{font-size:18px;font-weight:900;color:#fff}
 #scr-exchange .hp-me{display:grid;gap:2px;padding:10px}
+
+/* lf-exchange-rapi-overflow-23des (Bos 23 Des 19:10): tidak ada teks
+   terpotong/keluar kotak di Exchange HP390/360; tiga kotak statistik
+   atas Liquidity dihapus Bos, panel naik tanpa celah. */
+#scr-exchange .walletwrap,#scr-exchange .wx-card,#scr-exchange .lf-liq,
+#scr-exchange .lf-liq-pool,#scr-exchange .lf-addlp-accordion{box-sizing:border-box;max-width:100%}
+#scr-exchange .wx-card,#scr-exchange .lf-liq{overflow:hidden}
+#scr-exchange .wx-meta{white-space:normal;overflow:visible;text-overflow:clip;
+ line-height:1.45;overflow-wrap:break-word}
+#scr-exchange .wx-b b{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#scr-exchange .wx-seg button,#scr-exchange .lf-liq-tabs button,
+#scr-exchange .lf-lp-modes button{min-width:0;padding-left:4px;padding-right:4px;
+ white-space:normal;line-height:1.2;overflow-wrap:break-word}
+#scr-exchange .wx-rate{flex-wrap:wrap}
+#scr-exchange .wx-rate b,#scr-exchange .wx-rate span{white-space:normal;min-width:0}
+#scr-exchange .wx-rate span{text-align:right;flex:1}
+#scr-exchange .wx-labrow{gap:10px}
+#scr-exchange .wx-labrow label,#scr-exchange .wx-out{min-width:0;overflow-wrap:break-word}
+#scr-exchange .wx-out{text-align:right}
+#scr-exchange .wx-inrow{grid-template-columns:minmax(0,1fr) 64px}
+#scr-exchange #lf-swap-card .wx-inrow,#scr-exchange .lf-lp-inrow{
+ grid-template-columns:minmax(0,1fr) 104px}
+#scr-exchange .wx-inrow input,#scr-exchange .wx-inrow select{min-width:0;max-width:100%}
+#scr-exchange .wx-primary,#scr-exchange .lf-liq-create,#scr-exchange .lf-liq-open,
+#scr-exchange .wx-dex,#scr-exchange .wx-faucet{white-space:normal;line-height:1.25;
+ height:auto;min-height:43px;padding:9px 10px;overflow-wrap:break-word}
+#scr-exchange .wx-zk{gap:10px}
+#scr-exchange .wx-zk span{min-width:0;overflow-wrap:break-word}
+#scr-exchange .wx-zk b{flex:none;white-space:nowrap}
+#scr-exchange .lf-balrow b{white-space:normal;text-align:right;overflow-wrap:anywhere}
+#scr-exchange .lf-liq-searchrow{margin-top:11px}
+#scr-exchange .lf-liq-search{min-width:0}
+#scr-exchange .lf-liq-search input{min-width:0}
+#scr-exchange .lf-liq-filters{flex:none;white-space:nowrap}
+#scr-exchange .lf-liq-chip{height:auto;min-height:38px;white-space:normal;line-height:1.3;
+ padding-top:7px;padding-bottom:7px;max-width:100%}
+#scr-exchange .lf-liq-sortrow{min-width:0}
+#scr-exchange .lf-liq-sort{flex:1 1 auto;min-width:0;padding-left:11px}
+#scr-exchange .lf-liq-sort span{flex:none}
+#scr-exchange .lf-liq-sort select{flex:1 1 auto;min-width:0;width:100%;
+ font-size:12.5px;padding-right:2px;text-overflow:clip}
+#scr-exchange .lf-liq-apr{flex:none}
+#scr-exchange .lf-liq-apr button{padding:0 9px;font-size:11.5px;white-space:nowrap}
+#scr-exchange .lf-liq-viewrow{min-width:0}
+#scr-exchange .lf-liq-create{min-height:40px;padding-left:14px;padding-right:14px}
+#scr-exchange .lf-liq-list.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#scr-exchange .lf-liq-poolmain{box-sizing:border-box;min-width:0}
+#scr-exchange .lf-liq-poolhead{min-width:0}
+#scr-exchange .lf-liq-pair{flex:1 1 auto;min-width:0}
+#scr-exchange .lf-liq-pair h3{white-space:normal;overflow-wrap:break-word;line-height:1.2}
+#scr-exchange .lf-liq-pair small{display:block;overflow-wrap:break-word;line-height:1.35}
+#scr-exchange .lf-liq-poolgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#scr-exchange .lf-liq-poolgrid>div{min-width:0;box-sizing:border-box;padding:8px 7px}
+#scr-exchange .lf-liq-poolgrid small{font-size:10.5px;line-height:1.25;white-space:normal;
+ overflow-wrap:break-word}
+#scr-exchange .lf-liq-poolgrid b{font-size:12px;line-height:1.3;white-space:normal;
+ overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+#scr-exchange .lf-liq-list.grid .lf-liq-poolgrid{grid-template-columns:minmax(0,1fr)}
+#scr-exchange .lf-liq-list.grid .lf-liq-poolmain{padding:10px}
+#scr-exchange .lf-liq-list.grid .lf-liq-poolhead{flex-wrap:wrap;gap:7px}
+#scr-exchange .lf-liq-list.grid .lf-pool-logos{order:1;width:46px;height:32px}
+#scr-exchange .lf-liq-list.grid .lf-liq-pool .lf-pool-logos img,
+#scr-exchange .lf-liq-list.grid .lf-liq-pool .lf-pool-logos .lf-coin-ini{
+ width:32px;height:32px}
+#scr-exchange .lf-liq-list.grid .lf-liq-pool .lf-pool-logos>*:last-child{left:19px}
+#scr-exchange .lf-liq-list.grid .lf-liq-plus{order:2;margin-left:auto;width:31px;height:31px;
+ font-size:21px}
+#scr-exchange .lf-liq-list.grid .lf-liq-pair{order:3;flex:1 1 100%}
+#scr-exchange .lf-liq-list.grid .lf-liq-pair h3{font-size:14.5px;white-space:nowrap}
+#scr-exchange .lf-liq-list.grid .lf-liq-pair small{font-size:11px}
+#scr-exchange .lf-addlp-head{min-width:0}
+#scr-exchange .lf-addlp-head>div{min-width:0}
+#scr-exchange .lf-addlp-head h3,#scr-exchange .lf-addlp-head small{overflow-wrap:break-word}
+#scr-exchange .lf-addlp-close{flex:none}
+#scr-exchange .lf-lp-receive div{min-width:0}
+#scr-exchange .lf-lp-receive b{min-width:0;overflow-wrap:anywhere}
+#scr-exchange .lf-lp-pctunit{display:grid;place-items:center;text-align:center;
+ padding:0 6px;font-size:12px;line-height:1.25;overflow-wrap:break-word}
+#scr-exchange .lf-holderpool p,#scr-exchange .wx-poolnote,
+#scr-exchange .hp-share-main,#scr-exchange .hp-share-sub{overflow-wrap:break-word}
+#scr-exchange .hp-big{white-space:normal;overflow-wrap:anywhere}
+#scr-exchange .wx-poolbtns{grid-template-columns:minmax(0,1fr)}
+#scr-exchange .lf-coin-detail-rows>div{min-width:0}
+#scr-exchange .lf-coin-detail-rows b{min-width:0;overflow-wrap:anywhere}
+@media(max-width:380px){
+ #scr-exchange .walletwrap{padding-left:11px;padding-right:11px}
+ #scr-exchange .lf-liq{padding-left:10px;padding-right:10px}
+ #scr-exchange .lf-liq-sort{padding-left:9px}
+ #scr-exchange .lf-liq-sort span{font-size:12px}
+ #scr-exchange .lf-liq-sort select{font-size:12px}
+ #scr-exchange .lf-liq-apr button{padding:0 7px;font-size:11px}
+ #scr-exchange .lf-liq-poolgrid>div{padding:7px 6px}
+ #scr-exchange .lf-liq-poolgrid small{font-size:10px}
+ #scr-exchange .lf-liq-poolgrid b{font-size:11.5px}
+ #scr-exchange .lf-liq-pair h3{font-size:15px}
+ #scr-exchange .lf-liq-create{padding-left:11px;padding-right:11px;font-size:13.5px}
+ #scr-exchange .wx-seg button{font-size:10.5px}
+}

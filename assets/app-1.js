@@ -3623,11 +3623,6 @@ function lfPoolCardHTML(){
  return `<div class="lf-liq" id="lf-pool-card">
   <h2 class="lf-liq-title">Liquidity</h2>
   <p class="lf-liq-sub">Provide liquidity to LiteForge pools and earn trading fees.</p>
-  <div class="lf-liq-stats">
-   <div><small>TVL</small><b id="lf-liq-tvl">${lfPoolTvlText()}</b></div>
-   <div><small>24h volume</small><b id="lf-liq-volume">${lfPoolStats.volumeZk===null?"—":lfFmtUnits(lfPoolStats.volumeZk,18,4)+" zkLTC"}</b></div>
-   <div><small>24h fees</small><b id="lf-liq-fees">${lfPoolStats.feeZk===null?"—":lfFmtUnits(lfPoolStats.feeZk,18,4)+" zkLTC"}</b></div>
-  </div>
   <div class="lf-liq-searchrow">
    <label class="lf-liq-search"><span aria-hidden="true">⌕</span>
     <input id="lf-liq-search" type="search" placeholder="Search pools or tokens"
