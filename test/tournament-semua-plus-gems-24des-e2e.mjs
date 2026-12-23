@@ -48,7 +48,7 @@ const expected={
   gems:{extra:[200,100,50,50,25,25,25,25],main:[200,100,50]},
   aegis:{extra:[500,300,200,200,100,100,100,100],main:[16,8,4]},
   zkltc:{extra:[500,300,200,200,100,100,100,100],main:[0.001,0.0005,0.00025]},
-  king:{extra:[3000,2000,1000,1000,500,500,500,500,500,500],main:[0.01,0.005,0.0025]},
+  king:{extra:[3500,2500,1000,1000,500,500,500,500],main:[0.01,0.005,0.0025]},
 };
 for(const kind of ["gems","aegis","zkltc"]){
   const humans={};
@@ -141,7 +141,7 @@ for(const kind of ["gems","aegis","zkltc"]){
   ck(kind+" bot prize 0",botPrize.a===0,JSON.stringify(botPrize));
 }
 const r=await viewer.api("pvp/tournament/state","GET");
-ck("king extraGems 10 posisi total 10000",
+ck("king extraGems 8 posisi total 10000",
   JSON.stringify(r.data.tournaments.king.extraGems)===JSON.stringify(expected.king.extra)&&
   expected.king.extra.reduce((a,b)=>a+b,0)===10000,
   JSON.stringify(r.data.tournaments.king.extraGems));
