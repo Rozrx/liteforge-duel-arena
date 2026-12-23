@@ -14495,3 +14495,115 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
 .prentrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;padding:10px 12px;border-radius:13px;border:1px solid rgba(255,210,130,.35);background:#0a173d;color:#dbe6ff;font-size:12.5px;line-height:1.4}
 .prentrow .mktbtn{flex:none;height:34px;padding:0 12px;border-radius:10px;font-weight:900}
 @media(max-width:380px){.prentprices{gap:6px}.prentform input{padding:0 7px;font-size:13px}.rentmode button{font-size:12px}}
+
+/* lf-profile-backgrounds-23des (Bos "Ok coba"): konsep 2 full-artwork,
+   animasi transform/opacity ringan, panel kaca sedikit transparan. */
+.lf-profbg{position:relative;overflow:hidden;isolation:isolate;border:2px solid rgba(240,199,110,.85)!important;
+ box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,226,170,.35)!important}
+.lf-profbg-art{position:absolute;inset:-4%;z-index:0;background:center/cover no-repeat;opacity:.92;
+ animation:lfProfBgDrift 14s ease-in-out infinite alternate;will-change:transform}
+.lf-profbg-shade{position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:linear-gradient(180deg,rgba(3,6,16,.58),transparent 28%,transparent 48%,rgba(3,6,16,.88) 88%)}
+.lf-profbg-fx{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.lf-profbg-fx i{position:absolute;display:block;border-radius:50%;will-change:transform,opacity}
+.lf-profbg-fx i:nth-child(1){left:12%;top:18%}.lf-profbg-fx i:nth-child(2){left:34%;top:10%}
+.lf-profbg-fx i:nth-child(3){left:58%;top:22%}.lf-profbg-fx i:nth-child(4){left:78%;top:14%}
+.lf-profbg-fx i:nth-child(5){left:24%;top:42%}.lf-profbg-fx i:nth-child(6){left:68%;top:46%}
+.lf-profbg.olympus .lf-profbg-fx i{width:118px;height:26px;background:rgba(190,215,255,.20);
+ filter:blur(9px);animation:lfProfCloud 11s ease-in-out infinite alternate}
+.lf-profbg.olympus .lf-profbg-fx::after{content:"";position:absolute;left:42%;top:18%;width:190px;height:190px;
+ border-radius:50%;background:radial-gradient(circle,rgba(255,214,140,.42),transparent 68%);
+ animation:lfProfGlow 4.5s ease-in-out infinite}
+.lf-profbg.dragonforge .lf-profbg-fx i{width:5px;height:5px;background:#ffb050;
+ box-shadow:0 0 12px 3px rgba(255,110,40,.75);animation:lfProfEmber 5.5s linear infinite}
+.lf-profbg.dragonforge .lf-profbg-fx i:nth-child(2n){animation-delay:-2.2s;animation-duration:7s}
+.lf-profbg.dragonforge .lf-profbg-fx i:nth-child(3n){animation-delay:-4s}
+.lf-profbg.dragonforge .lf-profbg-fx::after{content:"";position:absolute;left:8%;right:8%;bottom:-18%;height:46%;
+ border-radius:50%;background:radial-gradient(ellipse,rgba(255,96,26,.46),transparent 70%);
+ animation:lfProfGlow 3.8s ease-in-out infinite}
+.lf-profbg.celestial .lf-profbg-fx i{width:4px;height:4px;background:#fff2cf;
+ box-shadow:0 0 10px 2px rgba(255,220,150,.8);animation:lfProfStar 2.8s ease-in-out infinite}
+.lf-profbg.celestial .lf-profbg-fx i:nth-child(2n){animation-delay:-1.4s}
+.lf-profbg.celestial .lf-profbg-fx::after{content:"";position:absolute;top:-20%;bottom:-20%;width:90px;left:-30%;
+ background:linear-gradient(100deg,transparent,rgba(255,226,170,.28),transparent);
+ transform:skewX(-18deg);animation:lfProfSweep 6.5s ease-in-out infinite}
+@keyframes lfProfBgDrift{from{transform:scale(1.03) translateX(-1.2%)}to{transform:scale(1.08) translateX(1.2%)}}
+@keyframes lfProfCloud{from{transform:translateX(-24px);opacity:.45}to{transform:translateX(30px);opacity:.9}}
+@keyframes lfProfGlow{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
+@keyframes lfProfEmber{from{transform:translateY(190px) translateX(0);opacity:0}18%{opacity:1}
+ to{transform:translateY(-260px) translateX(18px);opacity:0}}
+@keyframes lfProfStar{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.35)}}
+@keyframes lfProfSweep{0%,55%{left:-30%;opacity:0}72%{opacity:1}92%,100%{left:112%;opacity:0}}
+body.lf-page-hidden .lf-profbg-art,body.lf-page-hidden .lf-profbg-fx i,
+body.lf-page-hidden .lf-profbg-fx::after{animation-play-state:paused!important}
+body.fx-low .lf-profbg-art{animation-duration:26s}
+body.fx-low .lf-profbg-fx i:nth-child(n+4){display:none}
+body.fx-low .lf-profbg-fx i,body.fx-low .lf-profbg-fx::after{animation-duration:10s}
+@media(prefers-reduced-motion:reduce){.lf-profbg-art,.lf-profbg-fx i,.lf-profbg-fx::after{animation:none!important}}
+/* toko */
+.lf-item-main .cosgrid .cosprev.profbgprev{height:154px;border-radius:14px 14px 0 0}
+.lf-profbg-prevname{position:absolute;z-index:3;left:8px;right:8px;bottom:8px;padding:5px 7px;border-radius:999px;
+ background:rgba(5,10,26,.58);border:1px solid rgba(255,215,150,.55);color:#fff4dc;
+ font-size:11px;font-weight:900;letter-spacing:.04em;text-align:center;backdrop-filter:blur(6px)}
+@media(max-width:430px){.lf-item-tab{font-size:9.5px}.lf-item-tab img{width:20px;height:20px}}
+/* profil sendiri */
+.profbanner.lf-profbg{border-radius:20px;padding-top:96px;background:#071228}
+.profbanner.lf-profbg .af-in{z-index:3;margin:0 10px 10px;border-radius:17px;
+ background:rgba(8,14,32,.62)!important;border:1px solid rgba(255,215,150,.42);
+ backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.profbanner.lf-profbg .pn{font-family:Georgia,"Times New Roman",serif;letter-spacing:.01em}
+/* popup Ranking konsep 2 */
+.pubprof.lf-profbg{width:min(390px,100%);min-height:min(620px,92dvh);padding:0;background:#071228;color:#eef3ff}
+.lf-profbg-top{position:relative;z-index:3;display:flex;justify-content:space-between;gap:10px;
+ padding:16px 18px 10px;border-bottom:1px solid rgba(255,215,150,.45);
+ font-weight:900;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:#fff4dc;
+ text-shadow:0 2px 8px #000}
+.lf-profbg-top span:last-child{font-size:9px;letter-spacing:.16em;color:#e8dfca;align-self:center}
+.lf-profbg-body{position:absolute;z-index:3;left:0;right:0;bottom:0;padding:14px}
+.lf-profbg-ident{padding:13px 14px;border-radius:18px;background:rgba(8,14,32,.60);
+ border:1px solid rgba(255,215,150,.42);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.lf-profbg-ident h3{font-family:Georgia,"Times New Roman",serif;font-size:27px;line-height:1.05}
+.lf-profbg-ident .pubprof-sub{color:#e2e8f6;font-size:13px}
+.lf-profbg-rp{display:inline-block;padding:1px 9px;border:1px solid rgba(255,215,150,.75);
+ border-radius:999px;color:#ffd98f;font-weight:900;background:rgba(8,14,32,.55)}
+.lf-profbg-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;padding:10px 4px;
+ border-radius:16px;background:rgba(8,14,32,.58);border:1px solid rgba(255,215,150,.36);
+ backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);text-align:center}
+.lf-profbg-stats>div+div{border-left:1px solid rgba(255,225,175,.35)}
+.lf-profbg-stats b{display:block;font-size:23px;color:#ffd98f;line-height:1.05}
+.lf-profbg-stats small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#dbe4f5}
+.lf-profbg-collection{margin:11px 2px 0;text-align:center;font-size:12.5px;color:#f2f5fc;
+ text-shadow:0 2px 7px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lf-profbg-show{margin-top:10px;background:rgba(8,14,32,.58);backdrop-filter:blur(9px)}
+.lf-profbg-showempty{margin-top:10px;text-align:center;text-shadow:0 2px 8px #000}
+.lf-profbg-showempty b{font-family:Georgia,"Times New Roman",serif;font-size:19px;color:#fff6e2}
+.lf-profbg-showempty small{display:block;margin-top:2px;color:#d7e0f0}
+.pubprof.lf-profbg .lf-profbg-close{width:128px;margin:12px auto 0;display:block;padding:9px 14px;
+ border-radius:999px;background:rgba(8,14,32,.68);border:1px solid rgba(255,215,150,.75);color:#fff0d2}
+@media(min-width:768px){.pubprof.lf-profbg{width:min(430px,100%)}}
+
+/* lf-profile-backgrounds-kecil-23des (Bos): kartu profil jangan
+   memenuhi layar; margin aman semua sisi, tinggi ringkas. */
+.pubprof.lf-profbg{width:min(330px,calc(100vw - 56px));
+ height:min(520px,calc(100dvh - 132px));min-height:0;max-height:none;overflow:hidden}
+.lf-profbg-top{padding:12px 14px 8px;font-size:12px}
+.lf-profbg-body{padding:10px}
+.lf-profbg-ident{padding:10px 11px;border-radius:15px;gap:10px}
+.lf-profbg-ident .pubprof-ava{width:58px;height:58px}
+.lf-profbg-ident h3{font-size:22px}
+.lf-profbg-ident .pubprof-sub{font-size:11.5px;line-height:1.45}
+.lf-profbg-stats{margin-top:8px;padding:8px 2px;border-radius:14px}
+.lf-profbg-stats b{font-size:19px}
+.lf-profbg-stats small{font-size:9px}
+.lf-profbg-collection{margin-top:8px;font-size:11.5px;line-height:1.35;
+ white-space:normal;overflow:visible;text-overflow:clip}
+.lf-profbg-show{margin-top:8px;padding:8px 10px}
+.lf-profbg-show img{width:42px;height:58px}
+.lf-profbg-showempty{margin-top:8px}
+.lf-profbg-showempty b{font-size:17px}
+.lf-profbg-showempty small{font-size:11.5px}
+.pubprof.lf-profbg .lf-profbg-close{width:112px;margin-top:9px;padding:7px 12px}
+.profbanner.lf-profbg{padding-top:54px}
+.lf-item-main .cosgrid .cosprev.profbgprev{height:128px}
+@media(min-width:768px){.pubprof.lf-profbg{width:min(360px,calc(100vw - 80px));
+ height:min(540px,calc(100dvh - 140px))}}

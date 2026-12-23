@@ -20,6 +20,31 @@ async function showPublicProfile(name){
   if(!r.ok||!d.profile)throw new Error(d.error||"Profile unavailable");
   const p=d.profile,t=tierOf(p.rp);
   const sc=p.showcase&&CARDS[p.showcase.cardId]?p.showcase:null;
+  const bg=PROFILE_BGS[p.profileBackground]||null;
+  const avaSrc=pvpCleanAvatar(p.avatar)||(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar||"")&&p.avatar.length<=220000?p.avatar:"assets/hero.webp");
+  if(bg){ov.innerHTML=`<div class="pubprof lf-profbg ${bg.cls}" role="dialog" aria-label="Player profile ${esc(p.username)}">
+   ${profileBgFxHTML(p.profileBackground)}
+   <div class="lf-profbg-top"><span>${bg.name}</span><span>PROFILE BACKGROUND</span></div>
+   <div class="lf-profbg-body">
+    <div class="pubprof-head lf-profbg-ident">
+     <img class="pubprof-ava${p.border?" bordered":""}" src="${esc(avaSrc)}" alt="" data-lf-onerror="h142">
+     <div><h3>${esc(p.username)}</h3>
+      <div class="pubprof-sub">Level ${p.level} · Rank #${p.rank} · ${tierLogo(t,15)} ${t.name}<br>
+      <span class="lf-profbg-rp">${p.rp.toLocaleString("en-US")} RP</span> · player rank (no BOT)${p.wallet?" · Wallet "+esc(p.wallet):""}</div></div></div>
+    <div class="lf-profbg-stats">
+     <div><b>${p.wins}</b><small>Wins</small></div>
+     <div><b>${p.losses}</b><small>Losses</small></div>
+     <div><b>${p.winRate===null?"—":p.winRate+"%"}</b><small>Win Rate</small></div>
+    </div>
+    <div class="lf-profbg-collection">${p.collectionKinds} / ${BASE_CARD_IDS.length} Coin Collection&nbsp;&nbsp;·&nbsp;&nbsp;${p.nftCount} NFT Owned&nbsp;&nbsp;·&nbsp;&nbsp;${p.fusionOwned} / 4 Fusion Cards</div>
+    ${sc?`<div class="pubprof-show lf-profbg-show"><img src="${A}${CARDS[sc.cardId].img}.webp" alt="" data-lf-onerror="h142">
+      <div><b>★ Showcase: ${esc(CARDS[sc.cardId].name)}</b>
+      <small>${sc.fusion?"Fusion NFT":"NFT"} #${sc.tokenId}${p.border?" · Profile border: "+esc(CARDS[p.border]?CARDS[p.border].name:p.border):""}</small></div></div>`
+     :`<div class="lf-profbg-showempty"><b>No NFT showcase yet</b>
+      <small>${p.border?"Profile border: "+esc(CARDS[p.border]?CARDS[p.border].name:p.border):"This duelist has not minted an NFT yet."}</small></div>`}
+    <button class="bigbtn lf-profbg-close" data-lf-onclick="h257">Close</button>
+   </div>
+  </div>`;return}
   ov.innerHTML=`<div class="pubprof" role="dialog" aria-label="Player profile ${esc(p.username)}">
    <div class="pubprof-head">
     <img class="pubprof-ava${p.border?" bordered":""}" src="${esc(pvpCleanAvatar(p.avatar)||(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar||"")&&p.avatar.length<=220000?p.avatar:"assets/hero.webp"))}" alt="" data-lf-onerror="h142">

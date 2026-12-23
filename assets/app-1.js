@@ -2106,7 +2106,7 @@ function shopTab(t){
 /* lf-shop-item-sidetab-23des (Bos 23 Des 01:51): menu tab di
    pinggir kategori Item, pencet langsung itemnya tanpa scroll. */
 function itemCatTab(c){
- if(c==="themes")c="arena";if(!["emote","sleeve","arena","frame"].includes(c))c="emote";
+ if(c==="themes")c="arena";if(!["emote","sleeve","arena","frame","profilebg"].includes(c))c="emote";
  S.itemCat=c;sfx("click");renderShop();
  const sc=$("#scr-shop .shopscroll");if(sc)sc.scrollTop=0}
 
@@ -4316,7 +4316,18 @@ const COSMETICS={
  "frame-prismatic":{cat:"frame",name:"Prismatic Avatar Frame",price:200,sub:"Rainbow prismatic ring"},
  "emote-pack":{cat:"emote",name:"Dragon Emote Pack",price:100,sub:"Chibi dragon emotes for duels"},
  "emote-litvm":{cat:"emote",name:"LitVM Emote Pack",price:150,sub:"Cartoon LitVM mascot emotes for duels"},
+ /* lf-profile-backgrounds-23des (Bos "Ok coba"): konsep 2. */
+ "profilebg-olympus":{cat:"profilebg",name:"Olympus Throne",price:250,sub:"Animated profile"},
+ "profilebg-dragonforge":{cat:"profilebg",name:"Dragonforge Abyss",price:400,sub:"Animated profile"},
+ "profilebg-celestial":{cat:"profilebg",name:"Celestial Aegis",price:600,sub:"Animated profile"},
 };
+const PROFILE_BGS={
+ "profilebg-olympus":{name:"Olympus Throne",img:"assets/home-olympus-v2.webp",cls:"olympus"},
+ "profilebg-dragonforge":{name:"Dragonforge Abyss",img:"assets/field-dragon.webp",cls:"dragonforge"},
+ "profilebg-celestial":{name:"Celestial Aegis",img:"assets/aegisprime.webp",cls:"celestial"}};
+function profileBgFxHTML(item){const b=PROFILE_BGS[item];if(!b)return"";
+ return `<span class="lf-profbg-art" data-lf-style="background-image:url(${b.img})"></span><span class="lf-profbg-shade"></span><span class="lf-profbg-fx"><i></i><i></i><i></i><i></i><i></i><i></i></span>`}
+document.addEventListener("visibilitychange",()=>document.body.classList.toggle("lf-page-hidden",document.hidden));
 /* lf-emote-naga-23des (Bos 23 Des 01:36 "nah kayak gini"):
    emot naga chibi tanpa frame lingkaran, transparan. */
 const EMOTES=[["gg","GG"],["nice","Nice"],["oops","Oops"],["angry","Angry"],["laugh","Laugh"],["sleep","Sleep"]];
@@ -4375,6 +4386,7 @@ function cosmeticPreviewHTML(item){
  if(item.startsWith("arena-"))return `<div class="cosprev arenaprev ${item}"></div>`;
  if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="assets/icon-game-192.webp" alt=""></span></div>`;
  if(item.startsWith("emote-")){const pre=item==="emote-litvm"?"litvm-":"";return `<div class="cosprev emoteprev">${EMOTES.map(e=>`<img src="${emoteImg(pre+e[0])}" alt="${e[1]}">`).join("")}</div>`}
+ if(PROFILE_BGS[item])return `<div class="cosprev profbgprev lf-profbg ${PROFILE_BGS[item].cls}">${profileBgFxHTML(item)}<span class="lf-profbg-prevname">${PROFILE_BGS[item].name}</span></div>`;
  return `<div class="cosprev"></div>`}
 function cosmeticsShopHTML(){
  const owned=(S.cosmetics&&S.cosmetics.owned)||[];
@@ -4394,19 +4406,20 @@ function cosmeticsShopHTML(){
    <div class="cosgrid">${items.map(card).join("")}</div>
    <div class="panel"><h3>Default — Free</h3><p>The classic look.</p>
    <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h268" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(cat)]))}">${eq?"EQUIP DEFAULT":"EQUIPPED"}</button></div>`};
- const cat=S.itemCat==="themes"?"arena":["emote","sleeve","arena","frame"].includes(S.itemCat)?S.itemCat:"emote";
+ const cat=S.itemCat==="themes"?"arena":["emote","sleeve","arena","frame","profilebg"].includes(S.itemCat)?S.itemCat:"emote";
  const rail=[["emote","Emotes","assets/emotes-litvm/gg.webp"],
   ["sleeve","Sleeves","assets/card-back-v3.webp"],
   ["arena","Arena","assets/mat-cosmic.webp"],
-  ["frame","Frames","assets/icon-game-192.webp"]];
+  ["frame","Frames","assets/icon-game-192.webp"],
+  ["profilebg","Profile","assets/home-olympus-v2.webp"]];
  /* lf-arena-utama-saja-23des (Bos): More Arenas Nebula/Obsidian
     dan panel Default — Free dihapus dari toko; Arena utama
     Marble Temple / Dragon Forge / Cosmic Void saja yang tampil.
     Data kosmetik lama tetap disimpan server supaya milik pemain
     tidak hilang, hanya tidak dijual/ditampilkan lagi. */
  const main=cat==="arena"?playmatShopHTML()
-  :sec(cat,{emote:"Duel Emotes",sleeve:"Card Sleeves",frame:"Avatar Frames"}[cat],
-   {emote:"LitVM & Dragon packs — max 1 per 5 seconds",sleeve:"",frame:"Profile and duel HUD ring"}[cat]);
+  :sec(cat,{emote:"Duel Emotes",sleeve:"Card Sleeves",frame:"Avatar Frames",profilebg:"Profile Backgrounds"}[cat],
+   {emote:"LitVM & Dragon packs — max 1 per 5 seconds",sleeve:"",frame:"Profile and duel HUD ring",profilebg:"Animated full-artwork profile card"}[cat]);
  return `<div class="lf-item-layout">
   <nav class="lf-item-rail" aria-label="Item categories">${rail.map(([k,l,ic])=>
    `<button class="lf-item-tab ${cat===k?"on":""}" data-lf-onclick="h315" data-lf-args-click="${encodeURIComponent(JSON.stringify([k]))}" aria-label="${l}"><img src="${ic}" alt=""><span>${l}</span></button>`).join("")}
@@ -14667,8 +14680,9 @@ function renderProfile(){
    ${i===eqIdx?'<span class="lfshow-tsel">EQUIPPED</span>':i===lfShowSel?'<span class="lfshow-tsel prev">PREVIEW</span>':""}</button>`).join("")
   +`<button class="lfshow-thumb empty" data-lf-onclick="h99" aria-label="Get another NFT">
    <span class="lfshow-plus">+</span><span class="lfshow-tname">UNLOCK</span><span class="lfshow-ttok">SLOT</span></button>`;
+ const profBg=myCosmetic("profilebg");
  const banner=`
- <div class="profbanner"><div class="af-in">
+ <div class="profbanner${profBg&&PROFILE_BGS[profBg]?" lf-profbg "+PROFILE_BGS[profBg].cls:""}">${profBg?profileBgFxHTML(profBg):""}<div class="af-in">
   <button class="profgear" data-lf-onclick="h222" aria-label="Settings">⚙</button>
   <div class="proftop">
    <div class="profava${activeProfileBorder()?" hasborder":""}${myCosmetic("frame")?" "+myCosmetic("frame"):""}"><img src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</div>

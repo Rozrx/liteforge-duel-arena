@@ -3797,6 +3797,10 @@ const COSMETICS = {
   "frame-prismatic": { cat: "frame", price: 200 },
   "emote-pack": { cat: "emote", price: 100 },
   "emote-litvm": { cat: "emote", price: 150 },
+  /* lf-profile-backgrounds-23des (Bos): konsep 2 full-artwork. */
+  "profilebg-olympus": { cat: "profilebg", price: 250 },
+  "profilebg-dragonforge": { cat: "profilebg", price: 400 },
+  "profilebg-celestial": { cat: "profilebg", price: 600 },
 };
 /* lf-emote-duel-22des (Bos 22 Des 20:09): emote teks/simbol
    LiteForge, tanpa emoji hati. Kirim maks 1 per 5 detik. */
@@ -3836,12 +3840,13 @@ async function cosmeticEquipped(db, userId) {
   }
   const eq = (await cosmeticState(db, userId)).equipped;
   return { sleeve: eq.sleeve || null, arena: eq.arena || null,
-    frame: eq.frame || null, emote: eq.emote || null };
+    frame: eq.frame || null, emote: eq.emote || null,
+    profilebg: eq.profilebg || null };
 }
 function cosmeticView(raw) {
-  const out = { sleeve: null, arena: null, frame: null, emote: null };
+  const out = { sleeve: null, arena: null, frame: null, emote: null, profilebg: null };
   if (!raw || typeof raw !== "object") return out;
-  for (const cat of ["sleeve", "arena", "frame", "emote"]) {
+  for (const cat of ["sleeve", "arena", "frame", "emote", "profilebg"]) {
     const id = raw[cat];
     if (id && Object.hasOwn(COSMETICS, id) &&
         COSMETICS[id].cat === cat) out[cat] = id;
@@ -16352,8 +16357,10 @@ export async function onRequest(context) {
         showcase = nftList.find((n) => n.fusion) || nftList[0];
       const addr = walletRow && walletRow.address
         ? String(walletRow.address) : null;
+      const profileBackground =
+        (await cosmeticState(db, row.id)).equipped.profilebg || null;
       return json({ profile: {
-        username: row.username, avatar, border,
+        username: row.username, avatar, border, profileBackground,
         level: 1 + Math.floor(xp / 1000), xpInLevel: xp % 1000,
         rp, rank: (rankRow ? rankRow.ahead : 0) + 1,
         wins, losses,
@@ -17895,7 +17902,7 @@ export async function onRequest(context) {
         const item = body.item === null ? null : String(body.item || "");
         const cat = item === null ? String(body.cat || "")
           : (Object.hasOwn(COSMETICS, item) ? COSMETICS[item].cat : "");
-        if (!["sleeve", "arena", "frame", "emote"].includes(cat))
+        if (!["sleeve", "arena", "frame", "emote", "profilebg"].includes(cat))
           return json({ error: "Unknown cosmetic." }, 400);
         const st = await cosmeticState(db, user.id);
         if (item !== null && !st.owned.includes(item))
