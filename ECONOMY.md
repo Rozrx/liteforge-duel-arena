@@ -122,7 +122,7 @@ ignores every economy field.
   NFT (zkLTC) gacha does not count and is unchanged.
 - Duel (cut by owner 2026-12-19, Gems/Coin were too easy): Casual/Story
   win +100 Gems/+3 Coin, lose +30/+1, no RP, 30s cooldown, 15 rewarded
-  duels/day cap. Ranked PvP same Gems/Coin + RP win +40/lose +10,
+  duels/day cap. Ranked PvP same Gems/Coin + RP win +40/lose -10,
   15 rewarded human PvP matches/day (ranked+casual+private shared,
   same pair max 3 rewarded/day; instant-surrender human matches DO
   consume the pair/daily cap since 2026-12-21 round2, capped

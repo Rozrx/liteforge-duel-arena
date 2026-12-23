@@ -3271,6 +3271,27 @@ const MIGRATIONS = [
     `CREATE INDEX IF NOT EXISTS idx_player_rentals_renter
      ON nft_player_rentals (renter_id, status, expires_at)`,
   ]},
+  { version: 42, statements: [
+    // lf-rp-kalah-23des (Bos 23 Des): Ranked kalah -10 RP, jadi
+    // baris pembayaran reward harus boleh rp negatif. Tabel lama
+    // CHECK (rp >= 0) dibuat ulang tanpa cek itu; gems/coin tetap
+    // >= 0, data lama disalin utuh, PK anti dobel-bayar tetap.
+    `CREATE TABLE IF NOT EXISTS pvp_reward_payments_v42 (
+      match_id TEXT NOT NULL, user_id INTEGER NOT NULL,
+      batch_id TEXT NOT NULL,
+      gems INTEGER NOT NULL CHECK (gems >= 0),
+      coin INTEGER NOT NULL CHECK (coin >= 0),
+      rp INTEGER NOT NULL,
+      win INTEGER NOT NULL, mode TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (match_id, user_id))`,
+    `INSERT OR IGNORE INTO pvp_reward_payments_v42
+       (match_id, user_id, batch_id, gems, coin, rp, win, mode, created_at)
+     SELECT match_id, user_id, batch_id, gems, coin, rp, win, mode, created_at
+       FROM pvp_reward_payments`,
+    `DROP TABLE IF EXISTS pvp_reward_payments`,
+    `ALTER TABLE pvp_reward_payments_v42 RENAME TO pvp_reward_payments`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -3288,6 +3309,19 @@ async function ensureSchemaOnce(db) {
   for (const m of MIGRATIONS) {
     if (applied.has(m.version)) continue;
     for (const sql of m.statements) await db.prepare(sql).run();
+    if (m.version === 42) {
+      // Pemulihan bila migrasi 42 putus sesudah DROP sebelum RENAME:
+      // tabel v42 sudah berisi salinan utuh, tinggal ganti nama.
+      const tabs = await db.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('pvp_reward_payments', 'pvp_reward_payments_v42')").all();
+      const names = new Set((tabs.results || []).map((t) => t.name));
+      if (!names.has("pvp_reward_payments") && names.has("pvp_reward_payments_v42")) {
+        await db.prepare("ALTER TABLE pvp_reward_payments_v42 RENAME TO pvp_reward_payments").run();
+        await db.prepare("INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)")
+          .bind(m.version, Date.now()).run();
+        continue;
+      }
+    }
     if (m.version === 2) {
       const cols = await db.prepare("PRAGMA table_info(users)").all();
       const has = (cols.results || []).some((c) => c.name === "legacy_claimed_at");
@@ -7980,12 +8014,12 @@ async function fulfillZkShopOrder(db, user, order) {
      poll/action); 3 timeouts by one player = forfeit. Disconnects
      change nothing — state is in D1, reconnecting resumes the duel.
    - Rewards are paid once, by the server, when the match finishes:
-     winner 100 Gems/3 Coin/+40 RP, loser 30/1/+10 (same as AI
+     winner 100 Gems/3 Coin/+40 RP, loser 30/1/-10 RP (Bos 23 Des
      duels, dipotong Bos 19 Des), written to the append-only ledger
      as pvp_reward. Anti-farming: instant-surrender wins pay reduced
      rewards, and after 3 rewarded matches against the same opponent
      in a day (or 15 rewarded PvP matches/day) Gems/Coin stop and
-     only +10 RP for
+     only +10 RP (winner) for
      the winner remains. Wins/losses/RP/missions update server-side. */
 const PVP_TURN_MS = 60000;
 /* Bos 22 Des 21:22-21:23: Casual ikut timer 60 dtk seperti
@@ -9023,7 +9057,7 @@ function pvpRewardStatements(db, match, state) {
       WHERE user_id = ? AND claim_key = ? AND ${gate}`)
       .bind(reward.coin, uid, coinKey, match.id, uid, token));
     stmts.push(db.prepare(`UPDATE economy SET gems = gems + ?, coin = coin + ?,
-        wins = wins + ?, losses = losses + ?, rp = rp + ?,
+        wins = wins + ?, losses = losses + ?, rp = MAX(0, rp + ?),
         story = story + ?, updated_at = ?
       WHERE user_id = ? AND ${gate}`)
       .bind(reward.gems + (reward.storyBonus || 0), reward.coin,
@@ -9199,7 +9233,7 @@ async function pvpComputeRewards(db, match, state) {
   const instantSurrender = state.endReason === "surrender" &&
     (state.turnCount < 3 || Date.now() - state.startedAt < 60000);
   let winReward = { gems: 100, coin: 3, rp: 40 };
-  let loseReward = { gems: 30, coin: 1, rp: 10 };
+  let loseReward = { gems: 30, coin: 1, rp: -10 }; /* lf-rp-kalah-23des (Bos 23 Des): Ranked kalah -10 RP, menang +40, surrender sangat awal tetap 0 anti-farm */
   if (mode === "tournament") {
     /* lf-tournament-22des: duel bracket tidak membayar reward
        duel biasa; hadiah hanya dari pool entry (anti cetak). */
@@ -9217,7 +9251,7 @@ async function pvpComputeRewards(db, match, state) {
   } else if (mode === "story" || mode === "casual" || mode === "private") {
     /* Casual + private invite: reward casual biasa 100/30 gems +
        coin biasa, RP SELALU 0 (private bukan ranked; dulu private
-       jatuh ke cabang ranked +40/+10 RP — lubang farming RP
+       jatuh ke cabang ranked +40/-10 RP — lubang farming RP
        berpasangan). Instant-surrender private = 0 untuk dua pihak;
        casual instant-surrender tetap reward kecil pemenang. */
     winReward = { gems: 100, coin: 3, rp: 0 };
@@ -18779,7 +18813,7 @@ export async function onRequest(context) {
         if (totalGems) stmts.push(gatedBalanceStmt(db, user.id, req, "gems", totalGems));
         if (plan.reward.coin) stmts.push(gatedBalanceStmt(db, user.id, req, "coin", plan.reward.coin));
         stmts.push(db.prepare(`UPDATE economy SET wins = wins + ?,
-            losses = losses + ?, rp = rp + ?,
+            losses = losses + ?, rp = MAX(0, rp + ?),
             story = story + ?, updated_at = ?
           WHERE user_id = ? AND ${gate}`)
           .bind(plan.win ? 1 : 0, plan.win ? 0 : 1, plan.reward.rp,

@@ -15174,3 +15174,131 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 @media (prefers-reduced-motion:reduce){
  #scr-home .duelglowunder,#scr-home .duelplate,#scr-home .duelshine{animation:none!important}
 }
+
+/* lf-exchange-premium-23des (Bos 23 Des): Exchange premium fantasy
+   Web3 — panel dark glass hitam-ungu, border violet-blue tipis,
+   aksen emas, glow lembut, rounded 14-20. Layout/fitur/fungsi/
+   kalkulasi tidak berubah; hanya gaya panel Exchange. */
+#scr-exchange .wx-card,#scr-exchange .lf-liq{
+ background:linear-gradient(150deg,rgba(35,18,72,.72),rgba(4,6,28,.78) 48%,rgba(18,8,48,.72));
+ border:1px solid rgba(139,92,246,.58);border-radius:18px;
+ box-shadow:0 14px 34px rgba(0,0,0,.42),0 0 18px rgba(124,58,237,.16),
+  inset 0 1px 0 rgba(255,255,255,.13),inset 0 0 28px rgba(76,29,149,.20);
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#scr-exchange .wx-bal,#scr-exchange #lf-swap-card,#scr-exchange .wx-poolcard{
+ border-color:rgba(245,183,49,.52);
+ box-shadow:0 14px 34px rgba(0,0,0,.42),0 0 18px rgba(245,183,49,.13),
+  inset 0 1px rgba(255,255,255,.13),inset 0 0 28px rgba(124,58,237,.18)}
+#scr-exchange .wx-b+.wx-b{border-left-color:rgba(167,139,250,.28)}
+#scr-exchange .wx-b small{color:#c4b5fd}
+#scr-exchange .wx-b img{filter:drop-shadow(0 0 7px rgba(245,183,49,.35))}
+#scr-exchange .wx-meta{color:#dbeafe}
+#scr-exchange .wx-sec{color:#fcd34d}
+#scr-exchange .wx-sec::after{background:linear-gradient(90deg,rgba(245,183,49,.65),transparent)}
+#scr-exchange .wx-seg,#scr-exchange .lf-liq-tabs{
+ background:rgba(2,4,20,.55);border:1px solid rgba(139,92,246,.38);
+ border-radius:16px;padding:5px;gap:5px}
+#scr-exchange .wx-seg button,#scr-exchange .lf-liq-tabs button{
+ border:1px solid rgba(139,92,246,.42);border-radius:13px;
+ background:linear-gradient(180deg,rgba(30,27,75,.88),rgba(10,10,42,.92));
+ color:#cbd5ff;box-shadow:inset 0 1px rgba(255,255,255,.10)}
+#scr-exchange .wx-seg button.on,#scr-exchange .lf-liq-tabs button.on,
+#scr-exchange .lf-lp-modes button.on{
+ background:linear-gradient(180deg,#ffe9a3,#ffd35c 45%,#f2a81d);color:#2a1a00;
+ border-color:rgba(255,236,170,.85);
+ box-shadow:0 0 16px rgba(245,183,49,.28),inset 0 1px rgba(255,255,255,.7)}
+#scr-exchange .wx-labrow label{color:#c4b5fd}
+#scr-exchange .wx-out{color:#7dd3fc}
+#scr-exchange .wx-inrow input,#scr-exchange .wx-inrow select{
+ background:linear-gradient(180deg,rgba(2,4,20,.82),rgba(16,10,44,.78));
+ border:1px solid rgba(96,165,250,.42);border-radius:15px;color:#fff;
+ box-shadow:inset 0 2px 10px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.07)}
+#scr-exchange .wx-inrow select{
+ background:linear-gradient(180deg,rgba(38,28,92,.94),rgba(13,12,52,.96));
+ border-color:rgba(167,139,250,.58);font-weight:900}
+#scr-exchange .wx-max,#scr-exchange .lf-pct,#scr-exchange .lf-liq-filters,
+#scr-exchange .lf-liq-chip,#scr-exchange .lf-liq-apr button,
+#scr-exchange .lf-liq-view button,#scr-exchange .lf-addlp-close{
+ border:1px solid rgba(167,139,250,.48);border-radius:12px;
+ background:rgba(20,16,58,.82);color:#ddd6fe;
+ box-shadow:inset 0 1px rgba(255,255,255,.09)}
+#scr-exchange .lf-pct.is-max,#scr-exchange .lf-pct.on{
+ color:#2a1a00;background:linear-gradient(180deg,#ffe9a3,#f5b731);
+ border-color:#ffe9a3;outline:none}
+#scr-exchange .lf-liq-apr button.on,#scr-exchange .lf-liq-view button.on,
+#scr-exchange .lf-liq-chip.on,#scr-exchange .lf-liq-filters.on{
+ color:#2a1a00;background:linear-gradient(180deg,#ffe9a3,#f5b731);
+ border-color:#ffe9a3}
+#scr-exchange .wx-primary,#scr-exchange .lf-liq-create,#scr-exchange .lf-liq-open{
+ border:1px solid rgba(255,236,170,.85);border-radius:15px;
+ background:linear-gradient(180deg,#ffe9a3,#ffd35c 45%,#eda41f);color:#2a1a00;
+ box-shadow:0 8px 22px rgba(245,183,49,.24),inset 0 1px rgba(255,255,255,.75)}
+#scr-exchange .wx-primary:disabled{opacity:.45}
+#scr-exchange .wx-rate b{color:#fff}
+#scr-exchange .wx-rate span,#scr-exchange .wx-limit,#scr-exchange .wx-poolnote,
+#scr-exchange .wx-guest{color:#b9c8ee}
+#scr-exchange .wx-divider{background:linear-gradient(90deg,transparent,rgba(167,139,250,.55),transparent)}
+#scr-exchange .wx-zk,#scr-exchange .wx-faucet{
+ border:1px solid rgba(56,189,248,.55);border-radius:15px;
+ background:linear-gradient(145deg,rgba(8,47,73,.72),rgba(24,16,72,.78));
+ color:#e0f2fe;box-shadow:inset 0 1px rgba(255,255,255,.11),0 0 14px rgba(56,189,248,.12)}
+#scr-exchange .wx-zk b{color:#7dd3fc}
+#scr-exchange .lf-liq-sub{color:#c4b5fd}
+#scr-exchange .lf-liq-stats>div{
+ background:rgba(3,5,24,.58);border:1px solid rgba(139,92,246,.42);
+ border-radius:15px;box-shadow:inset 0 1px rgba(255,255,255,.08)}
+#scr-exchange .lf-liq-stats small{color:#a5b4fc}
+#scr-exchange .lf-liq-search,#scr-exchange .lf-liq-sort{
+ background:rgba(2,4,20,.72);border:1px solid rgba(96,165,250,.38);
+ border-radius:14px}
+#scr-exchange .lf-liq-search input{color:#fff}
+#scr-exchange .lf-liq-search input::placeholder{color:#94a3c7}
+#scr-exchange .lf-liq-sort span{color:#a5b4fc}
+#scr-exchange .lf-liq-sort select{color:#fff}
+#scr-exchange .lf-liq-apr,#scr-exchange .lf-liq-view{
+ background:rgba(2,4,20,.55);border:1px solid rgba(139,92,246,.38);
+ border-radius:14px;padding:4px;gap:4px}
+#scr-exchange .lf-liq-filterpanel,#scr-exchange .lf-liq-createpanel{
+ background:rgba(3,5,24,.58);border:1px solid rgba(139,92,246,.42);
+ border-radius:16px}
+#scr-exchange .lf-liq-filterpanel small,#scr-exchange .lf-liq-createpanel p{color:#b9c8ee}
+#scr-exchange .lf-liq-pool{
+ background:linear-gradient(150deg,rgba(28,16,64,.66),rgba(4,6,28,.74) 55%,rgba(16,8,44,.66));
+ border:1px solid rgba(139,92,246,.5);border-radius:18px;
+ box-shadow:0 10px 26px rgba(0,0,0,.38),0 0 14px rgba(124,58,237,.13),
+  inset 0 1px 0 rgba(255,255,255,.11)}
+#scr-exchange .lf-liq-pool.on{border-color:rgba(245,183,49,.6)}
+#scr-exchange .lf-pool-logos img{border-color:rgba(245,183,49,.75);
+ box-shadow:0 0 12px rgba(245,183,49,.25)}
+#scr-exchange .lf-liq-pair small{color:#c4b5fd}
+#scr-exchange .lf-liq-plus{
+ border:1px solid rgba(245,183,49,.65);border-radius:13px;
+ background:rgba(69,39,5,.72);color:#fcd34d}
+#scr-exchange .lf-liq-poolgrid>div{
+ background:rgba(3,5,24,.5);border:1px solid rgba(139,92,246,.34);
+ border-radius:13px;padding:9px}
+#scr-exchange .lf-liq-poolgrid small{color:#a5b4fc}
+#scr-exchange .lf-liq-detail{color:#b9c8ee}
+#scr-exchange .lf-addlp-accordion{
+ border-top:1px solid rgba(167,139,250,.4);
+ background:linear-gradient(160deg,rgba(24,12,58,.55),rgba(4,6,28,.62))}
+#scr-exchange .lf-addlp-head small{color:#c4b5fd}
+#scr-exchange .lf-lp-modes button{
+ border:1px solid rgba(139,92,246,.48);border-radius:13px;
+ background:rgba(18,14,56,.9);color:#cbd5ff}
+#scr-exchange .lf-lp-receive,#scr-exchange .lf-lp-pctunit{
+ background:rgba(3,5,24,.55);border:1px solid rgba(139,92,246,.4);
+ border-radius:14px}
+#scr-exchange .lf-holderpool h4{color:#fde68a}
+#scr-exchange .lf-holderpool p{color:#e0e7ff}
+#scr-exchange .hp-me{
+ background:rgba(3,5,24,.55)!important;border:1px solid rgba(139,92,246,.4)!important;
+ border-radius:14px!important}
+#scr-exchange .hp-share-sub{color:#b9c8ee}
+#scr-exchange .lf-liq-stats{gap:8px}
+#scr-exchange .lf-liq-stats>div{padding:10px}
+#scr-exchange .lf-holderpool{display:grid;gap:6px;text-align:left}
+#scr-exchange .lf-holderpool h4{margin:0;font-size:14px;letter-spacing:.4px}
+#scr-exchange .lf-holderpool p{margin:0;font-size:12px;line-height:1.5}
+#scr-exchange .hp-big{font-size:18px;font-weight:900;color:#fff}
+#scr-exchange .hp-me{display:grid;gap:2px;padding:10px}

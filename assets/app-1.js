@@ -222,7 +222,7 @@ function toast(m,ms){const t=$("#toast");if(!t)return;m=String(m);if(/Cannot rea
  t.classList.add("on","t-"+kind);t.onclick=()=>toastClear();
  clearTimeout(t._h);t._h=setTimeout(()=>{if(t._tok===tok)toastClear()},dur)}
 function getGems(){
- go("missions");toast("◆ Gems are free — duel rewards: win ◆+100 Gems · Coin +3, lose ◆+30 · Coin +1. RP is Ranked-only (win +40 · lose +10).",4500);
+ go("missions");toast("◆ Gems are free — duel rewards: win ◆+100 Gems · Coin +3, lose ◆+30 · Coin +1. RP is Ranked-only (win +40 · lose -10).",4500);
 }
 function toastClear(){const t=$("#toast");if(t){clearTimeout(t._h);t._tok=(t._tok||0)+1;t._until=0;t.classList.remove("on");t.innerHTML=""}}
 /* In-game confirm modal. Native confirm() is silently blocked in some
@@ -1136,7 +1136,7 @@ function renderRank(){
   <div class="tierpath">${TIERS.map(x=>`<div class="tp ${x===t?"on":""}">${tierLogo(x,42)}<b data-lf-style="color:${x.color}">${x.name}</b><small>${x.rp.toLocaleString("en-US")} RP</small></div>`).join("")}</div>`
  +`<div class="panel" data-lf-style="margin:10px 0"><h3>★ Season 1 Rewards</h3>
    <p>Climb the Arena Ladder: every tier you reach earns its <b>season tier badge</b> on your profile.
-   Ranked Victory <b>+40 RP</b> · Ranked Defeat <b>+10 RP</b> · Casual and Story duels earn no RP.
+   Ranked Victory <b>+40 RP</b> · Ranked Defeat <b>-10 RP</b> · Casual and Story duels earn no RP.
    Season prize pool (Gems/Coin/$AEGIS from the ecosystem pool) is announced before the season ends —
    testnet season, no real-money prize is promised.</p>
    <p>${TIERS.map(x=>`<span class="tierchip" data-lf-style="--tc:${x.color}">${tierLogo(x,15)}${x.name.toUpperCase()} ${x.rp.toLocaleString("en-US")} RP</span>`).join(" ")}</p></div>`
@@ -1378,7 +1378,7 @@ function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch
  if(xp)xp.style.width=Math.round(playerXPInLevel()/10)+"%";set("homexptext","XP "+playerXPInLevel()+" / 1000");
 }
 let homePlayMode="duel";
-function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'RANKED · REAL DUELIST · +40 RP':'CASUAL · REAL DUELIST';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 RP':'REAL DUELIST · NO RP'}
+function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'RANKED · REAL DUELIST · +40 / -10 RP':'CASUAL · REAL DUELIST';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 / -10 RP':'REAL DUELIST · NO RP'}
 /* lf-casual-player-first (Bos 20 Des): Casual Home TIDAK lagi AI —
    akun login antre mencari player asli dulu (10 dtk), bot hanya
    fallback bila tidak ada player. Guest tanpa akun tidak bisa antre
@@ -1535,11 +1535,11 @@ function buildScreens(){
    ${topbar(true)}<h2 class="screentitle">DAILY MISSIONS</h2><p class="sub" id="missionsub"></p>
    <div class="scroll"><div class="mwrap" id="missionwrap"></div></div></section>
  <section class="screen" id="scr-rank">
-   ${topbar(true)}<h2 class="screentitle">RANKING</h2><p class="sub">Season 1 · Arena Ladder — Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/Arena: no RP.</p>
+   ${topbar(true)}<h2 class="screentitle">RANKING</h2><p class="sub">Season 1 · Arena Ladder — Ranked only: Victory +40 RP · Defeat -10 RP · Casual/Story/Arena: no RP.</p>
    <div class="scroll"><div class="rwrap" id="rankwrap"></div></div></section>
  <section class="screen" id="scr-pvp">
    ${topbar(true)}<h2 class="screentitle">PVP RANKED</h2>
-   <p class="sub">Face a real duelist near your rank. Ranked only: Victory +40 RP · Defeat +10 RP · Casual/Story/Arena: no RP.</p>
+   <p class="sub">Face a real duelist near your rank. Ranked only: Victory +40 RP · Defeat -10 RP · Casual/Story/Arena: no RP.</p>
    <div class="scroll"><div class="pvpwrap">
     <div class="rankhero" id="pvprank"></div>
     <div class="pvpstatus" id="pvpstatus"><span class="pvpdot"></span><span id="pvpstatustext">Ready when you are, Duelist.</span></div>
@@ -4469,7 +4469,7 @@ function lfRewardsCapsHTML(){
   <h4>Rewards &amp; daily caps</h4>
   <p class="rc-reset">${r?"Today · "+esc(r.day)+" · ":""}Resets 00:00 WIB · ${cap.label} tier${r?"":" · login to see your usage"}</p>
   ${row("Casual / Story duel",used(r&&r.duelUsed,15)+" rewarded","Win 100 Gems + 3 Coin · lose 30 + 1 · 30s cooldown")}
-  ${row("Ranked / Casual PvP","max 15/day · pair max 3","Win 100 + 3 Coin + 40 RP ranked · lose 30 + 1 + 10 RP ranked")}
+  ${row("Ranked / Casual PvP","max 15/day · pair max 3","Win 100 + 3 Coin + 40 RP ranked · lose 30 + 1 - 10 RP ranked")}
   ${row("Arena duel","max 5 rewarded/day","Win 50 Gems + 2 Coin · lose 15 + 0 · no RP")}
   ${row("Daily missions",used(r&&r.missionGemsClaimed,300)+" Gems claimed","6 missions 200 Gems + chest 100 Gems / 10 Coin")}
   ${row("Prediction holder bonus",bonusCap?used(r&&r.predBonusUsed,bonusCap)+" Gems":"NFT/rental only","UR NFT 2x cap 1,000/day · Fusion 4x cap 2,000/day · Rental 2x cap 500/day · bonus from real profit (smaller of stake/profit); no opposing pool = no bonus")}
@@ -11639,7 +11639,7 @@ function showResult(html){
  setBgm("menu");$("#result").classList.add("on");
  animateResult(); /* Bos 23 Des: Victory/Lose tanpa sound */
 }
-function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gems · <span class="coinic">C</span> Coin +'+(r.coin||0)+((r.rp||0)>0?" · ★ +"+r.rp+" RP":"")}
+function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gems · <span class="coinic">C</span> Coin +'+(r.coin||0)+((r.rp||0)!==0?" · ★ "+((r.rp||0)>0?"+":"")+r.rp+" RP":"")}
 /* ---- TOURNAMENT (Bos 22 Des 20:31): bracket 8 Gems + AEGIS ---- */
 let _tourneyTimer=null,_tourneyBusy=false,_tourneyKind="gems",_tourneySig="";
 function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":kind==="zkltc"?v+" zkLTC":'<span class="dia">◆</span> '+v+' Gems'}
@@ -14874,7 +14874,7 @@ function renderProfile(){
   :`<button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h231">Connect Wallet</button>`}</div>`;
  }else if(S.profTab==="progress"){
   body=stats+`<div class="panel"><h3>Ranking — ${t.name} · ${S.rp.toLocaleString("en-US")} RP</h3>
-  <p>Arena Ladder #${myRankPos()} on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat +10 RP. Casual and Story duels earn no RP.</p>
+  <p>Arena Ladder #${myRankPos()} on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat -10 RP. Casual and Story duels earn no RP.</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h29">View Ranking</button></div>
  <div class="panel"><h3>Daily Missions — ${claimed}/${MISSIONS.length} claimed</h3>
   <p>Finish today's missions and claim Gems, plus a <span class="dia">◆</span> ${MISSION_BONUS} bonus chest for claiming them all.</p>
@@ -14883,7 +14883,7 @@ function renderProfile(){
   <p>${S.story>=CHAPTERS.length?"The Shattered Pantheon is whole again.":"Next: Chapter "+(S.story+1)+" · "+CHAPTERS[S.story].title+" vs "+CHAPTERS[S.story].foe+"."}</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h26">Play Story</button></div>
  <div class="panel"><h3><span class="dia">◆</span> Gems — ${S.gems.toLocaleString("en-US")} · Coin — ${S.coin.toLocaleString("en-US")} · ${AEGIS_IC} $AEGIS — <span class="tokennum">${fmtLedgerAegis(S.token)}</span></h3>
-  <p>Duel rewards: win <span class="dia">◆</span>+100 Gems · <span class="coinic">C</span> Coin +3 — lose <span class="dia">◆</span>+30 · <span class="coinic">C</span> Coin +1. RP is Ranked-only (win +40 · lose +10). NFT holders stake $AEGIS in Market &amp; Duel Predictions — win token + Gems 2x (owned Fusion NFT 4x; rental 2x, cap 500 Gems/day). Free players stake Gems.</p>
+  <p>Duel rewards: win <span class="dia">◆</span>+100 Gems · <span class="coinic">C</span> Coin +3 — lose <span class="dia">◆</span>+30 · <span class="coinic">C</span> Coin +1. RP is Ranked-only (win +40 · lose -10). NFT holders stake $AEGIS in Market &amp; Duel Predictions — win token + Gems 2x (owned Fusion NFT 4x; rental 2x, cap 500 Gems/day). Free players stake Gems.</p>
   <button class="bigbtn" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h28">Open Predictions</button></div>
  <div class="panel"><h3>Duel Pass</h3><p>Season 1 Pass unlocks exclusive card sleeves, a golden arena and bonus Gems. Coming with the LiteForge Testnet launch.</p></div>`;
  }else if(S.profTab==="history"){
