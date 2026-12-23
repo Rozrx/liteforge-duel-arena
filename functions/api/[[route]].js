@@ -5102,7 +5102,7 @@ async function predictionActivity(db, userId) {
         p.status, p.payout_gems, p.payout_token_tenths, p.payout_coin,
         p.created_at,
         p.settled_at, m.kind AS market_kind, m.asset, m.question,
-        m.result AS market_result, m.meta
+        m.result AS market_result, m.source AS market_source, m.meta
       FROM pred_positions p JOIN pred_markets m ON m.id = p.market_id
       WHERE p.user_id = ? AND p.currency IN ('gems','aegis')
       ORDER BY COALESCE(p.settled_at, p.created_at) DESC, p.id DESC
@@ -5156,6 +5156,8 @@ async function predictionActivity(db, userId) {
           : r.currency === "coin" ? (r.payout_coin || 0)
           : (r.payout_gems || 0),
         payoutCurrency: r.currency,
+        marketResult: r.market_result || null,
+        voidReason: r.market_result === "void" ? (r.market_source || "Feed unavailable — stakes refunded") : null,
         payoutGems: r.payout_gems || 0,
         payoutToken, payoutCoin: r.payout_coin || 0,
         profitToken, noOpposingPool,
@@ -6794,6 +6796,119 @@ async function settleMarketPositions(db, market) {
     }
   }
 }
+/* lf-pred-void-historis-23des (Bos 23 Des 20:39): sebab void
+   kebanyakan bukan feed mati. Oracle lama hanya menerima harga
+   live dalam jendela sempit sesudah close; bila tidak ada poll
+   dalam 2 menit (crypto) / 2 jam (daily), harga live berikutnya
+   di luar jendela lalu market di-void. Data live 23 Des: semua
+   settle normal crypto <=2 menit, semua void >2 menit
+   (231 void / 432 resolved crypto 24 jam). Perbaikan: settle
+   dari candle historis tepat close_at (Coinbase/Kraken crypto,
+   Yahoo stocks/forex/RWA). Void hanya bila candle historis
+   benar-benar tidak ada sesudah grace panjang. */
+const PRED_VOID_GRACE_MS = { crypto: 6 * 3600000, daily: 48 * 3600000,
+  football: 24 * 3600000 };
+const predHistCache = new Map();
+async function fetchCryptoCloseAt(asset, closeAt) {
+  try {
+    const start = new Date(closeAt - 10 * 60000).toISOString();
+    const end = new Date(closeAt + 60000).toISOString();
+    const d = await fetchJson(
+      `https://api.exchange.coinbase.com/products/${asset}-USD/candles` +
+      `?granularity=60&start=${start}&end=${end}`);
+    const rows = (Array.isArray(d) ? d : [])
+      .map((c) => ({ end: Number(c[0]) * 1000 + 60000, price: Number(c[4]) }))
+      .filter((x) => x.price > 0 && x.end <= closeAt + 1000 &&
+        x.end >= closeAt - 5 * 60000)
+      .sort((a, b) => b.end - a.end);
+    if (rows.length) return { price: rows[0].price, source: "Coinbase close",
+      marketTime: rows[0].end };
+  } catch (e) { /* fall through to Kraken */ }
+  const pair = asset === "BTC" ? "XBTUSD" : asset === "ETH" ? "ETHUSD" : "LTCUSD";
+  const since = Math.floor((closeAt - 10 * 60000) / 1000);
+  const d = await fetchJson(
+    `https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=1&since=${since}`);
+  const row = d && d.result && Object.values(d.result).find((v) => Array.isArray(v));
+  const rows = (row || [])
+    .map((c) => ({ end: Number(c[0]) * 1000 + 60000, price: Number(c[4]) }))
+    .filter((x) => x.price > 0 && x.end <= closeAt + 1000 &&
+      x.end >= closeAt - 5 * 60000)
+    .sort((a, b) => b.end - a.end);
+  if (!rows.length) throw new Error("no historical close " + asset);
+  return { price: rows[0].price, source: "Kraken close",
+    marketTime: rows[0].end };
+}
+async function fetchYahooCloseAt(asset, closeAt) {
+  const symbol = { SPX: "%5EGSPC", NDX: "%5ENDX", DJI: "%5EDJI", XAU: "GC%3DF", WTI: "CL%3DF",
+    XAG: "SI%3DF", BZ: "BZ%3DF", NG: "NG%3DF", HG: "HG%3DF",
+    EURUSD: "EURUSD%3DX", GBPUSD: "GBPUSD%3DX",
+    USDJPY: "USDJPY%3DX", AUDUSD: "AUDUSD%3DX" }[asset] || asset;
+  const fetchChartAt = async (interval, fromMs, toMs) => {
+    const qs = `period1=${Math.floor(fromMs / 1000)}` +
+      `&period2=${Math.floor(toMs / 1000)}&interval=${interval}`;
+    let d;
+    try {
+      d = await fetchJson(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?${qs}`);
+    } catch (e) {
+      d = await fetchJson(
+        `https://query2.finance.yahoo.com/v8/finance/chart/${symbol}?${qs}`);
+    }
+    const result = d && d.chart && d.chart.result && d.chart.result[0];
+    const ts = (result && result.timestamp) || [];
+    const closes = (result && result.indicators && result.indicators.quote &&
+      result.indicators.quote[0] && result.indicators.quote[0].close) || [];
+    return ts.map((t, i) => ({ at: Number(t) * 1000, price: Number(closes[i]) }))
+      .filter((x) => x.at > 0 && x.price > 0);
+  };
+  const isStock = STOCK_ASSETS.includes(asset);
+  const validEnd = (end) => end <= closeAt + 60000 && (isStock
+    ? nyDateStr(end - 1000) === nyDateStr(closeAt) &&
+      end >= closeAt - 8 * 3600000
+    : end >= closeAt - 2 * 3600000);
+  const fiveMin = await fetchChartAt("5m", closeAt - 3 * 864e5,
+    closeAt + 3600000);
+  const rows = fiveMin.map((x) => ({ end: x.at + 300000, price: x.price }))
+    .filter((x) => validEnd(x.end)).sort((a, b) => b.end - a.end);
+  if (rows.length) return { price: rows[0].price,
+    source: "Yahoo Finance close", marketTime: rows[0].end };
+  const daily = await fetchChartAt("1d", closeAt - 10 * 864e5,
+    closeAt + 3600000);
+  const dayRows = daily.filter((x) => x.at <= closeAt && (isStock
+      ? nyDateStr(x.at) === nyDateStr(closeAt)
+      : closeAt - x.at <= 36 * 3600000))
+    .sort((a, b) => b.at - a.at);
+  if (!dayRows.length) throw new Error("no historical close " + asset);
+  return { price: dayRows[0].price, source: "Yahoo Finance close",
+    marketTime: dayRows[0].at };
+}
+async function historicalPriceAt(market) {
+  const key = market.asset + "|" + market.close_at;
+  const hit = predHistCache.get(key);
+  if (hit && (hit.value || Date.now() - hit.at < 5 * 60000))
+    return hit.value;
+  try {
+    const value = CRYPTO_ASSETS.includes(market.asset)
+      ? await fetchCryptoCloseAt(market.asset, market.close_at)
+      : await fetchYahooCloseAt(market.asset, market.close_at);
+    predHistCache.set(key, { at: Date.now(), value });
+    return value;
+  } catch (e) {
+    predHistCache.set(key, { at: Date.now(), value: null });
+    return null;
+  }
+}
+async function settlePriceMarket(db, m, price, source, now) {
+  const result = price > m.strike ? "yes" : "no";
+  const upd = await db.prepare(`UPDATE pred_markets SET status = 'resolved',
+    close_price = ?, source = ?, result = ?, resolved_at = ?
+    WHERE id = ? AND status IN ('open','locked')`)
+    .bind(price, source, result, now, m.id).run();
+  if (upd.meta && upd.meta.changes === 1)
+    await settleMarketPositions(db,
+      { ...m, close_price: price, source, result });
+  return true;
+}
 let _resolveSweepAt = 0;
 /* Market harga yang feed-nya mati total >10 menit sesudah close:
    void + refund stake penuh, jangan "resolving" selamanya (Mat
@@ -6864,17 +6979,23 @@ async function resolveExpiredMarkets(db) {
       if (m.kind === "price") {
         const lp = await livePrice(db, m.asset, true);
         const verdict = predOracleVerdict(m, lp, now);
-        if (verdict === "hold") return; // tunggu harga dalam jendela close
-        if (verdict === "void") { await voidPriceMarket(db, m); return; }
-        const { price, source } = lp;
-        const result = price > m.strike ? "yes" : "no";
-        const upd = await db.prepare(`UPDATE pred_markets SET status = 'resolved',
-          close_price = ?, source = ?, result = ?, resolved_at = ?
-          WHERE id = ? AND status IN ('open','locked')`)
-          .bind(price, source, result, now, m.id).run();
-        if (upd.meta && upd.meta.changes === 1)
-          await settleMarketPositions(db,
-            { ...m, close_price: price, source, result });
+        if (verdict === "ok") {
+          await settlePriceMarket(db, m, lp.price, lp.source, now);
+          return;
+        }
+        /* Poll terlambat / harga live di luar jendela: settle dari
+           candle historis tepat close, bukan void. */
+        if (now >= m.close_at + 60000) {
+          const hist = await historicalPriceAt(m);
+          if (hist) {
+            await settlePriceMarket(db, m, hist.price, hist.source, now);
+            return;
+          }
+        }
+        const grace = predIsDaily(m) ? PRED_VOID_GRACE_MS.daily
+          : PRED_VOID_GRACE_MS.crypto;
+        if (now - m.close_at > grace) await voidPriceMarket(db, m);
+        return; // resolving: tunggu data historis, jangan void cepat
       } else if (m.kind === "football") {
         await db.prepare("UPDATE pred_markets SET status = 'locked' WHERE id = ? AND status = 'open'")
           .bind(m.id).run();
@@ -6884,7 +7005,7 @@ async function resolveExpiredMarkets(db) {
            mundur/hilang sesaat. */
         const sc = await footballScore(db, meta.eventId, true);
         if (!sc || sc.home == null || sc.away == null) {
-          if (now - m.close_at > 3 * 60 * 60 * 1000) await voidFootballMarket(db, m);
+          if (now - m.close_at > PRED_VOID_GRACE_MS.football) await voidFootballMarket(db, m);
           return;
         }
         const ev = { intHomeScore: sc.home, intAwayScore: sc.away,
@@ -6915,7 +7036,7 @@ async function resolveExpiredMarkets(db) {
             ["FINISHED", "AWARDED"].includes(confirm.status) &&
             confirm.home === home && confirm.away === away);
           if (!confirmed) {
-            if (now - m.close_at > 6 * 60 * 60 * 1000)
+            if (now - m.close_at > PRED_VOID_GRACE_MS.football)
               await voidFootballMarket(db, m);
             return; /* delayed/beda: tahan, jangan settle sengketa */
           }
@@ -6931,14 +7052,20 @@ async function resolveExpiredMarkets(db) {
             { ...m, close_price: home * 100 + away, source: settleSource, result });
       }
     } catch (e) {
-      /* Feed down: retry request berikutnya; tapi market harga yang
-         sudah >10 menit lewat close di-void+refund, tidak resolving
-         selamanya. */
-      if (m.kind === "price" &&
-          now - m.close_at > (predIsDaily(m) ? 2 * 3600000 : 120000)) {
-        try { await voidPriceMarket(db, m); } catch (e2) { /* retry */ }
+      /* Feed live down: coba candle historis dulu. Void hanya
+         sesudah grace panjang dan data historis juga tidak ada. */
+      if (m.kind === "price") {
+        try {
+          const hist = now >= m.close_at + 60000
+            ? await historicalPriceAt(m) : null;
+          if (hist) await settlePriceMarket(db, m, hist.price, hist.source, now);
+          else if (now - m.close_at > (predIsDaily(m)
+              ? PRED_VOID_GRACE_MS.daily : PRED_VOID_GRACE_MS.crypto))
+            await voidPriceMarket(db, m);
+        } catch (e2) { /* retry request berikutnya */ }
       }
-      if (m.kind === "football" && now - m.close_at > 3 * 60 * 60 * 1000) {
+      if (m.kind === "football" &&
+          now - m.close_at > PRED_VOID_GRACE_MS.football) {
         try { await voidFootballMarket(db, m); } catch (e2) { /* retry */ }
       }
     }

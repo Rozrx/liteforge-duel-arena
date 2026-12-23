@@ -15908,3 +15908,88 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-home .hAhero .herodots{bottom:9px}
 #scr-home .hAhero .herocap{opacity:0;transition:opacity .3s ease}
 #scr-home .hAhero .heroslide.on .herocap{opacity:1;transition:opacity .45s ease .22s}
+
+
+/* lf-pred-market-presisi-23des (Bos 23 Des 20:40): audit semua
+   kartu Global Crypto/Stocks/Forex/RWA/Football HP390/360.
+   Kartu sama ukuran, logo/harga/timer/target/pool sejajar,
+   YES/NO sama besar tengah, grid seragam, teks tidak keluar. */
+#scr-predict .lm-grid2{gap:8px;align-items:stretch}
+#scr-predict .lm-fblist{gap:8px}
+#scr-predict .lm-card{box-sizing:border-box;min-width:0;overflow:hidden}
+#scr-predict .lm-compact{height:100%;min-height:238px;padding:10px}
+#scr-predict .lm-chead{display:grid;grid-template-columns:32px minmax(0,1fr) auto;
+ align-items:center;gap:6px;min-height:34px}
+#scr-predict .lm-compact .lm-logo{width:32px;height:32px}
+#scr-predict .lm-compact .lm-logo.flags{width:32px}
+#scr-predict .lm-compact .lm-logo.flags svg{width:32px;height:28px}
+#scr-predict .lm-ctitle b{font-size:12px;line-height:1.15}
+#scr-predict .lm-ctitle small{font-size:8.5px;line-height:1.2}
+#scr-predict .lm-timer{min-width:52px;text-align:center;font-size:8.5px;
+ padding:3px 4px;box-sizing:border-box}
+#scr-predict .lm-q{height:48px;min-height:48px;margin:7px 0 5px;
+ font-size:11.5px;line-height:1.35;overflow-wrap:break-word}
+#scr-predict .lm-meta2{display:grid;grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;gap:5px;min-height:18px;margin-bottom:2px;font-size:9.5px}
+#scr-predict .lm-meta2>span:first-child{min-width:0;white-space:nowrap}
+#scr-predict .lm-meta2 b{font-size:11px}
+#scr-predict .lm-chg{font-size:9.5px;padding:2px 5px;border-radius:999px;
+ background:rgba(255,255,255,.06)}
+#scr-predict .lm-meta2.sub{display:flex;flex-direction:column;
+ align-items:flex-start;justify-content:center;gap:1px;
+ min-height:34px;margin-bottom:6px}
+#scr-predict .lm-meta2.sub>span{white-space:nowrap}
+#scr-predict .lm-meta2 .lm-note{flex:none;text-align:left;font-size:9px}
+#scr-predict .lm-poolbar2{margin-bottom:7px}
+#scr-predict .lm-yn{gap:6px}
+#scr-predict .lm-yn .y,#scr-predict .lm-yn .n{height:38px;min-height:38px;
+ padding:4px 5px;font-size:11.5px;line-height:1.15;text-align:center;
+ white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+#scr-predict .lm-pool2{min-height:28px;margin-top:6px;font-size:9px;
+ line-height:1.4;white-space:normal;overflow:visible;text-overflow:clip;
+ overflow-wrap:anywhere}
+#scr-predict .lm-pos,#scr-predict .lm-resolved{white-space:normal;
+ overflow-wrap:anywhere;line-height:1.35}
+#scr-predict .lm-filters button{min-width:0;padding:0 2px;font-size:10.5px}
+#scr-predict .pred-sec{gap:6px}
+#scr-predict .pred-sec span{min-width:0;white-space:normal;line-height:1.25}
+#scr-predict .lm-football-wide{padding:11px}
+#scr-predict .lm-fbhead{display:grid;grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;gap:7px}
+#scr-predict .lm-fbleague{min-width:0}
+#scr-predict .lm-fbleague b{white-space:normal;overflow:visible;
+ text-overflow:clip;line-height:1.2}
+#scr-predict .lm-fbwhen{white-space:normal;line-height:1.35}
+#scr-predict .lm-fbteams{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr)}
+#scr-predict .lm-fbteam{min-width:0}
+#scr-predict .lm-fbteam b{min-height:34px;display:flex;align-items:flex-start;
+ justify-content:center;font-size:12.5px;line-height:1.25;white-space:normal;
+ overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+#scr-predict .lm-ftstrip{line-height:1.4;text-align:center}
+#scr-predict .lm-tfrow{display:grid;
+ grid-template-columns:auto repeat(5,minmax(0,1fr));align-items:center;gap:4px}
+#scr-predict .lm-tfrow button{width:auto!important;min-width:0;height:26px;
+ min-height:26px;padding:0 1px!important;font-size:10px}
+#scr-predict .lm-chartmeta{display:grid;grid-template-columns:1fr 1fr;
+ gap:3px 8px;font-size:9.5px;line-height:1.35}
+#scr-predict .lm-chartmeta span{min-width:0;overflow-wrap:anywhere}
+#scr-predict .lm-stakerow{display:grid;
+ grid-template-columns:auto minmax(0,1fr) auto;gap:5px}
+#scr-predict .lm-curseg button{width:30px}
+#scr-predict .lm-stakerow input{padding:0 6px;font-size:12px}
+#scr-predict .lm-max{padding:0 7px}
+#scr-predict .lm-trade button small{white-space:normal;overflow:visible;
+ text-overflow:clip;line-height:1.2;overflow-wrap:anywhere}
+#scr-predict .lm-terms{overflow-wrap:anywhere}
+@media(max-width:375px){
+ #scr-predict .lm-grid2{gap:6px}
+ #scr-predict .lm-compact{min-height:232px;padding:9px}
+ #scr-predict .lm-chead{grid-template-columns:30px minmax(0,1fr) auto;gap:5px}
+ #scr-predict .lm-compact .lm-logo{width:30px;height:30px}
+ #scr-predict .lm-timer{min-width:48px;font-size:8px}
+ #scr-predict .lm-q{font-size:11px;height:46px;min-height:46px}
+ #scr-predict .lm-meta2{font-size:9px}
+ #scr-predict .lm-meta2 b{font-size:10.5px}
+ #scr-predict .lm-yn .y,#scr-predict .lm-yn .n{font-size:11px;height:36px;min-height:36px}
+ #scr-predict .lm-fbteam b{font-size:12px}
+}

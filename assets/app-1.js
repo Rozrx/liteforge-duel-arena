@@ -13994,7 +13994,7 @@ function lmSym(m){const map={BTC:"BTC",ETH:"ETH",LTC:"LTC",AEGIS:"AEGIS",SPX:"S&
  return map[m.asset]||String(m.asset||"")}
 function lmName(m){const map={BTC:"Bitcoin",ETH:"Ethereum",LTC:"Litecoin",AEGIS:"LiteForge",SPX:"S&P 500 index",NDX:"Nasdaq 100",DJI:"Dow Jones",AAPL:"Apple Inc.",MSFT:"Microsoft",NVDA:"NVIDIA",TSLA:"Tesla",AMZN:"Amazon",META:"Meta",GOOGL:"Alphabet",XAU:"Gold spot",XAG:"Silver spot",WTI:"Crude oil",BZ:"Brent crude",NG:"Natural gas",HG:"Copper",EURUSD:"Euro / Dollar",GBPUSD:"Pound / Dollar",USDJPY:"Dollar / Yen",AUDUSD:"Aussie / Dollar"};
  const w=(m.meta&&m.meta.label)||"";
- return (map[m.asset]||lmTitle(m))+(["BTC","ETH","LTC"].includes(m.asset)&&w?" · "+w:"")}
+ return (map[m.asset]||lmTitle(m))+(["BTC","ETH","LTC"].includes(m.asset)&&w?" · "+w.replace("5 min","5m").replace("1 hour","1h"):"")}
 function lmQuestion(m){
  if(m.question)return m.question;
  return lmSym(m)+" above "+lmUsd(m.strike)+" at close?"}
@@ -14162,7 +14162,7 @@ function lmMetaLine(m,nowSrv,open){
 function lmResolvedHTML(m){
  if(m.status!=="resolved")return "";
  const mineWon=m.myPosition&&m.result?m.myPosition.pick===m.result:null;
- if(m.result==="void")return `<div class="lm-resolved" data-lf-style="color:#cbd5e1">VOID · stake refunded${m.kind==="price"&&m.closePrice!=null?" · close "+lmUsd(m.closePrice):""}</div>`; /* lf-mat-resolved-void: bukan "VOID won" */
+ if(m.result==="void")return `<div class="lm-resolved" data-lf-style="color:#cbd5e1">VOID · feed unavailable · stake refunded</div>`; /* lf-pred-void-historis-23des: label sebab jelas */
  return `<div class="lm-resolved" data-lf-style="color:${mineWon===true?"#3ddc84":mineWon===false?"#f87171":"#cbd5e1"}">Resolved ${lmPickLabel(m,m.result)} won${m.kind==="price"&&m.closePrice!=null?" · close "+lmUsd(m.closePrice):""}${mineWon===true?" · ★ You WON":mineWon===false?" · ✕ You lost":""}</div>`}
 function lmFeaturedHTML(m,nowSrv,open,banner){
  const left=m.closeAt-nowSrv;
@@ -14258,7 +14258,7 @@ function lmCompactHTML(m,nowSrv,open){
  const left=m.closeAt-nowSrv,y=lmYesPct(m);
  const poolTot=((m.pool.gemsYes||0)+(m.pool.gemsNo||0));
  const poolAeg=((m.pool.aegisYes||0)+(m.pool.aegisNo||0));
- const note=m._staleLock?"○ Stale price — betting locked":m._mktClosed?"○ Market closed · daily close"
+ const note=m._staleLock?"○ Stale · locked":m._mktClosed?"○ Market closed"
   :m.priceAt?((nowSrv-m.priceAt>120000)?"○ Delayed price":"● Live"):"";
  return `<div class="lm-card lm-compact ${expanded?"sel":""} ${open?"":"closed"}"
    ${open?`role="button" tabindex="0" data-lf-onclick="h206" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:'aria-disabled="true"'}>
@@ -14830,13 +14830,13 @@ function renderPredict(){
  const hist=`<div class="pred-sec"><b>ACTIVITY</b><span>History separated from markets</span></div>
   <div class="act-list">
   ${predAct.length?predAct.map(h=>{const st=h.status||(h.win?"won":"lost");
-   const res=st==="won"?"WON":st==="refunded"?"REFUND":st==="open"?"OPEN":"LOST";
+   const res=st==="won"?"WON":h.marketResult==="void"?"VOID":st==="refunded"?"REFUND":st==="open"?"OPEN":"LOST";
    const noOpp=(st==="won"||st==="refunded")&&(h.noOpposingPool||(h.unit==="aegis"&&(h.payoutToken||0)>0&&(h.payoutToken||0)<=(h.stake||0))||(h.unit==="gems"&&(h.payoutGems||0)>0&&(h.payoutGems||0)<=(h.stake||0)));
    const _bonusNote=(h.kind==="Arena Duel"||h.kind==="Featured Duel")&&st==="won"&&h.unit==="aegis"
      ?((h.payoutGems||0)>0?` · holder bonus +${Number(h.payoutGems).toLocaleString("en-US")} Gems${h.bonusCapped?" (daily cap reached)":""}`
        :h.bonusCapped?" · holder bonus capped today":" · no holder bonus (no real profit or cap reached)"):"";
    const pay=(st==="won"||st==="refunded")&&((h.payoutToken||0)>0||(h.payoutGems||0)>0)
-     ?` · +${predPayPlain(h)}${noOpp?" (no opposing pool — stake refunded)":h.bonusCapped?" (daily bonus cap)":""}${_bonusNote}`:_bonusNote;
+     ?` · +${predPayPlain(h)}${h.marketResult==="void"?" (feed unavailable — stake refunded)":noOpp?" (no opposing pool — stake refunded)":h.bonusCapped?" (daily bonus cap)":""}${_bonusNote}`:_bonusNote;
    const _cleanTxt=t=>String(t||"").replace(/\b(matpekerja|gigpekerja|sampekerja|pvp_live_[ab]1|tim_[ab]696651|live_b384710|ryupvp47458)\b/gi,m=>pdDisplayName(m)).replace(/\b(uji|audit|pvp_live|tim_|live_|ryupvp|test|bot)[A-Za-z0-9_]*\b/gi,m=>pdDisplayName(m)).replace(/\b[A-Za-z]+pekerja\b/gi,m=>pdDisplayName(m));
    const _lbl=_cleanTxt(String(h.label||h.pick||"").replace(/(\$[\d,]+\.\d{2})([^$]*)\1/g,"$1$2").replace(/Featured Duel/gi,"Arena Duel"));
    const _at=h.settledAt||h.at||h.createdAt||null;
