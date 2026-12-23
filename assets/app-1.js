@@ -3175,7 +3175,7 @@ function lfExchangeTierCaps(){
    UI, tidak dikarang. LP share internal kontrak, remove kapan saja. */
 const LF_DEX="0x3cc6c5ecfd2b6decc58e0d44e077e64e75a72445"; // LiteForgeDEX live testnet 4441, seed separuh hasil cabut LitVMSwap 22 Des 23:52
 const LF_WZK="0x315374AA9b5536037Cc1Efeea2439CCC0913A77e";
-let lfSwapFrom="zkLTC",lfSwapTo="AEGIS",lfSwapQuote=null,lfSwapBusy=false;
+let lfSwapFrom="zkLTC",lfSwapTo="AEGIS",lfSwapQuote=null,lfSwapBusy=false,lfSwapQuoteSeq=0;
 /* lf-pool-litvmswap-23des (Bos 23 Des 00:39 Pool tiru LitVMSwap,
    coin cuma zkLTC+ZKUSDC, Add LP atas-bawah kayak Swap): daftar
    coin hanya AEGIS/zkLTC/ZKUSDC, pool nyata DEX kita AEGIS/zkLTC,
@@ -3330,7 +3330,7 @@ function lfSwapCardHTML(){
    <select id="lf-swap-to" aria-label="To token" data-lf-onchange="h283">${opts(lfSwapTo)}</select></div>
   <p class="wx-limit" id="lf-swap-info">${lfDexLive()?"LiteForge DEX pool · fee 1% (0.3% treasury, 0.7% LP) · slippage max 0.5% · your own wallet signs":"LiteForge DEX is being deployed on testnet — swap opens as soon as the pool is seeded."}</p>
   <p class="wx-limit">ZKUSDC does not have a LiteForge pool yet — only AEGIS ⇄ zkLTC trades here for now.</p>
-  <button class="wx-primary" id="lf-swap-btn" data-lf-onclick="h284">SWAP</button>
+  <button class="wx-primary" id="lf-swap-btn" data-lf-onclick="h284" disabled>SWAP</button>
   <p class="wx-err" id="lf-swap-err" role="alert"></p></div>
  ${lfAegisTransferHTML()}`;
 }
@@ -3377,6 +3377,36 @@ function lfTransferPctsHTML(){
  return [25,50,75,100].map(pct=>`<button type="button" class="wx-max lf-pct${pct===100?" is-max":""}"
    data-lf-onclick="h293" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(pct)]))}"
    ${off?"disabled":""} aria-label="Use ${pct===100?"max":pct+" percent"} of ${lfTransferDir==="out"?"in-game":"wallet"} AEGIS balance">${pct===100?"MAX":pct+"%"}</button>`).join("")}
+/* lf-transfer-validasi-24des (laporan Mat): amount <10 / wallet
+   belum terhubung -> pesan invalid tampil + tombol nonaktif,
+   divalidasi tiap input, bukan cuma saat tombol ditekan. */
+function lfTransferValidate(){
+ const el=document.getElementById("lf-transfer-amount");
+ const btn=document.getElementById("lf-transfer-btn");
+ const err=document.getElementById("lf-transfer-err");
+ if(!el||!btn)return false;
+ const raw=String(el.value||"").trim(),amt=Number(raw);
+ let msg="";
+ if(!lfTransferWalletAddr())
+  msg="Connect and link your wallet first to transfer AEGIS.";
+ else if(raw===""||!Number.isFinite(amt)||amt<10)
+  msg="Minimum transfer is 10 AEGIS.";
+ else if(lfTransferDir==="in"&&amt>100000)
+  msg="Maximum transfer is 100,000 AEGIS per transfer.";
+ else if(lfTransferDir==="out"&&lfTransferInfo&&amt>lfTransferInfo.remainingToday)
+  msg="Daily cap left today is "+lfTransferInfo.remainingToday.toLocaleString("en-US")+" AEGIS.";
+ else{
+  const usable=lfTransferUsableTenths();
+  if(usable!==null&&amt*10>usable)
+   msg=lfTransferDir==="out"
+    ?"Not enough AEGIS in-game (or daily cap reached)."
+    :"Not enough AEGIS in your linked wallet."}
+ const ok=!msg;
+ btn.disabled=!ok||lfTransferBusy;
+ if(err){
+  if(msg&&(raw!==""||!lfTransferWalletAddr()))lfStatus(err,"bad",msg);
+  else if(ok&&err.classList.contains("bad"))lfStatus(err,"","")}
+ return ok}
 function lfTransferPaint(){
  const from=document.getElementById("lf-transfer-from-bal");
  if(from)from.textContent=lfTransferFromText();
@@ -3385,7 +3415,8 @@ function lfTransferPaint(){
  const cap=document.getElementById("lf-transfer-cap");
  if(cap)cap.textContent=lfTransferCapText();
  const pcts=document.getElementById("lf-transfer-pcts");
- if(pcts)pcts.innerHTML=lfTransferPctsHTML()}
+ if(pcts)pcts.innerHTML=lfTransferPctsHTML();
+ lfTransferValidate()}
 async function lfTransferBalancesLoad(force){
  const addr=lfTransferWalletAddr();
  if(!addr){lfTransferBal={addr:null,loading:false,error:null,aegis:null,at:0};
@@ -3412,12 +3443,12 @@ function lfAegisTransferHTML(){
  const from=out?"IN-GAME":"WALLET",to=out?"WALLET":"IN-GAME";
  return `<div class="wx-sec">TRANSFER AEGIS · IN-GAME ⇄ WALLET</div><div class="wx-card" id="lf-transfer-card">
   <div class="wx-labrow"><label>FROM · ${from}</label><span class="wx-out" id="lf-transfer-from-bal">${esc(lfTransferFromText())}</span></div>
-  <div class="wx-inrow"><input id="lf-transfer-amount" type="number" inputmode="decimal" min="10" step="0.1" placeholder="AEGIS amount" aria-label="Transfer AEGIS amount"></div>
+  <div class="wx-inrow"><input id="lf-transfer-amount" type="number" inputmode="decimal" min="10" step="0.1" placeholder="AEGIS amount" aria-label="Transfer AEGIS amount" data-lf-oninput="h325"></div>
   <div class="lf-swap-pcts" id="lf-transfer-pcts">${lfTransferPctsHTML()}</div>
   <button type="button" class="wx-max lf-flip" data-lf-onclick="h292" aria-label="Switch transfer direction">⇅ SWITCH</button>
   <div class="wx-labrow"><label>TO · ${to}</label><span class="wx-out" id="lf-transfer-to-bal">${esc(lfTransferToText())}</span></div>
   <p class="wx-limit" id="lf-transfer-cap">${esc(lfTransferCapText())}</p>
-  <button class="wx-primary" id="lf-transfer-btn" data-lf-onclick="h290">TRANSFER ${from} → ${to}</button>
+  <button class="wx-primary" id="lf-transfer-btn" data-lf-onclick="h290" disabled>TRANSFER ${from} → ${to}</button>
   <p class="wx-err" id="lf-transfer-err" role="alert"></p>
   <div id="lf-transfer-history"></div></div>`;
 }
@@ -3433,7 +3464,7 @@ function lfTransferSetPct(pct){
   ?"No AEGIS available to transfer (balance or daily cap is 0)."
   :"No AEGIS in your linked wallet to transfer."));return}
  const tenths=pct>=100?usable:Math.floor(usable*pct/100);
- el.value=String(tenths/10);sfx("click");
+ el.value=String(tenths/10);sfx("click");lfTransferValidate();
 }
 function lfTransferMax(){lfTransferSetPct(100)}
 async function lfTransferLoad(){
@@ -3449,7 +3480,7 @@ async function lfTransferExec(){
  if(lfTransferBusy)return;
  const err=document.getElementById("lf-transfer-err");
  const amt=Number((document.getElementById("lf-transfer-amount")||{}).value);
- if(!amt||amt<10){lfStatus(err,"bad","Minimum transfer is 10 AEGIS.");return}
+ if(!lfTransferValidate())return;
  lfTransferBusy=true;
  const btn=document.getElementById("lf-transfer-btn");if(btn)btn.disabled=true;
  try{
@@ -3495,7 +3526,7 @@ async function lfTransferExec(){
   }
   lfTransferLoad();lfSwapBalancesLoad(true);lfTransferBalancesLoad(true);
  }catch(e){lfStatus(err,"bad",esc((e&&e.code===4001)?"Rejected in wallet — nothing was sent.":e.message))}
- lfTransferBusy=false;if(btn)btn.disabled=false;
+ lfTransferBusy=false;lfTransferValidate();
 }
 function lfLpBottom(){return lfLpTop==="AEGIS"?"zkLTC":"AEGIS"}
 function lfLpWalletBal(sym){return sym==="AEGIS"?lfSwapBal.aegis:lfSwapBal.zkltc}
@@ -3905,25 +3936,43 @@ function lfLpCloseAdd(){
 async function lfDexCall(data){
  return lfRpc("eth_call",[{to:LF_DEX,data},"latest"]);}
 function lfDexWords(hex){const out=[];for(let i=2;i+64<=hex.length;i+=64)out.push(BigInt("0x"+hex.slice(i,i+64)));return out}
+/* lf-swap-validasi-24des (laporan Mat): amount 0/-1/kosong ->
+   estimasi dikosongkan + tombol SWAP nonaktif; quote lama yang
+   datang terlambat tidak boleh menimpa keadaan invalid. */
 async function lfSwapQuoteUpdate(){
  const amtEl=document.getElementById("lf-swap-amount");if(!amtEl)return;
+ const seq=++lfSwapQuoteSeq;
  lfSwapPaintBalances();
  const outEl=document.getElementById("lf-swap-out"),toEl=document.getElementById("lf-swap-toamount"),
-  info=document.getElementById("lf-swap-info"),rate=document.getElementById("lf-swap-rate");
+  info=document.getElementById("lf-swap-info"),rate=document.getElementById("lf-swap-rate"),
+  btn=document.getElementById("lf-swap-btn");
  lfSwapQuote=null;
- if(lfSwapFrom===lfSwapTo){outEl.textContent="—";info.textContent="Pick two different tokens.";return}
- if(!lfDexLive()){outEl.textContent="—";return}
- const amt=lfParseUnits(amtEl.value,18);if(!amt){outEl.textContent="—";return}
+ const invalid=msg=>{if(toEl)toEl.value="";if(outEl)outEl.textContent="—";
+  if(rate)rate.textContent="";if(info)info.textContent=msg;
+  if(btn)btn.disabled=true};
+ if(lfSwapFrom===lfSwapTo){invalid("Pick two different tokens.");return}
+ if(!lfDexLive()){invalid("LiteForge DEX is being deployed on testnet — swap opens as soon as the pool is seeded.");return}
+ const amt=lfParseUnits(amtEl.value,18);
+ if(!amt){invalid("Enter an amount greater than 0.");return}
+ const walBal=lfSwapWalletBal();
+ if(walBal!==null&&amt>walBal){
+  invalid("Not enough "+lfSwapFrom+" in wallet: balance "+
+   lfFmtUnits(walBal,18,8)+" "+lfSwapFrom+".");return}
+ if(btn)btn.disabled=true;
  try{
   const aegisIn=lfSwapFrom==="AEGIS";
   // quote(bool,uint256)
   const ret=await lfDexCall("0x4df60b01"+lfWord(aegisIn?1:0)+lfWord(amt));
+  if(seq!==lfSwapQuoteSeq)return;
   const[out,fee]=lfDexWords(ret);
+  if(!out){invalid("Quote is 0 — enter a larger amount.");return}
   lfSwapQuote={out,minOut:out*995n/1000n,fee,aegisIn,amt};
   toEl.value=lfFmtUnits(out,18,8);outEl.textContent="≈ "+toEl.value+" "+lfSwapTo;
   rate.textContent="1 "+lfSwapFrom+" ≈ "+(Number(out)/Number(amt)).toLocaleString("en-US",{maximumFractionDigits:6})+" "+lfSwapTo;
   info.textContent="LiteForge DEX · fee 1% (0.3% treasury) · slippage max 0.5% · min receive "+lfFmtUnits(lfSwapQuote.minOut,18,8)+" "+lfSwapTo;
- }catch(e){outEl.textContent="—";info.textContent="Quote unavailable: "+(e.message||e)}
+  if(btn)btn.disabled=lfSwapBusy;
+ }catch(e){if(seq!==lfSwapQuoteSeq)return;
+  invalid("Quote unavailable: "+(e.message||e))}
 }
 async function lfEnsureAllowance(token,owner,spender,amt){
  const ret=await lfRpc("eth_call",[{to:token,data:"0xdd62ed3e"+lfPadAddr(owner)+lfPadAddr(spender)},"latest"]);
@@ -3983,7 +4032,7 @@ async function lfSwapExec(){
   lfSwapQuoteUpdate();lfSwapBalancesLoad(true);
   if(S.wallet&&S.wallet.linked)loadWalletChain(false);
  }catch(e){lfStatus(err,"bad",esc((e&&e.code===4001)?"Cancelled in wallet.":("Swap failed: "+(e.message||e))));sfx("error")}
- lfSwapBusy=false;btn.disabled=false;btn.textContent="SWAP";
+ lfSwapBusy=false;btn.disabled=!lfSwapQuote;btn.textContent="SWAP";
 }
 function lfPoolAprCalc(lpFeeZk,tvlZk){
  if(lpFeeZk===null||!tvlZk||tvlZk<=0n)return null;
