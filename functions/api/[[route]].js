@@ -5052,6 +5052,10 @@ async function missionProgress(db, userId, missionId, add) {
    + AI/event terbaru, HANYA mata uang sekarang Gems/AEGIS. Riwayat Coin
    lama sengaja tidak ditampilkan supaya tidak menyesatkan. */
 async function predictionActivity(db, userId) {
+  /* lf-pred-tournament-23des: Activity ikut menyapu settle
+     tournament-duel milik user ini, supaya crash sesudah match
+     selesai tidak menggantung payout/refund. */
+  await sweepTourneyDuelSettlements(db, userId).catch(() => {});
   const rows = [];
   try {
     const pos = await db.prepare(`SELECT p.id, p.pick, p.stake, p.currency,
@@ -5068,12 +5072,14 @@ async function predictionActivity(db, userId) {
     for (const r of pos.results || []) {
       let meta = {}; try { meta = JSON.parse(r.meta || "{}"); } catch (e) {}
       const isPvp = r.market_kind === "pvp_duel";
-      const pickName = isPvp
+      const isTourney = r.market_kind === "tourney_duel";
+      const isDuelLike = isPvp || isTourney;
+      const pickName = isDuelLike
         ? (r.pick === "yes" ? (meta.p1Name || "Player 1") : (meta.p2Name || "Player 2"))
         : r.market_kind === "football"
           ? (r.pick === "yes" ? "YES" : "NO")
           : (r.pick === "yes" ? "UP" : "DOWN");
-      const label = isPvp
+      const label = isDuelLike
         ? `${meta.p1Name || "Player 1"} vs ${meta.p2Name || "Player 2"}`
         : String(r.question || r.asset || "Live Market").slice(0, 90);
       const payoutToken0 = (r.payout_token_tenths || 0) / 10;
@@ -5083,7 +5089,9 @@ async function predictionActivity(db, userId) {
       const status = r.status !== "settled" ? "open"
         : r.market_result === "void" || stakeReturned ? "refunded"
         : r.pick === r.market_result ? "won" : "lost";
-      const bonusMult = predEffectiveBonusMult(r, r.close_at || r.settled_at || r.created_at);
+      const bonusMult = predEffectiveBonusMult(r, isDuelLike
+        ? (r.settled_at || Date.now())
+        : (r.close_at || r.settled_at || r.created_at));
       const payoutToken = (r.payout_token_tenths || 0) / 10;
       const profitToken = status === "won" && r.currency === "aegis"
         ? Math.max(0, payoutToken - r.stake) : 0;
@@ -5096,7 +5104,8 @@ async function predictionActivity(db, userId) {
          uang stake (null selagi open, belum ada payout); rincian
          per mata uang tetap di payoutGems/payoutToken/payoutCoin. */
       const settled = r.status === "settled";
-      rows.push({ id: "pos-" + r.id, kind: isPvp ? "Player Duel" : "Live Market",
+      rows.push({ id: "pos-" + r.id,
+        kind: isTourney ? "Tournament" : isPvp ? "Player Duel" : "Live Market",
         label, pick: pickName, stake: r.stake, unit: r.currency, status,
         win: status === "won",
         payout: !settled ? null
@@ -6148,6 +6157,7 @@ function predCategory(m) {
   if (!m) return null;
   if (m.kind === "football") return "football";
   if (m.kind === "pvp_duel") return "player-duel";
+  if (m.kind === "tourney_duel") return "tournament";
   if (CRYPTO_ASSETS.includes(m.asset)) return "crypto";
   if (FOREX_ASSETS.includes(m.asset)) return "forex";
   if (RWA_ASSETS.includes(m.asset)) return "rwa";
@@ -6664,7 +6674,8 @@ async function settleMarketPositions(db, market) {
            dulu bonus Gems bisa dipanen dari market sepi (audit). */
         if (profit > 0 && payoutTenths > p.stake * 10) {
           const bonusMult = predEffectiveBonusMult(p,
-            market.kind === "pvp_duel" ? Date.now() : (market.close_at || Date.now()));
+            (market.kind === "pvp_duel" || market.kind === "tourney_duel")
+              ? Date.now() : (market.close_at || Date.now()));
           const rawBonus = predBonusRaw(p.stake, bonusMult,
             (payoutTenths - p.stake * 10) / 10, p.created_at);
           if ((p.bonus_currency || "gems") === "coin")
@@ -11938,6 +11949,12 @@ async function tourneyMarkWinner(db, tm, winnerEntry, entriesById) {
   await db.prepare(`UPDATE tournament_entries
     SET round_reached = MAX(round_reached, ?)
     WHERE id = ?`).bind(tm.round, winnerEntry).run();
+  /* lf-pred-tournament-23des: match bracket selesai (manusia /
+     persona / walkover) langsung settle market prediksi-nya dari
+     pemenang server ini. Gagal di sini disapu GET
+     pred/tournament-duels + Activity, tidak menggantung. */
+  await settleTourneyDuelMarket(db,
+    { ...tm, status: "done", winner_entry: winnerEntry }).catch(() => {});
   return true;
 }
 async function tourneyTryCreateMatch(db, t, tm, a, b) {
@@ -12186,6 +12203,292 @@ async function tourneyView(db, user) {
     };
   }
   return out;
+}
+
+/* ---------- TOURNAMENT PREDICTION (Bos 23 Des, redesign Prediction) --
+   Tab Tournament: penonton membet pertandingan bracket Tournament
+   Gems/AEGIS/zkLTC yang kedua pesertanya sudah diketahui. Jujur
+   seperti player-duel:
+   - Reuse pred_markets/pred_positions, kind 'tourney_duel', pick
+     'yes' = entry_a (p1) menang, 'no' = entry_b (p2). Tanpa migrasi.
+   - Pool pari-mutuel HANYA stake pemain asli per mata uang, fee 5%
+     dari profit (settleMarketPositions), pool satu sisi refund
+     penuh, batal/tidak valid refund. Persona tidak pernah punya
+     posisi dan tidak dicetak Gems/AEGIS untuknya.
+   - Peserta pertandingan dilarang membet pertandingannya sendiri.
+   - Bet terbuka selagi pertandingan belum berjalan: bracket pending
+     maks 2 menit sejak ready (persona-vs-persona ditutup 10 dtk
+     sebelum hasil persona digulirkan server), duel PvP aktif hanya
+     2 giliran pertama / 5 menit / LP > 2500 persis player-duel.
+     Sesudah itu closed, selesai = done.
+   - Settle saat tourneyMarkWinner (manusia/persona/walkover) +
+     sweep di GET pred/tournament-duels dan Activity. Hadiah/entry
+     Tournament dan RP/reward duel tidak diubah sama sekali. */
+const PRED_TOURNEY_PENDING_MS = 120000;
+const PRED_TOURNEY_DONE_VISIBLE_MS = 60 * 60 * 1000;
+function tourneyDuelMarketId(tmId) { return "tourneyduel-" + tmId; }
+function tourneyPersonaDelayMs(tm) {
+  return 45000 + tm.round * 30000 + tm.slot * 12000;
+}
+function predHolderPublic(holderInfo) {
+  return { holder: !!holderInfo.holder,
+    holderFusion: !!holderInfo.fusion, fusion: !!holderInfo.fusion,
+    bonusMult: holderInfo.bonusMult || PRED_BONUS_MULT,
+    wallet: holderInfo.wallet || null,
+    stakeMin: PRED_GEMS_STAKE_MIN, stakeMax: PRED_GEMS_STAKE_MAX,
+    holderStakeMin: PRED_STAKE_MIN, holderStakeMax: PRED_AEGIS_STAKE_MAX,
+    betCurrency: "gems", holderBonusCurrency: "gems",
+    feePct: PRED_FEE_PCT };
+}
+async function tourneyDuelContext(db, tmId) {
+  const tm = await db.prepare(`SELECT tm.*, t.kind AS tourney_kind,
+      t.status AS tourney_status, t.finished_at AS tourney_finished_at
+    FROM tournament_matches tm
+    JOIN tournaments t ON t.id = tm.tournament_id
+    WHERE tm.id = ?`).bind(tmId).first();
+  if (!tm || !tm.entry_a || !tm.entry_b) return null;
+  const rows = await db.prepare(`SELECT e.*, econ.rp AS econ_rp
+    FROM tournament_entries e
+    LEFT JOIN economy econ ON econ.user_id = e.user_id
+    WHERE e.id IN (?, ?)`).bind(tm.entry_a, tm.entry_b).all();
+  const byId = {};
+  for (const e of rows.results || []) byId[e.id] = e;
+  const a = byId[tm.entry_a], b = byId[tm.entry_b];
+  if (!a || !b) return null;
+  let pvpMatch = null;
+  if (tm.match_id)
+    pvpMatch = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+      .bind(tm.match_id).first();
+  return { tm, a, b, pvpMatch };
+}
+function tourneyDuelClosesAt(ctx) {
+  const { tm, a, b, pvpMatch } = ctx;
+  if (pvpMatch) return pvpMatch.created_at + PRED_PVP_BET_WINDOW_MS;
+  const ready = tm.ready_at || tm.created_at;
+  let closes = ready + PRED_TOURNEY_PENDING_MS;
+  if (a.is_bot && b.is_bot)
+    closes = Math.min(closes, ready + tourneyPersonaDelayMs(tm) - 10000);
+  return closes;
+}
+function tourneyDuelBettingState(ctx) {
+  const { tm, pvpMatch } = ctx;
+  const closesAt = tourneyDuelClosesAt(ctx);
+  if (tm.status === "done")
+    return { status: "done", open: false, reason: "finished", closesAt };
+  if (tm.tourney_status !== "running")
+    return { status: "closed", open: false, reason: "not-running", closesAt };
+  if (tm.match_id && !pvpMatch)
+    return { status: "closed", open: false, reason: "match-missing", closesAt };
+  if (pvpMatch) {
+    let state = {};
+    try { state = JSON.parse(pvpMatch.state || "{}"); } catch (e) {}
+    if (pvpMatch.status !== "active" || pvpMatch.winner !== null || state.winner)
+      return { status: "closed", open: false, reason: "finished", closesAt };
+    if ((state.turnCount || 1) > PRED_PVP_MAX_TURNCOUNT)
+      return { status: "closed", open: false, reason: "duel-underway", closesAt };
+    if (Date.now() >= closesAt)
+      return { status: "closed", open: false, reason: "window-closed", closesAt };
+    const lp1 = state.players && state.players[pvpMatch.p1]
+      ? state.players[pvpMatch.p1].lp : 0;
+    const lp2 = state.players && state.players[pvpMatch.p2]
+      ? state.players[pvpMatch.p2].lp : 0;
+    if (lp1 <= PRED_PVP_MIN_LP || lp2 <= PRED_PVP_MIN_LP)
+      return { status: "closed", open: false, reason: "duel-underway", closesAt };
+    return { status: "open", open: true, reason: null, closesAt };
+  }
+  if (Date.now() >= closesAt)
+    return { status: "closed", open: false, reason: "window-closed", closesAt };
+  return { status: "open", open: true, reason: null, closesAt };
+}
+async function ensureTourneyDuelMarket(db, ctx) {
+  const { tm, a, b } = ctx;
+  const id = tourneyDuelMarketId(tm.id);
+  const closesAt = tourneyDuelClosesAt(ctx);
+  const existing = await db.prepare("SELECT * FROM pred_markets WHERE id = ?")
+    .bind(id).first();
+  if (existing) {
+    if (existing.status === "open" && existing.close_at !== closesAt) {
+      await db.prepare(`UPDATE pred_markets SET close_at = ?
+        WHERE id = ? AND status = 'open'`).bind(closesAt, id).run();
+      existing.close_at = closesAt;
+    }
+    return existing;
+  }
+  const meta = { label: "Tournament", tournamentId: tm.tournament_id,
+    tournamentMatchId: tm.id, tourneyKind: tm.tourney_kind,
+    round: tm.round, slot: tm.slot,
+    p1Name: a.name, p2Name: b.name,
+    p1Entry: a.id, p2Entry: b.id,
+    p1UserId: a.user_id || null, p2UserId: b.user_id || null };
+  await db.prepare(`INSERT OR IGNORE INTO pred_markets
+    (id, kind, asset, question, strike, open_price, open_at, close_at,
+     status, source, meta, created_at)
+    VALUES (?, 'tourney_duel', 'TOURNEY', ?, NULL, NULL, ?, ?, 'open',
+            'LiteForge Tournament server', ?, ?)`)
+    .bind(id, `Will ${a.name} beat ${b.name}?`,
+      tm.ready_at || tm.created_at, closesAt,
+      JSON.stringify(meta), Date.now()).run();
+  return db.prepare("SELECT * FROM pred_markets WHERE id = ?").bind(id).first();
+}
+async function settleTourneyDuelMarket(db, tm) {
+  if (!tm || tm.status !== "done") return false;
+  const market = await db.prepare("SELECT * FROM pred_markets WHERE id = ?")
+    .bind(tourneyDuelMarketId(tm.id)).first();
+  if (!market) return false;
+  if (market.status === "resolved") {
+    await settleMarketPositions(db, market);
+    return true;
+  }
+  const valid = tm.winner_entry === tm.entry_a ||
+    tm.winner_entry === tm.entry_b;
+  const result = valid
+    ? (tm.winner_entry === tm.entry_a ? "yes" : "no") : "void";
+  const upd = await db.prepare(`UPDATE pred_markets
+    SET status = 'resolved', result = ?, resolved_at = ?
+    WHERE id = ? AND status != 'resolved'`)
+    .bind(result, Date.now(), market.id).run();
+  if (upd.meta && upd.meta.changes === 1)
+    await settleMarketPositions(db, { ...market, result });
+  else {
+    const fresh = await db.prepare("SELECT * FROM pred_markets WHERE id = ?")
+      .bind(market.id).first();
+    if (fresh && fresh.status === "resolved")
+      await settleMarketPositions(db, fresh);
+  }
+  return true;
+}
+async function voidTourneyDuelMarket(db, market) {
+  if (market.status === "resolved") {
+    await settleMarketPositions(db, market);
+    return;
+  }
+  const upd = await db.prepare(`UPDATE pred_markets
+    SET status = 'resolved', result = 'void', resolved_at = ?
+    WHERE id = ? AND status != 'resolved'`)
+    .bind(Date.now(), market.id).run();
+  if (upd.meta && upd.meta.changes === 1)
+    await settleMarketPositions(db, { ...market, result: "void" });
+}
+/* Sapu market tournament-duel yang match-nya sudah selesai / tidak
+   valid tapi belum settle (crash di tengah), termasuk posisi open
+   di market yang sudah resolved. userId = hanya posisi user itu
+   (jalur Activity); null = semua (jalur GET tournament-duels). */
+async function sweepTourneyDuelSettlements(db, userId) {
+  let rows;
+  try {
+    rows = userId
+      ? await db.prepare(`SELECT m.* FROM pred_markets m
+          JOIN pred_positions p ON p.market_id = m.id
+          WHERE m.kind = 'tourney_duel' AND p.user_id = ?
+            AND p.status = 'open'
+          GROUP BY m.id LIMIT 20`).bind(userId).all()
+      : await db.prepare(`SELECT m.* FROM pred_markets m
+          WHERE m.kind = 'tourney_duel'
+            AND (m.status != 'resolved' OR EXISTS (
+              SELECT 1 FROM pred_positions p
+              WHERE p.market_id = m.id AND p.status = 'open'))
+          ORDER BY m.created_at LIMIT 20`).all();
+  } catch (e) { return; /* tabel belum ada di DB sangat lama */ }
+  for (const market of rows.results || []) {
+    try {
+      const tmId = Number(String(market.id).replace("tourneyduel-", ""));
+      const tm = Number.isInteger(tmId) && tmId > 0
+        ? await db.prepare(`SELECT tm.*, t.status AS tourney_status
+            FROM tournament_matches tm
+            LEFT JOIN tournaments t ON t.id = tm.tournament_id
+            WHERE tm.id = ?`).bind(tmId).first()
+        : null;
+      if (!tm || tm.tourney_status === "finished" && tm.status !== "done")
+        await voidTourneyDuelMarket(db, market);
+      else if (tm.status === "done")
+        await settleTourneyDuelMarket(db, tm);
+      else if (market.status === "resolved")
+        await settleMarketPositions(db, market);
+    } catch (e) { /* retry sweep berikutnya */ }
+  }
+}
+function tourneyEntryRp(e) {
+  const deckRp = tourneyEntryDeck(e).rp;
+  if (deckRp != null) return deckRp;
+  return e.econ_rp != null ? e.econ_rp : null;
+}
+function tourneyEntryLabel(kind) {
+  return kind === "aegis" ? "5 AEGIS"
+    : kind === "zkltc" ? "0.0001 zkLTC" : "100 Gems";
+}
+async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine) {
+  const { tm, a, b } = ctx;
+  const marketId = tourneyDuelMarketId(tm.id);
+  if (!pool) pool = await marketPools(db, marketId);
+  if (mine === undefined) {
+    mine = userId ? await db.prepare(
+      "SELECT * FROM pred_positions WHERE user_id = ? AND market_id = ?")
+      .bind(userId, marketId).first() : null;
+  }
+  const betting = tourneyDuelBettingState(ctx);
+  const poolUnit = mine ? mine.currency
+    : (holderInfo && holderInfo.holder ? "aegis" : "gems");
+  const winnerName = tm.status === "done"
+    ? (tm.winner_entry === a.id ? a.name
+      : tm.winner_entry === b.id ? b.name : null) : null;
+  return {
+    id: tm.id, kind: tm.tourney_kind,
+    round: tm.round, slot: tm.slot,
+    p1Name: a.name, p2Name: b.name,
+    p1Rp: tourneyEntryRp(a), p2Rp: tourneyEntryRp(b),
+    status: betting.status,
+    poolP1: poolUnit === "aegis" ? pool.aegisYes : pool.gemsYes,
+    poolP2: poolUnit === "aegis" ? pool.aegisNo : pool.gemsNo,
+    poolUnit,
+    pool: { gemsP1: pool.gemsYes, gemsP2: pool.gemsNo,
+      aegisP1: pool.aegisYes, aegisP2: pool.aegisNo,
+      bettors: pool.bettors },
+    closesAt: betting.closesAt,
+    entryLabel: tourneyEntryLabel(tm.tourney_kind),
+    myPick: mine ? (mine.pick === "yes" ? "p1" : "p2") : null,
+    myStake: mine ? mine.stake : 0,
+    myCurrency: mine ? mine.currency : null,
+    myPayout: mine && mine.status === "settled"
+      ? (mine.currency === "aegis"
+        ? (mine.payout_token_tenths || 0) / 10 : (mine.payout_gems || 0))
+      : null,
+    winnerName,
+    isParticipant: !!userId &&
+      (a.user_id === userId || b.user_id === userId),
+  };
+}
+async function listTourneyDuels(db, user, holderInfo) {
+  const rows = await db.prepare(`SELECT tm.id AS tm_id
+    FROM tournament_matches tm
+    JOIN tournaments t ON t.id = tm.tournament_id
+    WHERE tm.entry_a IS NOT NULL AND tm.entry_b IS NOT NULL
+      AND (t.status = 'running'
+        OR (t.status = 'finished' AND t.finished_at > ?))
+    ORDER BY t.created_at, tm.round, tm.slot LIMIT 40`)
+    .bind(Date.now() - PRED_TOURNEY_DONE_VISIBLE_MS).all();
+  const ctxs = [];
+  for (const r of rows.results || []) {
+    const ctx = await tourneyDuelContext(db, r.tm_id);
+    if (!ctx) continue;
+    if (ctx.tm.status !== "done") await ensureTourneyDuelMarket(db, ctx);
+    ctxs.push(ctx);
+  }
+  const marketIds = ctxs.map((c) => tourneyDuelMarketId(c.tm.id));
+  const pools = await marketPoolsBatch(db, marketIds);
+  const mineByMarket = {};
+  if (marketIds.length) {
+    const marks = marketIds.map(() => "?").join(",");
+    const mine = await db.prepare(`SELECT * FROM pred_positions
+      WHERE user_id = ? AND market_id IN (${marks})`)
+      .bind(user.id, ...marketIds).all();
+    for (const m of mine.results || []) mineByMarket[m.market_id] = m;
+  }
+  const duels = [];
+  for (const ctx of ctxs)
+    duels.push(await tourneyDuelPublic(db, ctx, user.id, holderInfo,
+      pools[tourneyDuelMarketId(ctx.tm.id)],
+      mineByMarket[tourneyDuelMarketId(ctx.tm.id)] || null));
+  return duels;
 }
 
 async function pvpRoute(db, request, route, method) {
@@ -16714,14 +17017,14 @@ export async function onRequest(context) {
       }
       // Recently resolved markets stay visible for proof/history.
       const resolved = await db.prepare(`SELECT * FROM pred_markets
-        WHERE status = 'resolved' AND kind != 'pvp_duel'
+        WHERE status = 'resolved' AND kind NOT IN ('pvp_duel', 'tourney_duel')
         ORDER BY resolved_at DESC LIMIT 6`).all();
       const user = predUser;
       let mineMarkets = [];
       if (user) {
         const mine = await db.prepare(
           `SELECT m.* FROM pred_positions p JOIN pred_markets m ON m.id = p.market_id
-           WHERE p.user_id = ? AND m.kind != 'pvp_duel'
+           WHERE p.user_id = ? AND m.kind NOT IN ('pvp_duel', 'tourney_duel')
            ORDER BY p.created_at DESC LIMIT 20`).bind(user.id).all();
         mineMarkets = mine.results || [];
       }
@@ -16852,8 +17155,8 @@ export async function onRequest(context) {
       /* Market player-duel hanya lewat pred/player-duel-bet yang
          punya guard peserta/turn/LP; jalur umum ini tidak boleh
          dipakai peserta membet duelnya sendiri (audit 20 Des). */
-      if (market.kind === "pvp_duel")
-        return json({ error: "Use the player-duel market to bet on duels." }, 400);
+      if (market.kind === "pvp_duel" || market.kind === "tourney_duel")
+        return json({ error: "Use the duel market to bet on duels." }, 400);
       if (market.status !== "open" ||
           Date.now() >= market.close_at - predLockMs(market))
         return json({ error: "This market is locked." }, 409);
@@ -16914,7 +17217,8 @@ export async function onRequest(context) {
           : "Holder bonus is paid from real profit only.",
         currency, stake, pick };
       const prereq = `EXISTS (SELECT 1 FROM pred_markets
-          WHERE id = '${marketId.replace(/'/g, "")}' AND kind != 'pvp_duel'
+          WHERE id = '${marketId.replace(/'/g, "")}'
+            AND kind NOT IN ('pvp_duel', 'tourney_duel')
             AND status = 'open' AND close_at > ${Date.now() + predLockMs(market)})
         AND NOT EXISTS (SELECT 1 FROM pred_positions
           WHERE user_id = ${user.id} AND market_id = '${marketId.replace(/'/g, "")}')
@@ -17142,6 +17446,180 @@ export async function onRequest(context) {
         rentalExpiresAt: snap.rentalExpiresAt, bonusNote: result.bonusNote,
         currency, stake,
         duel: await pvpDuelPublic(db, match, user.id),
+        state: await syncMirror(db, user) });
+    }
+
+    /* ---------- TOURNAMENT PREDICTION (bracket Gems/AEGIS/zkLTC) ---------- */
+    if (route === "pred/tournament-duels" && method === "GET") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      /* Bracket digerakkan dulu (persona-vs-persona bertahap,
+         walkover, match manusia selesai) lalu settle disapu,
+         supaya daftar yang tampil = keadaan server terbaru. */
+      await tourneyAdvance(db).catch(() => {});
+      await sweepTourneyDuelSettlements(db, null).catch(() => {});
+      const holderInfo = await isNftHolderOnChain(db, user.id);
+      const holder = predHolderPublic(holderInfo);
+      return json({ ok: true, holder,
+        holderFusion: holder.holderFusion, bonusMult: holder.bonusMult,
+        stakeMin: holder.stakeMin, stakeMax: holder.stakeMax,
+        holderStakeMin: holder.holderStakeMin,
+        holderStakeMax: holder.holderStakeMax,
+        betCurrency: holder.betCurrency,
+        holderBonusCurrency: holder.holderBonusCurrency,
+        feePct: PRED_FEE_PCT, serverTime: Date.now(),
+        duels: await listTourneyDuels(db, user, holderInfo) });
+    }
+
+    if (route === "pred/tournament-bet" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      await ensureEconomy(db, user);
+      const rateKey = `predtourney|${ip}|${user.id}`;
+      if (!(await claimRateSlot(db, rateKey, 30, RATE_WINDOW_MS)))
+        return json({ error: "Too many predictions. Try again in a few minutes." }, 429);
+      const body = await request.json().catch(() => ({}));
+      const duelIdRaw = String(body.duelId ?? "").replace("tourneyduel-", "");
+      const tmId = /^\d+$/.test(duelIdRaw) ? Number(duelIdRaw) : 0;
+      const pickSide = body.pick === "p2" ? "p2" : body.pick === "p1" ? "p1" : null;
+      const stake = Number.isInteger(Number(body.stake)) ? Number(body.stake) : 0;
+      if (!tmId || !pickSide || stake < PRED_STAKE_MIN)
+        return json({ error: "Invalid prediction stake." }, 400);
+      await tourneyAdvance(db).catch(() => {});
+      let ctx = await tourneyDuelContext(db, tmId);
+      if (!ctx) return json({ error: "Tournament duel not found." }, 404);
+      if (ctx.a.user_id === user.id || ctx.b.user_id === user.id)
+        return json({ error: "You cannot bet on your own tournament duel." }, 403);
+      let betting = tourneyDuelBettingState(ctx);
+      if (!betting.open)
+        return json({ error: betting.reason === "finished" ||
+            ctx.tm.status === "done"
+          ? "This tournament duel already finished."
+          : "Betting is closed — this tournament duel is already underway." }, 409);
+      const market = await ensureTourneyDuelMarket(db, ctx);
+      if (!market || market.status !== "open")
+        return json({ error: "Betting is closed — this tournament duel is already underway." }, 409);
+      const existing = await db.prepare(
+        "SELECT id FROM pred_positions WHERE user_id = ? AND market_id = ?")
+        .bind(user.id, market.id).first();
+      if (existing)
+        return json({ error: "You already have a position on this tournament duel." }, 409);
+      const holderInfo = await isNftHolderOnChain(db, user.id);
+      const holder = holderInfo.holder;
+      const wantCur = String(body.currency || "").toLowerCase();
+      const currency = predBetCurrency(holder, wantCur);
+      if (!currency)
+        return json({ error: holder
+          ? "Stake currency must be Gems or $AEGIS."
+          : "Free players stake Gems only." }, 400);
+      const aegisStake = currency === "aegis";
+      if (!aegisStake && (stake < PRED_GEMS_STAKE_MIN || stake > PRED_GEMS_STAKE_MAX))
+        return json({ error: `Gems stake must be ${PRED_GEMS_STAKE_MIN}-${PRED_GEMS_STAKE_MAX}.` }, 400);
+      if (aegisStake && stake > PRED_AEGIS_STAKE_MAX)
+        return json({ error: `AEGIS stake must be ${PRED_STAKE_MIN}-${PRED_AEGIS_STAKE_MAX}.` }, 400);
+      /* Recheck sesudah RPC holder: bracket bisa selesai / duel
+         berjalan selama RPC, bet tidak boleh masuk sesudah hasil
+         mulai terlihat. */
+      await tourneyAdvance(db).catch(() => {});
+      ctx = await tourneyDuelContext(db, tmId);
+      if (!ctx) return json({ error: "Tournament duel not found." }, 404);
+      if (ctx.a.user_id === user.id || ctx.b.user_id === user.id)
+        return json({ error: "You cannot bet on your own tournament duel." }, 403);
+      betting = tourneyDuelBettingState(ctx);
+      if (!betting.open)
+        return json({ error: betting.reason === "finished" ||
+            ctx.tm.status === "done"
+          ? "This tournament duel already finished."
+          : "Betting is closed — this tournament duel is already underway." }, 409);
+      const snap = predBonusSnapshot(holderInfo, Date.now());
+      if (aegisStake && (await predOpenAegisStake(db, user.id)) + stake >
+          PRED_OPEN_AEGIS_CAP)
+        return json({ error: `Total open $AEGIS prediction stake is capped at ${PRED_OPEN_AEGIS_CAP}. Settle or wait for an open position first.` }, 409);
+      const req = await econRequestBegin(db, user.id, body.requestId,
+        "pred-tourney-bet", { duelId: tmId, pickSide, stake, currency });
+      if (req.error) return json({ error: req.error }, req.status);
+      if (req.replay) return json({ ...req.replay, duplicate: true,
+        state: await syncMirror(db, user) });
+      const gate = econGate(user.id, req).sql;
+      const result = { ok: true, duelId: tmId, pick: pickSide,
+        holder: predHolderPublic(holderInfo), currency, stake };
+      /* Prasyarat atomik di batch yang sama: market open, bracket
+         running + belum done, bettor bukan peserta, jendela bet
+         masih terbuka (pending: ready + 2 menit / persona sebelum
+         hasil digulirkan; duel PvP: aktif, <=2 giliran, LP > 2500,
+         <5 menit), belum ada posisi, saldo + cap AEGIS cukup. */
+      const tm = ctx.tm;
+      const readyFloor = Date.now() - PRED_TOURNEY_PENDING_MS;
+      const personaFloor = Date.now() -
+        (tourneyPersonaDelayMs(tm) - 10000);
+      const windowSql = ctx.pvpMatch
+        ? `tm.match_id = '${String(ctx.pvpMatch.id).replace(/'/g, "")}'
+           AND EXISTS (SELECT 1 FROM pvp_matches
+             WHERE id = '${String(ctx.pvpMatch.id).replace(/'/g, "")}'
+               AND status = 'active' AND winner IS NULL
+               AND created_at > ${Date.now() - PRED_PVP_BET_WINDOW_MS}
+               AND CAST(COALESCE(json_extract(state, '$.turnCount'), 1) AS INTEGER) <= ${PRED_PVP_MAX_TURNCOUNT}
+               AND json_extract(state, '$.winner') IS NULL
+               AND CAST(json_extract(state, '$.players."${ctx.pvpMatch.p1}".lp') AS INTEGER) > ${PRED_PVP_MIN_LP}
+               AND CAST(json_extract(state, '$.players."${ctx.pvpMatch.p2}".lp') AS INTEGER) > ${PRED_PVP_MIN_LP})`
+        : `tm.match_id IS NULL
+           AND COALESCE(tm.ready_at, tm.created_at) > ${readyFloor}
+           AND (ea.is_bot = 0 OR eb.is_bot = 0
+             OR COALESCE(tm.ready_at, tm.created_at) > ${personaFloor})`;
+      const prereq = `EXISTS (SELECT 1 FROM pred_markets
+          WHERE id = '${String(market.id).replace(/'/g, "")}'
+            AND kind = 'tourney_duel' AND status = 'open')
+        AND EXISTS (SELECT 1 FROM tournament_matches tm
+          JOIN tournaments t ON t.id = tm.tournament_id
+          JOIN tournament_entries ea ON ea.id = tm.entry_a
+          JOIN tournament_entries eb ON eb.id = tm.entry_b
+          WHERE tm.id = ${tmId} AND tm.status != 'done'
+            AND t.status = 'running'
+            AND (ea.user_id IS NULL OR ea.user_id != ${user.id})
+            AND (eb.user_id IS NULL OR eb.user_id != ${user.id})
+            AND ${windowSql})
+        AND NOT EXISTS (SELECT 1 FROM pred_positions
+          WHERE user_id = ${user.id}
+            AND market_id = '${String(market.id).replace(/'/g, "")}')
+        AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
+          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems >= ${stake}`})
+        ${aegisStake ? "AND " + PRED_OPEN_AEGIS_SQL(user.id, stake) : ""}`;
+      const stmts = [econRequestDoneStmt(db, user.id, req, result, prereq)];
+      if (aegisStake) {
+        stmts.push(gatedBalanceStmt(db, user.id, req, "token_tenths", -stake * 10));
+        stmts.push(gatedPoolReturnStmt(db, user.id, req, stake * 10, "prediction"));
+      } else stmts.push(gatedBalanceStmt(db, user.id, req, "gems", -stake));
+      stmts.push(db.prepare(`INSERT INTO pred_positions
+        (user_id, market_id, pick, stake, holder, currency, bonus_currency,
+         bonus_mult, bonus_source, owned_bonus_mult, rental_expires_at,
+         status, created_at)
+        SELECT ?, ?, ?, ?, ?, ?, 'gems', ?, ?, ?, ?, 'open', ? WHERE ${gate}`)
+        .bind(user.id, market.id, pickSide === "p1" ? "yes" : "no",
+          stake, holder ? 1 : 0, currency, snap.mult, snap.source,
+          snap.ownedMult, snap.rentalExpiresAt, Date.now()));
+      stmts.push(gatedLedgerStmt(db, user.id, req, "pred_tourney_bet",
+        { marketId: market.id, duelId: tmId,
+          tournamentId: tm.tournament_id, tourneyKind: tm.tourney_kind,
+          round: tm.round, slot: tm.slot, pick: pickSide,
+          pickName: pickSide === "p1" ? ctx.a.name : ctx.b.name,
+          stake, holder, fusion: !!holderInfo.fusion,
+          bonusMult: snap.mult, bonusSource: snap.source,
+          rentalExpiresAt: snap.rentalExpiresAt,
+          currency, feePct: PRED_FEE_PCT }));
+      const betRes = await db.batch(stmts);
+      if (!betRes[0].meta || betRes[0].meta.changes !== 1) {
+        await econRequestAbort(db, user.id, req);
+        return json({ error: "Bet rejected: duel closed, position exists, or balance insufficient." }, 409);
+      }
+      const posRow = await db.prepare(
+        "SELECT id FROM pred_positions WHERE user_id = ? AND market_id = ?")
+        .bind(user.id, market.id).first();
+      const freshCtx = await tourneyDuelContext(db, tmId) || ctx;
+      return json({ ok: true,
+        positionId: posRow ? posRow.id : null,
+        duelId: tmId, pick: pickSide, currency, stake,
+        holder: predHolderPublic(holderInfo),
+        duel: await tourneyDuelPublic(db, freshCtx, user.id, holderInfo),
         state: await syncMirror(db, user) });
     }
 

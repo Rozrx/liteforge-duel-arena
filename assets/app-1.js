@@ -803,7 +803,8 @@ function go(name,keepTab){
  }
  /* state tab divalidasi supaya layar tidak pernah kosong */
  if(!["overview","nft","progress","history","settings"].includes(S.profTab))S.profTab="overview";
- if(!["market","duel","player","activity"].includes(S.predTab))S.predTab="market";
+ if(S.predTab==="duel")S.predTab="player"; /* lf-pred-tournament-23des: tab lama Arena Duel -> Player Duels */
+ if(!["market","tournament","player","activity"].includes(S.predTab))S.predTab="market";
  if(!["shop","nft","item","special","marketplace"].includes(S.shopTab))S.shopTab="shop";
  if(!["coin","nft","combine","fusion","burn"].includes(S.colTab))S.colTab="coin";
  if(!["buy","sell","mine","nft","rent"].includes(S.marketTab))S.marketTab="buy";
@@ -820,6 +821,8 @@ function go(name,keepTab){
  toastClear();syncGems();
  if(["home","profile","rank","pvp","tournament","wallet","exchange","missions","shop","collection","deck"].includes(name))refreshServerState(name);
  if(name==="predict"&&S.predTab==="market"&&typeof lmFetch==="function")lmFetch(true); /* Mat: timer/harga BTC tidak basi saat kembali */
+ if(name==="predict"&&S.predTab==="tournament"&&typeof tdFetch==="function")tdFetch(true);
+ if(name==="predict"&&S.predTab==="player"&&typeof pdFetch==="function")pdFetch(true);
  /* lf-hp-perf: grid berat dibuang saat pulang ke Home (dan saat
     masuk duel, lihat lfClearHeavyGrids) — pindah antar-menu tetap
     memakai cache render, tapi duel/Home tidak menanggung ribuan
@@ -1565,8 +1568,7 @@ function buildScreens(){
     <div class="pvpsteps"><span><b>1</b>Enter bracket</span><span><b>2</b>Win your duels</span><span><b>3</b>Claim the prize</span></div>
    </div></div></section>
  <section class="screen" id="scr-predict">
-   ${topbar(true)}<h2 class="screentitle">PREDICTION</h2>
-   <p class="sub">Crypto · Football · Stocks · Forex · RWA &nbsp;<span id="pred-live-hdr" data-lf-style="color:#7dffb8;font-weight:800">○ LOADING</span></p>
+   ${topbar(true)}<div class="pred-titlerow"><h2 class="screentitle">PREDICTION</h2><span class="pred-live" id="pred-live-hdr">● LIVE MARKETS</span></div>
    <div class="scroll"><div class="predwrap" id="predwrap"></div></div></section>
  <section class="screen" id="scr-duel"></section>
  <div class="overlay" id="storydlg"><div class="storybox" id="storybox"></div></div>
@@ -13386,8 +13388,8 @@ async function pvpShowResult(view){
    Semua pemain bisa masuk. Tanpa NFT stake Gems 50-500 menang Gems
    (keputusan Bos 2026-12-17 23:27 WIB), holder NFT stake $AEGIS,
    menang token + bonus Gems 2x. Posisi lama settle mata uang asalnya. */
-/* Arena duelists for the Featured Duel SIMULATION (not real players/esports).
-   Names are fictional AI personas; odds are the featured duel odds. */
+/* Arena duelists for the Arena Duel SIMULATION (not real players/esports).
+   Names are fictional AI personas; odds are the arena duel odds. */
 const PRED_FIGHTERS=[
  {name:"RakaMahesa",img:"zeus-v2",odds:1.6},
  {name:"GalihPrasetyo",img:"hades",odds:2.3},
@@ -13465,11 +13467,12 @@ function fmtEnd(ts){
 const PRED={round:1,eventIdx:0,filter:"all",open:56,
  hist:[52,54,53,55,54,56,55,54,56,57,55,56,58,56,55,56,57,56,55,56],poolUp:56,
  bets:{},lastMkt:null,selM:"up",selD:"a",duelBet:null,lastDuel:null,timer:null,
- duel:{a:0,b:1,hpA:100,hpB:100,phase:"open",log:"Pick the winner of this featured duel, then place your prediction."}};
+ duel:{a:0,b:1,hpA:100,hpB:100,phase:"open",log:"Pick the winner, then place your prediction."}};
 function predOpenCount(){
  let n=Object.keys(PRED.bets).length+(PRED.duelBet?1:0);
  n+=(PRED.live.markets||[]).filter(m=>m.myPosition&&m.myPosition.status==="open").length;
  n+=((PRED.player.duels||[]).filter(d=>d.myPosition&&d.myPosition.status==="open").length);
+ n+=(((PRED.tourn&&PRED.tourn.duels)||[]).filter(d=>d.myPick).length);
  return n;
 }
 function predIsHolder(){if(S.holderTier)return S.holderTier!=="free";return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&n.onchain&&!n.listed)}
@@ -13495,9 +13498,9 @@ function grantHolderAegis(){/* server grants holder AEGIS once on mint confirm, 
 function predCur(holder){holder=holder==null?predIsHolder():holder;
  return holder?(PRED.cur==="gems"?"gems":"aegis"):"gems"}
 function predSetCur(cur){
- if(cur==="aegis"&&!predIsHolder()&&!PRED.live.holder&&!PRED.player.holder)return;
+ if(cur==="aegis"&&!predIsHolder()&&!PRED.live.holder&&!PRED.player.holder&&!(PRED.tourn&&PRED.tourn.holder))return;
  PRED.cur=cur==="gems"?"gems":"aegis";
- PRED._raw=predStakeAmt()||"";PRED.player.stake=0;PRED.player._raw="";
+ PRED._raw=predStakeAmt()||"";PRED.player.stake=0;PRED.player._raw="";if(PRED.tourn){PRED.tourn.stake=0;PRED.tourn._raw=""}
  sfx("click");const w=$("#scr-predict .scroll"),top=w?w.scrollTop:0;
  renderPredict();const w2=$("#scr-predict .scroll");
  if(w2)w2.scrollTo({top:top,behavior:"instant"})}
@@ -13565,9 +13568,12 @@ function predCustomInput(el,ai){const lim=predLimits(ai),raw=el.value;
  else{PRED._raw=raw;
   if(lim.cur==="aegis")S.predTokenStake=valid?n:0;else S.predStake=valid?n:0}
  predStakeUI(el,valid?n:0,lim)}
-function pdCustomInput(el){const lim=predLimits(false,PRED.player.holder),raw=el.value;PRED.player._raw=raw;
+function pdCustomInput(el){const _td=el.dataset&&el.dataset.tournId;
+ const lim=predLimits(false,_td?PRED.tourn.holder:PRED.player.holder),raw=el.value;
  const n=Number(raw),valid=raw!==""&&Number.isInteger(n)&&n>=lim.min&&n<=lim.max;
- PRED.player.stake=valid?n:0;predStakeUI(el,valid?n:0,lim)}
+ if(_td){PRED.tourn._raw=raw;PRED.tourn.stake=valid?n:0}
+ else{PRED.player._raw=raw;PRED.player.stake=valid?n:0}
+ predStakeUI(el,valid?n:0,lim)}
 function predCustomStake(v,ai){const lim=predLimits(ai),n=Number(v);
  PRED._raw=v==null?"":String(v);
  const valid=v!==""&&Number.isInteger(n)&&n>=lim.min&&n<=lim.max;
@@ -13585,7 +13591,7 @@ function predWinText(stake,mult){
  const p=predProfit(stake,mult);
  return predCur()==="aegis"?"WIN "+curAmt("aegis",stake+p)+" + "+curAmt("gems",predBonusPreview(stake,p))+" ("+predBonusMult()+"x)":"WIN +"+curAmt("gems",p);
 }
-function predTab(k){try{lfBusyReset()}catch(e){} /* lf-mat-processing-tab: tidak terbawa antar-tab */ S.predTab=["market","duel","player","activity"].includes(k)?k:"market";sfx("click");if(S.predTab==="player")pdFetch(true);if(S.predTab==="market")lmFetch(true);if(S.predTab==="activity"){lfStateRefreshAt=0;refreshServerState()}renderPredict(); /* lf-mat12-activity-fetch */
+function predTab(k){try{lfBusyReset()}catch(e){} /* lf-mat-processing-tab: tidak terbawa antar-tab */ if(k==="duel")k="player"; /* lf-pred-tournament-23des: state lama aman */ S.predTab=["market","tournament","player","activity"].includes(k)?k:"market";sfx("click");if(S.predTab==="player")pdFetch(true);if(S.predTab==="tournament")tdFetch(true);if(S.predTab==="market")lmFetch(true);if(S.predTab==="activity"){lfStateRefreshAt=0;refreshServerState()}renderPredict(); /* lf-mat12-activity-fetch */
  const w=$("#scr-predict .scroll");if(w)w.scrollTop=0}
 function predFilter(k){PRED.filter=k;sfx("click");renderPredict()}
 function predPickEvent(i){
@@ -13630,6 +13636,7 @@ function predTick(){
  if(!document.hidden&&predOnScreen()&&S.predTab==="market")lmFetch(false);
  else if(!document.hidden&&PRED.live.markets.some(m=>m.myPosition&&m.myPosition.status==="open"&&predServerNow()>=m.closeAt))lmFetch(false); /* posisi kedaluwarsa tetap di-resolve walau pemain pindah halaman */
  if(!document.hidden&&predOnScreen()&&S.predTab==="player")pdFetch(false);
+ if(!document.hidden&&predOnScreen()&&S.predTab==="tournament")tdFetch(false); /* lf-pred-tournament-23des: polling hemat ikut pdFetch */
  if(predOnScreen())predPaint();
 }
 function predChartPoints(){
@@ -13749,8 +13756,8 @@ function settleEvent(i){
 async function placeDuelBet(side){
  if(lfGuestBlock("use Prediction"))return;
  const d=PRED.duel;
- if(d.phase!=="open"){toast("A featured duel is already running — wait for the next one");return}
- if(PRED.duelBet){toast("Your Featured Duel prediction is already placed");return}
+ if(d.phase!=="open"){toast("A arena duel is already running — wait for the next one");return}
+ if(PRED.duelBet){toast("Your Arena Duel prediction is already placed");return}
  const holder=predIsHolder(),cur=predCur(holder),stake=predStakeFor(true);
  if(!stake){toast("Enter a stake amount first");sfx("error");return}
  if(cur==="aegis"?S.token<stake:S.gems<stake){
@@ -13763,7 +13770,7 @@ async function placeDuelBet(side){
  PRED.duelBet={side,stake,holder:r.holder,currency:r.currency||cur,odds:r.mult,name:f.name,betId:r.betId,settleAfter:r.settleAfter,winnerSide:r.winnerSide||null};
  PRED.lastDuel=null;d.phase="fighting";
  d.log="Duel running: "+PRED_FIGHTERS[d.a].name+" vs "+PRED_FIGHTERS[d.b].name+" — your pick: "+f.name;
- toast("Featured Duel prediction placed: "+f.name+" "+stake+((r.currency||cur)==="aegis"?" $AEGIS":" Gems"));
+ toast("Arena Duel prediction placed: "+f.name+" "+stake+((r.currency||cur)==="aegis"?" $AEGIS":" Gems"));
  renderPredict();
 }
 async function predSettleServer(bet,onDone,tries){
@@ -13814,17 +13821,17 @@ function duelStep(){
     :{win:false,text:"Server resolution: your pick "+bet.name+" missed. "+bet.stake+(bet.currency==="aegis"?" $AEGIS":bet.currency==="gems"?" Gems":" Coin")+" lost."};
    syncGems();
    if(predOnScreen()){sfx(won?"pack":"error");renderPredict()}
-   toast(won?"★ Featured Duel prediction WON — payout "+(predPayPlain(d2.payout)||"credited"):"✕ Featured Duel prediction lost — "+predStakePlain(bet)+" lost",7000);
+   toast(won?"★ Arena Duel prediction WON — payout "+(predPayPlain(d2.payout)||"credited"):"✕ Arena Duel prediction lost — "+predStakePlain(bet)+" lost",7000);
   });
  }
- d.log="★ "+wf.name+" won the featured duel!";
+ d.log="★ "+wf.name+" won the arena duel!";
  if(predOnScreen())renderPredict();
 }
 function nextPredDuel(){
  const d=PRED.duel;
  let a=Math.floor(Math.random()*PRED_FIGHTERS.length),b=a;
  while(b===a)b=Math.floor(Math.random()*PRED_FIGHTERS.length);
- PRED.duel={a,b,hpA:100,hpB:100,phase:"open",log:"Pick the winner of this featured duel, then place your prediction."};
+ PRED.duel={a,b,hpA:100,hpB:100,phase:"open",log:"Pick the winner, then place your prediction."};
  PRED.lastDuel=null;sfx("click");renderPredict();
 }
 function stakeRowHTML(ai){
@@ -13874,7 +13881,7 @@ function pmTradeHTML(o){
   <p class="pm-terms">${cur==="aegis"
     ?"NFT/rental holder staking $AEGIS. Win = token back + profit, plus a Gems bonus from real profit: "+predBonusMult()+"x the smaller of stake and profit (daily cap applies). A rental must stay active until the market closes/settles."
     :holder?"NFT/rental holder staking Gems. Win = stake back + profit in Gems. The "+predBonusMult()+"x Gems bonus applies only to $AEGIS stakes — tap the $AEGIS logo to switch."
-    :o.ai?"Free player: Featured Duel stake Gems (50–100), wins pay Gems. Holder Gems bonus cap: UR NFT 1,000 Gems/day · Fusion NFT 2,000/day · Rental 500/day.":"Free player: stake Gems (50–500), wins pay Gems. Exchange Gems to Coin for premium cards. NFT/rental holders can also stake $AEGIS and win token + profit plus a Gems bonus from real profit (2x, owned Fusion NFT 4x, rental cap 500/day)."}</p>
+    :o.ai?"Free player: Arena Duel stake Gems (50–100), wins pay Gems. Holder Gems bonus cap: UR NFT 1,000 Gems/day · Fusion NFT 2,000/day · Rental 500/day.":"Free player: stake Gems (50–500), wins pay Gems. Exchange Gems to Coin for premium cards. NFT/rental holders can also stake $AEGIS and win token + profit plus a Gems bonus from real profit (2x, owned Fusion NFT 4x, rental cap 500/day)."}</p>
  </aside>`;
 }
 function predSelM(s){PRED.selM=s;sfx("click");renderPredict()}
@@ -13884,7 +13891,7 @@ function predSelD(s){PRED.selD=s;sfx("click");renderPredict()}
    Real prices + real resolution from the server (/api/pred/markets).
    BTC/ETH/LTC: Coinbase/Kraken · Stocks: Yahoo Finance · Football:
    TheSportsDB. Pari-mutuel pools, 5% fee (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool). */
-PRED.live={markets:[],sel:null,pick:"yes",holder:false,at:0,loading:false,err:"",cat:"all",hist:{},footballLast:null,
+PRED.live={markets:[],sel:null,pick:"yes",holder:false,at:0,loading:false,err:"",cat:"Crypto",hist:{},footballLast:null,
  chart:{tf:"5m",points:{},at:{},source:{},stale:{},loading:false},footballScores:{}}; /* lf-pred-btc-chart-tf */
 /* lf-pred-football-score-monotonic (Bos 20 Des 20:34): skor live
    tidak boleh mundur/hilang di layar (1-0 -> 0-0/VS). Klien menyimpan
@@ -13941,6 +13948,14 @@ function lmBadge(url,name,cls){
  if(url&&(/^(https:\/\/|assets\/)/.test(String(url))))
   return `<span class="lm-badge ${cls||""}"><img src="${esc(String(url))}" alt="${esc(name||"")} badge" loading="eager" decoding="async" data-ini="${esc(ini)}" data-lf-onerror="h199"></span>`;
  return `<span class="lm-badge ${cls||""}">${esc(ini)}</span>`}
+function lmFlagSVG(code,x,y,r){const id="lf"+code+x;
+ const inner={
+ EU:'<rect x="-14" y="-14" width="28" height="28" fill="#003399"/><g fill="#ffcc00">'+Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return `<circle cx="${(8.5*Math.cos(a)).toFixed(1)}" cy="${(8.5*Math.sin(a)).toFixed(1)}" r="1.5"/>`}).join("")+'</g>',
+ US:'<rect x="-14" y="-14" width="28" height="28" fill="#fff"/>'+[0,1,2,3,4,5,6].map(i=>`<rect x="-14" y="${-14+i*4}" width="28" height="2.2" fill="#b22234"/>`).join("")+'<rect x="-14" y="-14" width="13" height="13" fill="#3c3b6e"/><g fill="#fff"><circle cx="-10" cy="-10" r="1.1"/><circle cx="-6" cy="-10" r="1.1"/><circle cx="-10" cy="-6" r="1.1"/><circle cx="-6" cy="-6" r="1.1"/><circle cx="-8" cy="-8" r="1.1"/></g>',
+ GB:'<rect x="-14" y="-14" width="28" height="28" fill="#012169"/><path d="M-14-14L14 14M14-14L-14 14" stroke="#fff" stroke-width="5"/><path d="M-14-14L14 14M14-14L-14 14" stroke="#C8102E" stroke-width="2"/><path d="M0-14V14M-14 0H14" stroke="#fff" stroke-width="8"/><path d="M0-14V14M-14 0H14" stroke="#C8102E" stroke-width="4.5"/>',
+ JP:'<rect x="-14" y="-14" width="28" height="28" fill="#fff"/><circle r="6" fill="#bc002d"/>',
+ AU:'<rect x="-14" y="-14" width="28" height="28" fill="#00247d"/><path d="M-14-14L0 0M0-14L-14 0" stroke="#fff" stroke-width="3"/><path d="M-7-14V0M-14-7H0" stroke="#fff" stroke-width="4"/><path d="M-7-14V0M-14-7H0" stroke="#C8102E" stroke-width="2"/><g fill="#fff"><circle cx="-7" cy="8" r="2"/><circle cx="8" cy="-7" r="1.6"/><circle cx="8" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.4"/></g>'}[code]||"";
+ return `<clipPath id="${id}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><g clip-path="url(#${id})"><g transform="translate(${x} ${y})">${inner}</g></g><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="rgba(255,255,255,.55)"/>`}
 function lmLogo(m){
  const logos={BTC:["bitcoin","Bitcoin"],ETH:["ethereum","Ethereum"],LTC:["litecoin","Litecoin"],
   SPX:["sp-global","S&P Global"],NDX:["nasdaq","Nasdaq"],DJI:["dow-jones-indices","Dow Jones Indices"],
@@ -13950,17 +13965,28 @@ function lmLogo(m){
  if(hit){const wide=["SPX","NDX","DJI","AMZN"].includes(m.asset);
   return `<span class="lm-logo real ${wide?"wide":""} ${String(m.asset).toLowerCase()}" aria-label="${hit[1]} logo"><img src="assets/pred-logos/${hit[0]}.svg?v=20261220logo" alt="${hit[1]} logo" loading="eager" decoding="async"></span>`}
  if(m.kind==="football")return lmBadge((m.meta&&(m.meta.homeBadge||m.meta.leagueBadge))||"assets/pred-logos/football.svg?v=20261220logo",(m.meta&&m.meta.home)||"Football","lm-logo-badge");
- if(LM_FOREX.includes(m.asset)){const sym={EURUSD:"€/$",GBPUSD:"£/$",USDJPY:"$/¥",AUDUSD:"A$/$"}[m.asset];
-  return `<span class="lm-logo forex" aria-label="${esc(lmTitle(m))}">${sym}</span>`}
- return `<span class="lm-logo aegis" aria-label="AEGIS logo"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span>`}
+ if(LM_FOREX.includes(m.asset)){const pair={EURUSD:["EU","US"],GBPUSD:["GB","US"],USDJPY:["US","JP"],AUDUSD:["AU","US"]}[m.asset];
+  return `<span class="lm-logo flags" aria-label="${esc(lmTitle(m))} flags"><svg viewBox="0 0 44 36" aria-hidden="true">${lmFlagSVG(pair[0],14,18,13)}${lmFlagSVG(pair[1],31,18,13)}</svg></span>`}
+ return `<span class="lm-logo aegis" aria-label="AEGIS logo"><img src="assets/coin-aegis.webp" alt="AEGIS"></span>`}
+function lmSym(m){const map={BTC:"BTC",ETH:"ETH",LTC:"LTC",AEGIS:"AEGIS",SPX:"S&P 500",NDX:"NASDAQ",DJI:"DOW",AAPL:"AAPL",MSFT:"MSFT",NVDA:"NVDA",TSLA:"TSLA",AMZN:"AMZN",META:"META",GOOGL:"GOOGL",XAU:"GOLD",XAG:"SILVER",WTI:"WTI",BZ:"BRENT",NG:"NATGAS",HG:"COPPER",EURUSD:"EUR/USD",GBPUSD:"GBP/USD",USDJPY:"USD/JPY",AUDUSD:"AUD/USD"};
+ return map[m.asset]||String(m.asset||"")}
+function lmName(m){const map={BTC:"Bitcoin",ETH:"Ethereum",LTC:"Litecoin",AEGIS:"LiteForge",SPX:"S&P 500 index",NDX:"Nasdaq 100",DJI:"Dow Jones",AAPL:"Apple Inc.",MSFT:"Microsoft",NVDA:"NVIDIA",TSLA:"Tesla",AMZN:"Amazon",META:"Meta",GOOGL:"Alphabet",XAU:"Gold spot",XAG:"Silver spot",WTI:"Crude oil",BZ:"Brent crude",NG:"Natural gas",HG:"Copper",EURUSD:"Euro / Dollar",GBPUSD:"Pound / Dollar",USDJPY:"Dollar / Yen",AUDUSD:"Aussie / Dollar"};
+ const w=(m.meta&&m.meta.label)||"";
+ return (map[m.asset]||lmTitle(m))+(["BTC","ETH","LTC"].includes(m.asset)&&w?" · "+w:"")}
+function lmQuestion(m){
+ if(m.question)return m.question;
+ return lmSym(m)+" above "+lmUsd(m.strike)+" at close?"}
 const LM_FOREX=["EURUSD","GBPUSD","USDJPY","AUDUSD"];
 function lmCat(m){
  if(m.kind==="football"||m.asset==="EPL")return "Football";
- if(m.asset==="BTC"||m.asset==="ETH"||m.asset==="LTC")return "Crypto";
+ if(m.asset==="BTC"||m.asset==="ETH"||m.asset==="LTC"||m.asset==="AEGIS")return "Crypto";
  if(LM_FOREX.includes(m.asset))return "Forex"; /* lf-sam-b3 */
  if(["XAU","XAG","WTI","BZ","NG","HG"].includes(m.asset))return "RWA";
  return "Stocks"}
-function lmCatSet(k){PRED.live.cat=k;sfx("click");lmRenderKeepScroll()}
+function lmCatSet(k){ /* handler h209 dipakai ulang: tab/kind tournament tanpa ubah lf-csp */
+ if(String(k).indexOf("tab:")===0){predTab(String(k).slice(4));return}
+ if(String(k).indexOf("tkind:")===0){PRED.tourn.kind=String(k).slice(6);PRED.tourn._kindTouched=true;sfx("click");renderPredict();return}
+ PRED.live.cat=k;sfx("click");lmRenderKeepScroll()}
 function lmTitle(m){
  const w=(m.meta&&m.meta.label)||"";
  if(m.asset==="BTC")return "BTC "+(w==="1 hour"?"1 Hour":w==="5 min"?"5 Min":"")+" Up/Down";
@@ -14175,41 +14201,62 @@ function lmFootballCompactHTML(m,nowSrv,open){
  const kickedOff=m.status!=="resolved"&&nowSrv>=m.closeAt;
  if(kickedOff){if(hs==null)hs=0;if(as==null)as=0}
  const live=!!(m.status!=="resolved"&&(kickedOff||(sc&&sc.home!=null))),expanded=PRED.live.sel===m.id&&open;
- const status=m.status==="resolved"?"FT":live?"● LIVE":open?fmtCountdown(m.closeAt-nowSrv):"Locked";
- return `<div class="lm-card lm-football-compact ${expanded?"sel":""} ${open?"":"closed"}"
+ const y=lmYesPct(m);
+ const when=open?"Kickoff "+new Date(m.closeAt).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",weekday:"short",hour:"2-digit",minute:"2-digit"})+" WIB":"";
+ const status=m.status==="resolved"?(m.result==="void"?"Finished · VOID":"FT · Finished")
+  :live?"● LIVE"+((sc&&sc.progress)?" · "+esc(sc.progress):(sc&&sc.status)?" · "+esc(sc.status):"")
+  :open?when:"● LIVE · betting locked";
+ const last=PRED.live.footballLast;
+ const ftStrip=last&&!(last.home===home&&last.away===away)
+  ?`<div class="lm-ftstrip"><span class="ft">FT</span>${lmBadge(last.homeBadge||"assets/pred-logos/football.svg?v=20261220logo",last.home,"mini")}
+    <span>${esc(last.home)} <b>${last.homeScore}–${last.awayScore}</b> ${esc(last.away)}</span>
+    ${lmBadge(last.awayBadge||"assets/pred-logos/football.svg?v=20261220logo",last.away,"mini")}<span class="fin">Finished</span></div>`:"";
+ return `<div class="lm-card lm-football-wide ${expanded?"sel":""} ${open?"":"closed"}"
   ${open?`role="button" tabindex="0" data-lf-onclick="h206" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:'aria-disabled="true"'}>
-  <div class="lm-fbcompact-head"><span>${esc(meta.label||"Football")}</span><span class="${live?"lm-live":""}" ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1"`:""}>${status}</span></div>
-  <div class="lm-fbcompact-teams">
-   <div class="lm-fbcompact-team">${lmBadge(meta.homeBadge||meta.leagueBadge||"assets/pred-logos/football.svg?v=20261220logo",home)}<b>${esc(home)}</b></div>
-   <div class="lm-fbcompact-score">${hs!=null&&as!=null?hs+"–"+as:"VS"}</div>
-   <div class="lm-fbcompact-team">${lmBadge(meta.awayBadge||meta.leagueBadge||"assets/pred-logos/football.svg?v=20261220logo",away)}<b>${esc(away)}</b></div>
+  <div class="lm-fbhead"><span class="lm-fbleague">${lmBadge(meta.leagueBadge||"assets/pred-logos/football.svg?v=20261220logo",meta.label||"Football","mini")}<b>${esc(meta.label||"Football")}</b></span>
+   <span class="lm-timer ${live?"live":""}" ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1"`:""}>${open?fmtCountdown(m.closeAt-nowSrv):status}</span></div>
+  <div class="lm-fbwhen">${status} · full-time result</div>
+  <div class="lm-fbteams">
+   <div class="lm-fbteam">${lmBadge(meta.homeBadge||meta.leagueBadge||"assets/pred-logos/football.svg?v=20261220logo",home)}<b>${esc(home)}</b><small>Home</small></div>
+   <div class="lm-fbscore">${hs!=null&&as!=null?hs+"–"+as:"VS"}<small>${live?"LIVE":"FT"}</small></div>
+   <div class="lm-fbteam">${lmBadge(meta.awayBadge||meta.leagueBadge||"assets/pred-logos/football.svg?v=20261220logo",away)}<b>${esc(away)}</b><small>Away</small></div>
   </div>
-  <div class="lm-fbcompact-sub">${esc(home)} to win? · Draw = No</div>
-  <div class="lm-chips">
-   <span class="y${open?"":" locked"}" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:'aria-disabled="true"'}>YES ${lmYesPct(m)}%${open?"":" · Locked"}</span>
-   <span class="n${open?"":" locked"}" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:'aria-disabled="true"'}>NO ${100-lmYesPct(m)}%${open?"":" · Locked"}</span>
+  <span class="lm-poolbar2"><i data-lf-style="width:${y}%"></i></span>
+  <div class="lm-yn">
+   <span class="y" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>YES · ${esc(home)} ${y}%</span>
+   <span class="n" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>NO ${100-y}%</span>
   </div>
+  <div class="lm-pool2">Pool ${GEMS_IC} ${((m.pool.gemsYes||0)+(m.pool.gemsNo||0)).toLocaleString("en-US")} · Draw = No</div>
   ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
-  ${lmResolvedHTML(m)}${expanded?lmTradeHTML(m,true,"YES","NO"):""}
+  ${lmResolvedHTML(m)}${ftStrip}
+  ${expanded?lmTradeHTML(m,true,"YES","NO"):""}
  </div>`}
 function lmCompactHTML(m,nowSrv,open){
  const expanded=PRED.live.sel===m.id&&open;
- const left=m.closeAt-nowSrv;
+ const left=m.closeAt-nowSrv,y=lmYesPct(m);
+ const poolTot=((m.pool.gemsYes||0)+(m.pool.gemsNo||0));
+ const poolAeg=((m.pool.aegisYes||0)+(m.pool.aegisNo||0));
+ const note=m._staleLock?"○ Stale price — betting locked":m._mktClosed?"○ Market closed · daily close"
+  :m.priceAt?((nowSrv-m.priceAt>120000)?"○ Delayed price":"● Live"):"";
  return `<div class="lm-card lm-compact ${expanded?"sel":""} ${open?"":"closed"}"
    ${open?`role="button" tabindex="0" data-lf-onclick="h206" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:'aria-disabled="true"'}>
   <div class="lm-chead">${lmLogo(m)}
-   <div class="lm-ctitle"><b>${esc(lmTitle(m))}</b><small>${esc(lmSub(m))}</small></div>
-   <span class="lm-cleft" ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1"`:""}>${open?fmtCountdown(left):m.status==="resolved"?"FT":"Locked"}</span></div>
-  <div class="lm-cprice"><span>${lmUsd(m.livePrice!=null?m.livePrice:m.closePrice)}</span>${lmChangeHTML(m)}</div>
-  <div class="lm-cpool">Pool ${GEMS_IC} ${((m.pool.gemsYes||0)+(m.pool.gemsNo||0)).toLocaleString("en-US")} Gems · ${AEGIS_IC} ${((m.pool.aegisYes||0)+(m.pool.aegisNo||0)).toLocaleString("en-US")} AEGIS</div>
-  <div class="lm-ctarget">Target ${lmUsd(m.strike)}${m.priceAt?` · <span data-price-at="${m.priceAt}" data-price-src="${esc(m.liveSource||m.source||"")}">${(nowSrv-m.priceAt>120000)?"delayed":"live"}${lmPriceAgeText(Math.max(0,Math.round((nowSrv-m.priceAt)/1000)))}</span>`:""}${m._staleLock?" · ○ stale — locked":m._mktClosed?" · ○ market closed · daily close":""}</div>
-  <div class="lm-chips">
-   <span class="y" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>▲ ${lmYesPct(m)}%</span>
-   <span class="n" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>▼ ${100-lmYesPct(m)}%</span>
+   <div class="lm-ctitle"><b>${esc(lmSym(m))}</b><small>${esc(lmName(m))}</small></div>
+   <span class="lm-timer" ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1"`:""}>${open?fmtCountdown(left):m.status==="resolved"?"FT":"Locked"}</span></div>
+  <div class="lm-q">${esc(lmQuestion(m))}</div>
+  <div class="lm-meta2"><span>Now <b>${lmUsd(m.livePrice!=null?m.livePrice:m.closePrice)}</b></span>${lmChangeHTML(m)}</div>
+  <div class="lm-meta2 sub"><span>Target <b>${Number.isInteger(m.strike)?"$"+Number(m.strike).toLocaleString("en-US"):lmUsd(m.strike)}</b></span><span class="lm-note">${note}</span></div>
+  <span class="lm-poolbar2"><i data-lf-style="width:${y}%"></i></span>
+  <div class="lm-yn">
+   <span class="y" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>YES ${y}%</span>
+   <span class="n" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>NO ${100-y}%</span>
   </div>
+  <div class="lm-pool2">Pool ${GEMS_IC} ${poolTot.toLocaleString("en-US")}${poolAeg?" · "+AEGIS_IC+" "+poolAeg.toLocaleString("en-US"):""}</div>
   ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
   ${lmResolvedHTML(m)}
-  ${expanded?lmTradeHTML(m,true,"▲ UP","▼ DOWN"):""}
+  ${expanded&&m.asset==="BTC"?`<div class="lm-tfrow"><small>CHART</small>${["1m","5m","15m","1H","1D"].map(tf=>
+    `<button type="button" class="${PRED.live.chart.tf===tf?"on":""}" data-lf-onclick="h205" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(tf)]))}">${tf}</button>`).join("")}</div>${lmSpark(m)}`:""}
+  ${expanded?lmTradeHTML(m,true,"YES","NO"):""}
  </div>`}
 function lmCardHTML(m,featured,compactFootball){
  const nowSrv=predServerNow();
@@ -14232,82 +14279,40 @@ function lmCardHTML(m,featured,compactFootball){
  const _fbLive=m.kind==="football"&&m.meta&&m.meta.score&&(m.meta.score.home!=null||/live|1st|2nd|half/i.test(String(m.meta.score.status||m.meta.score.progress||"")));
  const open=m.status==="open"&&nowSrv<(m.lockAt||m.closeAt-60000)&&!_stale&&!_fbLive;
  m._staleLock=!!_stale;m._mktClosed=!!_mktClosed;
- if(m.kind==="football")return compactFootball?lmFootballCompactHTML(m,nowSrv,open):lmFootballHTML(m,nowSrv,open,featured);
- if(featured)return lmFeaturedHTML(m,nowSrv,open,m.asset!=="BTC");
+ if(m.kind==="football")return lmFootballCompactHTML(m,nowSrv,open);
  return lmCompactHTML(m,nowSrv,open)}
 function lmMainHTML(){
  lmFetch(false);
  const ms=lmMergeFootballScores(PRED.live.markets);
- const cat=PRED.live.cat||"all";
- const filters=`<div class="lm-filters">${["all","Crypto","Football","Stocks","Forex","RWA"].map(k=>
-  `<button class="${cat===k?"on":""}" data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}">${k==="all"?"All":k}</button>`).join("")}</div>`;
- if(!ms.length)return `${filters}<div class="pm-card"><h3>Live markets loading…</h3>
+ const cats=["Crypto","Football","Stocks","Forex","RWA"];
+ let cat=PRED.live.cat||"Crypto";if(!cats.includes(cat))cat="Crypto";
+ const filters=`<div class="lm-filters">${cats.map(k=>
+  `<button class="${cat===k?"on":""}" data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}">${k}</button>`).join("")}</div>`;
+ const secHead=`<div class="pred-sec"><b>${cat.toUpperCase()} MARKETS</b><span>Real data · pool pari-mutuel</span></div>`;
+ if(!ms.length)return `${filters}${secHead}<div class="pm-card pred-empty"><h3>Live markets loading…</h3>
   <p>${PRED.live.err?esc(PRED.live.err):"Fetching real prices from Coinbase, Yahoo Finance and TheSportsDB."}</p></div>`;
  const nowSrv=predServerNow();
  const isOpen=m=>m.status==="open"&&nowSrv<(m.lockAt||m.closeAt-60000);
- const active=ms.filter(m=>m.status==="open"||m.status==="locked");
- const done=ms.filter(m=>m.status==="resolved");
- const inCat=m=>cat==="all"||lmCat(m)===cat;
- const featured=active.filter(m=>isOpen(m)&&inCat(m)&&m.asset==="BTC")
-   .sort((a,b)=>((b.meta&&b.meta.label==="1 hour")-(a.meta&&a.meta.label==="1 hour")))[0]||null;
- /* lf-pred-btc-chart: kartu utama selalu BTC (grafiknya di atas) */
- /* lf-pred-saham-football-banyak (Bos 20 Des): semua laga football
-    tampil, bukan cuma satu; urut kickoff terdekat (yang live duluan) */
- const footballList=active.filter(m=>m.kind==="football"&&inCat(m))
-   .sort((a,b)=>a.closeAt-b.closeAt);
- /* lf-pred-banner-populer (Bos 20 Des 20:50): banner + urutan daftar
-    yang populer dulu. Saham: NVIDIA paling populer, lalu Tesla, Apple,
-    Microsoft, Amazon, Meta, Alphabet, baru indeks. RWA populer:
-    Gold, Silver, Oil WTI, Brent, Natural Gas, Copper. */
- const popRank={NVDA:0,TSLA:1,AAPL:2,MSFT:3,AMZN:4,META:5,GOOGL:6,SPX:7,NDX:8,DJI:9,XAU:0,XAG:1,WTI:2,BZ:3,NG:4,HG:5};
- const grid=active.filter(m=>inCat(m)&&m!==featured&&m.kind!=="football")
-   .sort((a,b)=>{const ord={Crypto:0,Stocks:1,Forex:2,RWA:3,Football:4};
-     return ord[lmCat(a)]-ord[lmCat(b)]||
-       ((popRank[a.asset]??50)-(popRank[b.asset]??50))||a.closeAt-b.closeAt});
- const resolving=active.filter(m=>!isOpen(m)&&m.kind!=="football"&&inCat(m));
- const gridOpen=grid.filter(isOpen),gridRes=grid.filter(m=>!isOpen(m));
- const doneCat=done.filter(inCat).slice(0,4);
- /* lf-pred-dua-kolom (Bos 20 Des): daftar atas kanan-kiri, banner
-    football besar, lalu daftar bawah kanan-kiri lagi */
- const footballBanner=footballList[0]||null,footballRest=footballList.slice(1);
- /* lf-pred-banner-stock-rwa (Bos 20 Des): Stocks + RWA juga banner
-    besar seperti football, sisanya kanan-kiri. Banner = paling populer
-    yang sedang open (NVIDIA / Gold), bukan indeks/kurang dikenal. */
- const pickBanner=c=>gridOpen.filter(m=>lmCat(m)===c)
-   .sort((a,b)=>((popRank[a.asset]??50)-(popRank[b.asset]??50))||a.closeAt-b.closeAt)[0]||null;
- const stocksBanner=pickBanner("Stocks"),rwaBanner=pickBanner("RWA");
- const stocksRest=gridOpen.filter(m=>lmCat(m)==="Stocks"&&m!==stocksBanner);
- const forexBanner=pickBanner("Forex");
- const forexRest=gridOpen.filter(m=>lmCat(m)==="Forex"&&m!==forexBanner);
- const forexCount=forexRest.length+(forexBanner?1:0);
- const rwaRest=gridOpen.filter(m=>lmCat(m)==="RWA"&&m!==rwaBanner);
- const stocksCount=stocksRest.length+(stocksBanner?1:0);
- const rwaCount=rwaRest.length+(rwaBanner?1:0);
- const upper=cat==="all"?gridOpen.filter(m=>lmCat(m)==="Crypto")
-   :cat==="Crypto"?gridOpen:[];
- const lower=footballRest;
+ const inCat=m=>lmCat(m)===cat;
+ const popRank={BTC:0,LTC:1,ETH:2,AEGIS:3,NVDA:0,TSLA:1,AAPL:2,MSFT:3,AMZN:4,META:5,GOOGL:6,SPX:7,NDX:8,DJI:9,XAU:0,XAG:1,WTI:2,BZ:3,NG:4,HG:5,EURUSD:0,GBPUSD:1,USDJPY:2,AUDUSD:3};
+ const active=ms.filter(m=>inCat(m)&&(m.status==="open"||m.status==="locked"))
+   .sort((a,b)=>((popRank[a.asset]??50)-(popRank[b.asset]??50))||a.closeAt-b.closeAt);
+ const openList=active.filter(isOpen),resList=active.filter(m=>!isOpen(m));
+ const done=ms.filter(m=>inCat(m)&&m.status==="resolved").slice(0,4);
+ const grid=list=>cat==="Football"
+   ?`<div class="lm-fblist">${list.map(m=>lmCardHTML(m)).join("")}</div>`
+   :`<div class="lm-grid2">${list.map(m=>lmCardHTML(m)).join("")}</div>`;
  return `<div class="pm-main lm-v7" data-lf-style="display:block">
-  ${filters}
+  ${filters}${secHead}
   ${PRED.live.err?`<div class="pm-card lm-err"><p>Connection hiccup — prices may be stale. Retrying automatically…</p></div>`:""}
-  ${featured?lmCardHTML(featured,true):""}
-  ${upper.length?`<div class="lm-grid2 lm-grid-upper">${upper.map(m=>lmCardHTML(m)).join("")}</div>`:""}
-  ${footballBanner?`<div class="lm-sec"><h4>Football</h4><span>${footballList.length} matches · live score · real feed</span></div>${lmCardHTML(footballBanner,true)}`:""}
-  ${lower.length?`<div class="lm-grid2 lm-grid-lower">${lower.map(m=>lmCardHTML(m,false,true)).join("")}</div>`:""}
-  ${stocksBanner?`<div class="lm-sec"><h4>Stocks</h4><span>${stocksCount} markets · popular first · daily close</span></div>${lmCardHTML(stocksBanner,true)}`:""}
-  ${stocksRest.length?`<div class="lm-grid2 lm-grid-stocks">${stocksRest.map(m=>lmCardHTML(m)).join("")}</div>`:""}
-  ${forexBanner?`<div class="lm-sec"><h4>Forex</h4><span>${forexCount} markets · major pairs · daily close</span></div>${lmCardHTML(forexBanner,true)}`:""}
-  ${forexRest.length?`<div class="lm-grid2 lm-grid-forex">${forexRest.map(m=>lmCardHTML(m)).join("")}</div>`:""}
-  ${rwaBanner?`<div class="lm-sec"><h4>RWA</h4><span>${rwaCount} markets · popular first · metals &amp; energy</span></div>${lmCardHTML(rwaBanner,true)}`:""}
-  ${rwaRest.length?`<div class="lm-grid2 lm-grid-rwa">${rwaRest.map(m=>lmCardHTML(m)).join("")}</div>`:""}
-  ${!featured&&!footballList.length&&!gridOpen.length?`<div class="pm-card"><p>No market open for betting in this category right now — new rounds open shortly.</p></div>`:""}
-  ${gridRes.length?`<div class="lm-sec"><h4>Resolving</h4><span>Betting locked</span></div>
-    <div class="lm-grid2">${gridRes.map(m=>lmCardHTML(m,false,true)).join("")}</div>`:""}
-  ${doneCat.length?`<div class="lm-sec"><h4>Recently resolved</h4><span>Real results</span></div>
-    <div class="lm-grid2">${doneCat.map(m=>lmCardHTML(m,false,true)).join("")}</div>`:""}
+  ${openList.length?grid(openList):""}
+  ${!openList.length&&!resList.length?`<div class="pm-card pred-empty"><p>No market open for betting in this category right now — new rounds open shortly.</p></div>`:""}
+  ${resList.length?`<div class="pred-sec"><b>RESOLVING</b><span>Betting locked</span></div>${grid(resList)}`:""}
+  ${done.length?`<div class="pred-sec"><b>RECENTLY RESOLVED</b><span>Real results</span></div>${grid(done)}`:""}
   <p class="lm-footer">Betting locks before close (time shown on each market) · one-sided pool (no opposing bets) = stake refunded win or lose · 5% fee on profit (AEGIS fee 20% burn · 60% treasury · 20% Holder Pool)</p>
  </div>`}
 function lmUsd(n){if(n==null)return "—";const v=Number(n);
- const dp=v>0&&v<10?4:2; /* lf-sam-b3: pasangan forex butuh 4 desimal */
+ const dp=v>=10000?0:v>0&&v<10?4:2; /* lf-sam-b3: pasangan forex butuh 4 desimal */
  return "$"+v.toLocaleString("en-US",{minimumFractionDigits:dp,maximumFractionDigits:dp})}
 async function lmFetch(force){
  if(PRED.live.loading){if(force)PRED.live.needForce=true;return}
@@ -14322,7 +14327,7 @@ async function lmFetch(force){
   try{const _hdr=document.getElementById("pred-live-hdr");
    if(_hdr){const _btc=PRED.live.markets.find(m=>m.asset==="BTC"&&m.priceAt);
     const _live=!!(_btc&&Date.now()-_btc.priceAt<=120000&&!_btc.priceStale);
-    _hdr.textContent=_live?"● LIVE · 3s":"○ DELAYED — prices updating";
+    _hdr.textContent=_live?"● LIVE MARKETS":"○ LIVE MARKETS · DELAYED";
     _hdr.style.color=_live?"#7dffb8":"#ffd28a"}}catch(e){}PRED.live.holder=!!d.holder;PRED.live.fusion=!!d.holderFusion;PRED.live.bonusMult=d.bonusMult||2;PRED.live.at=_t0;PRED.live.err="";
   PRED.live.footballLast=d.footballLast||null;
   /* lf-pred-v7: riwayat harga teramati untuk sparkline ringan */
@@ -14459,9 +14464,12 @@ async function pdFetch(force){
   renderPredict();const w2=$("#scr-predict .scroll");if(w2)w2.scrollTop=top;
  }
 }
-function pdSel(matchId,side){PRED.player.sel[matchId]=side;sfx("click");renderPredict()}
+function pdSel(matchId,side){ /* handler h210 dipakai ulang untuk tournament */
+ if(String(matchId).indexOf("t:")===0){PRED.tourn.sel[String(matchId).slice(2)]=side;sfx("click");renderPredict();return}
+ PRED.player.sel[matchId]=side;sfx("click");renderPredict()}
 function pdStake(v){PRED.player.stake=v;sfx("click");renderPredict()}
 async function pdBet(matchId){
+ if(String(matchId).indexOf("t:")===0){tdBet(String(matchId).slice(2));return} /* handler h211 dipakai ulang */
  if(lfGuestBlock("use Prediction"))return;
  const side=PRED.player.sel[matchId]||"p1",stake=PRED.player.stake,holder=PRED.player.holder,cur=predCur(holder);
  if(!predStakeValid(false,holder,stake)){toast("Enter a stake amount first");sfx("error");return}
@@ -14475,53 +14483,209 @@ async function pdBet(matchId){
  }catch(e){toast(e.message);sfx("error")}
  pdFetch(true);
 }
+function pdInitials(name){const w=String(name||"?").replace(/[^A-Za-z ]/g," ").split(/\s+/).filter(Boolean);
+ return (w.length>1?w[0][0]+w[1][0]:String(name||"?").slice(0,2)).toUpperCase()}
 function pdCardHTML(d){
  const sel=PRED.player.sel[d.matchId]||"p1";
  const stake=PRED.player.stake;
  const mine=d.myPosition;
  const finished=d.status==="finished";
  const status=finished
-   ?(d.result==="void"?"Void — stakes refunded (early surrender/timeout)"
-     :"Finished — "+(d.winnerName||"")+" won"+(mine?((mine.payoutGems>0||mine.payoutCoin>0||mine.payoutToken>0)?" · your payout "+[mine.payoutToken>0?curAmt("aegis",mine.payoutToken):"",mine.payoutGems>0?curAmt("gems",mine.payoutGems):"",mine.payoutCoin>0?curAmt("coin",mine.payoutCoin):""].filter(Boolean).join(" + "):" · your stake lost"):""))
-   :d.bettingOpen?`● Betting open · closes in <span data-countdown="${d.betClosesAt||0}">${fmtCountdown(Math.max(0,(d.betClosesAt||Date.now())-Date.now()))}</span> or after turn 2`
-   :"Betting closed — duel underway";
+   ?(d.result==="void"?"Void — stakes refunded":(d.winnerName||"")+" won")
+   :d.bettingOpen?"● Betting open":"Betting closed";
  const _cur=predCur(PRED.player.holder),_py=(d.pool||{})[_cur+"P1"]||0,_pn=(d.pool||{})[_cur+"P2"]||0;
- const _y=finished?d.yesPct:(_py+_pn>0?Math.max(1,Math.min(99,Math.round(_py/(_py+_pn)*100))):50);
- d={...d,yesPct:_y,noPct:100-_y,lp1:Math.max(0,d.lp1),lp2:Math.max(0,d.lp2)}; /* lf-mat12-pct-lp + lf-rent-pred-gems */
- const side=(key,name,lp,pct,poolGems,poolAegis,rp)=>`<div class="pm-outcome ${key==="p2"?"foe":""}">
-    <div class="on2"><b role="button" tabindex="0" title="View profile" data-lf-onclick="h9" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(name)]))}">${esc(name)}</b><small>Duelist${rp!=null?" · "+Number(rp).toLocaleString("en-US")+" RP":""} · ${Math.max(0,lp).toLocaleString("en-US")} LP · pool ${GEMS_IC} ${poolGems.toLocaleString("en-US")} Gems · ${AEGIS_IC} ${poolAegis.toLocaleString("en-US")} $AEGIS</small>
-     <div class="hpmini"><i data-lf-style="width:${Math.max(0,Math.min(100,lp/50))}%"></i></div></div>
-    <span class="pct">${pct}%</span>
-    <button class="pm-yesbtn ${sel===key?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""}
-     data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId),String(key)]))}">Yes ${pct}¢</button></div>`;
- return `<div class="pm-card">
-  <div class="pm-crumb"><span class="tag">Player Duel</span><span class="tag">Ranked PvP</span>
-   <span class="ends">${status}</span></div>
-  <div class="pm-q"><div><h3>${esc(d.p1Name)} vs ${esc(d.p2Name)} — who wins?</h3>
-   <p>Turn ${d.turnCount}${finished?"":" · "+esc(d.turnName||"")+" to move"} · pari-mutuel pool · 5% fee (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool). Free stake Gems; NFT/rental holders choose Gems or $AEGIS (bonus Gems 2x, owned Fusion 4x, rental cap 500/day, only on $AEGIS). Participants cannot bet on their own duel.</p></div>
-   <div class="pm-chance">${pmChanceRing(d.yesPct,"#e8a51c")}</div></div>
-  <div class="pm-outcomes">${side("p1",d.p1Name,d.lp1,d.yesPct,d.pool.gemsP1||0,d.pool.aegisP1||0,d.p1Rp)}${side("p2",d.p2Name,d.lp2,d.noPct,d.pool.gemsP2||0,d.pool.aegisP2||0,d.p2Rp)}</div>
-  ${mine?`<div class="pm-position">Your position: <b>${esc(mine.pick==="p1"?d.p1Name:d.p2Name)}</b> ${curAmt(betCur(mine),mine.stake)} · ${mine.status}${finished&&(mine.payoutGems>0||mine.payoutCoin>0||mine.payoutToken>0)?" · payout "+[mine.payoutToken>0?curAmt("aegis",mine.payoutToken):"",mine.payoutGems>0?curAmt("gems",mine.payoutGems):"",mine.payoutCoin>0?curAmt("coin",mine.payoutCoin):""].filter(Boolean).join(" + "):""}</div>`:""}
+ const _y=finished&&d.yesPct!=null?d.yesPct:(_py+_pn>0?Math.max(1,Math.min(99,Math.round(_py/(_py+_pn)*100))):50);
+ const poolTot=((d.pool||{}).gemsP1||0)+((d.pool||{}).gemsP2||0);
+ const poolAeg=((d.pool||{}).aegisP1||0)+((d.pool||{}).aegisP2||0);
+ const payTxt=mine&&(mine.payoutGems>0||mine.payoutCoin>0||mine.payoutToken>0)
+  ?[mine.payoutToken>0?curAmt("aegis",mine.payoutToken):"",mine.payoutGems>0?curAmt("gems",mine.payoutGems):"",mine.payoutCoin>0?curAmt("coin",mine.payoutCoin):""].filter(Boolean).join(" + "):"";
+ const player=(name,rp,lp)=>`<div class="pd-player"><span class="pd-ava">${esc(pdInitials(name))}</span>
+   <b role="button" tabindex="0" title="View profile" data-lf-onclick="h9" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(name)]))}">${esc(name)}</b>
+   <small>${rp!=null?Number(rp).toLocaleString("en-US")+" RP · ":""}${Math.max(0,lp||0).toLocaleString("en-US")} LP</small></div>`;
+ return `<div class="pm-card pd-card">
+  <div class="pd-head"><span class="pd-logo"><img src="assets/gems-logo.webp" alt=""></span>
+   <div class="pd-htitle"><b>Ranked Duel</b><small>Turn ${d.turnCount}${finished?"":" · "+esc(d.turnName||"")+" to move"}</small></div>
+   <span class="lm-timer">${d.bettingOpen&&d.betClosesAt?`<span data-countdown="${d.betClosesAt}" data-lockat="${d.betClosesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,d.betClosesAt-Date.now()))}</span>`:esc(status)}</span></div>
+  <div class="pd-versus">${player(d.p1Name,d.p1Rp,d.lp1)}<div class="pd-vs">VS<small>BO1</small></div>${player(d.p2Name,d.p2Rp,d.lp2)}</div>
+  <span class="lm-poolbar2"><i data-lf-style="width:${_y}%"></i></span>
+  <div class="lm-yn">
+   <button type="button" class="y ${sel==="p1"?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId),"p1"]))}">YES ${esc(d.p1Name)} ${_y}%</button>
+   <button type="button" class="n ${sel==="p2"?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId),"p2"]))}">NO ${esc(d.p2Name)} ${100-_y}%</button>
+  </div>
+  <div class="lm-pool2">Pool ${GEMS_IC} ${poolTot.toLocaleString("en-US")}${poolAeg?" · "+AEGIS_IC+" "+poolAeg.toLocaleString("en-US"):""} · participants cannot bet own duel</div>
+  ${finished?`<div class="pm-position">${d.result==="void"?"Void — stakes refunded (early surrender/timeout)":"Finished — "+esc(d.winnerName||"")+" won"}${mine?(payTxt?" · your payout "+payTxt:" · your stake lost"):""}</div>`:""}
+  ${mine&&!finished?`<div class="pm-position">Your position: <b>${esc(mine.pick==="p1"?d.p1Name:d.p2Name)}</b> ${curAmt(betCur(mine),mine.stake)} · ${esc(mine.status||"open")}</div>`:""}
   ${d.isParticipant&&!finished?`<div class="pm-position">This is your duel — betting on your own duel is not allowed.</div>`:""}
   ${d.bettingOpen&&!mine&&!d.isParticipant?`
    ${predCustomHTML(false,PRED.player.holder,stake,"pdCustomStake")}
    <button class="pm-cta" data-pred-cta data-cta-amt="1" data-cta-label="Place prediction · ${esc(sel==="p1"?d.p1Name:d.p2Name)}" ${!predStakeValid(false,PRED.player.holder,stake)||(predCur(PRED.player.holder)==="aegis"?S.token:S.gems)<stake?"disabled":""} data-lf-onclick="h211" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId)]))}">${predStakeValid(false,PRED.player.holder,stake)?"Place prediction · "+esc(sel==="p1"?d.p1Name:d.p2Name)+" · "+curAmt(predCur(PRED.player.holder),stake):"Enter amount first"}</button>`:""}
  </div>`;
 }
+function arenaCardHTML(){
+ const d=PRED.duel,A=PRED_FIGHTERS[d.a],B=PRED_FIGHTERS[d.b];
+ const chanceA=Math.round(100/A.odds),chanceB=Math.round(100/B.odds);
+ const holder=predIsHolder(),cur=predCur(holder),bal=cur==="aegis"?S.token:S.gems,minStake=cur==="aegis"?10:50;
+ const stake=predStakeFor(true),selF=PRED.selD==="a"?A:B;
+ const pos=PRED.duelBet?`<div class="pm-position">Open position: <b>${esc(PRED.duelBet.name)}</b> ${curAmt(betCur(PRED.duelBet),PRED.duelBet.stake)} · odds ${PRED.duelBet.odds.toFixed(2)}× — duel running…</div>`
+  :PRED.lastDuel?`<div class="pm-position ${PRED.lastDuel.win===true?"win":PRED.lastDuel.win===false?"lose":""}">${PRED.lastDuel.win===true?"★ WON — ":PRED.lastDuel.win===false?"✕ LOST — ":"⏳ "}${PRED.lastDuel.text}</div>`:"";
+ const fighter=(f,side,hp)=>`<div class="pd-player"><img class="pd-ava img" src="assets/${f.img}.webp" alt="">
+   <b>${esc(f.name)}</b><small>Arena duelist · ${f.odds.toFixed(2)}×</small>
+   <span class="pd-hp"><i id="hp-${side}" data-lf-style="width:${hp}%"></i></span></div>`;
+ return `<div class="pm-card pd-card arena-card">
+  <div class="pd-head"><span class="pd-logo dark"><img src="assets/coin-aegis.webp" alt=""></span>
+   <div class="pd-htitle"><b>Arena Duel</b><small>Ranked exhibition · Season 1</small></div>
+   <span class="lm-timer">${d.phase==="open"?"LIVE":d.phase==="fighting"?"RUNNING":"FINISHED"}</span></div>
+  <div class="pd-versus">${fighter(A,"a",d.hpA)}
+   <div class="pd-chance"><span class="pd-ring" data-lf-style="background:conic-gradient(#4d7cff 0 ${chanceA}%,rgba(255,255,255,.12) ${chanceA}%)"><i>${chanceA}%</i></span><small>CHANCE</small></div>
+   ${fighter(B,"b",d.hpB)}</div>
+  <span class="lm-poolbar2"><i data-lf-style="width:${chanceA}%"></i></span>
+  <div class="lm-yn">
+   <button type="button" class="y ${PRED.selD==="a"?"sel":""}" ${d.phase!=="open"?"disabled":""} data-lf-onclick="h217" data-lf-args-click="${encodeURIComponent(JSON.stringify(["a"]))}">${esc(A.name)} · ${chanceA}¢</button>
+   <button type="button" class="n ${PRED.selD==="b"?"sel":""}" ${d.phase!=="open"?"disabled":""} data-lf-onclick="h217" data-lf-args-click="${encodeURIComponent(JSON.stringify(["b"]))}">${esc(B.name)} · ${chanceB}¢</button>
+  </div>
+  <div class="pm-duellog" id="duel-log">${esc(d.log)}</div>
+  ${pos}
+  ${d.phase==="done"?`<button class="pm-cta" data-lf-onclick="h218">Next duel ›</button>`
+   :`<div class="pd-betline">${stakeRowHTML(true)}
+   <button class="pm-cta" data-pred-cta data-base-disabled="${d.phase!=="open"||PRED.duelBet||bal<minStake?1:0}" data-cta-label="Place prediction · ${esc(selF.name)}" ${d.phase!=="open"||PRED.duelBet||bal<minStake||!stake?"disabled":""} data-lf-onclick="h198" data-lf-args-click="${encodeURIComponent(JSON.stringify(["placeDuelBet(PRED.selD)"]))}">${d.phase==="fighting"?"Duel running":bal<minStake?(cur==="aegis"?"Not enough $AEGIS":"Not enough Gems"):stake?"Place prediction · "+esc(selF.name):"Enter amount first"}</button></div>`}
+  <div class="lm-pool2">Odds chance · fee 5% from profit · ${cur==="aegis"?"stake $AEGIS 10–100 + Gems bonus "+predBonusMult()+"x":"stake Gems 50–100"}</div>
+ </div>`;
+}
 function pdMainHTML(){
  pdFetch(false);
  const P=PRED.player;
+ const head=`<div class="pred-sec"><b>PLAYER DUELS</b><span>${P.duels.length?"● "+P.duels.length+" live now":"Arena + ranked duels"}</span></div>`;
+ let ranked="";
  if(P.err&&!P.duels.length&&!P.recent.length)
-  return `<div class="pm-card"><h3>Player duels unavailable</h3><p>${esc(P.err)}</p></div>`;
- if(!P.at)
-  return `<div class="pm-card"><h3>Loading player duels…</h3><p>Checking the ranked PvP server.</p></div>`;
- const live=P.duels.length?P.duels.map(pdCardHTML).join("")
-  :`<div class="pm-card"><h3>No live ranked duels right now</h3>
+  ranked=`<div class="pm-card pred-empty"><h3>Ranked duels unavailable</h3><p>${esc(P.err)}</p></div>`;
+ else if(!P.at)
+  ranked=`<div class="pm-card pred-empty"><h3>Loading ranked duels…</h3><p>Checking the ranked PvP server.</p></div>`;
+ else ranked=P.duels.length?P.duels.map(pdCardHTML).join("")
+  :`<div class="pm-card pred-empty"><h3>No live ranked duels right now</h3>
     <p>${P.queueCount>0?P.queueCount+" player"+(P.queueCount===1?" is":"s are")+" in the ranked queue — a duel will appear here as soon as matchmaking finishes."
-      :"Nobody is in the ranked queue yet. When two real players start a ranked duel, it appears here for predictions. Ranked duels are never listed."}</p>
+      :"Nobody is in the ranked queue yet. When two players start a ranked duel, it appears here for predictions."}</p>
     <button class="pm-cta" data-lf-onclick="h212">Play ranked PvP ›</button></div>`;
- const recent=P.recent.length?`<div class="pm-sec"><h4>Recently finished player duels</h4>${P.recent.map(pdCardHTML).join("")}</div>`:"";
- return `<div class="pm-main" data-lf-style="display:block">${live}${recent}</div>`;
+ const recent=P.recent.length?`<div class="pred-sec"><b>RECENTLY FINISHED</b><span>Ranked duels</span></div>${P.recent.map(pdCardHTML).join("")}`:"";
+ return `<div class="pm-main pd-list" data-lf-style="display:block">${head}${arenaCardHTML()}${ranked}${recent}</div>`;
+}
+/* ================= TOURNAMENT PREDICTION (lf-pred-tournament-23des) =================
+   Kontrak backend: GET /api/pred/tournament-duels -> {ok,holder,duels:[...]}
+   POST /api/pred/tournament-bet {duelId,pick:'p1'|'p2',stake,currency}.
+   Stake/currency ikut pola Player Duels (Gems / $AEGIS holder). */
+PRED.tourn={duels:[],holder:false,at:0,loading:false,err:"",kind:"aegis",sel:{},stake:0,_raw:""};
+function tdKind(k){k=String(k||"").toLowerCase();
+ return k.indexOf("gem")>=0?"gems":k.indexOf("aegis")>=0?"aegis":(k.indexOf("zk")>=0||k.indexOf("ltc")>=0)?"zkltc":k}
+function tdKindMeta(k){return {gems:{label:"Gems",img:"assets/gems-logo.webp",cls:"gems"},
+ aegis:{label:"AEGIS",img:"assets/coin-aegis.webp",cls:"aegis"},
+ zkltc:{label:"zkLTC",img:"assets/coin-litvm.webp",cls:"zk"}}[k]||{label:String(k||""),img:"assets/gems-logo.webp",cls:"gems"}}
+function tdRoundKey(r){r=String(r==null?"":r).toLowerCase();
+ if(r.indexOf("semi")>=0||r==="sf"||r==="2")return "semi";
+ if(r.indexOf("quart")>=0||r==="qf"||r==="1")return "quarter";
+ if(r.indexOf("final")>=0||r==="f"||r==="3")return "final";
+ return r}
+function tdRoundLabel(d){const k=tdRoundKey(d.round),slot=d.slot!=null&&d.slot!==""?" "+d.slot:"";
+ return (k==="quarter"?"Quarterfinal":k==="semi"?"Semifinal":k==="final"?"Final":String(d.round||"Match"))+slot}
+function tdOpen(d){const st=String(d.status||"open").toLowerCase();
+ if(["finished","resolved","closed","done","void","cancelled","canceled"].includes(st))return false;
+ return !d.closesAt||predServerNow()<d.closesAt}
+async function tdFetch(force){
+ const T=PRED.tourn;
+ if(T.loading){if(force)T.needForce=true;return}
+ if(!force&&Date.now()-T.at<12000)return; /* hemat D1, ikut pdFetch */
+ T.loading=true;
+ try{
+  const r=await fetch("/api/pred/tournament-duels",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||d.ok===false)throw new Error(d.error||"Tournament predictions unavailable");
+  T.duels=Array.isArray(d.duels)?d.duels:[];T.holder=!!d.holder;T.at=Date.now();T.err="";
+  if(!T._kindTouched&&!T.duels.some(x=>tdKind(x.kind)===T.kind)){
+   const first=["aegis","gems","zkltc"].find(k=>T.duels.some(x=>tdKind(x.kind)===k));
+   if(first)T.kind=first}
+ }catch(e){T.err=e.message;T.at=Date.now()}
+ T.loading=false;
+ if(T.needForce){T.needForce=false;T.at=0;tdFetch(true);return}
+ if(predOnScreen()&&S.predTab==="tournament"&&!predTyping()){
+  const w=$("#scr-predict .scroll"),top=w?w.scrollTop:0;
+  renderPredict();const w2=$("#scr-predict .scroll");if(w2)w2.scrollTop=top;
+ }
+}
+async function tdBet(id){
+ if(lfGuestBlock("use Prediction"))return;
+ const T=PRED.tourn,d=T.duels.find(x=>String(x.id)===String(id));
+ if(!d){toast("Tournament match not found — refresh and try again");sfx("error");tdFetch(true);return}
+ const side=T.sel[String(id)]||"p1",stake=T.stake,holder=T.holder,cur=predCur(holder);
+ if(!predStakeValid(false,holder,stake)){toast("Enter a stake amount first");sfx("error");return}
+ if(cur==="aegis"?S.token<stake:S.gems<stake){toast(cur==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions");sfx("error");return}
+ lfMarkBusy();toast("Placing prediction…");
+ try{
+  const r=await lfEcon("/api/pred/tournament-bet",{duelId:d.id,pick:side,stake,currency:cur});
+  syncGems();sfx("confirm");
+  toast("Tournament prediction placed: "+(side==="p1"?d.p1Name:d.p2Name)+" "+stake+((r.currency||cur)==="aegis"?" $AEGIS":" Gems"));
+ }catch(e){toast(e.message);sfx("error")}
+ tdFetch(true);
+}
+function tdStakeHTML(d){
+ const holder=PRED.tourn.holder,lim=predLimits(false,holder);
+ return `<div class="pm-custom">${predCurSegHTML(holder)}<input type="number" inputmode="numeric" min="${lim.min}" max="${lim.max}" step="1" value="${esc(String(PRED.tourn._raw||""))}" placeholder="Enter amount" aria-label="Custom stake amount in ${lim.label}" data-tourn-id="${esc(String(d.id))}" data-lf-oninput="h194" data-lf-args-input="${encodeURIComponent(JSON.stringify(["pdCustomInput(this)"]))}" data-lf-onkeydown="h195"><small>${lim.min.toLocaleString("en-US")}–${lim.max.toLocaleString("en-US")} ${lim.label}</small></div>`;
+}
+function tdCardHTML(d){
+ const T=PRED.tourn,kind=tdKind(d.kind),meta=tdKindMeta(kind);
+ const sel=T.sel[String(d.id)]||d.myPick||"p1",stake=T.stake,open=tdOpen(d);
+ const p1=Number(d.poolP1)||0,p2=Number(d.poolP2)||0;
+ const y=p1+p2>0?Math.max(1,Math.min(99,Math.round(p1/(p1+p2)*100))):50;
+ const unit=d.poolUnit||meta.label;
+ const player=(name,rp,right)=>`<div class="td-player ${right?"right":""}"><span class="pd-ava sm">${esc(pdInitials(name))}</span>
+   <span class="td-pinfo"><b>${esc(name||"TBD")}</b><small>${rp!=null?Number(rp).toLocaleString("en-US")+" RP":"Ranked"}</small></span></div>`;
+ return `<div class="pm-card td-card">
+  <div class="td-head"><span class="td-badge ${meta.cls}"><img src="${meta.img}" alt="">${meta.label}</span>
+   <b>${esc(tdRoundLabel(d))}</b><span class="td-sub">${open?"Winner advances":esc(String(d.status||"Closed"))}</span>
+   <span class="lm-timer">${open&&d.closesAt?`<span data-countdown="${d.closesAt}" data-lockat="${d.closesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,d.closesAt-predServerNow()))}</span>`:open?"OPEN":"CLOSED"}</span></div>
+  <div class="td-versus">${player(d.p1Name,d.p1Rp,false)}<div class="pd-vs">VS</div>${player(d.p2Name,d.p2Rp,true)}</div>
+  <span class="lm-poolbar2"><i data-lf-style="width:${y}%"></i></span>
+  <div class="lm-yn">
+   <button type="button" class="y ${sel==="p1"?"sel":""}" ${!open||d.myPick?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id),"p1"]))}">YES · ${esc(d.p1Name||"P1")} ${y}%</button>
+   <button type="button" class="n ${sel==="p2"?"sel":""}" ${!open||d.myPick?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id),"p2"]))}">NO · ${esc(d.p2Name||"P2")} ${100-y}%</button>
+  </div>
+  <div class="td-meta"><span>Prediction pool <b>${(p1+p2).toLocaleString("en-US")} ${esc(unit)}</b></span><span>${d.entryLabel?"Entry "+esc(d.entryLabel):""}</span></div>
+  ${d.myPick?`<div class="pm-position">Your position: <b>${esc(d.myPick==="p1"?d.p1Name:d.p2Name)}</b>${d.myStake?" "+curAmt(d.myCurrency==="aegis"?"aegis":"gems",d.myStake):""} · ${open?"open":esc(String(d.status||"closed"))}</div>`
+   :open?`${tdStakeHTML(d)}
+   <button class="pm-cta" data-pred-cta data-cta-amt="1" data-cta-label="Place prediction · ${esc(sel==="p1"?d.p1Name:d.p2Name)}" ${!predStakeValid(false,T.holder,stake)||(predCur(T.holder)==="aegis"?S.token:S.gems)<stake?"disabled":""} data-lf-onclick="h211" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id)]))}">${predStakeValid(false,T.holder,stake)?"Place prediction · "+esc(sel==="p1"?d.p1Name:d.p2Name)+" · "+curAmt(predCur(T.holder),stake):"Enter amount first"}</button>`
+   :`<div class="pm-position">Betting closed for this match.</div>`}
+ </div>`;
+}
+function tdMainHTML(){
+ tdFetch(false);
+ const T=PRED.tourn,kinds=["gems","aegis","zkltc"];
+ const counts={};kinds.forEach(k=>counts[k]=T.duels.filter(d=>tdKind(d.kind)===k).length);
+ const liveKinds=kinds.filter(k=>counts[k]>0).length;
+ const head=`<div class="pred-sec"><b>TOURNAMENT PREDICTIONS</b><span>${liveKinds?"● "+liveKinds+" bracket"+(liveKinds===1?"":"s")+" live":"Bracket duels"}</span></div>`;
+ const types=`<div class="td-types">${kinds.map(k=>{const m=tdKindMeta(k);
+  return `<button type="button" class="td-type ${T.kind===k?"on":""}" data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify(["tkind:"+k]))}"><img src="${m.img}" alt="">${m.label}${counts[k]?`<small>${counts[k]}</small>`:""}</button>`}).join("")}</div>`;
+ if(T.err&&!T.duels.length)
+  return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}
+   <div class="pm-card pred-empty"><h3>Tournament predictions unavailable</h3><p>${esc(T.err)}</p></div></div>`;
+ if(!T.at)
+  return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}
+   <div class="pm-card pred-empty"><h3>Loading tournament matches…</h3><p>Checking the bracket server.</p></div></div>`;
+ const list=T.duels.filter(d=>tdKind(d.kind)===T.kind)
+   .sort((a,b)=>(tdOpen(b)-tdOpen(a))||({quarter:0,semi:1,final:2}[tdRoundKey(a.round)]??3)-({quarter:0,semi:1,final:2}[tdRoundKey(b.round)]??3)
+     ||(Number(a.slot)||0)-(Number(b.slot)||0)||(a.closesAt||0)-(b.closesAt||0));
+ let bracket="";
+ if(list.length){
+  const step=(key,label)=>{const ds=list.filter(d=>tdRoundKey(d.round)===key);
+   const liveN=ds.filter(tdOpen).length;
+   return `<div class="td-step ${liveN?"live":""}"><b>${label}</b><span>${ds.length?liveN?liveN+" live":ds.length+" match"+(ds.length===1?"":"es"):"Waiting"}</span></div>`};
+  const fin=list.find(d=>tdRoundKey(d.round)==="final");
+  bracket=`<div class="td-bracket">
+   <div class="td-bhead"><b>${tdKindMeta(T.kind).label} BRACKET · 8 PLAYERS</b><span>${list.length} match${list.length===1?"":"es"} listed</span></div>
+   <div class="td-steps">${step("quarter","QUARTER")}<span class="td-arrow">›</span>${step("semi","SEMI")}<span class="td-arrow">›</span>${step("final","FINAL")}<span class="td-arrow">›</span>
+    <div class="td-step champ"><b>♛ CHAMPION</b><span>${fin&&fin.entryLabel?"Entry "+esc(fin.entryLabel):"Takes pool"}</span></div></div></div>`;
+ }
+ const cards=list.length?list.map(tdCardHTML).join("")
+  :`<div class="pm-card pred-empty"><h3>No tournament matches open for prediction yet</h3>
+    <p>${T.duels.length?"No "+tdKindMeta(T.kind).label+" bracket matches right now — try another bracket above."
+      :"When a tournament bracket starts, its matches appear here for predictions."}</p></div>`;
+ return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${bracket}${cards}</div>`;
 }
 /* lf-pred-anti-kedip (Bos 20 Des): render polling Prediction TIDAK membangun
    ulang DOM. Node lama dipertahankan, hanya teks/atribut yang berubah yang
@@ -14587,158 +14751,71 @@ function renderPredict(){
  const chanceA=Math.round(100/A.odds),chanceB=Math.round(100/B.odds);
  const top=`<div class="pm-top">
   <div class="pm-cats" role="tablist" aria-label="Prediction category">
-   <button class="${S.predTab==="market"?"on":""}" data-lf-onclick="h213"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/></svg></span><span class="live-dot"></span>Global Events</button>
-   <button class="${S.predTab==="duel"?"on":""}" data-lf-onclick="h214"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r=".6" fill="currentColor"/><circle cx="15" cy="13" r=".6" fill="currentColor"/><path d="M9.5 16.5h5"/></svg></span>Featured Duel</button>
-   <button class="${S.predTab==="player"?"on":""}" data-lf-onclick="h215"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5L16 16M19.5 4.5L8 16"/><path d="M4.5 19.5l-1-4 4 1M19.5 19.5l1-4-4 1M14.5 14.5l3 3M9.5 14.5l-3 3"/></svg></span><span class="live-dot"></span>Player Duels</button>
-   <button class="${S.predTab==="activity"?"on":""}" data-lf-onclick="h216"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Activity</button>
-  </div>
-  <span class="pm-vol"><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-5 3 3 5-7"/></svg></span>Real timers · ${predOpenCount()} open position${predOpenCount()===1?"":"s"}</span></div>`;
+   <button class="${S.predTab==="market"?"on":""}" data-lf-onclick="h213">◎ Global Events</button>
+   <button class="${S.predTab==="tournament"?"on":""}" data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify(["tab:tournament"]))}">♛ Tournament</button>
+   <button class="${S.predTab==="player"?"on":""}" data-lf-onclick="h215">⚔ Player Duels</button>
+   <button class="${S.predTab==="activity"?"on":""}" data-lf-onclick="h216">☰ Activity</button>
+  </div></div>`;
  const openPos=Object.entries(PRED.bets).map(([i,b])=>{
   const e=PRED_EVENTS[+i];
   return `<div class="pm-openpos"><span><b>${b.dir==="up"?"Yes":"No"}</b> · ${e.q}</span>
    <span>${curAmt(betCur(b),b.stake)} @ ${b.cents}¢</span>
    <span class="cd">Ends in <span data-countdown="${predEnds(e)}">${fmtCountdown(predEnds(e)-Date.now())}</span></span></div>`}).join("");
  const port=`<div class="pm-port">
-  <div class="pm-stat token"><small><span class="lfic gold" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12v3"/><path d="M4 7v10a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1H6a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r=".7" fill="currentColor"/></svg></span>Our token</small>
-   <div class="v"><span class="pm-coin"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span><span>Aegis</span><span class="amt">$AEGIS</span></div>
-   <div class="sub2">Balance ${AEGIS_IC} ${fmtLedgerAegis(S.token)} $AEGIS · ${holder?"stake token, win token + Gems "+predBonusMult()+"x":"get a UR NFT to stake token"}</div></div>
-  <div class="pm-stat"><small><span class="lfic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-5 3 3 5-7"/></svg></span>Portfolio · Gems</small>
-   <div class="v">${GEMS_IC} ${S.gems.toLocaleString("en-US")}</div>
-   <div class="sub2">${holder?"Gems bonus "+predBonusMult()+"x per win":"Stake balance"} · ${COIN_IC} ${S.coin.toLocaleString("en-US")} Coin</div></div>
-  <div class="pm-stat"><small><span class="lfic gold" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5a3 3 0 0 0 3 4M16 5h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4l.7 3H9.3z"/></svg></span>Reward mode</small>
-   <div class="v"><span class="pm-mode ${holder?"holder":""}">${holder?AEGIS_IC+" NFT HOLDER":"NON-NFT"}</span></div>
-   <div class="sub2">${holder?"Stake $AEGIS · win token + Gems "+predBonusMult()+"x":"Stake Gems · win Gems"}</div></div>
+  <div class="pm-stat token"><small>OUR TOKEN</small>
+   <div class="v"><img class="pm-wlogo" src="assets/coin-aegis.webp" alt=""><span class="pm-tokenname">Aegis</span> <span class="amt">$AEGIS</span></div>
+   <div class="sub2">${fmtLedgerAegis(S.token)} balance</div></div>
+  <div class="pm-stat"><small>PORTFOLIO</small>
+   <div class="v"><img class="pm-wlogo" src="assets/gems-logo.webp" alt="">${S.gems.toLocaleString("en-US")}</div>
+   <div class="sub2">${S.coin.toLocaleString("en-US")} Coin</div></div>
+  <div class="pm-stat"><small>REWARD MODE</small>
+   <div class="v mode ${holder?"holder":""}">${holder?"NFT HOLDER":"NON-NFT"}</div>
+   <div class="sub2">${holder?"Stake $AEGIS · bonus "+predBonusMult()+"x":"Stake Gems"}</div></div>
  </div>`;
  let main="";
- if(S.predTab==="market"){
-  const ev=predEvent(),chg=PRED.poolUp-PRED.open;
-  const myBet=PRED.bets[PRED.eventIdx%PRED_EVENTS.length];
-  const pos=myBet?`<div class="pm-position">Open position: <b>${myBet.dir==="up"?"Yes":"No"}</b> ${curAmt(betCur(myBet),myBet.stake)} @ ${myBet.cents}¢ · ${myBet.mult.toFixed(2)}× — settles ${fmtEnd(predEnds(ev))}. You can still predict other markets below.</div>`
-   :PRED.lastMkt?`<div class="pm-position ${PRED.lastMkt.win===true?"win":PRED.lastMkt.win===false?"lose":""}">${PRED.lastMkt.win===true?"★ WON — ":PRED.lastMkt.win===false?"✕ LOST — ":"⏳ "}${PRED.lastMkt.text}</div>`:"";
-  main=`<div class="pm-main"><div>
-   <div class="pm-card">
-    <div class="pm-crumb"><span class="tag">Global Events</span><span class="tag">${ev.tag} · ${ev.sub}</span>
-     <span class="ends">● Ends in <span data-countdown="${predEnds(ev)}">${fmtCountdown(predEnds(ev)-Date.now())}</span></span></div>
-    <div class="pm-q">${predIconHTML(ev)}
-     <div><h3>${ev.q}</h3>
-     <p>${ev.res} Deadline: <b>${fmtEnd(predEnds(ev))}</b> local time.</p></div>
-     <div class="pm-chance">${pmChanceRing(u,"#2fbf71")}</div></div>
-    <div class="pm-pxrow"><span class="px" id="mkt-px">${u}%</span>
-     <span class="chg ${chg>=0?"up":"down"}" id="mkt-chg">${chg>=0?"▲ +":"▼ "}${Math.abs(chg).toFixed(0)} pts</span>
-     <small>Yes chance · opened at ${Math.round(PRED.open)}%</small></div>
-    <svg class="pm-chart" viewBox="0 0 300 110" preserveAspectRatio="none" aria-hidden="true">
-     <defs><linearGradient id="pmfill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2fbf71" stop-opacity=".32"/>
-      <stop offset="1" stop-color="#2fbf71" stop-opacity="0"/></linearGradient></defs>
-     ${[22,44,66,88].map(y=>`<line x1="0" y1="${y}" x2="300" y2="${y}" stroke="#232936" stroke-width="1"/>`).join("")}
-     <polygon id="mkt-area" points="${predAreaPoints()}" fill="url(#pmfill)"/>
-     <polyline id="mkt-line" points="${predChartPoints()}" fill="none" stroke="#2fbf71" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-    </svg>
-    <div class="pm-legend"><span class="lg-yes"><i></i>Yes <b id="lg-yes">${u}%</b></span>
-     <span class="lg-no"><i></i>No <b id="lg-no">${100-u}%</b></span></div>
-    <div class="pm-poolbar"><div class="pup" id="pool-up" data-lf-style="width:${u}%"></div>
-     <div class="pdown" id="pool-down" data-lf-style="width:${100-u}%"></div></div>
-    <div class="pm-poolmeta"><span class="u" id="pool-up-t">Yes Gems ${Math.round(ev.vol*u/100).toLocaleString("en-US")} · ${u}%</span>
-     <span class="d" id="pool-down-t">No Gems ${Math.round(ev.vol*(100-u)/100).toLocaleString("en-US")} · ${100-u}%</span></div>
-   </div>
-   ${pmBookHTML(u)}
-  </div>
-  ${pmTradeHTML({yesLabel:"Yes",noLabel:"No",yesC:u,noC:100-u,
-    sel:PRED.selM==="up"?"yes":"no",selFn:"predSelM2",mult:predMult(PRED.selM==="up"?u:100-u),
-    cta:myBet?"Position open on this market":bal<minStake?(predCurSel==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions"):"Place prediction",
-    ctaFn:"placeMarketBet(PRED.selM)",disabled:!!myBet||bal<minStake,position:pos})}
-  </div>`;
- }else if(S.predTab==="player"){
-  main=pdMainHTML();
- }else{
-  const pos=PRED.duelBet?`<div class="pm-position">Open position: <b>${PRED.duelBet.name}</b> ${curAmt(betCur(PRED.duelBet),PRED.duelBet.stake)} · odds ${PRED.duelBet.odds.toFixed(2)}× — duel running…</div>`
-   :PRED.lastDuel?`<div class="pm-position ${PRED.lastDuel.win===true?"win":PRED.lastDuel.win===false?"lose":""}">${PRED.lastDuel.win===true?"★ WON — ":PRED.lastDuel.win===false?"✕ LOST — ":"⏳ "}${PRED.lastDuel.text}</div>`:"";
-  const out=(f,side,hp,pct)=>`<div class="pm-outcome ${side==="b"?"foe":""}">
-    <img src="assets/${f.img}.webp" alt="${f.name}">
-    <div class="on2"><b>${f.name}</b><small>Arena duelist · odds ${f.odds.toFixed(2)}×</small>
-     <div class="hpmini"><i id="hp-${side}" data-lf-style="width:${hp}%"></i></div></div>
-    <span class="pct">${pct}%</span>
-    <button class="pm-yesbtn ${PRED.selD===side?"sel":""}" ${d.phase!=="open"?"disabled":""}
-     data-lf-onclick="h217" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side)]))}">Yes ${pct}¢</button></div>`;
-  const selF=PRED.selD==="a"?A:B;
-  main=`<div class="pm-main"><div>
-   <div class="pm-card">
-    <div class="pm-crumb"><span class="tag">Featured Duel</span><span class="tag">Arena Duel</span>
-     <span class="ends">${d.phase==="open"?"● Predictions open":d.phase==="fighting"?"● Duel running" :"Duel finished"}</span></div>
-    <div class="pm-q"><img class="qic" src="assets/${A.img}.webp" alt="">
-     <div><h3>${A.name} vs ${B.name} — who wins?</h3>
-     <p>Two arena duelists face off in a featured duel. Pick Yes on your duelist, set the amount, then Place prediction. The duel starts right away. Chances come from the odds (100 ÷ odds) and include margin, so both sides can total over 100%.</p></div>
-     <div class="pm-chance">${pmChanceRing(chanceA,"#2e5cff")}</div></div>
-    <div class="pm-outcomes">${out(A,"a",d.hpA,chanceA)}${out(B,"b",d.hpB,chanceB)}</div>
-    <div class="pm-duellog" id="duel-log">${d.log}</div>
-    ${d.phase==="done"?`<button class="pm-cta" data-lf-onclick="h218">Next duel ›</button>`:""}
-   </div>
-   ${pmBookHTML(chanceA)}
-  </div>
-  ${pmTradeHTML({yesLabel:"Yes · "+A.name,noLabel:"Yes · "+B.name,yesC:chanceA,noC:chanceB,
-    sel:PRED.selD==="a"?"yes":"no",selFn:"predSelD2",mult:selF.odds,
-    cta:d.phase==="fighting"?"Duel running — wait for the result":d.phase==="done"?"Duel finished — tap Next duel":bal<minStake?(predCurSel==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions"):"Place prediction · "+selF.name,
-    ctaFn:"placeDuelBet(PRED.selD)",disabled:d.phase!=="open"||!!PRED.duelBet||bal<minStake,position:pos,ai:true})}
-  </div>`;
- }
- const featIdx=PRED.eventIdx%PRED_EVENTS.length;
- const evCards=PRED_EVENTS.map((e,i)=>{
-  if(PRED.filter!=="all"&&e.tag!==PRED.filter)return "";
-  const c=i===featIdx?u:Math.round(e._px!=null?e._px:e.chance);
-  const mine=PRED.bets[i];
-  return `<button class="pm-mcard ${i===featIdx?"sel":""}" data-lf-onclick="h219" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">
-   <span class="mq">${predIconHTML(e)}
-    <b>${e.q}</b>
-    <span class="mchance"><b ${i===featIdx?'id="card-chance"':""}>${c}%</b><small>CHANCE</small></span></span>
-   <span class="myn"><span class="y" ${i===featIdx?'id="card-yes"':""}>Yes ${c}\u00a2</span><span class="n" ${i===featIdx?'id="card-no"':""}>No ${100-c}\u00a2</span></span>
-   <span class="mmeta"><span>${GEMS_IC} Gems ${e.vol.toLocaleString("en-US")} Pool</span><span>${e.tag} \u00b7 ${e.sub}</span>${mine?`<span data-lf-style="color:#7db4ff">● Your ${mine.dir==="up"?"Yes":"No"} ${curAmt(betCur(mine),mine.stake)}</span>`:""}<span>Ends in <span data-countdown="${predEnds(e)}">${fmtCountdown(predEnds(e)-Date.now())}</span></span></span>
-  </button>`}).join("");
- const cards=`<div class="pm-sec"><h4>Global markets</h4>
-  <div class="pm-filters">${["all","Crypto","Stocks","Football"].map(k=>
-   `<button class="${PRED.filter===k?"on":""}" data-lf-onclick="h220" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}">${k==="all"?"All":k}</button>`).join("")}</div>
-  <div class="pm-grid">${evCards}
-  <button class="pm-mcard" data-lf-onclick="h214">
-   <span class="mq"><img src="assets/${A.img}.webp" alt="">
-    <b>${A.name} vs ${B.name} — who wins the featured duel?</b>
-    <span class="mchance"><b>${chanceA}%</b><small>CHANCE</small></span></span>
-   <span class="myn"><span class="y">${A.name} ${chanceA}\u00a2</span><span class="n">${B.name} ${chanceB}\u00a2</span></span>
-   <span class="mmeta"><span>Arena Duel</span><span>${d.phase==="open"?"Predictions open":d.phase==="fighting"?"Duel running":"Finished"}</span><span>Featured Duel</span></span>
-  </button>
- </div></div>`;
- const reward=`<div class="pm-reward">
-  <div><div class="rh">${GEMS_IC} Free player — stake Gems, win Gems</div>
-   <p>Featured Duel stake <b>Gems</b> 50–100. Wins pay Gems — exchange Gems to Coin for premium cards.</p></div>
-  <div class="token"><div class="rh"><span class="pm-coin"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span> Holder NFT/rental — choose Gems or $AEGIS</div>
-   <p>Featured Duel stake <b>Gems</b> 50–100 or <b>$AEGIS</b> 10–100: win = stake + profit + <b>Gems bonus 2x</b> (owned Fusion NFT <b>4x</b>; bonus cap UR 1,000/day · Fusion 2,000/day · <b>Rental 2x cap 500/day</b>, $AEGIS stakes only).</p>
-   ${holder?"":`<button class="pm-getnft" data-lf-onclick="h99">${AEGIS_IC} Get a UR NFT — stake $AEGIS, win token + Gems 2x (Fusion NFT 4x)</button>`}</div>
- </div>`;
+ if(S.predTab==="market")main=lmMainHTML();
+ else if(S.predTab==="tournament")main=tdMainHTML();
+ else if(S.predTab==="player")main=pdMainHTML();
  /* lf-pred-activity-server + lf-pred-activity-tab (Bos 20 Des): Activity
-    hanya tampil saat tab Activity diklik; panel Activity lain dihapus.
-    Hanya Gems/AEGIS terbaru dari server; riwayat Coin lama tidak tampil. */
+    hanya tampil saat tab Activity diklik. Hanya Gems/AEGIS terbaru dari
+    server; riwayat Coin lama tidak tampil. */
  const predAct=[...new Map((S.predHist||[]).filter(h=>h&&(h.unit==="gems"||h.unit==="aegis"))
    .map(h=>[h.id||(h.kind+"|"+h.label+"|"+h.pick+"|"+h.stake+"|"+h.at),h])).values()]; /* lf-mat12-activity-dedupe */
- const hist=`<div class="pm-sec"><h4>Activity</h4><div class="pm-card pm-act">
+ const actKind=h=>String(h.kind||"Prediction").replace(/Featured Duel/gi,"Arena Duel");
+ const sumStakeG=predAct.filter(h=>h.unit==="gems").reduce((a,h)=>a+(Number(h.stake)||0),0);
+ const sumStakeA=predAct.filter(h=>h.unit==="aegis").reduce((a,h)=>a+(Number(h.stake)||0),0);
+ const sumWinG=predAct.reduce((a,h)=>a+(Number(h.payoutGems)||0),0);
+ const sumWinA=predAct.reduce((a,h)=>a+(Number(h.payoutToken)||0),0);
+ const openN=predAct.filter(h=>(h.status||"")==="open").length;
+ const hist=`<div class="pred-sec"><b>ACTIVITY</b><span>History separated from markets</span></div>
+  <div class="act-list">
   ${predAct.length?predAct.map(h=>{const st=h.status||(h.win?"won":"lost");
-   const res=st==="won"?"★ Won":st==="refunded"?"↩ Refunded":st==="open"?"● Open":"✕ Lost";
+   const res=st==="won"?"WON":st==="refunded"?"REFUND":st==="open"?"OPEN":"LOST";
    const noOpp=(st==="won"||st==="refunded")&&(h.noOpposingPool||(h.unit==="aegis"&&(h.payoutToken||0)>0&&(h.payoutToken||0)<=(h.stake||0))||(h.unit==="gems"&&(h.payoutGems||0)>0&&(h.payoutGems||0)<=(h.stake||0)));
-   const _bonusNote=h.kind==="Featured Duel"&&st==="won"&&h.unit==="aegis"
+   const _bonusNote=(h.kind==="Arena Duel"||h.kind==="Featured Duel")&&st==="won"&&h.unit==="aegis"
      ?((h.payoutGems||0)>0?` · holder bonus +${Number(h.payoutGems).toLocaleString("en-US")} Gems${h.bonusCapped?" (daily cap reached)":""}`
        :h.bonusCapped?" · holder bonus capped today":" · no holder bonus (no real profit or cap reached)"):"";
    const pay=(st==="won"||st==="refunded")&&((h.payoutToken||0)>0||(h.payoutGems||0)>0)
-     ?` · +${predPayPlain(h)}${noOpp?" (no opposing pool — stake refunded)":h.bonusCapped?" (daily bonus cap)":""}${_bonusNote}`:_bonusNote; /* lf-pred-activity-no-opposing-pool lf-pred-bonus-cap-note lf-pred-bonus-cap-1000-2000 */
-   const _lbl=String(h.label||h.pick||'').replace(/(\$[\d,]+\.\d{2})([^$]*)\1/g,'$1$2'); /* lf-mat-activity-strike: strike tidak tampil dua kali */
+     ?` · +${predPayPlain(h)}${noOpp?" (no opposing pool — stake refunded)":h.bonusCapped?" (daily bonus cap)":""}${_bonusNote}`:_bonusNote;
+   const _lbl=String(h.label||h.pick||"").replace(/(\$[\d,]+\.\d{2})([^$]*)\1/g,"$1$2").replace(/Featured Duel/gi,"Arena Duel");
    const _at=h.settledAt||h.at||h.createdAt||null;
    const _when=_at?new Date(_at).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})+" WIB":"";
-   return `<div class="pm-actrow">
-   <span><b>${esc(h.kind||'Prediction')}</b> · ${esc(_lbl)} · Pick ${esc(h.pick||'')} · ${curAmt(h.unit,h.stake)}${esc(pay)}${_when?` <small data-lf-style="opacity:.75">· ${_when}</small>`:""}</span>
-   <span class="res ${st==="won"?"win":"lose"}">${res}</span></div>`}).join("")
-  :`<div class="pm-actrow"><span>No recent Gems or $AEGIS prediction activity yet.</span></div>`}
- </div></div>`;
- if(S.predTab==="market"){main=lmMainHTML();}
+   return `<div class="act-row">
+    <span class="act-logo"><img src="assets/${h.unit==="aegis"?"coin-aegis.webp":"gems-logo.webp"}" alt=""></span>
+    <span class="act-main"><b>${esc(actKind(h))} · ${esc(_lbl)}</b>
+     <small>Pick ${esc(h.pick||"")} · ${curAmt(h.unit,h.stake)}${esc(pay)}${_when?" · "+_when:""}</small></span>
+    <span class="act-status ${st==="won"?"win":st==="lost"?"lost":"open"}">${res}</span></div>`}).join("")
+  :`<div class="pm-card pred-empty"><p>No recent Gems or $AEGIS prediction activity yet.</p></div>`}
+  </div>
+  <div class="pred-sec"><b>SUMMARY</b><span>Season 1</span></div>
+  <div class="pm-port act-sum">
+   <div class="pm-stat"><small>STAKED</small><div class="v sm">${GEMS_IC} ${sumStakeG.toLocaleString("en-US")}</div><div class="sub2">${AEGIS_IC} ${fmtLedgerAegis(sumStakeA)} $AEGIS</div></div>
+   <div class="pm-stat"><small>WON</small><div class="v sm up">+${sumWinG.toLocaleString("en-US")} ◆</div><div class="sub2">+${fmtLedgerAegis(sumWinA)} $AEGIS</div></div>
+   <div class="pm-stat"><small>OPEN</small><div class="v sm">${openN}</div><div class="sub2">positions</div></div>
+  </div>`;
  lfMorphHTML($("#predwrap"),S.predTab==="activity"
   ?`<div class="pm-wrap">${top}${hist}</div>`
-  :S.predTab==="market"?`<div class="pm-wrap">${top}${port}${main}</div>` /* lf-pred-desc-panel: panel Our token/Portfolio/Reward mode juga di Global Events (Bos 20 Des) */
-  :`<div class="pm-wrap">${top}${S.predTab==="duel"?openPos:""}${port}${main}${reward}</div>`);
+  :`<div class="pm-wrap">${top}${port}${main}</div>`);
 }
 function predSelM2(s){predSelM(s==="yes"?"up":"down")}
 function predSelD2(s){predSelD(s==="yes"?"a":"b")}
