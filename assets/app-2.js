@@ -280,10 +280,18 @@ if(_lfEmailEl)_lfEmailEl.addEventListener("keydown",e=>{if(e.key==="Enter")lfSub
    }
   }
  }catch(e){}
- try{
-  const r=await fetch("/api/me");
-  if(r.ok){lfApply(await r.json());return}
- }catch(e){}
+ /* lf-auto-login-23des: sesi valid langsung Home. Gangguan jaringan
+    sesaat dicoba sekali lagi sebelum layar Login ditampilkan, supaya
+    pemain yang sudah login tidak terlempar ke Login. 401 = memang
+    belum login/sesi habis, langsung tampilkan Login. */
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const r=await fetch("/api/me",{cache:"no-store",credentials:"same-origin"});
+   if(r.ok){lfApply(await r.json());return}
+   if(r.status===401||r.status===403)break;
+  }catch(e){}
+  if(attempt===0)await new Promise(res=>setTimeout(res,900));
+ }
  /* Not logged in: Register/Login page first. Guest only via the
     explicit PLAY AS GUEST button. */
  let returning=false,guestProgress=false;
