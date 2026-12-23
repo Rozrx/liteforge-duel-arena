@@ -3853,33 +3853,33 @@ const PROFILE_BORDER_IDS = ["hydra", "fenrir", "cerberus", "zeus", "odin",
    wins/losses, ekonomi, dan akun asli tidak diubah. Wallet akun
    persona tidak ditampilkan (tidak dikarang). */
 const LB_ALIAS = {
-  matpekerja: "ArkaPradana", ujimat_a90212: "ClaraVoss",
-  ujiryuecon: "RenTakashi", sampekerja: "NoahKade",
-  gigpekerja: "AvaSinclair", pvp_live_b1: "DimasForge",
-  tim_a696651: "YuiAmano", pvp_live_a1: "OmarHaddad",
-  tim_b905100: "LaylaNasser", live_b384710: "LukasWeber",
-  ryupvp47458: "DiegoAlvarez", tim_b696651: "SeoYeon",
-  auditmay66123: "MiaHolloway", ujiryuecon2: "YusufKarim",
-  ujiryuauth3490: "FreyaLind", ujirestor9620: "MatteoRossi",
-  ujipoles08999: "CamilaRojas", ujipred_a104511: "KaitoMori",
-  ujipred_b104511: "AikoTanaka",
+  matpekerja: "arka.exe", ujimat_a90212: "clarav",
+  ujiryuecon: "renjiro", sampekerja: "noahkade",
+  gigpekerja: "avafox", pvp_live_b1: "dims.gg",
+  tim_a696651: "yui.moon", pvp_live_a1: "omarforge",
+  tim_b905100: "layla_q", live_b384710: "lukasw",
+  ryupvp47458: "diegopvp", tim_b696651: "seoyeon",
+  auditmay66123: "mia.hollow", ujiryuecon2: "yusufk",
+  ujiryuauth3490: "freyafrost", ujirestor9620: "matteor",
+  ujipoles08999: "camila.gg", ujipred_a104511: "kaito7",
+  ujipred_b104511: "aikotan",
 };
 const LB_ALIAS_POOL = [
-  "ArkaPradana", "RenTakashi", "NoahKade", "AvaSinclair",
-  "DimasForge", "YuiAmano", "OmarHaddad", "LaylaNasser",
-  "LukasWeber", "DiegoAlvarez", "SeoYeon", "MiaHolloway",
-  "YusufKarim", "FreyaLind", "MatteoRossi", "CamilaRojas",
-  "KaitoMori", "AikoTanaka", "MinjunPark", "HanaYoon",
-  "EthanVale", "CamilleRoux", "EliasBerg", "SofiaNovak",
-  "MateoSilva", "ValentinaCruz", "JihoKim", "LunaMarsh",
-  "SoraNakamura", "AmiraSaleh", "JunseoLee", "ClaraVoss"];
-/* lf-persona-global-23des (Bos 23 Des 19:55): nama persona
-   campuran global, terutama leaderboard tidak dominan Indonesia.
-   Pool 32 hanya 2 Indonesia (ArkaPradana, DimasForge); sisanya
-   Inggris/Jepang/Korea/Eropa/Amerika Latin/Timur Tengah.
-   Nama persona lama yang sudah tersimpan dipetakan hanya bila
-   konteksnya memang persona, nama pemain asli tidak diganti. */
-const LEGACY_PERSONA_NAME = { NadiaKirana: "ClaraVoss", RakaMahesa: "RenTakashi", BimoAditya: "NoahKade", SintaMaharani: "AvaSinclair", LarasWening: "YuiAmano", FajarNugraha: "OmarHaddad", PutriAzzahra: "LaylaNasser", GalihPrasetyo: "LukasWeber", YogaSaputra: "DiegoAlvarez", RaniPuspita: "SeoYeon", MayaAnggraini: "MiaHolloway", IlhamRamadhan: "YusufKarim", DewiLestari: "FreyaLind", AndreWijaya: "MatteoRossi", TaniaPermata: "CamilaRojas", BagasKurnia: "KaitoMori", CitraAyuning: "AikoTanaka", RizkyFauzan: "MinjunPark", AyuKartika: "HanaYoon", HendraGunawan: "EthanVale", FitriHandayani: "CamilleRoux", EkoPurnomo: "EliasBerg", IntanSari: "SofiaNovak", WahyuHidayat: "MateoSilva", RatnaDewi: "ValentinaCruz", AgusSalim: "JihoKim", MegaWulandari: "LunaMarsh", BayuSegara: "SoraNakamura", DianPertiwi: "AmiraSaleh", RianArdiansyah: "JunseoLee" };
+  "arka.exe", "renjiro", "noahkade", "avafox",
+  "dims.gg", "yui.moon", "omarforge", "layla_q",
+  "lukasw", "diegopvp", "seoyeon", "mia.hollow",
+  "yusufk", "freyafrost", "matteor", "camila.gg",
+  "kaito7", "aikotan", "minjunp", "hanayoon",
+  "kai.exe", "camiller", "eliasb", "sofian",
+  "mateos", "valecruz", "jihok", "lunamarsh",
+  "sora.exe", "amiras", "junseol", "clarav"];
+/* lf-persona-handle-23des (Bos 23 Des 20:00): nama persona
+   handle ala X (singkatan/julukan), bukan nama lengkap.
+   Campuran global, hanya 2 handle Indonesia (arka.exe, dims.gg).
+   Nama persona lama tersimpan dipetakan hanya bila konteksnya
+   memang persona, nama pemain asli tidak diganti. */
+const LEGACY_PERSONA_NAME = {"NadiaKirana": "clarav","RakaMahesa": "renjiro","BimoAditya": "noahkade","SintaMaharani": "avafox","LarasWening": "yui.moon","FajarNugraha": "omarforge","PutriAzzahra": "layla_q","GalihPrasetyo": "lukasw","YogaSaputra": "diegopvp","RaniPuspita": "seoyeon","MayaAnggraini": "mia.hollow","IlhamRamadhan": "yusufk","DewiLestari": "freyafrost","AndreWijaya": "matteor","TaniaPermata": "camila.gg","BagasKurnia": "kaito7","CitraAyuning": "aikotan","RizkyFauzan": "minjunp","AyuKartika": "hanayoon","HendraGunawan": "kai.exe","FitriHandayani": "camiller","EkoPurnomo": "eliasb","IntanSari": "sofian","WahyuHidayat": "mateos","RatnaDewi": "valecruz","AgusSalim": "jihok","MegaWulandari": "lunamarsh","BayuSegara": "sora.exe","DianPertiwi": "amiras","RianArdiansyah": "junseol","ArkaPradana": "arka.exe","RenTakashi": "renjiro","NoahKade": "noahkade","AvaSinclair": "avafox","DimasForge": "dims.gg","YuiAmano": "yui.moon","OmarHaddad": "omarforge","LaylaNasser": "layla_q","LukasWeber": "lukasw","DiegoAlvarez": "diegopvp","SeoYeon": "seoyeon","MiaHolloway": "mia.hollow","YusufKarim": "yusufk","FreyaLind": "freyafrost","MatteoRossi": "matteor","CamilaRojas": "camila.gg","KaitoMori": "kaito7","AikoTanaka": "aikotan","MinjunPark": "minjunp","HanaYoon": "hanayoon","EthanVale": "kai.exe","CamilleRoux": "camiller","EliasBerg": "eliasb","SofiaNovak": "sofian","MateoSilva": "mateos","ValentinaCruz": "valecruz","JihoKim": "jihok","LunaMarsh": "lunamarsh","SoraNakamura": "sora.exe","AmiraSaleh": "amiras","JunseoLee": "junseol","ClaraVoss": "clarav","IngridVale": "ingridv","CalebStone": "calebs","EleanorHart": "eleanorh","FelixBrandt": "felixb","KenjiSato": "kenjis","SeoMina": "seomina","RafaelCosta": "rafaelc","TariqAziz": "tariqa","AmelieLaurent": "ameliel","YunaKang": "yunak","LuciaMendez": "luciam","RyanCole": "ryanc"};
+const PERSONA_EXTRA_HANDLES = ["ingridv","calebs","eleanorh","felixb","kenjis","seomina","rafaelc","tariqa","ameliel","yunak","luciam","ryanc"];
 function personaGlobalName(name, isPersona) {
   const raw = String(name || "Player");
   return isPersona && LEGACY_PERSONA_NAME[raw]
@@ -4535,7 +4535,7 @@ const PRED_EVENTS_DEF = [
   { chance: 29, horizon: "season" },
 ];
 const PRED_FIGHTER_ODDS = [1.6, 2.3, 1.55, 2.4, 1.7, 2.15];
-const PRED_FIGHTER_NAMES = ["RenTakashi", "LukasWeber", "ClaraVoss", "OmarHaddad", "AvaSinclair", "SoraNakamura"];
+const PRED_FIGHTER_NAMES = ["renjiro", "lukasw", "clarav", "omarforge", "avafox", "sora.exe"];
 /* lf-ur-market-hapus-22des (Bos 22 Des 20:57): kartu UR DIHAPUS dari
    marketplace kartu sama sekali (anti farming NFT; mengganti rencana
    UR 600). Hanya SR/R yang bisa di-listing/dibeli. Harga tetap:
@@ -8101,7 +8101,7 @@ const PVP_DAILY_FULL = 15;
 const PVP_BOT_ID = -1;
 /* lf-nama-acak-tanpa-bot-22des (Bos): nama lawan instan acak dari
    roster duelist, tanpa kata Bot di tampilan mana pun. */
-const PVP_BOT_NAMES = ["IngridVale","CalebStone","EleanorHart","FelixBrandt","KenjiSato","SeoMina","RafaelCosta","TariqAziz"];
+const PVP_BOT_NAMES = ["ingridv","calebs","eleanorh","felixb","kenjis","seomina","rafaelc","tariqa"];
 function pvpDisplayName(name, seed, isPersona) {
   const n = String(name || "");
   if (!/\bbot\b/i.test(n)) return personaGlobalName(n, !!isPersona);
@@ -8232,7 +8232,7 @@ const FUSION_PACK = FUSION_SERIES;
 const PVP_BOT_EXTRA = ["allfather", "eclipsedragon"]; // named UR + Lv.4 materials are in PVP_BOT_DECK
 /* lf-server-casual-story: roster/deck Casual BOT + Story persis klien lama,
    kini hanya server yang memilih lawan, mengocok, dan menjalankan AI. */
-const CASUAL_BOTS = [{"name":"IngridVale","title":"Mythic Duelist","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"CalebStone","title":"Mythic Duelist","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"EleanorHart","title":"Pantheon Duelist","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","nectargods","mirroraegis","chainshades","banishomen","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"FelixBrandt","title":"Pantheon Duelist","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","banishomen","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"KenjiSato","title":"Dragonforge Duelist","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","counterfielddragon","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"SeoMina","title":"Dragonforge Duelist","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"RafaelCosta","title":"Mecha Duelist","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"TariqAziz","title":"Mecha Duelist","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]}];
+const CASUAL_BOTS = [{"name":"ingridv","title":"Mythic Duelist","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"calebs","title":"Mythic Duelist","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"eleanorh","title":"Pantheon Duelist","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","nectargods","mirroraegis","chainshades","banishomen","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"felixb","title":"Pantheon Duelist","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","banishomen","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"kenjis","title":"Dragonforge Duelist","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","counterfielddragon","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"seomina","title":"Dragonforge Duelist","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"rafaelc","title":"Mecha Duelist","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"tariqa","title":"Mecha Duelist","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]}];
 const STORY_BOTS = [{"name":"Bram","style":"Gatekeeper Defense","mat":"forge","title":"Gatekeeper of Ashes","img":"griffin","lp":5000,"storyIdx":0,"deck":["griffin","griffin","harpy","flipwoodtrickster","gravelanternwisp","fieldmyth","counterfieldmyth","pegasus","pegasus","callancestors","minotaur","sphinx","amaterasu","amaterasu","amaterasu","anubis","ares","ambrosia","nectargods","shattersnare","webarachne","webarachne","curselabyrinth","wratholympus","banishomen","sealfates","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Nyxara","style":"Weaver Control","mat":"cosmic","title":"the Weaver","img":"medusa","lp":5500,"storyIdx":1,"deck":["medusa","harpy","harpy","harpy","fieldmyth","minotaur","minotaur","sphinx","griffin","pegasus","pegasus","callancestors","cerberus","athena","mirrormedusa","webarachne","webarachne","curselabyrinth","sealfates","shattersnare","wratholympus","ambrosia","banishomen","nectargods","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Dorian","style":"Houndmaster Ritual","mat":"cosmic","title":"Houndmaster of Hades","img":"cerberus-v2","lp":6000,"storyIdx":2,"deck":["cerberus","fenrir","ritelabyrinth","medusa","minotaur","minotaur","harpy","harpy","fieldmyth","sphinx","griffin","ares","artemis","mirrormedusa","sealfates","wratholympus","shattersnare","ambrosia","banishomen","curselabyrinth","webarachne","oracledelphi","pegasus","callancestors","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Seraphine","style":"Olympus Ritual","mat":"marble","title":"Herald of the Storm","img":"athena-v2","lp":6000,"storyIdx":3,"deck":["athena","ares","ares","artemis","veilfallenstar","anubis","amaterasu","fieldgods","counterfieldgods","poseidon","zeus","blessingathena","divinethunderbolt","nectargods","ambrosia","mirroraegis","chainshades","cursetartarus","decreefate","banishomen","wratholympus","harpy","pegasus","pegasus","pyrewing","pyrewing","emberwhelp","emberwhelp","pyrejet","moonlitshackles"]},{"name":"Veyra","style":"Labyrinth Control","mat":"cosmic","title":"Queen of the Labyrinth","img":"hades","lp":6500,"storyIdx":4,"deck":["hades","odin","ritepantheon","poseidon","zeus","cerberus","medusa","athena","ares","veilfallenstar","artemis","anubis","divinethunderbolt","banishomen","blessingathena","mirroraegis","decreefate","chainshades","cursetartarus","nectargods","harpy","fieldgods","pegasus","pegasus","amaterasu","amaterasu","pyrewing","moonlitshackles","emberwhelp","emberwhelp"]},{"name":"Fenrir","style":"World Wolf Ritual","mat":"cosmic","title":"the World Wolf","img":"fenrir-v2","lp":7000,"storyIdx":5,"deck":["fenrir","veilfallenstar","ritelabyrinth","ritelabyrinth","hydra","cerberus","medusa","hades","zeus","odin","ritepantheon","poseidon","athena","ares","mirrormedusa","mirroraegis","sealfates","wratholympus","divinethunderbolt","decreefate","harpy","fieldmyth","pegasus","callancestors","amaterasu","amaterasu","pyrewing","oathdoubleoffering","emberwhelp","emberwhelp"]}];
 
 /* lf-persona-ecosystem-23des (Bos): lawan pengisi tampil sebagai
@@ -8242,14 +8242,14 @@ const STORY_BOTS = [{"name":"Bram","style":"Gatekeeper Defense","mat":"forge","t
    rapi + Extra Deck lengkap di tier tinggi, otak tetap hanya membaca
    papan publik (tidak membaca hand/deck/Set pemain). */
 const PERSONA_NAMES = [
-  "ArkaPradana", "RenTakashi", "NoahKade", "AvaSinclair",
-  "DimasForge", "YuiAmano", "OmarHaddad", "LaylaNasser",
-  "LukasWeber", "DiegoAlvarez", "SeoYeon", "MiaHolloway",
-  "YusufKarim", "FreyaLind", "MatteoRossi", "CamilaRojas",
-  "KaitoMori", "AikoTanaka", "MinjunPark", "HanaYoon",
-  "EthanVale", "CamilleRoux", "EliasBerg", "SofiaNovak",
-  "MateoSilva", "ValentinaCruz", "JihoKim", "LunaMarsh",
-  "SoraNakamura", "AmiraSaleh", "JunseoLee", "ClaraVoss"];
+  "arka.exe", "renjiro", "noahkade", "avafox",
+  "dims.gg", "yui.moon", "omarforge", "layla_q",
+  "lukasw", "diegopvp", "seoyeon", "mia.hollow",
+  "yusufk", "freyafrost", "matteor", "camila.gg",
+  "kaito7", "aikotan", "minjunp", "hanayoon",
+  "kai.exe", "camiller", "eliasb", "sofian",
+  "mateos", "valecruz", "jihok", "lunamarsh",
+  "sora.exe", "amiras", "junseol", "clarav"];
 function personaProfile(name, rp) {
   const h = lbHash(name), h2 = lbHash(name + "#p2"), h3 = lbHash(name + "#p3");
   const avatars = ["assets/artemis.webp","assets/zeus.webp","assets/athena-v2.webp",
@@ -16954,7 +16954,7 @@ export async function onRequest(context) {
     if (route === "profile" && method === "GET") {
       const unameRaw = String(new URL(request.url).searchParams.get("u") || "");
       const uname = LEGACY_PERSONA_NAME[unameRaw] || unameRaw;
-      if (PERSONA_NAMES.includes(uname)) {
+      if (PERSONA_NAMES.includes(uname) || PERSONA_EXTRA_HANDLES.includes(uname)) {
         const prof = personaProfile(uname, 300 + (lbHash(uname) % 700));
         return json({ profile: { username: uname, avatar: prof.avatar,
           border: prof.border, frame: null,
@@ -17675,7 +17675,7 @@ export async function onRequest(context) {
         { marketId: market.id, duelId: tmId,
           tournamentId: tm.tournament_id, tourneyKind: tm.tourney_kind,
           round: tm.round, slot: tm.slot, pick: pickSide,
-          pickName: predDisplayName(pickSide === "p1" ? ctx.a.name : ctx.b.name),
+          pickName: predDisplayName(pickSide === "p1" ? ctx.a.name : ctx.b.name, !!(pickSide === "p1" ? ctx.a.is_bot : ctx.b.is_bot)),
           stake, holder, fusion: !!holderInfo.fusion,
           bonusMult: snap.mult, bonusSource: snap.source,
           rentalExpiresAt: snap.rentalExpiresAt,

@@ -1,5 +1,5 @@
-/* Persona global (Bos 23 Des 19:55): leaderboard/persona tidak
-   dominan Indonesia, nama lama tersimpan tampil global, nama
+/* Persona handle (Bos 23 Des 20:00): leaderboard/persona handle
+   ala X campuran global, nama lama tersimpan tampil handle, nama
    pemain asli tidak diganti.
      node test/persona-global-23des-e2e.js */
 const fs = require("fs"), path = require("path"), os = require("os");
@@ -25,16 +25,17 @@ async function main() {
   const src = fs.readFileSync(path.join(root, "functions", "api", "[[route]].js"), "utf8");
   const app = fs.readFileSync(path.join(root, "assets", "app-1.js"), "utf8");
   const poolMatch = src.match(/const PERSONA_NAMES = \[([\s\S]*?)\];/);
-  const pool = [...poolMatch[1].matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]);
+  const pool = [...poolMatch[1].matchAll(/"([A-Za-z0-9._]+)"/g)].map((m) => m[1]);
   ck("pool persona 32 nama unik", pool.length === 32 && new Set(pool).size === 32, pool.join(","));
-  ck("Indonesia hanya ArkaPradana + DimasForge",
-    pool.filter((n) => ["ArkaPradana", "DimasForge"].includes(n)).length === 2 &&
+  ck("Indonesia hanya arka.exe + dims.gg",
+    pool.filter((n) => ["arka.exe", "dims.gg"].includes(n)).length === 2 &&
     !OLD.some((n) => pool.includes(n)));
   ck("campuran global tampil di pool",
-    ["RenTakashi","SeoYeon","FreyaLind","DiegoAlvarez","OmarHaddad","AvaSinclair"].every((n) => pool.includes(n)));
-  ck("client leaderboard/casual/prediction tanpa nama Indonesia lama",
-    !OLD.some((n) => app.includes(n)) &&
-    app.includes("IngridVale") && app.includes("RenTakashi") && app.includes("YuiAmano"));
+    ["kai.exe","renjiro","avafox","noahkade","yui.moon","omarforge","layla_q","lukasw","diegopvp","seoyeon","mia.hollow","freyafrost","matteor","camila.gg","kaito7","aikotan","clarav"].every((n) => pool.includes(n)));
+  ck("client leaderboard/casual/prediction handle ala X",
+    app.includes("ingridv") && app.includes("kenjis") && app.includes("eleanorh") &&
+    app.includes("renjiro") && app.includes("yui.moon") &&
+    !app.includes("{name:\"IngridVale\"") && !app.includes("{name:\"RenTakashi\""));
   const tmp = path.join(os.tmpdir(), "lf-route-persona-global-test.mjs");
   fs.writeFileSync(tmp, src);
   const { onRequest } = await import("file://" + tmp + "?t=" + Date.now());
@@ -63,15 +64,19 @@ async function main() {
   sq.prepare("UPDATE economy SET rp = 750 WHERE user_id = ?").run(uid("jamalfriedman"));
   let r = await viewer("leaderboard", "GET");
   const names = (r.data.players || []).map((p) => p.name);
-  ck("leaderboard alias global + pemain asli tetap",
-    names.includes("AvaSinclair") && names.includes("YuiAmano") &&
-    names.includes("ArkaPradana") && names.includes("jamalfriedman") &&
+  ck("leaderboard alias handle + pemain asli tetap",
+    names.includes("avafox") && names.includes("yui.moon") &&
+    names.includes("arka.exe") && names.includes("jamalfriedman") &&
     !OLD.some((n) => names.includes(n)), names.join(","));
   r = await viewer("profile?u=LarasWening", "GET");
-  ck("profil nama persona lama membuka nama global baru",
-    r.status === 200 && r.data.profile.username === "YuiAmano", JSON.stringify(r.data).slice(0, 240));
+  ck("profil nama persona lama membuka handle baru",
+    r.status === 200 && r.data.profile.username === "yui.moon", JSON.stringify(r.data).slice(0, 240));
+  r = await viewer("profile?u=renjiro", "GET");
+  ck("profil persona handle bisa dibuka", r.status === 200 && r.data.profile.username === "renjiro");
+  r = await viewer("profile?u=ingridv", "GET");
+  ck("profil ladder handle bisa dibuka", r.status === 200 && r.data.profile.username === "ingridv");
   r = await viewer("profile?u=RenTakashi", "GET");
-  ck("profil persona global bisa dibuka", r.status === 200 && r.data.profile.username === "RenTakashi");
+  ck("profil nama lengkap lama membuka handle", r.status === 200 && r.data.profile.username === "renjiro");
   const now = Date.now();
   sq.prepare(`INSERT INTO tournaments (id, kind, status, created_at, started_at)
     VALUES ('pg-tourney', 'gems', 'running', ?, ?)`).run(now - 60000, now - 60000);
@@ -88,14 +93,14 @@ async function main() {
     VALUES ('pg-tourney', 1, 1, ?, ?, 'pending', ?, ?)`).run(eA, eB, Date.now(), Date.now());
   r = await viewer("pvp/tournament/state", "GET");
   const gems = r.data.tournaments && r.data.tournaments.gems;
-  ck("Tournament nama persona lama tampil global, manusia tetap",
-    gems && gems.entries.some((e) => e.name === "YuiAmano" && e.profile.name === "YuiAmano") &&
+  ck("Tournament nama persona lama tampil handle, manusia tetap",
+    gems && gems.entries.some((e) => e.name === "yui.moon" && e.profile.name === "yui.moon") &&
     gems.entries.some((e) => e.name === "jamalfriedman") &&
-    gems.matches[0].a === "YuiAmano" && gems.matches[0].b === "jamalfriedman",
+    gems.matches[0].a === "yui.moon" && gems.matches[0].b === "jamalfriedman",
     JSON.stringify(gems).slice(0, 400));
   r = await viewer("pred/tournament-duels", "GET");
-  ck("Prediction Tournament nama global",
-    (r.data.duels || []).some((d) => d.p1Name === "YuiAmano" && d.p2Name === "jamalfriedman") &&
+  ck("Prediction Tournament nama handle",
+    (r.data.duels || []).some((d) => d.p1Name === "yui.moon" && d.p2Name === "jamalfriedman") &&
     !OLD.some((n) => JSON.stringify(r.data).includes(n)), JSON.stringify(r.data).slice(0, 1200));
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

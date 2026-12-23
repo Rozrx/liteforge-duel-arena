@@ -34,7 +34,7 @@ r=await a("pvp/tournament/enter","POST",{kind:"gems",requestId:"persona-tourney-
 sq.prepare("UPDATE tournaments SET created_at=created_at-200000").run();sq.prepare("UPDATE tournament_entries SET created_at=created_at-200000").run();
 r=await a("pvp/tournament/state?kind=gems","GET");
 const tstr=JSON.stringify(r.data);
-ck("bracket persona natural tanpa isBot",!/isBot/.test(tstr)&&/Arka|Ren|Noah|Ava|Dimas|Yui|Omar|Layla|Lukas|Diego|Seo|Mia|Yusuf|Freya|Matteo|Camila|Kaito|Aiko|Minjun|Hana|Ethan|Camille|Elias|Sofia|Mateo|Valentina|Jiho|Luna|Sora|Amira|Junseo|Clara/.test(tstr),tstr.slice(0,400));
+ck("bracket persona natural tanpa isBot",!/isBot/.test(tstr)&&/arka\.exe|renjiro|noahkade|avafox|dims\.gg|yui\.moon|omarforge|layla_q|lukasw|diegopvp|seoyeon|mia\.hollow|yusufk|freyafrost|matteor|camila\.gg|kaito7|aikotan|minjunp|hanayoon|kai\.exe|camiller|eliasb|sofian|mateos|valecruz|jihok|lunamarsh|sora\.exe|amiras|junseol|clarav/.test(tstr),tstr.slice(0,400));
 // UI tanpa kata bot/AI Duel/Instant
 const ui=fs.readFileSync(path.join(__dirname,"..","assets","app-1.js"),"utf8");
 ck("UI tanpa AI Duel/Instant/Server Duelist",!/AI Duel|AI Simulation|Instant|Server Duelist/.test(ui));

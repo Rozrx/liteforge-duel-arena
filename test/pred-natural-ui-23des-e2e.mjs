@@ -114,15 +114,15 @@ try{
         JSON.stringify(out).slice(0,500));
       if(tab==="player")
         ck(`${label} Player Duels alias + avatar`,
-          out.text.includes("ArkaPradana") && out.text.includes("kunfayakun") &&
+          out.text.includes("arka.exe") && out.text.includes("kunfayakun") &&
           out.avatars>=2, out.text.slice(0,400));
       if(tab==="tournament")
         ck(`${label} Tournament alias + avatar`,
-          out.text.includes("LarasWening") && out.text.includes("RaniPuspita") &&
+          out.text.includes("yui.moon") && out.text.includes("seoyeon") && !out.text.includes("LarasWening") && !out.text.includes("RaniPuspita") &&
           out.avatars>=2, out.text.slice(0,400));
       if(tab==="activity")
         ck(`${label} Activity alias riwayat`,
-          out.text.includes("LarasWening vs ArkaPradana"), out.text.slice(0,400));
+          out.text.includes("yui.moon vs arka.exe"), out.text.slice(0,400));
       await shot(`prediction-${tab}-${label}.png`);
     }
   }

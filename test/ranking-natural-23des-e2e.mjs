@@ -40,15 +40,15 @@ try{
   await sleep(3500);
   const out=await ev(`(async()=>{
     const players=[
-      {name:"ArkaPradana",username:"matpekerja",rp:690,wins:93,losses:129,avatar:"assets/artemis.webp",border:"fenrir",frame:null},
-      {name:"DimasForge",username:"pvp_live_b1",rp:40,wins:1,losses:1,avatar:"assets/zeus.webp",border:null,frame:null},
+      {name:"arka.exe",username:"matpekerja",rp:690,wins:93,losses:129,avatar:"assets/artemis.webp",border:"fenrir",frame:null},
+      {name:"dims.gg",username:"pvp_live_b1",rp:40,wins:1,losses:1,avatar:"assets/zeus.webp",border:null,frame:null},
       {name:"jamalfriedman",username:"jamalfriedman",rp:0,wins:3,losses:3,avatar:"assets/hero.webp",border:null,frame:null}];
     const of=window.fetch;
     window.fetch=(u,...a)=>{const s=String(u);
       if(s.includes("/api/leaderboard"))return Promise.resolve(new Response(
         JSON.stringify({players}),{status:200,headers:{"content-type":"application/json"}}));
       if(s.includes("/api/profile?u="))return Promise.resolve(new Response(
-        JSON.stringify({profile:{username:"DimasForge",level:14,rank:19,rp:40,
+        JSON.stringify({profile:{username:"dims.gg",level:14,rank:19,rp:40,
           wins:1,losses:1,winRate:50,collectionKinds:47,nftCount:1,fusionOwned:0,
           avatar:"assets/zeus.webp",border:null,frame:null,
           profileBackground:"profilebg-olympus",wallet:null,
@@ -66,18 +66,18 @@ try{
       allTappable:rows.every(r=>r.getAttribute("role")==="button"&&r.dataset.lfOnclick),
       hasBotLabel:/no BOT|incl\\. BOT/.test(text),
       hasTestName:/pvp_live|tim_|live_b|ryupvp|pekerja|uji|audit/.test(text),
-      hasAlias:text.includes("DimasForge")&&text.includes("ArkaPradana"),
+      hasAlias:text.includes("dims.gg")&&text.includes("arka.exe"),
       hasReal:text.includes("jamalfriedman"),
       avatarKinds:avatars.size,
       order:rows.slice(0,3).map(r=>r.innerText.replace(/\\s+/g," "))};
-    // tap profil ladder teratas (IngridVale)
+    // tap profil ladder teratas (ingridv)
     rows[0].click();await new Promise(r=>setTimeout(r,500));
     let pop=document.querySelector(".pubprof");
     result.ladderPopup=pop?pop.innerText.replace(/\\s+/g," ").slice(0,360):"";
     result.ladderSize=pop?Math.round(pop.getBoundingClientRect().width)+"x"+Math.round(pop.getBoundingClientRect().height):"";
     document.getElementById("pubprofov").classList.remove("on");
-    // tap baris alias DimasForge
-    const aliasRow=rows.find(r=>r.innerText.includes("DimasForge"));
+    // tap baris alias dims.gg
+    const aliasRow=rows.find(r=>r.innerText.includes("dims.gg"));
     aliasRow.scrollIntoView();aliasRow.click();
     await new Promise(r=>setTimeout(r,700));
     pop=document.querySelector(".pubprof");
@@ -90,9 +90,9 @@ try{
   ck("nama alias natural + pemain asli tetap",out.hasAlias&&out.hasReal);
   ck("avatar beragam",out.avatarKinds>=8,"kinds="+out.avatarKinds);
   ck("popup ladder lengkap tanpa wallet/label",
-    out.ladderPopup.includes("IngridVale")&&out.ladderPopup.includes("2,840 RP")&&
+    out.ladderPopup.includes("ingridv")&&out.ladderPopup.includes("2,840 RP")&&
     out.ladderPopup.includes("Showcase")&&!/BOT|Wallet/.test(out.ladderPopup),out.ladderPopup);
-  ck("popup alias lengkap",out.aliasPopup.includes("DimasForge")&&
+  ck("popup alias lengkap",out.aliasPopup.includes("dims.gg")&&
     out.aliasPopup.includes("40 RP")&&!/BOT|pvp_live/.test(out.aliasPopup),out.aliasPopup);
   ck("popup satu ukuran",out.ladderSize===out.aliasSize,out.ladderSize+" vs "+out.aliasSize);
   await shot("ranking-natural-popup-hp390.png");
