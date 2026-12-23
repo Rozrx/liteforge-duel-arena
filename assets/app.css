@@ -15081,3 +15081,96 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
   animation:none!important}
  #result .lf-result-final .rescrack{stroke-dashoffset:0}
 }
+
+/* lf-home-lingkaran-hijau-23des (Bos 23 Des 18:44 "Pasang carousel,
+   tab, dan DUEL itu ke game"): carousel frame chamfer emas, tab
+   CASUAL/RANKED/TOURNAMENT miring berlapis, tombol DUEL pelat emas
+   pedang kiri + subteks mode + chevron kanan. Komponen asli
+   (vektor+CSS), bukan tempelan gambar. Animasi hanya kilat emas
+   melintas + glow bernapas, TANPA animasi lingkaran (Bos 18:25).
+   Panel Shop/Missions/Prediction/Leaderboard, Story, header, nav
+   tidak diubah. */
+#scr-home .hAhero.herocard{padding:2px;box-sizing:border-box;
+ background:linear-gradient(180deg,#ffe9a8,#b97f22 45%,#6e470c);
+ clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px);
+ border:0!important;border-radius:0!important;box-shadow:0 10px 24px rgba(0,0,0,.55)}
+#scr-home .hAhero .heroslide{inset:2px;overflow:hidden;
+ clip-path:polygon(13px 0,calc(100% - 13px) 0,100% 13px,100% calc(100% - 13px),calc(100% - 13px) 100%,13px 100%,0 calc(100% - 13px),0 13px)}
+#scr-home .hAhero .heroslide img{object-position:center 30%}
+#scr-home .hAhero .herocap{padding:40px 16px 13px;
+ background:linear-gradient(180deg,transparent,rgba(3,8,20,.72) 78%)}
+#scr-home .hAhero .herocap b{font-size:30px;letter-spacing:1.5px;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+#scr-home .hAhero .herocap small{font-size:12px;letter-spacing:2.5px}
+#scr-home .hAhero .herodots{right:16px;bottom:15px}
+#scr-home .hAarena{margin-top:10px;padding:0;background:none;border:0;box-shadow:none}
+#scr-home .hAmodes{display:flex;height:42px;padding:2px;box-sizing:border-box;gap:0;
+ background:linear-gradient(180deg,#8a6420,#4a3208);
+ clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%,0 50%)}
+#scr-home .hAmodes button{flex:1;min-height:0;border:0;margin:0;border-radius:0;
+ font-family:inherit;font-weight:800;font-size:13.5px;letter-spacing:.6px;
+ color:#dbe6f7;background:linear-gradient(180deg,#16294d,#0a1730);cursor:pointer;
+ -webkit-tap-highlight-color:transparent}
+#scr-home .hAmodes button:nth-child(1){flex:1.18;
+ clip-path:polygon(10px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,10px 100%,0 50%)}
+#scr-home .hAmodes button:nth-child(2){margin-left:-13px;padding-left:13px;
+ clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%)}
+#scr-home .hAmodes button:nth-child(3){margin-left:-13px;padding-left:13px;
+ clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%,14px 50%)}
+#scr-home .hAmodes button.on{background:linear-gradient(180deg,#ffe89a,#f4bd45 55%,#d98f16);
+ color:#2b1a02;border-color:transparent;box-shadow:none}
+#scr-home .hAduel{display:block;width:100%;height:104px;min-height:104px;margin-top:8px;
+ padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;
+ cursor:pointer;-webkit-tap-highlight-color:transparent}
+#scr-home .hAduel::after{display:none}
+#scr-home .duelcomp{position:relative;display:block;width:100%;height:104px;
+ transition:transform .16s cubic-bezier(.34,1.4,.64,1),filter .16s ease}
+#scr-home .hAduel:hover .duelcomp{filter:brightness(1.05)}
+#scr-home .hAduel:active .duelcomp{transform:scale(.968) translateY(2px);filter:brightness(1.13)}
+#scr-home .duelglowunder{position:absolute;z-index:0;left:7%;right:7%;bottom:2px;height:26px;
+ border-radius:50%;pointer-events:none;
+ background:radial-gradient(ellipse at center,rgba(255,205,80,.75),rgba(255,170,30,.28) 55%,transparent 72%);
+ filter:blur(3px);animation:lfDuelGlowBreathe 3.2s ease-in-out infinite}
+@keyframes lfDuelGlowBreathe{0%,100%{opacity:.65;transform:scaleX(.96)}50%{opacity:1;transform:scaleX(1.03)}}
+#scr-home .duelplate{position:absolute;inset:0;z-index:1;width:100%;height:100%;
+ animation:lfDuelPlateGlow 3.4s ease-in-out infinite}
+@keyframes lfDuelPlateGlow{0%,100%{filter:drop-shadow(0 7px 12px rgba(0,0,0,.5)) drop-shadow(0 0 7px rgba(255,190,60,.22))}
+ 50%{filter:drop-shadow(0 7px 12px rgba(0,0,0,.5)) drop-shadow(0 0 16px rgba(255,195,70,.42))}}
+#scr-home .duelswords{position:absolute;z-index:3;left:14.4%;top:50%;width:62px;height:62px;
+ transform:translate(-50%,-52%);pointer-events:none}
+#scr-home .duelswords img{position:absolute;left:50%;top:50%;width:26px;height:60px;
+ filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+#scr-home .duelswords img.a{transform:translate(-50%,-50%) rotate(38deg)}
+#scr-home .duelswords img.b{transform:translate(-50%,-50%) rotate(-38deg)}
+#scr-home .duelmain{position:absolute;z-index:3;inset:0;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;padding-left:34px;pointer-events:none}
+#scr-home .duelmain b{font-family:Cinzel,serif;font-weight:900;font-size:43px;
+ letter-spacing:7px;line-height:1;color:#2e1c03;text-shadow:0 1px 0 rgba(255,240,190,.75)}
+#scr-home .duelmain small{margin-top:3px;font-family:inherit;font-weight:800;font-size:10px;
+ letter-spacing:2.2px;color:#4a2d05;text-transform:uppercase;opacity:1;white-space:nowrap}
+#scr-home .duelchev{position:absolute;z-index:3;right:9.4%;top:50%;transform:translate(50%,-50%);
+ font-size:34px;font-weight:800;color:#3a2404;pointer-events:none}
+#scr-home .duelshinewrap{position:absolute;z-index:4;inset:0;overflow:hidden;pointer-events:none;
+ clip-path:polygon(7% 18%,93% 18%,99% 50%,93% 82%,7% 82%,1% 50%)}
+#scr-home .duelshine{position:absolute;top:-10%;bottom:-10%;width:44px;left:-70px;
+ background:linear-gradient(100deg,transparent,rgba(255,250,220,.38),rgba(255,255,255,.55),rgba(255,250,220,.38),transparent);
+ transform:skewX(-16deg);mix-blend-mode:screen;animation:lfDuelShine 3.6s ease-in-out infinite}
+@keyframes lfDuelShine{0%,25%{left:-70px;opacity:0}38%{opacity:1}68%,100%{left:calc(100% + 30px);opacity:0}}
+@media(max-width:380px){
+ #scr-home .hAmodes button{font-size:12px;letter-spacing:.2px}
+ #scr-home .duelmain b{font-size:38px;letter-spacing:5px}
+ #scr-home .duelmain small{font-size:9px;letter-spacing:1.6px}
+ #scr-home .duelswords{left:15%}
+ #scr-home .hAhero .herocap b{font-size:26px}
+}
+@media(max-height:740px){
+ #scr-home .hAduel{height:92px;min-height:92px}
+ #scr-home .duelcomp{height:92px}
+ #scr-home .duelmain b{font-size:36px}
+ #scr-home .hAmodes{height:38px}
+}
+@media(max-width:767px){
+ #scr-home .hAarena{width:calc(100% - 28px)!important}
+}
+@media (prefers-reduced-motion:reduce){
+ #scr-home .duelglowunder,#scr-home .duelplate,#scr-home .duelshine{animation:none!important}
+}

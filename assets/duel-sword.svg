@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 134">
+  <defs>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a9bccd"/><stop offset=".38" stop-color="#eef6ff"/>
+      <stop offset=".55" stop-color="#ffffff"/><stop offset="1" stop-color="#93a7bc"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9a3"/><stop offset=".45" stop-color="#f2b83b"/>
+      <stop offset="1" stop-color="#9a5b08"/>
+    </linearGradient>
+  </defs>
+  <!-- blade -->
+  <polygon points="32,132 25,44 32,36 39,44" fill="url(#blade)" stroke="#4c5a6b" stroke-width="1.1" stroke-linejoin="round"/>
+  <line x1="32" y1="44" x2="32" y2="120" stroke="#93a7bc" stroke-width="1.6"/>
+  <!-- guard -->
+  <rect x="6" y="30" width="52" height="9" rx="4" fill="url(#gold)" stroke="#6e3f04" stroke-width="1.1"/>
+  <circle cx="9" cy="34.5" r="4.6" fill="url(#gold)" stroke="#6e3f04"/>
+  <circle cx="55" cy="34.5" r="4.6" fill="url(#gold)" stroke="#6e3f04"/>
+  <polygon points="32,29 37,34.5 32,40 27,34.5" fill="#35b6ff" stroke="#0b4d78"/>
+  <!-- grip -->
+  <rect x="27" y="12" width="10" height="19" rx="3" fill="#4a2c12" stroke="#2a1706"/>
+  <path d="M27 16l10 4M27 21l10 4M27 26l10 4" stroke="#c98d3d" stroke-width="1.6"/>
+  <!-- pommel -->
+  <circle cx="32" cy="8" r="7" fill="url(#gold)" stroke="#6e3f04" stroke-width="1.1"/>
+  <polygon points="32,3.5 35.5,8 32,12.5 28.5,8" fill="#35b6ff" stroke="#0b4d78"/>
+</svg>

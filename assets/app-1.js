@@ -1378,7 +1378,7 @@ function updateHomeBadges(){try{syncHomeBorder()}catch(e){}try{heroStart()}catch
  if(xp)xp.style.width=Math.round(playerXPInLevel()/10)+"%";set("homexptext","XP "+playerXPInLevel()+" / 1000");
 }
 let homePlayMode="duel";
-function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'Ranked · real duelist':'Casual · real duelist';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 RP':'REAL DUELIST · NO RP'}
+function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));const a=document.getElementById('ea-sub1'),b=document.getElementById('ea-sub2');if(a)a.textContent=mode==='pvp'?'RANKED · REAL DUELIST · +40 RP':'CASUAL · REAL DUELIST';if(b)b.textContent=mode==='pvp'?'REAL DUELIST · +40 RP':'REAL DUELIST · NO RP'}
 /* lf-casual-player-first (Bos 20 Des): Casual Home TIDAK lagi AI —
    akun login antre mencari player asli dulu (10 dtk), bot hanya
    fallback bila tidak ada player. Guest tanpa akun tidak bisa antre
@@ -1458,7 +1458,7 @@ function buildScreens(){
      <button data-lf-onclick="h21">RANKED</button>
      <button data-lf-onclick="h22">TOURNAMENT</button>
     </div>
-    <button class="hAduel" data-lf-onclick="h23"><b>DUEL</b><small id="ea-sub1">Casual · real duelist</small></button>
+    <button class="hAduel" data-lf-onclick="h23" aria-label="Duel"><span class="duelcomp" aria-hidden="true"><span class="duelglowunder"></span><svg class="duelplate" viewBox="0 0 362 104" preserveAspectRatio="none"><defs><linearGradient id="lfDuelGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".35" stop-color="#f8cd5e"/><stop offset=".72" stop-color="#e59d24"/><stop offset="1" stop-color="#b97714"/></linearGradient><linearGradient id="lfDuelEdge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e4a10"/><stop offset=".5" stop-color="#3a2706"/><stop offset="1" stop-color="#241703"/></linearGradient></defs><polygon points="34,14 328,14 356,52 328,90 34,90 6,52" fill="url(#lfDuelEdge)" stroke="#1d1202" stroke-width="1.5" stroke-linejoin="round"/><polygon points="38,19 324,19 348,52 324,85 38,85 14,52" fill="url(#lfDuelGold)" stroke="rgba(255,242,190,.9)" stroke-width="1.2" stroke-linejoin="round"/><polygon points="46,26 318,26 336,52 318,78 46,78 28,52" fill="none" stroke="rgba(122,76,8,.55)" stroke-width="1.2" stroke-linejoin="round"/><path d="M46 26 L318 26 L330 42" fill="none" stroke="rgba(255,252,230,.85)" stroke-width="1.6" stroke-linecap="round"/></svg><span class="duelswords"><img class="a" src="assets/duel-sword.svg" alt=""><img class="b" src="assets/duel-sword.svg" alt=""></span><span class="duelmain"><b>DUEL</b><small id="ea-sub1">CASUAL · REAL DUELIST</small></span><span class="duelchev">›</span><span class="duelshinewrap"><span class="duelshine"></span></span></span></button>
    </div>
    <div class="lf-home-cap" id="home-duel-cap" role="status"></div>
    <div class="hAgrid">
