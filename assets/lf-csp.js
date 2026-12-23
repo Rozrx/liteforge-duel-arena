@@ -313,6 +313,12 @@ h313:function(event,__a){lfLpRemoveSetPct(Number(__a[0]))},
 h314:function(event,__a){lfLpRemoveInput(this.value)},
 h315:function(event,__a){itemCatTab(''+__a[0]+'')},
 h316:function(event,__a){withdrawMarketCredit()},
+h317:function(event,__a){NFTRENT.mode=''+__a[0]+'';sfx('click');delete mktCache.rent;renderNftRent()},
+h318:function(event,__a){rentPlayerNft(''+__a[0]+'')},
+h319:function(event,__a){rentOutMyNft()},
+h320:function(event,__a){cancelPlayerRentListing(''+__a[0]+'')},
+h321:function(event,__a){finishPlayerRentListing(''+__a[0]+'')},
+h322:function(event,__a){finishPlayerRentListing(''+__a[0]+'')},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){

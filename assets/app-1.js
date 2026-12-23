@@ -6214,7 +6214,7 @@ async function renderNftMarket(){
 const RENT_NFT_IDS=["hydra","fenrir","cerberus","zeus","odin","poseidon",
  "aurelion","voidragon","voltragon","aegisprime","voidreaper","stormtitan",
  "typhon","allfather","eclipsedragon","omegaforge"];
-let NFTRENT={days:7,catalog:[],mine:[],loaded:false,busy:false};
+let NFTRENT={days:7,catalog:[],mine:[],loaded:false,busy:false,mode:"treasury"};
 function rentPrice(id,days){
  const row=NFTRENT.catalog.find(x=>x.cardId===id);
  if(row&&row.prices&&row.prices[days]!=null)return Number(row.prices[days]);
@@ -6242,6 +6242,7 @@ async function loadNftRent(){
  NFTRENT.loaded=true;
 }
 async function renderNftRent(){
+ if(NFTRENT.mode==="player")return renderPlayerRent();
  const body=$("#mktbody");if(!body)return;
  mktRestoreCache();
  if(mktBodyStale())mktSetBody(`<div class="rentnote"><b>◈ Rent NFT — all 16 NFTs.</b> Loading treasury rentals…</div>`,false);
@@ -6265,7 +6266,7 @@ async function renderNftRent(){
  const rentIds=[...RENT_NFT_IDS].sort((a,b)=>rentPrice(a,days)-rentPrice(b,days)||
   CARDS[a].name.localeCompare(CARDS[b].name));
  const rentLowest=rentIds.length?rentPrice(rentIds[0],days):null;
- mktSetBody(`
+ mktSetBody(rentModeTabs()+`
   <div class="rentnote"><b>◈ Rent NFT — all 16 NFTs from treasury escrow.</b>
    Pick <b>1, 7, or 30 days</b>. Any rental gives NFT holder tier + <b>2x</b> Prediction Gems bonus
    (rental bonus cap <b>500 Gems/day</b> — owned Fusion NFT keeps 4x / 2,000).
@@ -6308,6 +6309,255 @@ async function rentNft(id){
    new Date(d.rental.expiresAt).toLocaleString(),8000);
  }catch(e){toast(e.message||"Rent NFT failed",7000);sfx("error")}
  finally{NFTRENT.busy=false;renderNftRent();updateHomeBadges()}
+}
+
+/* ================= RENT NFT MILIK PEMAIN (Bos 23 Des 07:42) =================
+   Minimal 2 NFT: satu pegangan holder, kelebihannya direntalkan.
+   NFT terkunci LiteForgeRentEscrow; pemilik terima 80% cair
+   harian, penyewa manfaat 2x/cap 500 seperti rent treasury. */
+let PLAYERRENT={listings:[],eligibility:null,candidates:[],rentals:[],
+ loaded:false,busy:false};
+function rentModeTabs(){
+ const mode=NFTRENT.mode||"treasury";
+ return `<div class="rentmode" role="tablist" aria-label="Rent source">
+  <button class="${mode==="treasury"?"on":""}" data-lf-onclick="h317" data-lf-args-click="${encodeURIComponent(JSON.stringify(["treasury"]))}">TREASURY RENT</button>
+  <button class="${mode==="player"?"on":""}" data-lf-onclick="h317" data-lf-args-click="${encodeURIComponent(JSON.stringify(["player"]))}">PLAYER RENT</button>
+ </div>`;
+}
+async function loadPlayerRent(){
+ try{
+  const r=await fetch("/api/nft-rent/player-catalog",{signal:AbortSignal.timeout(10000)});
+  const d=await r.json().catch(()=>({}));
+  if(r.ok){PLAYERRENT.listings=d.listings||[];
+   PLAYERRENT.eligibility=d.eligibility||null;
+   PLAYERRENT.candidates=d.candidates||[];
+   PLAYERRENT.rentals=d.rentals||[];
+   if(d.mine)NFTRENT.mine=d.mine}
+ }catch(e){}
+ PLAYERRENT.loaded=true;
+}
+async function renderPlayerRent(){
+ const body=$("#mktbody");if(!body)return;
+ mktRestoreCache();
+ if(mktBodyStale())mktSetBody(rentModeTabs()+
+  `<div class="rentnote"><b>◈ Player Rent.</b> Loading player rentals…</div>`,false);
+ await loadPlayerRent();
+ if(S.marketTab!=="rent"||NFTRENT.mode!=="player")return;
+ const days=NFTRENT.days,el=PLAYERRENT.eligibility||{};
+ const mine=rentMineMap();
+ const cell=l=>{
+  const price=Number(l.prices[days]||l.prices[String(days)]||0);
+  const can=!l.mine&&Number(S.token||0)>=price&&!mine[l.cardId];
+  const label=l.mine?"YOUR NFT":mine[l.cardId]?"ALREADY RENTED":
+   can?"RENT "+days+"D · "+price+" AEGIS":
+   "NEED "+Math.ceil(price-Number(S.token||0))+" MORE AEGIS";
+  return `<div class="cell rentcell">
+   <span class="mktqtybadge">NFT #${l.tokenId}</span>
+   <div data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.cardId)]))}">${nftCardOrSlab(l.cardId,l.tokenId)}</div>
+   <div class="mktseller rentname">${esc(CARDS[l.cardId].name.split(",")[0])}</div>
+   <div class="rentbenefit">by ${esc(l.owner||"player")} · 2x Gems${l.fusion?" · Fusion unlock":""}</div>
+   <button class="mktbtn rentbtn ${can?"sell":"cant"}" ${PLAYERRENT.busy||!can?"disabled":""}
+    ${can?`data-lf-onclick="h318" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}"`:""}>${label}</button>
+  </div>`};
+ const cand=PLAYERRENT.candidates||[];
+ const first=cand[0];
+ const defPrices=first&&first.fusion?{1:25,7:125,30:400}:{1:10,7:50,30:150};
+ const rentOut=el.eligible&&el.slots>0&&cand.length?`
+  <div class="prentform">
+   <b>◈ RENT OUT MY NFT</b>
+   <p>You own <b>${el.totalNfts} NFTs</b> (${el.walletNfts} in wallet). One stays with you as your holder NFT — you can rent out <b>${el.slots}</b> more. You receive <b>80%</b> of the price, released daily. The NFT locks in the rent escrow contract and gives you no holder benefit while rented.</p>
+   <label>Choose NFT</label>
+   <select id="prent-token">${cand.map((c,i)=>
+    `<option value="${i}">${esc(CARDS[c.cardId].name.split(",")[0])} NFT #${c.tokenId}${c.fusion?" · Fusion":""}</option>`).join("")}</select>
+   <div class="prentprices">
+    ${[1,7,30].map(d=>`<label>${d} DAY${d===1?"":"S"} · AEGIS
+     <input id="prent-price-${d}" inputmode="decimal" value="${defPrices[d]}" autocomplete="off"></label>`).join("")}
+   </div>
+   <button class="mktbtn rentbtn sell prentoutbtn" ${PLAYERRENT.busy?"disabled":""}
+    data-lf-onclick="h319">RENT OUT MY NFT</button>
+   <p>Wallet step 1: approve exactly this NFT · step 2: list into rent escrow · gas only, value 0. Cancel anytime before it is rented.</p>
+  </div>`:`<div class="prentform">
+   <b>◈ RENT OUT MY NFT</b>
+   <p>${el.totalNfts!=null&&el.totalNfts<2
+     ?"You need at least <b>2 NFTs</b> to rent one out. Your only NFT stays with you."
+     :esc(el.reason||"All your spare NFTs are already listed. One NFT always stays with you as your holder NFT.")}
+   ${el.totalNfts!=null?`<br>Your NFTs: <b>${el.totalNfts}</b> · rent-out slots: <b>${el.slots||0}</b>`:""}</p>
+  </div>`;
+ const myListings=PLAYERRENT.listings.filter(l=>l.mine);
+ const myRentals=(PLAYERRENT.rentals||[]).filter(r=>r.role==="owner");
+ const mineRows=myRentals.map(r=>`<div class="prentrow">
+   <span><b>${esc(CARDS[r.cardId]?CARDS[r.cardId].name.split(",")[0]:r.cardId)} NFT #${r.tokenId}</b>
+   · ${r.status} · until ${new Date(r.expiresAt).toLocaleDateString()}</span>
+   <span>earned <b>${r.released}</b> / ${r.ownerShare} AEGIS</span></div>`).join("");
+ mktSetBody(rentModeTabs()+`
+  <div class="rentnote"><b>◈ Player Rent — rent NFTs from other players.</b>
+   Same benefit as treasury rent: NFT holder tier + <b>2x</b> Prediction Gems bonus
+   (cap <b>500 Gems/day</b>), Fusion rental unlocks that Fusion Summon.
+   Limit <b>2 active rentals per account</b>. The NFT stays in the rent escrow
+   contract — utility only, not ownership, no Holder Pool.
+   Owner receives <b>80%</b>; fee 20% = 4% burn · 12% treasury · 4% Holder Pool.
+   <br>Your AEGIS: <b>${fmtLedgerAegis(S.token)}</b></div>
+  <div class="rentdays" role="tablist" aria-label="Rental duration">
+   ${[1,7,30].map(d=>`<button class="${days===d?"on":""}" data-lf-onclick="h151" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d)]))}">${d} DAY${d===1?"":"S"}</button>`).join("")}
+  </div>
+  ${rentOut}
+  <div class="decksec">PLAYER NFT FOR RENT <small>${PLAYERRENT.listings.length} listing${PLAYERRENT.listings.length===1?"":"s"} · cheapest first</small></div>
+  ${PLAYERRENT.listings.length
+    ?`<div class="mktgrid rentgrid">${[...PLAYERRENT.listings]
+      .sort((a,b)=>Number(a.prices[days])-Number(b.prices[days])).map(cell).join("")}</div>`
+    :`<div class="rentnote">No player NFT listed yet. Owners with at least 2 NFTs can rent out their spare NFT above.</div>`}
+  ${myListings.length||mineRows?`<div class="decksec">MY RENTALS OUT</div>
+   ${myListings.map(l=>`<div class="prentrow">
+     <span><b>${esc(CARDS[l.cardId].name.split(",")[0])} NFT #${l.tokenId}</b> · ${l.status}
+     · ${l.prices[1]}/${l.prices[7]}/${l.prices[30]} AEGIS</span>
+     ${l.status==="awaiting_escrow"
+       ?`<button class="mktbtn sell" data-lf-onclick="h322" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}">FINISH LISTING</button>`
+       :l.status==="open"
+       ?`<button class="mktbtn cant" data-lf-onclick="h320" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}">CANCEL</button>`
+       :""}
+    </div>`).join("")}${mineRows}`:""}`);
+ syncGems();
+}
+async function rentPlayerNft(listingId){
+ if(PLAYERRENT.busy)return;
+ if(lfGuestBlock("rent NFTs"))return;
+ const l=PLAYERRENT.listings.find(x=>x.id===listingId);
+ if(!l){toast("That listing is gone");renderPlayerRent();return}
+ const days=NFTRENT.days,price=Number(l.prices[days]);
+ if(!(await lfConfirm("Rent "+CARDS[l.cardId].name+" NFT #"+l.tokenId+
+  " from "+(l.owner||"player")+" for "+days+" day"+(days===1?"":"s")+"?\n\n"+
+  "• Price: "+price+" AEGIS from your in-game balance\n"+
+  "• Benefit: NFT tier · 2x Prediction Gems (cap 500/day)"+
+  (l.fusion?" · Fusion Summon unlock":"")+"\n"+
+  "• NFT stays in rent escrow contract — utility only, not ownership\n"+
+  "• Owner receives 80%, released daily",
+  "RENT · "+price+" AEGIS")))return;
+ PLAYERRENT.busy=true;
+ try{
+  const d=await lfEcon("/api/nft-rent/player-rent",{listingId,days});
+  delete mktCache.rent;
+  if(d.pending)toast("Rental is locking on-chain — tap Player Rent again shortly. Do not pay again.",8000);
+  else{sfx("gacha");toast("◈ "+CARDS[l.cardId].name+" rented until "+
+   new Date(d.rental.expiresAt).toLocaleString(),8000)}
+ }catch(e){toast(e.message||"Player Rent failed",7000);sfx("error")}
+ finally{PLAYERRENT.busy=false;renderPlayerRent();updateHomeBadges()}
+}
+async function rentOutMyNft(){
+ if(PLAYERRENT.busy)return;
+ if(lfGuestBlock("rent out NFTs"))return;
+ const sel=$("#prent-token");
+ const cand=PLAYERRENT.candidates[sel?Number(sel.value):0];
+ if(!cand){toast("Pick an NFT first");sfx("error");return}
+ const prices={};
+ for(const d of [1,7,30]){
+  const v=($("#prent-price-"+d)||{}).value;
+  prices[d]=String(v||"").trim();
+  if(!prices[d]){toast("Enter the "+d+"-day price");sfx("error");return}
+ }
+ if(!(await lfConfirm("Rent out "+CARDS[cand.cardId].name+" NFT #"+cand.tokenId+"?\n\n"+
+  "• Prices: "+prices[1]+" / "+prices[7]+" / "+prices[30]+" AEGIS for 1 / 7 / 30 days\n"+
+  "• You receive 80%, released daily while rented\n"+
+  "• NFT locks in rent escrow contract; its holder benefit stops while listed/rented\n"+
+  "• One NFT always stays with you as your holder NFT\n\n"+
+  "Wallet step 1: approve exactly this NFT · step 2: list · gas only, value 0.\n"+
+  "Cancel anytime before it is rented.","RENT OUT NFT")))return;
+ if(!(await ensureLinkedWallet()))return;
+ PLAYERRENT.busy=true;
+ try{
+  const r=await nftMarketPost("/api/nft-rent/player-list-intent",
+   {contractAddress:cand.contractAddress,tokenId:cand.tokenId,prices});
+  if(!r.ok)throw new Error(r.data.error||"Could not create the rent listing");
+  try{localStorage.setItem("lf_pending_player_rent",JSON.stringify(
+   {listingId:r.data.listing.id,contract:cand.contractAddress,
+    tokenId:cand.tokenId,escrow:r.data.escrowContract}))}catch(e){}
+  await depositPlayerRent(r.data.listing.id,cand.contractAddress,
+   cand.tokenId,r.data.escrowContract,r.data);
+ }catch(e){sfx("error");
+  toast((e&&e.code===4001)?"Rejected in wallet — NFT not listed, nothing charged."
+   :("Rent out NFT: "+((e&&e.message)||e)),8000);
+ }finally{PLAYERRENT.busy=false;delete mktCache.rent;renderPlayerRent()}
+}
+async function depositPlayerRent(listingId,contract,token,escrow,txs){
+ const linked=(S.wallet.addr||"").toLowerCase();
+ if(!txs||!txs.approve||!txs.list){
+  const r=await nftMarketPost("/api/nft-rent/player-list-tx",{listingId});
+  if(!r.ok)throw new Error(r.data.error||"Could not prepare rent listing");
+  txs=r.data;escrow=r.data.escrowContract||escrow}
+ const approvedOut=await lfRpc("eth_call",[{to:contract,
+  data:"0x081812fc"+BigInt(token).toString(16).padStart(64,"0")},"latest"]).catch(()=>null);
+ const approved=approvedOut?("0x"+String(approvedOut).slice(-40)).toLowerCase():null;
+ if(approved!==String(escrow).toLowerCase()){
+  await lfSimulate(linked,txs.approve.to,txs.approve.data);
+  const approveTx=await walletSendChecked(
+   {from:linked,to:txs.approve.to,value:"0x0",data:txs.approve.data},
+   "MetaMask step 1/2: approve ONLY NFT #"+token+" to rent escrow contract, value 0 zkLTC");
+  const approveReceipt=await lfWaitReceipt(approveTx);
+  if(!approveReceipt||approveReceipt.status!=="0x1")
+   throw new Error("Approve failed on-chain — NFT not listed, nothing charged.");
+ }
+ await lfSimulate(linked,txs.list.to,txs.list.data);
+ const txHash=await walletSendChecked(
+  {from:linked,to:txs.list.to,value:"0x0",data:txs.list.data},
+  "MetaMask step 2/2: list NFT #"+token+" into rent escrow contract "+shortAddr(escrow)+", value 0 zkLTC");
+ try{localStorage.setItem("lf_pending_player_rent",JSON.stringify(
+  {listingId,contract,tokenId:token,escrow,txHash}))}catch(e){}
+ toast("Rent listing sent — verifying escrow contract on-chain…",6000);
+ await verifyPlayerRentDeposit(listingId,txHash);
+}
+async function verifyPlayerRentDeposit(listingId,txHash){
+ for(let i=0;i<30;i++){
+  const r=await nftMarketPost("/api/nft-rent/player-confirm",{listingId,txHash});
+  if(r.ok){try{localStorage.removeItem("lf_pending_player_rent")}catch(e){}
+   sfx("gacha");toast("◈ NFT listed for rent — players can rent it now!",7000);
+   delete mktCache.rent;return r.data}
+  if(r.status!==409&&r.status!==502)throw new Error(r.data.error||"Rent listing verification failed");
+  toast("Verifying rent escrow listing… do not list the NFT again",4000);
+  await new Promise(res=>setTimeout(res,2500));
+ }
+ throw new Error("Rent listing sent but not verified yet — open Player Rent to finish");
+}
+async function finishPlayerRentListing(listingId){
+ if(PLAYERRENT.busy)return;
+ const l=PLAYERRENT.listings.find(x=>x.id===listingId);
+ if(!(await ensureLinkedWallet()))return;
+ PLAYERRENT.busy=true;
+ try{
+  let pend=null;try{pend=JSON.parse(localStorage.getItem("lf_pending_player_rent")||"null")}catch(e){}
+  if(pend&&pend.listingId===listingId&&pend.txHash)
+   await verifyPlayerRentDeposit(listingId,pend.txHash);
+  else if(l)await depositPlayerRent(listingId,l.contractAddress,l.tokenId,null,null);
+ }catch(e){sfx("error");toast("Finish rent listing: "+((e&&e.message)||e),8000)}
+ finally{PLAYERRENT.busy=false;delete mktCache.rent;renderPlayerRent()}
+}
+async function cancelPlayerRentListing(listingId){
+ if(PLAYERRENT.busy)return;
+ const l=PLAYERRENT.listings.find(x=>x.id===listingId);
+ if(!(await lfConfirm("Cancel this rent listing?"+(l?"\n\n"+CARDS[l.cardId].name+
+  " NFT #"+l.tokenId+" returns from the rent escrow contract to your wallet.":""))))return;
+ PLAYERRENT.busy=true;
+ try{
+  let cancelTxHash=null;
+  for(let i=0;i<20;i++){
+   const r=await nftMarketPost("/api/nft-rent/player-cancel",
+    cancelTxHash?{listingId,txHash:cancelTxHash}:{listingId});
+   if(r.ok){sfx("confirm");toast("Rent listing cancelled — NFT is back in your wallet",7000);
+    try{localStorage.removeItem("lf_pending_player_rent")}catch(e){}
+    break}
+   if(r.data&&r.data.needsWalletTx&&r.data.cancelTx){
+    const linked=(S.wallet.addr||"").toLowerCase();
+    await lfSimulate(linked,r.data.cancelTx.to,r.data.cancelTx.data);
+    cancelTxHash=await walletSendChecked(
+     {from:linked,to:r.data.cancelTx.to,value:"0x0",data:r.data.cancelTx.data},
+     "MetaMask: cancel rent listing in escrow contract, value 0 zkLTC — NFT returns to your wallet");
+    toast("Cancel sent — verifying on-chain…",5000);
+    continue}
+   if(r.status!==202&&r.status!==502)throw new Error(r.data.error||"Cancel failed");
+   toast("Returning NFT from rent escrow contract…",4000);
+   await new Promise(res=>setTimeout(res,2500));
+   if(i===19)throw new Error("Return still mining — tap Cancel again shortly");
+  }
+ }catch(e){sfx("error");toast("Cancel rent: "+((e&&e.message)||e),8000)}
+ finally{PLAYERRENT.busy=false;delete mktCache.rent;renderPlayerRent();renderCollection()}
 }
 function findNftListing(id){return NFTMKT.listings.find(l=>l.id===id)||
  NFTMKT.history.find(h=>h.id===id)}

@@ -171,3 +171,25 @@
 - Explorer source verification submitted (flattened + standard
   input) but NOT confirmed verified yet; retry later. Design +
   residual risks: `LITEFORGE-MARKET-ESCROW.md`.
+
+## Player rent escrow contract — LiteForge testnet (deployed 23 Dec 2026)
+
+- `LiteForgeRentEscrow` `0x28A0972fed453143E5586140CA6494559788D3A4`
+  (deploy tx `0xe6e17fee6283d5929bfd926afae411163dfc1f57bf12b8a88f7d6297778b6db9`,
+  owner Safe 2-of-3, signer server epoch 1, whitelist v2 + 4 legacy;
+  verified on-chain owner/signer/whitelist).
+- Player Rent (Bos 23 Des "Pasang aj"): owner must hold at least
+  2 NFTs, one always stays as holder NFT, only the spare can be
+  listed. NFT locks in the contract (exact approve -> list),
+  rental start is a signer EIP-712 voucher after the renter's
+  in-game AEGIS debit is held; owner receives 80% released daily
+  pro-rata, fee 20% split burn 4 / treasury 12 / Holder Pool 4.
+  Renter benefit = treasury rent (2x, cap 500/day, Fusion unlock),
+  no Holder Pool. Cancel only before rented; expiry returns the
+  NFT to the owner via keeper `returnExpired`. Owner Safe cannot
+  take listed NFTs; no rescue/sweep.
+- Tests: contract `test/player-rent-contract-23des-test.js` 15/15,
+  integration `test/player-rent-23des-e2e.js` 20/20,
+  UI `test/player-rent-23des-ui-e2e.mjs` 6/6 HP390/360.
+- Explorer source verification not submitted yet. Mainnet needs
+  external audit first.

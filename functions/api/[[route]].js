@@ -269,6 +269,29 @@ function nftRentPriceTenths(cardId, days) {
   const tier = FUSION_CARDS.includes(cardId) ? "fusion" : "ordinary";
   return NFT_RENT_PRICE_TENTHS[tier][days] || null;
 }
+/* lf-player-rent-23des (Bos 23 Des 07:42 "Pasang aj"): pemilik NFT
+   minimal 2 bisa merentalkan kelebihannya, satu NFT selalu tinggal
+   pegangan holder. Custody LiteForgeRentEscrow testnet 4441
+   (owner Safe 2-of-3, signer server, whitelist 5 kontrak NFT);
+   penyewa hanya manfaat in-game 2x/cap 500 seperti rent treasury.
+   Harga pemilik dalam pagar anti-wash, pemilik terima 80% cair
+   harian pro-rata, fee 20% dibagi burn 4 / treasury 12 /
+   Holder Pool 4 dari harga bruto. */
+const RENT_ESCROW_CONTRACT = "0x28a0972fed453143e5586140ca6494559788d3a4";
+const RENT_ESCROW_LISTING_SEC = 30 * 24 * 3600;
+const PLAYER_RENT_PRICE_BOUNDS_TENTHS = {
+  ordinary: { 1: [50, 200], 7: [250, 1000], 30: [750, 3000] },
+  fusion: { 1: [125, 500], 7: [625, 2500], 30: [2000, 8000] },
+};
+const RESC_LIST_SELECTOR = "0xdebc731d";   // list(address,uint256,uint256,uint256,uint256,uint64)
+const RESC_CANCEL_SELECTOR = "0x40e58ee5"; // cancel(uint256)
+const RESC_START_SELECTOR = "0x62392c87";  // startRent(uint256,address,uint256,uint64,uint256,uint64,bytes)
+const RESC_RETURN_SELECTOR = "0x48c5c7f4"; // returnExpired(uint256)
+const RESC_LISTINGS_SELECTOR = "0xde74e57b"; // listings(uint256)
+const RESC_LISTED_TOPIC = "0x1a28f0e34f6d0e4d3df20e87e3178bb8caa4e165e37f382ee241772003961687";
+const RESC_CANCELLED_TOPIC = "0xc41d93b8bfbf9fd7cf5bfe271fd649ab6a6fec0ea101c23b82a2a28eca2533a9";
+const RESC_RENTED_TOPIC = "0x6537a131ee32130a6863b8e5c8f69c2f331e5644b39f4f265a544896a2a6ad11";
+const RESC_RETURNED_TOPIC = "0x67ffb28c0e498947b5c148a385ed64809190a87d2a053c40be021f28c69181ec";
 
 function emptyState(username) {
   const starter = starterCounts();
@@ -833,7 +856,13 @@ function publicConfig() {
       bonusMult: NFT_RENT_BONUS_MULT, bonusDailyCap: NFT_RENT_BONUS_DAILY_CAP,
       maxActivePerUser: NFT_RENT_MAX_ACTIVE_PER_USER,
       maxRentersPerCard: NFT_RENT_MAX_RENTERS_PER_CARD,
-      holderPoolWeight: 0, splitPct: FEE_SPLIT_PCT },
+      holderPoolWeight: 0, splitPct: FEE_SPLIT_PCT,
+      playerRent: { escrowContract: RENT_ESCROW_CONTRACT,
+        minOwnedToRentOut: 2, ownerSharePct: 80,
+        feeSplitPct: { burn: 4, treasury: 12, holder: 4 },
+        priceBounds: { ordinary: { 1: [5, 20], 7: [25, 100], 30: [75, 300] },
+          fusion: { 1: [12.5, 50], 7: [62.5, 250], 30: [200, 800] } },
+        marker: "lf-player-rent-23des" } },
     nftGacha: { treasury: TREASURY_ADDRESS, series: Object.keys(NFT_GACHA_SERIES),
       box: { price: NFT_GACHA.box.price, odds: NFT_GACHA.box.odds, cards: NFT_GACHA.box.cards,
         fusionOdds: FUSION_GACHA_BOX_ODDS },
@@ -1836,6 +1865,588 @@ function mescReleaseData(listing) {
     mescWord(listing.voucher_expiry) + mescWord(160) + mescWord(65) +
     sig.padEnd(192, "0");
 }
+/* ---------- lf-player-rent-23des: helper rent NFT pemain ---------- */
+async function rescListingState(onchainId) {
+  const out = await rpcCall("eth_call", [{ to: RENT_ESCROW_CONTRACT,
+    data: RESC_LISTINGS_SELECTOR + mescWord(onchainId) }, "latest"]);
+  const h = String(out).replace(/^0x/, "");
+  const word = (i) => h.slice(i * 64, i * 64 + 64);
+  if (h.length < 64 * 10) throw new Error("bad rent listings() reply");
+  return {
+    owner: topicAddress(word(0)), nft: topicAddress(word(1)),
+    tokenId: Number(BigInt("0x" + word(2))),
+    price1: Number(BigInt("0x" + word(3))),
+    price7: Number(BigInt("0x" + word(4))),
+    price30: Number(BigInt("0x" + word(5))),
+    listingExpiresAt: Number(BigInt("0x" + word(6))),
+    rentExpiresAt: Number(BigInt("0x" + word(7))),
+    state: Number(BigInt("0x" + word(8))),
+    renter: topicAddress(word(9)),
+  };
+}
+async function rescPaused() {
+  const out = await rpcCall("eth_call", [{ to: RENT_ESCROW_CONTRACT,
+    data: MESC_PAUSED_SELECTOR }, "latest"]);
+  return BigInt(out) !== 0n;
+}
+async function rescSignerState() {
+  const [signerOut, epochOut] = await Promise.all([
+    rpcCall("eth_call", [{ to: RENT_ESCROW_CONTRACT,
+      data: "0x238ac933" }, "latest"]),
+    rpcCall("eth_call", [{ to: RENT_ESCROW_CONTRACT,
+      data: "0x5b814063" }, "latest"]),
+  ]);
+  return { signer: topicAddress(signerOut), epoch: BigInt(epochOut) };
+}
+function rescListData(listing) {
+  return RESC_LIST_SELECTOR + mescAddrWord(listing.contract_address) +
+    mescWord(listing.token_id) + mescWord(listing.price1_tenths) +
+    mescWord(listing.price7_tenths) + mescWord(listing.price30_tenths) +
+    mescWord(RENT_ESCROW_LISTING_SEC);
+}
+function rescListTxs(listing) {
+  return {
+    approve: { to: listing.contract_address, valueHex: "0x0",
+      data: APPROVE_SELECTOR + mescAddrWord(RENT_ESCROW_CONTRACT) +
+        mescWord(listing.token_id),
+      from: listing.owner_wallet, chainId: CHAIN_ID },
+    list: { to: RENT_ESCROW_CONTRACT, valueHex: "0x0",
+      data: rescListData(listing),
+      from: listing.owner_wallet, chainId: CHAIN_ID },
+  };
+}
+function rescRentDigest(onchainId, renter, days, priceTenths,
+    rentExpiresAtSec, nonce, expiry, epoch) {
+  const domainType = keccak256(enc.encode(
+    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"));
+  const domain = keccak256(_concatBytes([
+    domainType, keccak256(enc.encode("LiteForgeRentEscrow")),
+    keccak256(enc.encode("1")), _u256be(CHAIN_ID),
+    _addrWord(RENT_ESCROW_CONTRACT)]));
+  const typeHash = keccak256(enc.encode(
+    "RentStart(uint256 listingId,address renter,uint256 days_,uint256 priceTenths,uint64 rentExpiresAt,uint256 nonce,uint64 expiry,uint256 epoch)"));
+  const structHash = keccak256(_concatBytes([
+    typeHash, _u256be(onchainId), _addrWord(renter), _u256be(days),
+    _u256be(priceTenths), _u256be(rentExpiresAtSec), _u256be(nonce),
+    _u256be(expiry), _u256be(epoch)]));
+  return keccak256(_concatBytes([new Uint8Array([0x19, 0x01]), domain, structHash]));
+}
+function rescStartData(listing, rental) {
+  const sig = String(rental.voucher_sig).replace(/^0x/, "");
+  return RESC_START_SELECTOR + mescWord(listing.onchain_id) +
+    mescAddrWord(rental.renter_wallet) + mescWord(rental.duration_days) +
+    mescWord(Math.floor(rental.expires_at / 1000)) +
+    mescWord(rental.voucher_nonce) + mescWord(rental.voucher_expiry) +
+    mescWord(224) + mescWord(65) + sig.padEnd(192, "0");
+}
+/* Broadcast tx signer untuk rent pemain. Raw tx + hash dicatat CAS
+   di baris rental/listing SEBELUM broadcast; recovery menyiarkan
+   raw yang sama persis, tidak pernah tx kedua. Tabel+field dari
+   whitelist tetap, bukan input client. */
+async function rescSignerStep(db, table, row, field, rawField, data) {
+  if (!["nft_player_rentals", "nft_player_rent_listings"].includes(table) ||
+      !["lock_tx_hash", "return_tx_hash"].includes(field))
+    throw new Error("bad resc step");
+  const signer = await signerWallet();
+  if (!signer) throw new Error("Rent signer is not configured yet.");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const fresh = await db.prepare(`SELECT * FROM ${table} WHERE id = ?`)
+      .bind(row.id).first();
+    if (fresh) Object.assign(row, fresh);
+    if (row[field] && !String(row[field]).startsWith("claim:")) {
+      const receipt = await waitReceipt(row[field], 6);
+      if (receipt && receipt.status === "0x1")
+        return { ok: true, txHash: row[field] };
+      if (receipt && receipt.status !== "0x1") {
+        const clr = await db.prepare(`UPDATE ${table}
+          SET ${field} = NULL, ${rawField} = NULL, updated_at = ?
+          WHERE id = ? AND ${field} = ?`)
+          .bind(Date.now(), row.id, row[field]).run();
+        if (!clr.meta || clr.meta.changes !== 1)
+          return { pending: true, txHash: row[field] };
+        row[field] = null; row[rawField] = null;
+        continue;
+      }
+      if (!row[rawField]) return { pending: true, txHash: row[field] };
+    } else if (!row[field]) {
+      const claim = "claim:" + Date.now() + ":" + randomHex(8);
+      const upd = await db.prepare(`UPDATE ${table}
+        SET ${field} = ?, updated_at = ? WHERE id = ? AND ${field} IS NULL`)
+        .bind(claim, Date.now(), row.id).run();
+      if (!upd.meta || upd.meta.changes !== 1) return { pending: true };
+      row[field] = claim;
+    } else {
+      const claimAt = Number(String(row[field]).split(":")[1]) || 0;
+      if (Date.now() - claimAt < 120000) return { pending: true };
+      const claim = "claim:" + Date.now() + ":" + randomHex(8);
+      const upd = await db.prepare(`UPDATE ${table}
+        SET ${field} = ?, updated_at = ? WHERE id = ? AND ${field} = ?`)
+        .bind(claim, Date.now(), row.id, row[field]).run();
+      if (!upd.meta || upd.meta.changes !== 1) return { pending: true };
+      row[field] = claim;
+    }
+    const leaseOwner = await leaseAcquire(db, "signer", 90000, 40);
+    if (!leaseOwner) return { pending: true };
+    try {
+      let raw = row[rawField], txHash = row[field];
+      if (!raw || !txHash || String(txHash).startsWith("claim:")) {
+        if (parseInt(await rpcCall("eth_chainId", []), 16) !== CHAIN_ID)
+          throw new Error("RPC is on the wrong chain.");
+        await rpcCall("eth_call",
+          [{ from: signer.address, to: RENT_ESCROW_CONTRACT, data }, "latest"]);
+        let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
+        if (gasPrice < 1000000n) gasPrice = 1000000n;
+        if (gasPrice > 100000000000n) gasPrice = 100000000000n;
+        const bal = BigInt(await rpcCall("eth_getBalance",
+          [signer.address, "latest"]));
+        if (bal < gasPrice * 250000n)
+          throw new Error("Rent signer has no gas yet.");
+        const stored = await db.prepare(
+          "SELECT value FROM secrets WHERE key = ?")
+          .bind("market_signer_nonce").first();
+        const nonce = Math.max(
+          Number(BigInt(await rpcCall("eth_getTransactionCount",
+            [signer.address, "pending"]))),
+          stored ? Number(stored.value) || 0 : 0);
+        raw = signLegacyTx(signer.key, { nonce, gasPrice,
+          gasLimit: 250000, to: RENT_ESCROW_CONTRACT, value: 0n, data });
+        txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
+        const cas = await db.prepare(`UPDATE ${table}
+          SET ${field} = ?, ${rawField} = ?, updated_at = ?
+          WHERE id = ? AND ${field} = ?`)
+          .bind(txHash, raw, Date.now(), row.id, row[field]).run();
+        if (!cas.meta || cas.meta.changes !== 1) return { pending: true };
+        row[field] = txHash; row[rawField] = raw;
+        await db.prepare(`INSERT INTO secrets (key, value, created_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT(key) DO UPDATE SET
+            value = CAST(MAX(CAST(value AS INTEGER), ?) AS TEXT)`)
+          .bind("market_signer_nonce", String(nonce + 1), Date.now(),
+            nonce + 1).run();
+      }
+      try {
+        await rpcCall("eth_sendRawTransaction", [raw]);
+      } catch (e) {
+        const msg = String(e.rpcMessage || e.message || "");
+        if (/nonce too low/i.test(msg) &&
+            !(await rpcCall("eth_getTransactionByHash", [txHash]).catch(() => null))) {
+          await db.prepare(`UPDATE ${table}
+            SET ${field} = NULL, ${rawField} = NULL, updated_at = ?
+            WHERE id = ? AND ${field} = ?`)
+            .bind(Date.now(), row.id, txHash).run();
+          row[field] = null; row[rawField] = null;
+          continue;
+        }
+        if (/insufficient funds|invalid signature|gas too low/i.test(msg))
+          throw e;
+      }
+      const receipt = await waitReceipt(txHash);
+      if (!receipt) return { pending: true, txHash };
+      if (receipt.status !== "0x1") {
+        await db.prepare(`UPDATE ${table}
+          SET ${field} = NULL, ${rawField} = NULL, updated_at = ?
+          WHERE id = ? AND ${field} = ?`)
+          .bind(Date.now(), row.id, txHash).run();
+        row[field] = null; row[rawField] = null;
+        return { failed: true, txHash };
+      }
+      return { ok: true, txHash };
+    } catch (e) {
+      if (String(row[field] || "").startsWith("claim:"))
+        await db.prepare(`UPDATE ${table} SET ${field} = NULL, updated_at = ?
+          WHERE id = ? AND ${field} = ?`)
+          .bind(Date.now(), row.id, row[field]).run().catch(() => null);
+      throw e;
+    } finally {
+      await leaseRelease(db, "signer", leaseOwner);
+    }
+  }
+  return { pending: true };
+}
+/* Eligibility rent pemain: akun >=24 jam + email terverifikasi +
+   wallet terhubung. Kepemilikan dari balanceOf SEMUA kontrak NFT
+   on-chain, gagal RPC = fail-closed (null), tidak fallback catatan
+   mint untuk keputusan custody. slots = NFT di wallet - 1 pegangan
+   - listing awaiting (tokennya masih di wallet). */
+async function playerRentEligibility(db, userRow) {
+  const base = { eligible: false, reason: null, wallet: null,
+    walletNfts: 0, escrowListings: 0, totalNfts: 0, slots: 0,
+    accountAgeOk: accountAgeMs(userRow) >= 86400000,
+    emailVerified: !!(userRow && userRow.email_verified_at) };
+  if (!base.accountAgeOk) { base.reason = "Account must be at least 24 hours old."; return base; }
+  if (!base.emailVerified) { base.reason = "Verify your email in Profile → Settings first."; return base; }
+  const wallet = await linkedWallet(db, userRow.id).catch(() => null);
+  if (!wallet) { base.reason = "Connect and link your wallet first."; return base; }
+  base.wallet = wallet.address.toLowerCase();
+  const data = "0x70a08231" + base.wallet.replace("0x", "").padStart(64, "0");
+  let total = 0;
+  for (const contract of NFT_CONTRACTS) {
+    const out = await rpcCall("eth_call", [{ to: contract, data }, "latest"]);
+    if (typeof out !== "string" || !/^0x[0-9a-fA-F]+$/.test(out))
+      throw new Error("RPC balanceOf invalid");
+    total += Number(BigInt(out));
+  }
+  base.walletNfts = total;
+  const rows = await db.prepare(
+    `SELECT status, COUNT(*) AS n FROM nft_player_rent_listings
+     WHERE owner_id = ? AND status IN ('awaiting_escrow','open','rent_pending','rented')
+     GROUP BY status`).bind(userRow.id).all().catch(() => ({ results: [] }));
+  let awaiting = 0;
+  for (const r of rows.results || []) {
+    if (r.status === "awaiting_escrow") awaiting += r.n;
+    else base.escrowListings += r.n;
+  }
+  base.totalNfts = base.walletNfts + base.escrowListings;
+  base.slots = Math.max(0, base.walletNfts - 1 - awaiting);
+  base.eligible = true;
+  return base;
+}
+async function playerRentCandidates(db, userId, wallet) {
+  const rows = await db.prepare(
+    `SELECT v.card_id, v.token_id,
+            COALESCE(v.contract_address, ?) AS contract_address
+     FROM mint_vouchers v
+     WHERE v.user_id = ? AND v.status = 'confirmed' AND v.token_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
+         WHERE lower(b.contract_address) = lower(COALESCE(v.contract_address, ?))
+           AND b.token_id = v.token_id AND b.status = 'credited')
+       AND NOT EXISTS (SELECT 1 FROM nft_migrations mg
+         WHERE lower(mg.legacy_contract) = lower(COALESCE(v.contract_address, ?))
+           AND mg.legacy_token_id = v.token_id)
+       AND NOT EXISTS (SELECT 1 FROM nft_market_listings l
+         WHERE lower(l.contract_address) = lower(COALESCE(v.contract_address, ?))
+           AND l.token_id = v.token_id
+           AND l.status IN ('awaiting_escrow','open','reserved','sold_pending_release','returning'))
+       AND NOT EXISTS (SELECT 1 FROM nft_player_rent_listings p
+         WHERE lower(p.contract_address) = lower(COALESCE(v.contract_address, ?))
+           AND p.token_id = v.token_id
+           AND p.status IN ('awaiting_escrow','open','rent_pending','rented'))
+     ORDER BY v.confirmed_at DESC LIMIT 50`)
+    .bind(CONTRACT_ADDRESS, userId, CONTRACT_ADDRESS, CONTRACT_ADDRESS,
+      CONTRACT_ADDRESS, CONTRACT_ADDRESS).all().catch(() => ({ results: [] }));
+  const seen = new Set(), out = [];
+  for (const r of rows.results || []) {
+    const contract = canonicalNftContract(r.contract_address);
+    if (!contract || !NFT_RENT_CARDS.includes(r.card_id)) continue;
+    const key = contract.toLowerCase() + ":" + r.token_id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const owner = await nftOwnerOf(contract, r.token_id).catch(() => null);
+    if (owner !== wallet) continue;
+    out.push({ cardId: r.card_id, tokenId: r.token_id,
+      contractAddress: contract, fusion: FUSION_CARDS.includes(r.card_id) });
+  }
+  return out;
+}
+function playerRentListingPublic(r, userId) {
+  return { id: r.id, cardId: r.card_id, tokenId: r.token_id,
+    contractAddress: r.contract_address, fusion: !!r.fusion,
+    owner: r.owner_name || null, ownerWallet: r.owner_wallet,
+    mine: userId ? r.owner_id === userId : false,
+    prices: { 1: r.price1_tenths / 10, 7: r.price7_tenths / 10,
+      30: r.price30_tenths / 10 },
+    status: r.status, onchainId: r.onchain_id || null,
+    listTxHash: r.list_tx_hash || null,
+    listingExpiresAt: r.listing_expires_at || null,
+    createdAt: r.created_at, updatedAt: r.updated_at };
+}
+function playerRentRentalPublic(r) {
+  return { id: r.id, listingId: r.listing_id, cardId: r.card_id || null,
+    tokenId: r.token_id || null, ownerId: r.owner_id,
+    renterId: r.renter_id, days: r.duration_days,
+    price: r.price_tenths / 10, ownerShare: r.owner_share_tenths / 10,
+    released: r.released_tenths / 10,
+    unreleased: Math.max(0, r.owner_share_tenths - r.released_tenths) / 10,
+    startsAt: r.starts_at, expiresAt: r.expires_at, status: r.status,
+    lockTxHash: String(r.lock_tx_hash || "").startsWith("claim:")
+      ? null : r.lock_tx_hash };
+}
+/* Cairkan bagian pemilik pro-rata harian. Gate transaksi unik per
+   target released membuat retry/race tidak dobel kredit. */
+async function releasePlayerRentShare(db, rental, now = Date.now()) {
+  if (!rental || !["active", "returned"].includes(rental.status)) return rental;
+  const span = Math.max(1, rental.expires_at - rental.starts_at);
+  const elapsed = Math.min(span, Math.max(0, now - rental.starts_at));
+  const target = rental.status === "returned" || now >= rental.expires_at
+    ? rental.owner_share_tenths
+    : Math.floor(rental.owner_share_tenths * elapsed / span);
+  if (target <= rental.released_tenths) return rental;
+  const amount = target - rental.released_tenths;
+  const detail = JSON.stringify({ rentalId: rental.id,
+    listingId: rental.listing_id, releasedTenths: target,
+    amount: amount / 10 });
+  const gate = `EXISTS (SELECT 1 FROM nft_player_rentals
+      WHERE id = '${String(rental.id).replace(/'/g, "")}'
+        AND released_tenths = ${target})
+    AND NOT EXISTS (SELECT 1 FROM transactions
+      WHERE user_id = ${Number(rental.owner_id)}
+        AND kind = 'player_rent_release'
+        AND detail LIKE '%"rentalId":"${String(rental.id).replace(/'/g, "")}","listingId":"${String(rental.listing_id).replace(/'/g, "")}","releasedTenths":${target}%')`;
+  await db.batch([
+    db.prepare(`UPDATE nft_player_rentals
+      SET released_tenths = ?, updated_at = ?
+      WHERE id = ? AND released_tenths = ? AND status IN ('active','returned')`)
+      .bind(target, now, rental.id, rental.released_tenths),
+    db.prepare(`INSERT OR IGNORE INTO economy
+      (user_id, gems, coin, token_tenths, wins, losses, rp, story, snapshot_at, updated_at)
+      SELECT id, 0, 0, 0, 0, 0, 0, 0, ?, ? FROM users
+      WHERE id = ? AND ${gate}`).bind(now, now, rental.owner_id),
+    db.prepare(`UPDATE economy SET token_tenths = token_tenths + ?,
+        updated_at = ? WHERE user_id = ? AND ${gate}`)
+      .bind(amount, now, rental.owner_id),
+    db.prepare(`INSERT INTO transactions (user_id, kind, detail, created_at)
+      SELECT ?, 'player_rent_release', ?, ? WHERE ${gate}`)
+      .bind(rental.owner_id, detail, now),
+  ]);
+  return db.prepare("SELECT * FROM nft_player_rentals WHERE id = ?")
+    .bind(rental.id).first();
+}
+async function releaseAllPlayerRentShares(db, ownerId = null) {
+  const rows = await db.prepare(
+    `SELECT * FROM nft_player_rentals
+     WHERE status IN ('active','returned')
+       AND released_tenths < owner_share_tenths
+       ${ownerId ? "AND owner_id = ?" : ""}
+     ORDER BY expires_at ASC LIMIT 20`)
+    .bind(...(ownerId ? [ownerId] : [])).all().catch(() => ({ results: [] }));
+  for (const r of rows.results || [])
+    await releasePlayerRentShare(db, r).catch(() => null);
+}
+/* Finalisasi rental sesudah kunci on-chain terbukti: manfaat
+   penyewa masuk nft_rentals (jalur 2x/cap500/Fusion unlock yang
+   sama), fee 20% dibagi, listing jadi rented. Satu batch atomik,
+   digate status pending_lock rental ini. */
+async function finalizePlayerRent(db, listing, rental) {
+  const now = Date.now();
+  const feeTenths = rental.price_tenths - rental.owner_share_tenths;
+  const gate = `EXISTS (SELECT 1 FROM nft_player_rentals
+    WHERE id = '${String(rental.id).replace(/'/g, "")}' AND status = 'active')`;
+  const fee = feeSplitStmts(db, feeTenths, "marketplace",
+    "player-rent:" + rental.id, gate);
+  const res = await db.batch([
+    db.prepare(`UPDATE nft_player_rentals SET status = 'active', updated_at = ?
+      WHERE id = ? AND status = 'pending_lock'`).bind(now, rental.id),
+    db.prepare(`UPDATE nft_player_rent_listings
+      SET status = 'rented', updated_at = ?
+      WHERE id = ? AND status IN ('open','rent_pending') AND ${gate}`)
+      .bind(now, listing.id),
+    db.prepare(`INSERT OR IGNORE INTO nft_rentals
+      (id, user_id, card_id, fusion, price_tenths, duration_days,
+       starts_at, expires_at, request_id, created_at)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gate}`)
+      .bind("prent-" + rental.id, rental.renter_id, listing.card_id,
+        listing.fusion ? 1 : 0, rental.price_tenths, rental.duration_days,
+        rental.starts_at, rental.expires_at, rental.request_id, now),
+    ...fee.stmts,
+    db.prepare(`INSERT INTO transactions (user_id, kind, detail, created_at)
+      SELECT ?, 'player_rent_started', ?, ? WHERE ${gate}
+        AND NOT EXISTS (SELECT 1 FROM transactions
+          WHERE user_id = ? AND kind = 'player_rent_started'
+            AND detail LIKE '%"rentalId":"${String(rental.id).replace(/'/g, "")}"%')`)
+      .bind(rental.renter_id, JSON.stringify({ rentalId: rental.id,
+        listingId: listing.id, cardId: listing.card_id,
+        tokenId: listing.token_id, days: rental.duration_days,
+        price: rental.price_tenths / 10,
+        ownerShare: rental.owner_share_tenths / 10,
+        fee: feeTenths / 10, expiresAt: rental.expires_at }), now,
+        rental.renter_id),
+    db.prepare(`INSERT INTO transactions (user_id, kind, detail, created_at)
+      SELECT ?, 'player_rent_out_started', ?, ? WHERE ${gate}
+        AND NOT EXISTS (SELECT 1 FROM transactions
+          WHERE user_id = ? AND kind = 'player_rent_out_started'
+            AND detail LIKE '%"rentalId":"${String(rental.id).replace(/'/g, "")}"%')`)
+      .bind(rental.owner_id, JSON.stringify({ rentalId: rental.id,
+        listingId: listing.id, cardId: listing.card_id,
+        tokenId: listing.token_id, days: rental.duration_days,
+        price: rental.price_tenths / 10,
+        ownerShare: rental.owner_share_tenths / 10,
+        expiresAt: rental.expires_at }), now, rental.owner_id),
+  ]);
+  const fresh = await db.prepare("SELECT * FROM nft_player_rentals WHERE id = ?")
+    .bind(rental.id).first();
+  return fresh;
+}
+/* Refund rental yang gagal kunci: harga penuh balik penyewa,
+   listing buka lagi (kalau belum kedaluwarsa). Fee/manfaat belum
+   pernah jalan di jalur ini, jadi tidak ada yang perlu dibalik. */
+async function refundPlayerRent(db, listing, rental, reason) {
+  const now = Date.now();
+  const gate = `EXISTS (SELECT 1 FROM nft_player_rentals
+    WHERE id = '${String(rental.id).replace(/'/g, "")}' AND status = 'refunded')`;
+  await db.batch([
+    db.prepare(`UPDATE nft_player_rentals
+      SET status = 'refunded', error = ?, updated_at = ?
+      WHERE id = ? AND status = 'pending_lock'`).bind(reason, now, rental.id),
+    db.prepare(`UPDATE nft_player_rent_listings
+      SET status = CASE WHEN listing_expires_at > ? THEN 'open' ELSE 'expired' END,
+          updated_at = ?
+      WHERE id = ? AND status = 'rent_pending' AND ${gate}`)
+      .bind(now, now, listing.id),
+    db.prepare(`UPDATE economy SET token_tenths = token_tenths + ?,
+        updated_at = ? WHERE user_id = ? AND ${gate}`)
+      .bind(rental.price_tenths, now, rental.renter_id),
+    db.prepare(`INSERT INTO transactions (user_id, kind, detail, created_at)
+      SELECT ?, 'player_rent_refund', ?, ? WHERE ${gate}
+        AND NOT EXISTS (SELECT 1 FROM transactions
+          WHERE user_id = ? AND kind = 'player_rent_refund'
+            AND detail LIKE '%"rentalId":"${String(rental.id).replace(/'/g, "")}"%')`)
+      .bind(rental.renter_id, JSON.stringify({ rentalId: rental.id,
+        listingId: listing.id, amount: rental.price_tenths / 10, reason }),
+        now, rental.renter_id),
+  ]);
+  return db.prepare("SELECT * FROM nft_player_rentals WHERE id = ?")
+    .bind(rental.id).first();
+}
+/* Sinkron listing DB dengan kontrak + keeper expiry terbatas.
+   Dipanggil route player-rent; gagal RPC tidak mengarang keadaan. */
+async function syncPlayerRentListing(db, listing, tryReturn = false) {
+  if (!listing || !listing.onchain_id) return listing;
+  if (!["open", "rent_pending", "rented"].includes(listing.status))
+    return listing;
+  let st;
+  try { st = await rescListingState(listing.onchain_id); }
+  catch (e) { return listing; }
+  const now = Date.now();
+  if (st.state === 3 || st.state === 4) { // CANCELLED / RETURNED
+    const rental = await db.prepare(
+      `SELECT * FROM nft_player_rentals WHERE listing_id = ?
+       ORDER BY created_at DESC LIMIT 1`).bind(listing.id).first()
+      .catch(() => null);
+    if (rental && rental.status === "pending_lock")
+      await refundPlayerRent(db, listing, rental,
+        "Listing was cancelled on-chain before the rental locked.");
+    if (rental && rental.status === "active") {
+      await db.prepare(`UPDATE nft_player_rentals
+        SET status = 'returned', updated_at = ?
+        WHERE id = ? AND status = 'active'`).bind(now, rental.id).run();
+      await releasePlayerRentShare(db,
+        { ...rental, status: "returned" }, now).catch(() => null);
+    }
+    await db.prepare(`UPDATE nft_player_rent_listings
+      SET status = ?, updated_at = ?
+      WHERE id = ? AND status IN ('open','rent_pending','rented')`)
+      .bind(st.state === 3 ? "cancelled" : "returned", now, listing.id).run();
+  } else if (st.state === 2 && listing.status !== "rented") {
+    const rental = await db.prepare(
+      `SELECT * FROM nft_player_rentals WHERE listing_id = ?
+         AND status = 'pending_lock' ORDER BY created_at DESC LIMIT 1`)
+      .bind(listing.id).first().catch(() => null);
+    if (rental) await finalizePlayerRent(db, listing, rental);
+    else await db.prepare(`UPDATE nft_player_rent_listings
+      SET status = 'rented', updated_at = ? WHERE id = ?`)
+      .bind(now, listing.id).run();
+  } else if (tryReturn && (st.state === 1 || st.state === 2)) {
+    /* Expiry kontrak memakai jam chain, bukan jam dinding server. */
+    let chainNowMs = now;
+    try {
+      const blk = await rpcCall("eth_getBlockByNumber", ["latest", false]);
+      if (blk && blk.timestamp) chainNowMs = Number(BigInt(blk.timestamp)) * 1000;
+    } catch (e) {}
+    if (!((st.state === 1 && chainNowMs > st.listingExpiresAt * 1000) ||
+          (st.state === 2 && chainNowMs > st.rentExpiresAt * 1000)))
+      return db.prepare("SELECT * FROM nft_player_rent_listings WHERE id = ?")
+        .bind(listing.id).first();
+    const step = await rescSignerStep(db, "nft_player_rent_listings",
+      listing, "return_tx_hash", "return_raw",
+      RESC_RETURN_SELECTOR + mescWord(listing.onchain_id)).catch(() => null);
+    if (step && step.ok) return syncPlayerRentListing(db,
+      await db.prepare("SELECT * FROM nft_player_rent_listings WHERE id = ?")
+        .bind(listing.id).first(), false);
+  }
+  return db.prepare("SELECT * FROM nft_player_rent_listings WHERE id = ?")
+    .bind(listing.id).first();
+}
+/* Coba kunci rental pending ke kontrak. Voucher dibuat/disimpan
+   sebelum broadcast; kedaluwarsa tanpa terpakai = voucher baru.
+   Hasil: {rental} aktif, {pending:true}, atau {refunded:true}. */
+async function attemptPlayerRentLock(db, listing, rental) {
+  let st;
+  try { st = await rescListingState(listing.onchain_id); }
+  catch (e) { return { pending: true, error: "RPC unavailable" }; }
+  if (st.state === 2 && st.renter === rental.renter_wallet)
+    return { rental: await finalizePlayerRent(db, listing, rental) };
+  if (st.state === 3 || st.state === 4) {
+    const r = await refundPlayerRent(db, listing, rental,
+      "Listing was cancelled on-chain before the rental locked.");
+    return { refunded: true, rental: r };
+  }
+  if (st.state !== 1) return { pending: true };
+  if (Date.now() > rental.expires_at - 3600000) {
+    const r = await refundPlayerRent(db, listing, rental,
+      "Rental lock took too long — payment refunded in full.");
+    return { refunded: true, rental: r };
+  }
+  const signer = await signerWallet();
+  if (!signer) return { pending: true, error: "signer not configured" };
+  let sstate;
+  try {
+    if (await rescPaused()) return { pending: true, error: "paused" };
+    sstate = await rescSignerState();
+  } catch (e) { return { pending: true, error: "RPC unavailable" }; }
+  if (sstate.signer !== SIGNER_ADDRESS.toLowerCase())
+    return { pending: true, error: "signer rotated" };
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!rental.voucher_sig || !rental.voucher_expiry ||
+      rental.voucher_expiry <= nowSec + 60) {
+    if (rental.lock_tx_hash &&
+        !String(rental.lock_tx_hash).startsWith("claim:")) {
+      const rc = await waitReceipt(rental.lock_tx_hash, 3);
+      if (!rc) return { pending: true };
+      if (rc.status === "0x1")
+        return { rental: await finalizePlayerRent(db, listing, rental) };
+    }
+    const nonce = BigInt("0x" + randomHex(16)).toString();
+    const expiry = nowSec + 50 * 60;
+    const sig = signDigest(signer.key, rescRentDigest(
+      listing.onchain_id, rental.renter_wallet, rental.duration_days,
+      rental.price_tenths, Math.floor(rental.expires_at / 1000),
+      nonce, expiry, sstate.epoch));
+    const upd = await db.prepare(`UPDATE nft_player_rentals
+      SET voucher_nonce = ?, voucher_expiry = ?, voucher_sig = ?,
+        lock_tx_hash = NULL, lock_raw = NULL, updated_at = ?
+      WHERE id = ? AND status = 'pending_lock'`)
+      .bind(nonce, expiry, sig, Date.now(), rental.id).run();
+    if (!upd.meta || upd.meta.changes !== 1) return { pending: true };
+    rental.voucher_nonce = nonce; rental.voucher_expiry = expiry;
+    rental.voucher_sig = sig; rental.lock_tx_hash = null;
+    rental.lock_raw = null;
+  }
+  try {
+    const step = await rescSignerStep(db, "nft_player_rentals", rental,
+      "lock_tx_hash", "lock_raw", rescStartData(listing, rental));
+    if (step.ok)
+      return { rental: await finalizePlayerRent(db, listing, rental) };
+    if (step.failed) {
+      const st2 = await rescListingState(listing.onchain_id).catch(() => null);
+      if (st2 && st2.state === 2 && st2.renter === rental.renter_wallet)
+        return { rental: await finalizePlayerRent(db, listing, rental) };
+      if (st2 && (st2.state === 3 || st2.state === 4)) {
+        const r = await refundPlayerRent(db, listing, rental,
+          "Listing was cancelled on-chain before the rental locked.");
+        return { refunded: true, rental: r };
+      }
+      return { pending: true, error: "lock tx failed, retrying" };
+    }
+    return { pending: true };
+  } catch (e) {
+    return { pending: true, error: String((e && e.message) || e) };
+  }
+}
+async function keeperPlayerRent(db) {
+  await releaseAllPlayerRentShares(db).catch(() => null);
+  const rows = await db.prepare(
+    `SELECT * FROM nft_player_rent_listings
+     WHERE status IN ('open','rent_pending','rented') AND onchain_id IS NOT NULL
+     ORDER BY updated_at ASC LIMIT 5`).all().catch(() => ({ results: [] }));
+  for (const r of rows.results || [])
+    await syncPlayerRentListing(db, r, true).catch(() => null);
+  await db.prepare(`UPDATE nft_player_rent_listings
+    SET status = 'expired', updated_at = ?
+    WHERE status = 'awaiting_escrow' AND created_at < ?`)
+    .bind(Date.now(), Date.now() - NFT_MARKET_LIST_TTL_MS).run()
+    .catch(() => null);
+}
+
 /* Sinkron DB dengan kontrak untuk listing kontrak yang masih aktif
    di DB: terjual zkLTC di luar verify (pembeli tutup halaman) tetap
    difinalisasi ke pembeli on-chain; cancel/return penjual menutup
@@ -2610,6 +3221,52 @@ const MIGRATIONS = [
     // Tournament. Akun lama default 0 (welcome sudah tercampur
     // hasil main, tidak ditarik mundur). Aditif saja.
     `ALTER TABLE economy ADD COLUMN gems_welcome_locked INTEGER NOT NULL DEFAULT 0`,
+  ]},
+  { version: 41, statements: [
+    // lf-player-rent-23des (Bos 23 Des 07:42): rent NFT milik
+    // pemain, syarat minimal 2 NFT. Tabel terpisah dari rent
+    // treasury; manfaat penyewa tetap lewat nft_rentals.
+    // Aditif saja, akun/aset lama utuh.
+    `CREATE TABLE IF NOT EXISTS nft_player_rent_listings (
+      id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL,
+      owner_wallet TEXT NOT NULL, contract_address TEXT NOT NULL,
+      token_id INTEGER NOT NULL, card_id TEXT NOT NULL,
+      fusion INTEGER NOT NULL DEFAULT 0,
+      price1_tenths INTEGER NOT NULL, price7_tenths INTEGER NOT NULL,
+      price30_tenths INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'awaiting_escrow',
+      onchain_id INTEGER, list_tx_hash TEXT,
+      listing_expires_at INTEGER,
+      return_tx_hash TEXT, return_raw TEXT, error TEXT,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_player_rent_token_active
+     ON nft_player_rent_listings (contract_address, token_id)
+     WHERE status IN ('awaiting_escrow','open','rent_pending','rented')`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_player_rent_onchain_id
+     ON nft_player_rent_listings (onchain_id) WHERE onchain_id IS NOT NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_player_rent_list_tx
+     ON nft_player_rent_listings (list_tx_hash) WHERE list_tx_hash IS NOT NULL`,
+    `CREATE INDEX IF NOT EXISTS idx_player_rent_owner_status
+     ON nft_player_rent_listings (owner_id, status, created_at)`,
+    `CREATE TABLE IF NOT EXISTS nft_player_rentals (
+      id TEXT PRIMARY KEY, listing_id TEXT NOT NULL,
+      owner_id INTEGER NOT NULL, renter_id INTEGER NOT NULL,
+      renter_wallet TEXT NOT NULL, duration_days INTEGER NOT NULL,
+      price_tenths INTEGER NOT NULL, owner_share_tenths INTEGER NOT NULL,
+      released_tenths INTEGER NOT NULL DEFAULT 0,
+      starts_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending_lock',
+      request_id TEXT NOT NULL,
+      voucher_nonce TEXT, voucher_expiry INTEGER, voucher_sig TEXT,
+      lock_tx_hash TEXT, lock_raw TEXT, error TEXT,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      UNIQUE(renter_id, request_id))`,
+    `CREATE INDEX IF NOT EXISTS idx_player_rentals_listing
+     ON nft_player_rentals (listing_id, created_at)`,
+    `CREATE INDEX IF NOT EXISTS idx_player_rentals_owner
+     ON nft_player_rentals (owner_id, status, expires_at)`,
+    `CREATE INDEX IF NOT EXISTS idx_player_rentals_renter
+     ON nft_player_rentals (renter_id, status, expires_at)`,
   ]},
 ];
 
@@ -4133,11 +4790,17 @@ async function fusionNftUnlocked(db, userId) {
                    lower(COALESCE(v.contract_address, ?))
              AND l.token_id = v.token_id
              AND l.status IN ('awaiting_escrow','open','reserved',
-                              'sold_pending_release','returning'))`)
+                              'sold_pending_release','returning'))
+         AND NOT EXISTS (SELECT 1 FROM nft_player_rent_listings p
+           WHERE p.owner_id = v.user_id
+             AND lower(p.contract_address) =
+                   lower(COALESCE(v.contract_address, ?))
+             AND p.token_id = v.token_id
+             AND p.status IN ('open','rent_pending','rented'))`)
       .bind(FUSION_CONTRACT_ADDRESS, userId, FUSION_CONTRACT_ADDRESS,
         FUSION_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS,
         FUSION_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS,
-        FUSION_CONTRACT_ADDRESS).all();
+        FUSION_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS).all();
     const recs = (rows.results || []).filter((r) => FUSION_CARDS.includes(r.card_id));
     if (!recs.length) return [];
     const wallet = await linkedWallet(db, userId).catch(() => null);
@@ -6203,9 +6866,13 @@ async function isNftHolderOnChain(db, userId) {
          WHERE l.contract_address = COALESCE(v.contract_address, ?)
            AND l.token_id = v.token_id AND l.seller_id = v.user_id
            AND l.status IN ('awaiting_escrow','open','reserved',
-                            'sold_pending_release','returning'))`)
+                            'sold_pending_release','returning'))
+       AND NOT EXISTS (SELECT 1 FROM nft_player_rent_listings p
+         WHERE p.contract_address = COALESCE(v.contract_address, ?)
+           AND p.token_id = v.token_id AND p.owner_id = v.user_id
+           AND p.status IN ('open','rent_pending','rented'))`)
     .bind(userId, CONTRACT_ADDRESS, CONTRACT_ADDRESS,
-      CONTRACT_ADDRESS).all()
+      CONTRACT_ADDRESS, CONTRACT_ADDRESS).all()
     .catch(async () => db.prepare(
       `SELECT v.card_id FROM mint_vouchers v
        WHERE v.user_id = ? AND v.status = 'confirmed'
@@ -6244,9 +6911,13 @@ async function holderPoolMintRecordCounts(db, userId = null) {
          WHERE l.contract_address = COALESCE(v.contract_address, ?)
            AND l.token_id = v.token_id AND l.seller_id = v.user_id
            AND l.status IN ('awaiting_escrow','open','reserved',
-                            'sold_pending_release','returning'))`)
+                            'sold_pending_release','returning'))
+       AND NOT EXISTS (SELECT 1 FROM nft_player_rent_listings p
+         WHERE p.contract_address = COALESCE(v.contract_address, ?)
+           AND p.token_id = v.token_id AND p.owner_id = v.user_id
+           AND p.status IN ('open','rent_pending','rented'))`)
     .bind(...(userId ? [userId] : []), CONTRACT_ADDRESS,
-      CONTRACT_ADDRESS, CONTRACT_ADDRESS)
+      CONTRACT_ADDRESS, CONTRACT_ADDRESS, CONTRACT_ADDRESS)
     .all().catch(() => ({ results: [] }));
   const seen = new Set(); let ordinary = 0, fusion = 0;
   for (const r of rows.results || []) {
@@ -13004,6 +13675,544 @@ export async function onRequest(context) {
       return json({ ...result, rental: await rentalByRequest(),
         mine: await activeNftRentals(db, user.id),
         state: await syncMirror(db, user) });
+    }
+
+    /* ---------- RENT NFT MILIK PEMAIN (Bos 23 Des 07:42) ----------
+       Minimal 2 NFT: satu pegangan holder, kelebihannya direntalkan
+       lewat LiteForgeRentEscrow. Penyewa manfaat 2x/cap 500. */
+    if (route.startsWith("nft-rent/player-")) {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Login to use Player Rent." }, 401);
+      await ensureEconomy(db, user);
+      const body = method === "POST" ? await request.json().catch(() => ({})) : {};
+      if (method === "POST" &&
+          !(await claimRateSlot(db, `playerrent|${user.id}`, 40, RATE_WINDOW_MS)))
+        return json({ error: "Too many requests. Try again in a few minutes." }, 429);
+      await keeperPlayerRent(db).catch(() => null);
+      const withOwner = `SELECT l.*, u.username AS owner_name
+        FROM nft_player_rent_listings l JOIN users u ON u.id = l.owner_id`;
+      const myRentals = async () => {
+        const rows = await db.prepare(
+          `SELECT r.*, l.card_id, l.token_id FROM nft_player_rentals r
+           JOIN nft_player_rent_listings l ON l.id = r.listing_id
+           WHERE r.renter_id = ? OR r.owner_id = ?
+           ORDER BY r.created_at DESC LIMIT 40`).bind(user.id, user.id).all();
+        return (rows.results || []).map((r) => ({
+          ...playerRentRentalPublic(r),
+          role: r.owner_id === user.id ? "owner" : "renter" }));
+      };
+
+      if (route === "nft-rent/player-catalog" && method === "GET") {
+        const rows = await db.prepare(`${withOwner}
+          WHERE l.status = 'open' AND l.listing_expires_at > ?
+          ORDER BY l.price7_tenths ASC, l.created_at DESC LIMIT 100`)
+          .bind(Date.now()).all();
+        let eligibility = null, candidates = [];
+        try {
+          eligibility = await playerRentEligibility(db, user);
+          if (eligibility.eligible && eligibility.slots > 0)
+            candidates = await playerRentCandidates(db, user.id,
+              eligibility.wallet);
+        } catch (e) {
+          eligibility = { eligible: false, slots: 0, walletNfts: 0,
+            totalNfts: 0, reason: "Could not reach the LiteForge RPC. Try again." };
+        }
+        return json({ ok: true, serverTime: Date.now(),
+          escrowContract: RENT_ESCROW_CONTRACT,
+          listings: (rows.results || []).map((r) =>
+            playerRentListingPublic(r, user.id)),
+          eligibility, candidates,
+          mine: await activeNftRentals(db, user.id),
+          rentals: await myRentals() });
+      }
+
+      if (route === "nft-rent/player-mine" && method === "GET") {
+        await releaseAllPlayerRentShares(db, user.id).catch(() => null);
+        const rows = await db.prepare(`${withOwner}
+          WHERE l.owner_id = ? ORDER BY l.created_at DESC LIMIT 40`)
+          .bind(user.id).all();
+        return json({ ok: true, escrowContract: RENT_ESCROW_CONTRACT,
+          listings: (rows.results || []).map((r) =>
+            playerRentListingPublic(r, user.id)),
+          rentals: await myRentals(),
+          mine: await activeNftRentals(db, user.id),
+          state: await syncMirror(db, user) });
+      }
+
+      if (route === "nft-rent/player-list-intent" && method === "POST") {
+        let eligibility;
+        try { eligibility = await playerRentEligibility(db, user); }
+        catch (e) { return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502); }
+        if (!eligibility.eligible)
+          return json({ error: eligibility.reason }, 403);
+        if (eligibility.totalNfts < 2)
+          return json({ error: "You need at least 2 NFTs to rent one out. Your only NFT stays with you." }, 403);
+        if (eligibility.slots < 1)
+          return json({ error: "All your spare NFTs are already listed. One NFT always stays with you as your holder NFT." }, 409);
+        try {
+          if (await rescPaused())
+            return json({ error: "Player Rent escrow is paused — listing is closed for now." }, 503);
+        } catch (e) { return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502); }
+        const contract = canonicalNftContract(body.contractAddress);
+        const tokenId = Number(body.tokenId);
+        if (!contract) return json({ error: "Unknown NFT contract." }, 400);
+        if (!Number.isInteger(tokenId) || tokenId <= 0)
+          return json({ error: "Invalid token id." }, 400);
+        let owner, cardId;
+        try {
+          owner = await nftOwnerOf(contract, tokenId);
+          cardId = owner ? await nftCardOf(contract, tokenId) : null;
+        } catch (e) { return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502); }
+        if (!owner) return json({ error: "That NFT does not exist on-chain." }, 400);
+        if (owner !== eligibility.wallet)
+          return json({ error: "Only the on-chain owner can rent out this NFT. ownerOf is not your linked wallet." }, 403);
+        if (!NFT_RENT_CARDS.includes(cardId) ||
+            !cardValidOnContract(cardId, contract))
+          return json({ error: "That token is not a LiteForge NFT card." }, 400);
+        const fusion = FUSION_CARDS.includes(cardId);
+        const bounds = PLAYER_RENT_PRICE_BOUNDS_TENTHS[fusion ? "fusion" : "ordinary"];
+        const pricesIn = body.prices || {};
+        const priceTenths = {};
+        for (const days of NFT_RENT_DURATIONS) {
+          const scaled = parseScaledPrice(
+            pricesIn[days] ?? pricesIn[String(days)] ?? body["price" + days], 1);
+          if (scaled === null || scaled < BigInt(bounds[days][0]) ||
+              scaled > BigInt(bounds[days][1]))
+            return json({ error: "Price for " + days + " day(s) must be between " +
+              (bounds[days][0] / 10) + " and " + (bounds[days][1] / 10) +
+              " AEGIS for this NFT." }, 400);
+          priceTenths[days] = Number(scaled);
+        }
+        if (!(priceTenths[7] >= priceTenths[1] &&
+              priceTenths[30] >= priceTenths[7]))
+          return json({ error: "Longer rentals must not cost less than shorter ones." }, 400);
+        if (await activeNftListing(db, contract, tokenId))
+          return json({ error: "That NFT already has an active marketplace listing." }, 409);
+        const fusionReserved = await db.prepare(
+          `SELECT r.order_id FROM fusion_material_reservations r
+           JOIN fusion_combine_orders o ON o.id = r.order_id
+           WHERE r.contract_address = ? AND r.token_id = ?
+             AND o.status IN ('awaiting_burns','voucher_issued')`)
+          .bind(contract, tokenId).first().catch(() => null);
+        if (fusionReserved)
+          return json({ error: "That NFT is reserved by a Fusion order. Finish or cancel that order first." }, 409);
+        const burned = await db.prepare(`SELECT status FROM nft_burn_claims_v2
+          WHERE contract_address = ? AND token_id = ?`)
+          .bind(contract, tokenId).first().catch(() => null);
+        if (burned) return json({ error: "That NFT was already burned." }, 409);
+        const id = "pr" + randomHex(10), now = Date.now();
+        try {
+          await db.prepare(`INSERT INTO nft_player_rent_listings
+            (id, owner_id, owner_wallet, contract_address, token_id, card_id,
+             fusion, price1_tenths, price7_tenths, price30_tenths, status,
+             created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_escrow', ?, ?)`)
+            .bind(id, user.id, eligibility.wallet, contract, tokenId, cardId,
+              fusion ? 1 : 0, priceTenths[1], priceTenths[7], priceTenths[30],
+              now, now).run();
+        } catch (e) {
+          return json({ error: "That NFT already has an active rent listing." }, 409);
+        }
+        await ledger(db, user.id, "player_rent_list_intent",
+          { listingId: id, cardId, tokenId, contract,
+            prices: { 1: priceTenths[1] / 10, 7: priceTenths[7] / 10,
+              30: priceTenths[30] / 10 }, escrow: RENT_ESCROW_CONTRACT });
+        const listing = await db.prepare(
+          "SELECT * FROM nft_player_rent_listings WHERE id = ?")
+          .bind(id).first();
+        return json({ ok: true,
+          listing: playerRentListingPublic(listing, user.id),
+          escrowContract: RENT_ESCROW_CONTRACT, ...rescListTxs(listing) }, 201);
+      }
+
+      if (route === "nft-rent/player-list-tx" && method === "POST") {
+        const listing = await db.prepare(
+          "SELECT * FROM nft_player_rent_listings WHERE id = ? AND owner_id = ?")
+          .bind(String(body.listingId || ""), user.id).first();
+        if (!listing) return json({ error: "Rent listing not found for this account." }, 404);
+        if (listing.status !== "awaiting_escrow")
+          return json({ error: "This rent listing is not awaiting an escrow deposit." }, 409);
+        return json({ ok: true,
+          listing: playerRentListingPublic(listing, user.id),
+          escrowContract: RENT_ESCROW_CONTRACT, ...rescListTxs(listing) });
+      }
+
+      if (route === "nft-rent/player-confirm" && method === "POST") {
+        const listing = await db.prepare(
+          "SELECT * FROM nft_player_rent_listings WHERE id = ? AND owner_id = ?")
+          .bind(String(body.listingId || ""), user.id).first();
+        if (!listing) return json({ error: "Rent listing not found for this account." }, 404);
+        const txHash = String(body.txHash || "").toLowerCase();
+        if (!/^0x[0-9a-f]{64}$/.test(txHash))
+          return json({ error: "Invalid transaction hash." }, 400);
+        if (listing.status === "open" && listing.list_tx_hash === txHash)
+          return json({ ok: true, already: true,
+            listing: playerRentListingPublic(listing, user.id),
+            state: await syncMirror(db, user) });
+        if (!["awaiting_escrow", "expired"].includes(listing.status))
+          return json({ error: "This rent listing is not awaiting an escrow deposit." }, 409);
+        const used = await db.prepare(
+          "SELECT id FROM nft_player_rent_listings WHERE list_tx_hash = ?")
+          .bind(txHash).first();
+        if (used) return json({ error: "That transaction was already used." }, 409);
+        let tx, receipt, block, ownerNow;
+        try {
+          tx = await rpcCall("eth_getTransactionByHash", [txHash]);
+          receipt = await rpcCall("eth_getTransactionReceipt", [txHash]);
+          if (receipt && receipt.blockNumber)
+            block = await rpcCall("eth_getBlockByNumber",
+              [receipt.blockNumber, false]);
+          ownerNow = await nftOwnerOf(listing.contract_address, listing.token_id);
+        } catch (e) {
+          return json({ error: "Could not reach the LiteForge RPC. Your NFT is safe — tap Verify again, do not list it again." }, 502);
+        }
+        if (!tx || !receipt)
+          return json({ error: "Listing not mined yet. Wait a few seconds and tap Verify again — do not list the NFT again." }, 409);
+        try {
+          if (!(await txConfirmedEnough(receipt)))
+            return json({ error: "Listing is confirming on-chain (needs 2 confirmations). Wait a few seconds and tap Verify again.", code: "confirming" }, 409);
+        } catch (e) {
+          return json({ error: "Could not reach the LiteForge RPC. Tap Verify again." }, 502);
+        }
+        const reject = (msg) => json({ error: msg }, 400);
+        if (receipt.status !== "0x1")
+          return reject("Listing failed on-chain. The NFT is still yours.");
+        if ((tx.from || "").toLowerCase() !== listing.owner_wallet)
+          return reject("Listing must be sent from your linked wallet.");
+        if ((tx.to || "").toLowerCase() !== RENT_ESCROW_CONTRACT)
+          return reject("Listing was not sent to the rent escrow contract.");
+        if (BigInt(tx.value || "0x0") !== 0n)
+          return reject("Listing must carry 0 zkLTC value (gas only).");
+        let onchainId = null, listingExpiresAt = null;
+        for (const log of receipt.logs || []) {
+          if ((log.address || "").toLowerCase() !== RENT_ESCROW_CONTRACT) continue;
+          if (!log.topics || log.topics.length < 4 ||
+              log.topics[0] !== RESC_LISTED_TOPIC) continue;
+          const data = String(log.data || "").replace(/^0x/, "");
+          const dw = (i) => data.slice(i * 64, i * 64 + 64);
+          if (topicAddress(log.topics[2]) === listing.owner_wallet &&
+              topicAddress(log.topics[3]) === listing.contract_address.toLowerCase() &&
+              Number(BigInt("0x" + dw(0))) === listing.token_id &&
+              Number(BigInt("0x" + dw(1))) === listing.price1_tenths &&
+              Number(BigInt("0x" + dw(2))) === listing.price7_tenths &&
+              Number(BigInt("0x" + dw(3))) === listing.price30_tenths) {
+            onchainId = Number(BigInt(log.topics[1]));
+            listingExpiresAt = Number(BigInt("0x" + dw(4))) * 1000;
+          }
+        }
+        if (!onchainId)
+          return reject("No matching rent Listed event in that transaction.");
+        const blockTimeMs = block && block.timestamp
+          ? Number(BigInt(block.timestamp)) * 1000 : 0;
+        if (blockTimeMs && blockTimeMs < listing.created_at - 5000)
+          return reject("That listing was made before this intent was created.");
+        if (ownerNow !== RENT_ESCROW_CONTRACT)
+          return reject("Rent escrow contract does not hold this NFT on-chain right now.");
+        if (!(await claimPaymentTx(db, txHash, "player_rent_list",
+            listing.id, user.id)))
+          return json({ error: "That transaction was already used in another flow." }, 409);
+        const upd = await db.prepare(`UPDATE nft_player_rent_listings
+          SET status = 'open', onchain_id = ?, list_tx_hash = ?,
+            listing_expires_at = ?, error = NULL, updated_at = ?
+          WHERE id = ? AND status IN ('awaiting_escrow','expired')`)
+          .bind(onchainId, txHash, listingExpiresAt, Date.now(), listing.id).run();
+        if (!upd.meta || upd.meta.changes !== 1)
+          return json({ error: "Listing state changed. Refresh Player Rent." }, 409);
+        await ledger(db, user.id, "player_rent_listed",
+          { listingId: listing.id, onchainId, cardId: listing.card_id,
+            tokenId: listing.token_id, listTxHash: txHash,
+            escrow: RENT_ESCROW_CONTRACT });
+        const fresh = await db.prepare(
+          "SELECT * FROM nft_player_rent_listings WHERE id = ?")
+          .bind(listing.id).first();
+        return json({ ok: true,
+          listing: playerRentListingPublic(fresh, user.id),
+          state: await syncMirror(db, user) });
+      }
+
+      if (route === "nft-rent/player-cancel" && method === "POST") {
+        let listing = await db.prepare(
+          "SELECT * FROM nft_player_rent_listings WHERE id = ? AND owner_id = ?")
+          .bind(String(body.listingId || ""), user.id).first();
+        if (!listing) return json({ error: "Rent listing not found for this account." }, 404);
+        if (listing.status === "cancelled" || listing.status === "returned")
+          return json({ ok: true, already: true,
+            listing: playerRentListingPublic(listing, user.id),
+            state: await syncMirror(db, user) });
+        if (["rented", "rent_pending"].includes(listing.status)) {
+          listing = await syncPlayerRentListing(db, listing, true)
+            .catch(() => listing);
+          if (["rented", "rent_pending"].includes(listing.status))
+            return json({ error: "This NFT is rented right now — it returns to your wallet automatically when the rental expires." }, 409);
+          return json({ ok: true,
+            listing: playerRentListingPublic(listing, user.id),
+            state: await syncMirror(db, user) });
+        }
+        if (listing.status === "awaiting_escrow" ||
+            listing.status === "expired" || !listing.onchain_id) {
+          await db.prepare(`UPDATE nft_player_rent_listings
+            SET status = 'cancelled', updated_at = ? WHERE id = ?`)
+            .bind(Date.now(), listing.id).run();
+          await ledger(db, user.id, "player_rent_cancel",
+            { listingId: listing.id, returned: true, escrowDeposit: false });
+          listing = await db.prepare(
+            "SELECT * FROM nft_player_rent_listings WHERE id = ?")
+            .bind(listing.id).first();
+          return json({ ok: true,
+            listing: playerRentListingPublic(listing, user.id),
+            state: await syncMirror(db, user) });
+        }
+        let ownerNow;
+        try { ownerNow = await nftOwnerOf(listing.contract_address, listing.token_id); }
+        catch (e) { return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502); }
+        if (ownerNow !== RENT_ESCROW_CONTRACT) {
+          listing = await syncPlayerRentListing(db, listing, false)
+            .catch(() => listing);
+          return json({ ok: true,
+            listing: playerRentListingPublic(listing, user.id),
+            state: await syncMirror(db, user) });
+        }
+        const cancelTxHash = String(body.txHash || "").toLowerCase();
+        if (!/^0x[0-9a-f]{64}$/.test(cancelTxHash)) {
+          return json({ ok: false, needsWalletTx: true,
+            cancelTx: { to: RENT_ESCROW_CONTRACT, valueHex: "0x0",
+              data: RESC_CANCEL_SELECTOR + mescWord(listing.onchain_id),
+              from: listing.owner_wallet, chainId: CHAIN_ID },
+            listing: playerRentListingPublic(listing, user.id) });
+        }
+        let tx, receipt;
+        try {
+          tx = await rpcCall("eth_getTransactionByHash", [cancelTxHash]);
+          receipt = await rpcCall("eth_getTransactionReceipt", [cancelTxHash]);
+        } catch (e) {
+          return json({ error: "Could not reach the LiteForge RPC. Tap Cancel again shortly." }, 502);
+        }
+        if (!tx || !receipt)
+          return json({ ok: false, pending: true,
+            error: "Cancel is mining — tap Cancel again in a few seconds.",
+            listing: playerRentListingPublic(listing, user.id) }, 202);
+        const cancelOk = receipt.status === "0x1" &&
+          (tx.from || "").toLowerCase() === listing.owner_wallet &&
+          (tx.to || "").toLowerCase() === RENT_ESCROW_CONTRACT &&
+          (receipt.logs || []).some((log) =>
+            (log.address || "").toLowerCase() === RENT_ESCROW_CONTRACT &&
+            log.topics && log.topics[0] === RESC_CANCELLED_TOPIC &&
+            Number(BigInt(log.topics[1])) === listing.onchain_id);
+        if (!cancelOk)
+          return json({ error: "That transaction is not the on-chain cancel for this rent listing." }, 400);
+        const ownerAfter = await nftOwnerOf(listing.contract_address,
+          listing.token_id).catch(() => null);
+        if (ownerAfter !== listing.owner_wallet)
+          return json({ ok: false, pending: true,
+            error: "NFT return is confirming — tap Cancel again in a few seconds.",
+            listing: playerRentListingPublic(listing, user.id) }, 202);
+        await db.prepare(`UPDATE nft_player_rent_listings
+          SET status = 'cancelled', updated_at = ?
+          WHERE id = ? AND status = 'open'`)
+          .bind(Date.now(), listing.id).run();
+        await ledger(db, user.id, "player_rent_cancel",
+          { listingId: listing.id, onchainId: listing.onchain_id,
+            returned: true, returnTxHash: cancelTxHash });
+        listing = await db.prepare(
+          "SELECT * FROM nft_player_rent_listings WHERE id = ?")
+          .bind(listing.id).first();
+        return json({ ok: true,
+          listing: playerRentListingPublic(listing, user.id),
+          state: await syncMirror(db, user) });
+      }
+
+      if (route === "nft-rent/player-return" && method === "POST") {
+        let listing = await db.prepare(
+          "SELECT * FROM nft_player_rent_listings WHERE id = ?")
+          .bind(String(body.listingId || "")).first();
+        if (!listing) return json({ error: "Rent listing not found." }, 404);
+        listing = await syncPlayerRentListing(db, listing, true)
+          .catch(() => listing);
+        return json({ ok: true,
+          listing: playerRentListingPublic(listing, user.id),
+          rentals: await myRentals(),
+          state: await syncMirror(db, user) });
+      }
+
+      if (route === "nft-rent/player-rent" && method === "POST") {
+        const listingId = String(body.listingId || "");
+        const days = Number(body.days);
+        if (!NFT_RENT_DURATIONS.includes(days))
+          return json({ error: "Pick a rental duration: 1, 7, or 30 days." }, 400);
+        let listing = await db.prepare(
+          "SELECT * FROM nft_player_rent_listings WHERE id = ?")
+          .bind(listingId).first();
+        if (!listing) return json({ error: "Rent listing not found." }, 404);
+        const priceTenths = days === 1 ? listing.price1_tenths
+          : days === 7 ? listing.price7_tenths : listing.price30_tenths;
+        const req = await econRequestBegin(db, user.id, body.requestId,
+          "player-rent", { listingId, days, priceTenths });
+        if (req.error) return json({ error: req.error }, req.status);
+        const rentalByRequest = async () => db.prepare(
+          `SELECT r.*, l.card_id, l.token_id FROM nft_player_rentals r
+           JOIN nft_player_rent_listings l ON l.id = r.listing_id
+           WHERE r.renter_id = ? AND r.request_id = ?`)
+          .bind(user.id, req.id).first().catch(() => null);
+        if (req.replay) {
+          let rental = await rentalByRequest();
+          if (rental && rental.status === "pending_lock") {
+            const out = await attemptPlayerRentLock(db, listing, rental);
+            rental = out.rental || await rentalByRequest();
+          }
+          return json({ ...req.replay, duplicate: true,
+            rental: rental ? playerRentRentalPublic(rental) : null,
+            mine: await activeNftRentals(db, user.id),
+            state: await syncMirror(db, user) },
+            rental && rental.status === "pending_lock" ? 202 : 200);
+        }
+        const abort = async (msg, status) => {
+          await econRequestAbort(db, user.id, req);
+          return json({ error: msg }, status);
+        };
+        if (listing.status !== "open" || !listing.onchain_id ||
+            (listing.listing_expires_at || 0) <= Date.now())
+          return abort("This NFT is no longer available for rent.", 409);
+        if (listing.owner_id === user.id)
+          return abort("You cannot rent your own NFT.", 400);
+        let renterElig, ownerElig;
+        try {
+          renterElig = await playerRentEligibility(db, user);
+          const ownerRow = await db.prepare(
+            `SELECT id, username, created_at, email, email_verified_at
+             FROM users WHERE id = ?`).bind(listing.owner_id).first();
+          ownerElig = ownerRow
+            ? await playerRentEligibility(db, ownerRow) : null;
+        } catch (e) {
+          return abort("Could not reach the LiteForge RPC. Try again.", 502);
+        }
+        if (!renterElig.eligible) return abort(renterElig.reason, 403);
+        if (renterElig.wallet === listing.owner_wallet)
+          return abort("You cannot rent your own NFT.", 400);
+        if (!ownerElig || !ownerElig.eligible ||
+            ownerElig.wallet !== listing.owner_wallet ||
+            ownerElig.walletNfts < 1 || ownerElig.totalNfts < 2)
+          return abort("This owner no longer keeps a holder NFT, so this rental is closed. Pick another NFT.", 409);
+        const now = Date.now();
+        const activeCards = await db.prepare(
+          `SELECT card_id FROM nft_rentals
+           WHERE user_id = ? AND expires_at > ?
+           UNION SELECT l.card_id FROM nft_player_rentals r
+           JOIN nft_player_rent_listings l ON l.id = r.listing_id
+           WHERE r.renter_id = ? AND r.status = 'pending_lock'`)
+          .bind(user.id, now, user.id).all().catch(() => ({ results: [] }));
+        const cardSet = new Set((activeCards.results || []).map((r) => r.card_id));
+        if (cardSet.has(listing.card_id))
+          return abort("You already rent this NFT. Wait for it to expire first.", 409);
+        if (cardSet.size >= NFT_RENT_MAX_ACTIVE_PER_USER)
+          return abort("Rental limit reached: max " +
+            NFT_RENT_MAX_ACTIVE_PER_USER +
+            " active rented NFTs per account. Wait for one to expire.", 409);
+        try {
+          if (await rescPaused())
+            return abort("Player Rent escrow is paused — renting is closed for now.", 503);
+          const sstate = await rescSignerState();
+          if (sstate.signer !== SIGNER_ADDRESS.toLowerCase() ||
+              !(await signerWallet()))
+            return abort("Player Rent signer is not configured yet.", 503);
+          const st = await rescListingState(listing.onchain_id);
+          if (st.state !== 1 || st.owner !== listing.owner_wallet ||
+              st.renter !== "0x0000000000000000000000000000000000000000")
+            return abort("This NFT is no longer available for rent.", 409);
+        } catch (e) {
+          if (e && e.status) throw e;
+          return abort("Could not reach the LiteForge RPC. Try again.", 502);
+        }
+        const econ = await db.prepare(
+          "SELECT token_tenths FROM economy WHERE user_id = ?")
+          .bind(user.id).first();
+        if (!econ || econ.token_tenths < priceTenths)
+          return abort("Not enough in-game AEGIS to rent this NFT.", 400);
+        const ownerShareTenths = Math.floor(priceTenths * 80 / 100);
+        const rentalId = "prr" + randomHex(10);
+        const startsAt = now;
+        const expiresAt = now + days * 24 * 60 * 60 * 1000;
+        const result = { ok: true, listingId, cardId: listing.card_id,
+          tokenId: listing.token_id, days, price: priceTenths / 10,
+          ownerShare: ownerShareTenths / 10,
+          fee: (priceTenths - ownerShareTenths) / 10,
+          bonusMult: NFT_RENT_BONUS_MULT,
+          bonusDailyCap: NFT_RENT_BONUS_DAILY_CAP, expiresAt };
+        const gate = econGate(user.id, req).sql;
+        const rentalGate = `EXISTS (SELECT 1 FROM nft_player_rentals
+          WHERE id = '${rentalId}' AND renter_id = ${user.id})`;
+        const capGate = `NOT EXISTS (SELECT 1 FROM nft_rentals
+            WHERE user_id = ${user.id} AND card_id = '${listing.card_id}'
+              AND expires_at > ${now})
+          AND (SELECT COUNT(*) FROM (
+            SELECT card_id FROM nft_rentals
+            WHERE user_id = ${user.id} AND expires_at > ${now}
+            UNION SELECT l.card_id FROM nft_player_rentals r
+            JOIN nft_player_rent_listings l ON l.id = r.listing_id
+            WHERE r.renter_id = ${user.id} AND r.status = 'pending_lock'))
+            < ${NFT_RENT_MAX_ACTIVE_PER_USER}`;
+        const donePrereq = `EXISTS (SELECT 1 FROM nft_player_rent_listings
+            WHERE id = '${listingId.replace(/'/g, "")}' AND status = 'open'
+              AND listing_expires_at > ${now})
+          AND EXISTS (SELECT 1 FROM economy
+            WHERE user_id = ${user.id} AND token_tenths >= ${priceTenths})
+          AND ${capGate}`;
+        const res = await db.batch([
+          econRequestDoneStmt(db, user.id, req, result, donePrereq),
+          db.prepare(`INSERT INTO nft_player_rentals
+            (id, listing_id, owner_id, renter_id, renter_wallet,
+             duration_days, price_tenths, owner_share_tenths,
+             starts_at, expires_at, status, request_id,
+             created_at, updated_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_lock', ?, ?, ?
+            WHERE ${gate} AND ${donePrereq}`)
+            .bind(rentalId, listingId, listing.owner_id, user.id,
+              renterElig.wallet, days, priceTenths, ownerShareTenths,
+              startsAt, expiresAt, req.id, now, now),
+          db.prepare(`UPDATE nft_player_rent_listings
+            SET status = 'rent_pending', updated_at = ?
+            WHERE id = ? AND status = 'open' AND ${rentalGate}`)
+            .bind(now, listingId),
+          db.prepare(`UPDATE economy
+            SET token_tenths = token_tenths - ?, updated_at = ?
+            WHERE user_id = ? AND token_tenths >= ? AND ${rentalGate}`)
+            .bind(priceTenths, now, user.id, priceTenths),
+          db.prepare(`INSERT INTO transactions (user_id, kind, detail, created_at)
+            SELECT ?, 'player_rent_hold', ?, ? WHERE ${rentalGate}`)
+            .bind(user.id, JSON.stringify({ rentalId, listingId,
+              cardId: listing.card_id, tokenId: listing.token_id, days,
+              price: priceTenths / 10, expiresAt }), now),
+        ]);
+        const done = res[0] && res[0].meta && res[0].meta.changes === 1;
+        const inserted = res[1] && res[1].meta && res[1].meta.changes === 1;
+        const debited = res[3] && res[3].meta && res[3].meta.changes === 1;
+        if (!done || !inserted || !debited) {
+          await econRequestAbort(db, user.id, req);
+          return json({ error: "Rental could not be completed. Check your AEGIS balance and try again." }, 409);
+        }
+        let rental = await rentalByRequest();
+        listing = await db.prepare(
+          "SELECT * FROM nft_player_rent_listings WHERE id = ?")
+          .bind(listingId).first();
+        const out = await attemptPlayerRentLock(db, listing, rental);
+        rental = out.rental || await rentalByRequest();
+        if (out.refunded)
+          return json({ error: "Rental could not lock on-chain — your AEGIS was refunded in full.",
+            rental: rental ? playerRentRentalPublic(rental) : null,
+            state: await syncMirror(db, user) }, 409);
+        if (!rental || rental.status !== "active")
+          return json({ ...result, pending: true,
+            rental: rental ? playerRentRentalPublic(rental) : null,
+            mine: await activeNftRentals(db, user.id),
+            state: await syncMirror(db, user) }, 202);
+        HOLDER_TIER_CACHE.delete(user.id);
+        return json({ ...result,
+          rental: playerRentRentalPublic({ ...rental,
+            card_id: listing.card_id, token_id: listing.token_id }),
+          mine: await activeNftRentals(db, user.id),
+          state: await syncMirror(db, user) });
+      }
+
+      return json({ error: "Unknown Player Rent route." }, 404);
     }
 
     if (route === "wallet" && method === "GET") {

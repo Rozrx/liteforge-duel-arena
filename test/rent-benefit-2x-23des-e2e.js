@@ -174,7 +174,7 @@ async function main() {
 
   const html = fs.readFileSync(path.join(__dirname, "..", "assets", "app-1.js"), "utf8");
   ck("UI rent 2x cap 500 batas 2/10, tidak janji Fusion tier 4x",
-    html.includes("2x Gems · Fusion unlock") &&
+    html.includes("2x Gems · cap 500/day · Fusion unlock") &&
     html.includes("rental bonus cap <b>500 Gems/day</b>") &&
     html.includes("2 active rentals per account") &&
     !html.includes("Fusion tier · 4x Prediction Gems"));
