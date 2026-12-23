@@ -38,8 +38,11 @@ function makeDb() {
   return { prepare: (sql) => wrap(sql, []), batch, _sqlite: sqlite };
 }
 
+const CLAIM_CONTRACT = "0xc04ad36d083a7c52a33beaa16330aa8fd8a92f52";
+const CLAIMED_TOPIC = "0x9cdcf2f7714cca3508c7f0110b04a90a80a3a8dd0e35de99689db74d28c5383e";
 const rpcState = { nonce: 7, sent: [], receiptMode: "ok",
-  signerWei: 20n * 10n ** 15n }; // 0,02 zkLTC seperti signer live
+  signerWei: 20n * 10n ** 15n, // 0,02 zkLTC seperti signer live
+  poolWei: 50n * 10n ** 15n, signerAddr: null };
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts = {}) => {
   if (!String(url).includes("rpc.testnet.liteforge"))
@@ -52,9 +55,19 @@ globalThis.fetch = async (url, opts = {}) => {
       error: { code: -32000, message } });
     switch (method) {
       case "eth_chainId": return ok("0x1159");
-      case "eth_call": return ok("0x");
+      case "eth_call": {
+        const tx = params[0] || {};
+        if (String(tx.to || "").toLowerCase() === CLAIM_CONTRACT) {
+          if (tx.data === "0x238ac933") // signer()
+            return ok("0x" + rpcState.signerAddr.slice(2).padStart(64, "0"));
+          if (tx.data === "0x5b814063") return ok("0x" + (1n).toString(16).padStart(64, "0"));
+          if (tx.data === "0x5c975abb") return ok("0x" + "0".repeat(64));
+        }
+        return ok("0x");
+      }
       case "eth_getBalance":
-        return ok("0x" + rpcState.signerWei.toString(16));
+        return ok("0x" + (String(params[0]).toLowerCase() === CLAIM_CONTRACT
+          ? rpcState.poolWei : rpcState.signerWei).toString(16));
       case "eth_getTransactionCount":
         return ok("0x" + rpcState.nonce.toString(16));
       case "eth_gasPrice": return ok("0x3b9aca00");
@@ -76,8 +89,20 @@ globalThis.fetch = async (url, opts = {}) => {
       }
       case "eth_getTransactionReceipt": {
         if (rpcState.receiptMode === "pending") return ok(null);
+        const sentTx = rpcState.sent.find((x) => x.hash === params[0]) || rpcState.sent[rpcState.sent.length - 1];
+        const raw = sentTx ? sentTx.raw.toLowerCase() : "";
+        const selAt = raw.indexOf("79f77736");
+        let logs = [];
+        if (selAt >= 0) {
+          const words = raw.slice(selAt + 8);
+          const recipient = words.slice(24, 64);
+          const amount = words.slice(64, 128);
+          logs = [{ address: CLAIM_CONTRACT,
+            topics: [CLAIMED_TOPIC, "0x" + "0".repeat(24) + recipient],
+            data: "0x" + amount + "0".repeat(64) + (1n).toString(16).padStart(64, "0") }];
+        }
         return ok({ status: rpcState.receiptMode === "ok" ? "0x1" : "0x0",
-                    transactionHash: params[0] });
+                    transactionHash: params[0], logs });
       }
       default: return err("unmocked " + method);
     }
@@ -88,6 +113,7 @@ globalThis.fetch = async (url, opts = {}) => {
 
 async function main() {
   const signer = Wallet.createRandom();
+  rpcState.signerAddr = signer.address.toLowerCase();
   const player = Wallet.createRandom();
   let handlerSrc = fs.readFileSync(
     process.env.HANDLER_PATH ||
@@ -176,9 +202,12 @@ async function main() {
   ck("saldo hadiah jadi 0 persis", micro() === 0 && r.data.prizeMicro === 0);
   ck("satu tx broadcast", rpcState.sent.length === 1);
   const raw = rpcState.sent[0].raw.toLowerCase();
-  ck("tx native ke linked wallet senilai 320 micro zkLTC",
+  ck("tx claim() ke kontrak senilai 320 micro ke linked wallet",
+     raw.includes(CLAIM_CONTRACT.slice(2)) &&
+     raw.includes("79f77736") &&
      raw.includes(player.address.slice(2).toLowerCase()) &&
-     raw.includes((320n * 10n ** 12n).toString(16)));
+     raw.includes((320n * 10n ** 12n).toString(16).padStart(64, "0")));
+  ck("claim membawa alamat kontrak", r.data.claim.contractAddress === CLAIM_CONTRACT);
   const kinds = sql(
     "SELECT kind FROM transactions WHERE user_id = 1 ORDER BY id")
     .map((x) => x.kind);
@@ -228,7 +257,16 @@ async function main() {
   ck("di atas cap 0,01 ditolak, saldo utuh",
      r.status === 400 && micro() === 20000);
 
-  // signer tidak cukup saldo -> 503 tanpa debit
+  // pool kontrak kosong + treasury refill tidak terkonfigurasi -> 503
+  db._sqlite.prepare(
+    "UPDATE economy SET zkltc_micro = 320 WHERE user_id = 1").run();
+  rpcState.poolWei = 0n;
+  r = await signClaim();
+  ck("pool kontrak kosong -> 503, tanpa debit",
+     r.status === 503 && micro() === 320);
+  rpcState.poolWei = 50n * 10n ** 15n;
+
+  // signer tidak cukup saldo gas -> 503 tanpa debit
   db._sqlite.prepare(
     "UPDATE economy SET zkltc_micro = 320 WHERE user_id = 1").run();
   rpcState.signerWei = 1000n;

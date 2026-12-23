@@ -296,6 +296,17 @@ const RESC_LISTED_TOPIC = "0x1a28f0e34f6d0e4d3df20e87e3178bb8caa4e165e37f382ee24
 const RESC_CANCELLED_TOPIC = "0xc41d93b8bfbf9fd7cf5bfe271fd649ab6a6fec0ea101c23b82a2a28eca2533a9";
 const RESC_RENTED_TOPIC = "0x6537a131ee32130a6863b8e5c8f69c2f331e5644b39f4f265a544896a2a6ad11";
 const RESC_RETURNED_TOPIC = "0x67ffb28c0e498947b5c148a385ed64809190a87d2a053c40be021f28c69181ec";
+/* lf-prize-claim-contract-24des (Bos 24 Des 01:40): kontrak claim
+   reward zkLTC khusus LiteForgePrizeClaim testnet 4441, owner Safe
+   2-of-3, treasury fund pool, signer server voucher EIP-712.
+   Deploy tx 0x756659bb5c127b037cd9623dd22ee50c9dabe41328f28f6e4b65fcc00e7ae25c,
+   fund awal treasury 0,05 zkLTC tx
+   0xa268d94284d69b2c0ae75d9074c7af0367fad80914705254c9cdf277eae42c6c.
+   Owner tidak bisa withdraw/rescue/sweep; cap claim 0,01 zkLTC. */
+const PRIZE_CLAIM_CONTRACT = "0xc04ad36d083a7c52a33beaa16330aa8fd8a92f52";
+const PRIZE_CLAIM_SELECTOR = "0x79f77736"; // claim(address,uint256,uint256,uint64,bytes)
+const PRIZE_CLAIMED_TOPIC = "0x9cdcf2f7714cca3508c7f0110b04a90a80a3a8dd0e35de99689db74d28c5383e";
+const PRIZE_CLAIM_POOL_TARGET_WEI = 50000000000000000n; // refill treasury ke 0,05 zkLTC
 
 function emptyState(username) {
   const starter = starterCounts();
@@ -811,6 +822,11 @@ function publicConfig() {
     tourneyPoolEntry24des: "lf-tournament-gems-aegis-pool-entry-zkltc-subsidi-24des",
     tourneyGemsPlusOnly24des: "lf-tournament-gems-plus-gems-saja-24des",
     tourneyAegisMinPrize24des: "lf-tournament-aegis-minimum-16-8-4-subsidi-24des",
+    prizeClaimContract24des: "lf-prize-claim-contract-24des",
+    prizeClaim: { contract: PRIZE_CLAIM_CONTRACT,
+      owner: NFT_V2_SAFE_ADDRESS, treasury: TREASURY_ADDRESS,
+      signer: SIGNER_ADDRESS, maxPerClaim: "0.01",
+      custody: "claim contract pool funded by treasury" },
     chainId: CHAIN_ID,
     chainIdHex: "0x" + CHAIN_ID.toString(16),
     chainName: "LitVM LiteForge",
@@ -1422,7 +1438,110 @@ function prizeClaimPublic(r) {
     amountMicro: r.amount_micro,
     amount: fmtScaled(r.amount_wei, 18),
     status: r.status, txHash: r.tx_hash || null,
+    contractAddress: r.contract_address || null,
     createdAt: r.created_at, confirmedAt: r.confirmed_at || null };
+}
+/* lf-prize-claim-contract-24des: state + digest voucher kontrak
+   claim persis LiteForgePrizeClaim (domain nama kontrak, struct
+   PrizeClaim recipient/amount/nonce/expiry/epoch). */
+async function prizeClaimContractState() {
+  const [signerOut, epochOut, pausedOut, poolHex] = await Promise.all([
+    rpcCall("eth_call", [{ to: PRIZE_CLAIM_CONTRACT, data: "0x238ac933" }, "latest"]),
+    rpcCall("eth_call", [{ to: PRIZE_CLAIM_CONTRACT, data: "0x5b814063" }, "latest"]),
+    rpcCall("eth_call", [{ to: PRIZE_CLAIM_CONTRACT, data: "0x5c975abb" }, "latest"]),
+    rpcCall("eth_getBalance", [PRIZE_CLAIM_CONTRACT, "latest"]),
+  ]);
+  return { signer: topicAddress(signerOut), epoch: BigInt(epochOut),
+    paused: BigInt(pausedOut) !== 0n, poolWei: BigInt(poolHex) };
+}
+function prizeClaimDigest(recipient, amountWei, nonce, expiry, epoch) {
+  const domainType = keccak256(enc.encode(
+    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"));
+  const domain = keccak256(_concatBytes([
+    domainType, keccak256(enc.encode("LiteForgePrizeClaim")),
+    keccak256(enc.encode("1")), _u256be(CHAIN_ID),
+    _addrWord(PRIZE_CLAIM_CONTRACT)]));
+  const typeHash = keccak256(enc.encode(
+    "PrizeClaim(address recipient,uint256 amount,uint256 nonce,uint64 expiry,uint256 epoch)"));
+  const structHash = keccak256(_concatBytes([
+    typeHash, _addrWord(recipient), _u256be(amountWei),
+    _u256be(nonce), _u256be(expiry), _u256be(epoch)]));
+  return keccak256(_concatBytes([new Uint8Array([0x19, 0x01]), domain, structHash]));
+}
+function prizeClaimCallData(claim) {
+  const sig = String(claim.voucher_sig).replace(/^0x/, "");
+  return PRIZE_CLAIM_SELECTOR + mescAddrWord(claim.wallet) +
+    mescWord(claim.amount_wei) + mescWord(claim.voucher_nonce) +
+    mescWord(claim.voucher_expiry) + mescWord(160) + mescWord(65) +
+    sig.padEnd(192, "0");
+}
+/* Refill pool kontrak dari treasury bila kurang dari jumlah claim.
+   Target pool 0,05 zkLTC; raw tx + hash dicatat di secrets sebelum
+   broadcast, resume menyiarkan raw yang sama. Dipanggil dengan
+   lease signer sudah dipegang (urutan lease signer -> treasury). */
+async function prizeClaimRefillPool(db, amountWei) {
+  const state = await prizeClaimContractState();
+  if (state.poolWei >= amountWei) return state;
+  const treasury = await treasuryWallet(db);
+  if (!treasury) throw new Error("Treasury signer is not configured yet.");
+  const lease = await wdLock(db);
+  if (!lease) throw new Error("Treasury is busy — retry in a few seconds.");
+  try {
+    let rec = null;
+    const row = await db.prepare(
+      "SELECT value FROM secrets WHERE key = 'prize_claim_refill_state'").first();
+    try { rec = row ? JSON.parse(row.value) : null; } catch (e) { rec = null; }
+    const fresh = await prizeClaimContractState();
+    if (fresh.poolWei >= amountWei) return fresh;
+    if (!rec || !rec.raw || !rec.txHash ||
+        BigInt(rec.amountWei || 0) < amountWei - fresh.poolWei) {
+      const need = PRIZE_CLAIM_POOL_TARGET_WEI > fresh.poolWei
+        ? PRIZE_CLAIM_POOL_TARGET_WEI - fresh.poolWei
+        : amountWei - fresh.poolWei;
+      await rpcCall("eth_call", [{ from: treasury.address,
+        to: PRIZE_CLAIM_CONTRACT, value: "0x" + need.toString(16) }, "latest"]);
+      let gasLimit = 80000;
+      try {
+        const est = Number(BigInt(await rpcCall("eth_estimateGas",
+          [{ from: treasury.address, to: PRIZE_CLAIM_CONTRACT,
+             value: "0x" + need.toString(16) }])));
+        if (est > 0) gasLimit = Math.max(50000, Math.ceil(est * 1.3));
+      } catch (e) {}
+      let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
+      if (gasPrice < 1000000n) gasPrice = 1000000n;
+      if (gasPrice > 100000000000n) gasPrice = 100000000000n;
+      const bal = BigInt(await rpcCall("eth_getBalance", [treasury.address, "latest"]));
+      if (bal < need + gasPrice * BigInt(gasLimit))
+        throw new Error("Treasury cannot cover claim pool refill + gas yet.");
+      const nonce = Number(BigInt(await rpcCall(
+        "eth_getTransactionCount", [treasury.address, "pending"])));
+      const raw = wdSignLegacyTx(treasury.key, { nonce, gasPrice, gasLimit,
+        to: PRIZE_CLAIM_CONTRACT, value: need, data: "0x" });
+      const txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
+      rec = { raw, txHash, amountWei: need.toString(), createdAt: Date.now() };
+      await db.prepare(`INSERT INTO secrets (key, value, created_at)
+        VALUES ('prize_claim_refill_state', ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+        .bind(JSON.stringify(rec), Date.now()).run();
+    }
+    await rpcCall("eth_sendRawTransaction", [rec.raw]).catch((e) => {
+      if (!/already known|already imported/i.test(
+        String(e.rpcMessage || e.message || ""))) throw e;
+    });
+    const receipt = await waitReceipt(rec.txHash, 30);
+    if (!receipt) throw new Error("Claim pool refill is confirming — retry in a few seconds.");
+    if (receipt.status !== "0x1")
+      throw new Error("Claim pool refill failed on-chain: " + rec.txHash);
+    await ledger(db, 0, "prize_claim_pool_refill", {
+      contract: PRIZE_CLAIM_CONTRACT, amountWei: rec.amountWei,
+      txHash: rec.txHash });
+    const after = await prizeClaimContractState();
+    if (after.poolWei < amountWei)
+      throw new Error("Claim pool is still below the prize amount.");
+    return after;
+  } finally {
+    await wdUnlock(db, lease);
+  }
 }
 async function prizeClaimRefund(db, claim, reason) {
   // Kredit hanya bila klaim masih aktif; flip status sesudahnya
@@ -1453,24 +1572,66 @@ async function prizeClaimBroadcast(db, claim) {
       if (parseInt(await rpcCall("eth_chainId", []), 16) !== CHAIN_ID)
         throw new Error("RPC is on the wrong chain.");
       const valueWei = BigInt(claim.amount_wei);
-      await rpcCall("eth_call", [{ from: esc.address, to: claim.wallet,
-        value: "0x" + valueWei.toString(16) }, "latest"]);
+      const viaContract = !!claim.contract_address;
+      let txTo = claim.wallet, txValue = valueWei, txData = "0x";
+      if (viaContract) {
+        if (claim.contract_address.toLowerCase() !== PRIZE_CLAIM_CONTRACT)
+          throw new Error("Prize claim contract mismatch.");
+        let cstate = await prizeClaimContractState();
+        if (cstate.signer !== SIGNER_ADDRESS.toLowerCase())
+          throw new Error("Prize claim contract signer was rotated.");
+        if (cstate.paused)
+          throw new Error("Prize claim contract is paused.");
+        if (cstate.poolWei < valueWei)
+          cstate = await prizeClaimRefillPool(db, valueWei);
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (!claim.voucher_sig || !claim.voucher_expiry ||
+            claim.voucher_expiry <= nowSec + 60 ||
+            String(claim.voucher_epoch || "") !== cstate.epoch.toString()) {
+          const vNonce = BigInt("0x" + randomHex(16)).toString();
+          const vExpiry = nowSec + 50 * 60;
+          const vSig = signDigest(esc.key, prizeClaimDigest(
+            claim.wallet, valueWei, vNonce, vExpiry, cstate.epoch));
+          const vUpd = await db.prepare(`UPDATE zkltc_prize_claims
+            SET voucher_nonce = ?, voucher_expiry = ?, voucher_epoch = ?,
+                voucher_sig = ?, updated_at = ?
+            WHERE id = ? AND status = 'pending' AND tx_hash IS NULL`)
+            .bind(vNonce, vExpiry, cstate.epoch.toString(), vSig,
+              Date.now(), claim.id).run();
+          if (!vUpd.meta || vUpd.meta.changes !== 1)
+            return { pending: true };
+          claim.voucher_nonce = vNonce; claim.voucher_expiry = vExpiry;
+          claim.voucher_epoch = cstate.epoch.toString();
+          claim.voucher_sig = vSig;
+        }
+        txTo = PRIZE_CLAIM_CONTRACT; txValue = 0n;
+        txData = prizeClaimCallData(claim);
+        await rpcCall("eth_call", [{ from: esc.address, to: txTo,
+          data: txData }, "latest"]);
+      } else {
+        await rpcCall("eth_call", [{ from: esc.address, to: claim.wallet,
+          value: "0x" + valueWei.toString(16) }, "latest"]);
+      }
       // LitVM native transfer intrinsic >21000 (terukur 21430);
       // estimate + buffer, jangan hardcode 21000 (claim Bos macet).
-      let gasLimit = 50000;
+      let gasLimit = viaContract ? 220000 : 50000;
       try {
-        const est = Number(BigInt(await rpcCall("eth_estimateGas",
-          [{ from: esc.address, to: claim.wallet,
-             value: "0x" + valueWei.toString(16) }])));
-        if (est > 0) gasLimit = Math.max(30000, Math.ceil(est * 1.3));
+        const estTx = { from: esc.address, to: txTo };
+        if (txValue > 0n) estTx.value = "0x" + txValue.toString(16);
+        if (txData !== "0x") estTx.data = txData;
+        const est = Number(BigInt(await rpcCall("eth_estimateGas", [estTx])));
+        if (est > 0) gasLimit = Math.max(viaContract ? 150000 : 30000,
+          Math.ceil(est * 1.3));
       } catch (_) {}
       let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
       if (gasPrice < 1000000n) gasPrice = 1000000n;
       if (gasPrice > 100000000000n) gasPrice = 100000000000n;
       const bal = BigInt(await rpcCall("eth_getBalance",
         [esc.address, "latest"]));
-      if (bal < valueWei + gasPrice * BigInt(gasLimit))
-        throw new Error("Payout wallet balance cannot cover prize + gas yet.");
+      if (bal < txValue + gasPrice * BigInt(gasLimit))
+        throw new Error(viaContract
+          ? "Payout signer cannot cover claim gas yet."
+          : "Payout wallet balance cannot cover prize + gas yet.");
       const stored = await db.prepare(
         "SELECT value FROM secrets WHERE key = 'market_signer_nonce'")
         .first();
@@ -1479,7 +1640,7 @@ async function prizeClaimBroadcast(db, claim) {
           [esc.address, "pending"]))),
         stored ? Number(stored.value) || 0 : 0);
       raw = signLegacyTx(esc.key, { nonce, gasPrice, gasLimit,
-        to: claim.wallet, value: valueWei, data: "0x" });
+        to: txTo, value: txValue, data: txData });
       txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
       const cas = await db.prepare(`UPDATE zkltc_prize_claims
         SET tx_hash = ?, raw_tx = ?, status = 'sent', updated_at = ?
@@ -1568,6 +1729,15 @@ async function prizeClaimAdvance(db, claim) {
       return { failed: true, claim };
     if (claim.tx_hash) {
       const receipt = await waitReceipt(claim.tx_hash, 6);
+      if (receipt && receipt.status === "0x1" && claim.contract_address) {
+        const log = (receipt.logs || []).find((l) =>
+          String(l.address || "").toLowerCase() === PRIZE_CLAIM_CONTRACT &&
+          l.topics && l.topics[0] === PRIZE_CLAIMED_TOPIC &&
+          topicAddress(l.topics[1]) === claim.wallet.toLowerCase());
+        const logAmount = log ? BigInt(log.data.slice(0, 66)) : null;
+        if (!log || logAmount !== BigInt(claim.amount_wei))
+          return { pending: true, claim };
+      }
       if (receipt && receipt.status === "0x1") {
         const upd = await db.prepare(`UPDATE zkltc_prize_claims
           SET status = 'confirmed', confirmed_at = ?, updated_at = ?
@@ -1582,6 +1752,7 @@ async function prizeClaimAdvance(db, claim) {
             { claimId: claim.id, wallet: claim.wallet,
               amountMicro: claim.amount_micro,
               amount: fmtScaled(claim.amount_wei, 18),
+              contract: claim.contract_address || null,
               txHash: claim.tx_hash });
         }
         claim = await db.prepare(
@@ -3680,6 +3851,18 @@ const MIGRATIONS = [
       user_id INTEGER PRIMARY KEY, wallet TEXT NOT NULL,
       amount_micro INTEGER NOT NULL, claim_id TEXT,
       nonce TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+  ]},
+  { version: 51, statements: [
+    // lf-prize-claim-contract-24des (Bos 24 Des 01:40): claim
+    // reward zkLTC lewat kontrak khusus voucher signer. Kolom
+    // voucher disimpan sebelum broadcast supaya resume memakai
+    // voucher/raw yang sama; baris lama tanpa kontrak tetap
+    // diselesaikan jalur transfer langsung sampai kosong.
+    `ALTER TABLE zkltc_prize_claims ADD COLUMN contract_address TEXT`,
+    `ALTER TABLE zkltc_prize_claims ADD COLUMN voucher_nonce TEXT`,
+    `ALTER TABLE zkltc_prize_claims ADD COLUMN voucher_expiry INTEGER`,
+    `ALTER TABLE zkltc_prize_claims ADD COLUMN voucher_epoch TEXT`,
+    `ALTER TABLE zkltc_prize_claims ADD COLUMN voucher_sig TEXT`,
   ]},
 ];
 
@@ -14784,258 +14967,6 @@ export async function onRequest(context) {
       return json(await poolStatus());
     }
 
-    /* lf-prize-claim-deploy-24des TEMPORARY one-time deploy trigger.
-       Fixed bytecode + fixed constructor (owner Safe, treasury,
-       signer) + fixed 0.05 zkLTC treasury fund. No caller-supplied
-       address/amount/calldata. Token only as SHA-256 hash here;
-       endpoint is removed in the integration commit right after
-       deploy. State/raw tx in D1 make retry idempotent. */
-    if (route === "internal/prize-claim-deploy" && method === "POST") {
-      const body = await request.json().catch(() => ({}));
-      const tokenHash = await sha256(String(body.token || ""));
-      if (tokenHash !== "386631fb83211bca7cbe58ea553e73cce06ae7151ee9fdc1d40c01b0637ce2f5")
-        return json({ error: "Not found." }, 404);
-      const PRIZE_CLAIM_BYTECODE =
-  "0x60a06040526001600a55348015610014575f80fd5b5060405161128f38038061128f83398101604081905261003391" +
-  "610247565b6001600160a01b0383161580159061005357506001600160a01b03821615155b8015610067575060016001" +
-  "60a01b03811615155b6100a45760405162461bcd60e51b81526020600482015260096024820152682d22a927afa0a222" +
-  "2960b91b60448201526064015b60405180910390fd5b826001600160a01b0316816001600160a01b0316036100f75760" +
-  "405162461bcd60e51b815260206004820152600f60248201526e29a4a3a722a92fa4a9afa7aba722a960891b60448201" +
-  "5260640161009b565b5f80546001600160a01b038581166001600160a01b031992831617909255600280548584169083" +
-  "16179055600380549284169290911691909117905560016004819055604080518082018252601381527f4c697465466f" +
-  "7267655072697a65436c61696d0000000000000000000000000060209182015281518083018352928352603160f81b92" +
-  "81019290925280517f8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f92810192909252" +
-  "7f2dc7b135ac9598a2f07e39f3c331308819deda38881a2cdfbb645bb318203977908201527fc89efdaa54c0f20c7adf" +
-  "612882df0950f5a951637e0307cdcb4c672f298b8bc660608201524660808201523060a082015260c00160408051601f" +
-  "19818403018152919052805160209091012060805250610287915050565b80516001600160a01b038116811461024257" +
-  "5f80fd5b919050565b5f805f60608486031215610259575f80fd5b6102628461022c565b92506102706020850161022c" +
-  "565b915061027e6040850161022c565b90509250925092565b608051610fe96102a65f395f81816102750152610b2f01" +
-  "52610fe95ff3fe60806040526004361061011e575f3560e01c80636c19e7831161009d578063d54ad2a1116100625780" +
-  "63d54ad2a1146103db578063dedc313f146103f0578063df1bf4a51461040f578063e30c39781461043d578063f2fde3" +
-  "8b1461045c575f80fd5b80636c19e7831461035657806379ba50971461037557806379f77736146103895780638da5cb" +
-  "5b146103a8578063ad044f49146103c6575f80fd5b80635b814063116100e35780635b814063146102975780635c975a" +
-  "bb146102ac578063609dcd65146102d557806361d027b3146103045780636b0509b114610323575f80fd5b806301b65b" +
-  "71146101b457806316c38b3c146101e1578063238ac9331461020257806329998d4b146102395780633644e515146102" +
-  "64575f80fd5b366101b0575f34116101635760405162461bcd60e51b8152602060048201526009602482015268169154" +
-  "93d7d195539160ba1b60448201526064015b60405180910390fd5b3460065f8282546101749190610df8565b90915550" +
-  "5060405134815233907f5af8184bef8e4b45eb9f6ed7734d04da38ced226495548f46e0c8ff8d7d9a524906020016040" +
-  "5180910390a2005b5f80fd5b3480156101bf575f80fd5b506101ce662386f26fc1000081565b6040519081526020015b" +
-  "60405180910390f35b3480156101ec575f80fd5b506102006101fb366004610e1d565b61047b565b005b34801561020d" +
-  "575f80fd5b50600354610221906001600160a01b031681565b6040516001600160a01b0390911681526020016101d856" +
-  "5b348015610244575f80fd5b506101ce610253366004610e5e565b60086020525f908152604090205481565b34801561" +
-  "026f575f80fd5b506101ce7f000000000000000000000000000000000000000000000000000000000000000081565b34" +
-  "80156102a2575f80fd5b506101ce60045481565b3480156102b7575f80fd5b506005546102c59060ff1681565b604051" +
-  "90151581526020016101d8565b3480156102e0575f80fd5b506102eb62093a8081565b60405167ffffffffffffffff90" +
-  "911681526020016101d8565b34801561030f575f80fd5b50600254610221906001600160a01b031681565b3480156103" +
-  "2e575f80fd5b506101ce7f0ba35737386ae8d983a3f815cfd3df9ee5e8278c51177951d6c40ef9e3c1fa1c81565b3480" +
-  "15610361575f80fd5b50610200610370366004610e5e565b6104ec565b348015610380575f80fd5b506102006105eb56" +
-  "5b348015610394575f80fd5b506102006103a3366004610e8e565b61069b565b3480156103b3575f80fd5b505f546102" +
-  "21906001600160a01b031681565b3480156103d1575f80fd5b506101ce60065481565b3480156103e6575f80fd5b5061" +
-  "01ce60075481565b3480156103fb575f80fd5b506101ce61040a366004610f2f565b610aa2565b34801561041a575f80" +
-  "fd5b506102c5610429366004610f79565b60096020525f908152604090205460ff1681565b348015610448575f80fd5b" +
-  "50600154610221906001600160a01b031681565b348015610467575f80fd5b50610200610476366004610e5e565b610b" +
-  "78565b5f546001600160a01b031633146104a45760405162461bcd60e51b815260040161015a90610f90565b60058054" +
-  "60ff19168215159081179091556040519081527f0e2fb031ee032dc02d8011dc50b816eb450cf856abd8261680dac74f" +
-  "72165bd2906020015b60405180910390a150565b5f546001600160a01b031633146105155760405162461bcd60e51b81" +
-  "5260040161015a90610f90565b6001600160a01b0381161580159061053a57505f546001600160a01b03828116911614" +
-  "155b6105735760405162461bcd60e51b815260206004820152600a6024820152692120a22fa9a4a3a722a960b11b6044" +
-  "82015260640161015a565b600380546001600160a01b0319166001600160a01b03831617905560048054600191905f90" +
-  "6105a3908490610df8565b9091555050600454604080516001600160a01b038416815260208101929092527f9e0c71c7" +
-  "804c55e4dcc78f649c0c6cef7aa6746461b0e2413a9fb6f16a091a0c91016104e1565b6001546001600160a01b031633" +
-  "146106395760405162461bcd60e51b81526020600482015260116024820152702727aa2fa822a72224a723afa7aba722" +
-  "a960791b604482015260640161015a565b6001545f80546040516001600160a01b0393841693909116917f8be0079c53" +
-  "1659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e091a3600180545f80546001600160a01b0319908116" +
-  "6001600160a01b03841617909155169055565b600a546001146106da5760405162461bcd60e51b815260206004820152" +
-  "600a6024820152695245454e5452414e435960b01b604482015260640161015a565b6002600a5560055460ff16156107" +
-  "1b5760405162461bcd60e51b815260206004820152600660248201526514105554d15160d21b60448201526064016101" +
-  "5a565b6001600160a01b0386166107615760405162461bcd60e51b815260206004820152600d60248201526c10905117" +
-  "d49150d25412515395609a1b604482015260640161015a565b5f851180156107775750662386f26fc100008511155b61" +
-  "07b05760405162461bcd60e51b815260206004820152600a60248201526910905117d05353d5539560b21b6044820152" +
-  "60640161015a565b8267ffffffffffffffff164211156107fc5760405162461bcd60e51b815260206004820152600f60" +
-  "248201526e1593d550d2115497d1561412549151608a1b604482015260640161015a565b61080962093a8042610df856" +
-  "5b8367ffffffffffffffff1611156108595760405162461bcd60e51b8152602060048201526014602482015273564f55" +
-  "434845525f54544c5f544f4f5f4c4f4e4760601b604482015260640161015a565b8447101561089d5760405162461bcd" +
-  "60e51b8152602060048201526011602482015270125394d551919250d251539517d413d3d3607a1b6044820152606401" +
-  "61015a565b5f6108ad87878787600454610aa2565b5f8181526009602052604090205490915060ff16156108fd576040" +
-  "5162461bcd60e51b815260206004820152600c60248201526b1593d550d2115497d554d15160a21b6044820152606401" +
-  "61015a565b6003546001600160a01b0316610914828585610c4f565b6001600160a01b03161461095a5760405162461b" +
-  "cd60e51b815260206004820152600d60248201526c4241445f5349474e415455524560981b604482015260640161015a" +
-  "565b5f818152600960205260408120805460ff1916600117905560078054889290610984908490610df8565b90915550" +
-  "506001600160a01b0387165f90815260086020526040812080548892906109b0908490610df8565b9091555050604051" +
-  "5f906001600160a01b0389169088908381818185875af1925050503d805f81146109fd576040519150601f19603f3d01" +
-  "1682016040523d82523d5f602084013e610a02565b606091505b5050905080610a435760405162461bcd60e51b815260" +
-  "206004820152600d60248201526c14105653d55517d19052531151609a1b604482015260640161015a565b6004546040" +
-  "805189815260208101899052908101919091526001600160a01b038916907f9cdcf2f7714cca3508c7f0110b04a90a80" +
-  "a3a8dd0e35de99689db74d28c5383e9060600160405180910390a250506001600a55505050505050565b604080517f0b" +
-  "a35737386ae8d983a3f815cfd3df9ee5e8278c51177951d6c40ef9e3c1fa1c6020808301919091526001600160a01b03" +
-  "97909716818301526060810195909552608085019390935267ffffffffffffffff9190911660a084015260c080840191" +
-  "9091528151808403909101815260e08301825280519084012061190160f01b6101008401527f00000000000000000000" +
-  "000000000000000000000000000000000000000000006101028401526101228084019190915281518084039091018152" +
-  "6101429092019052805191012090565b5f546001600160a01b03163314610ba15760405162461bcd60e51b8152600401" +
-  "61015a90610f90565b6001600160a01b03811615801590610bc757506003546001600160a01b03828116911614155b61" +
-  "0bff5760405162461bcd60e51b81526020600482015260096024820152682120a22fa7aba722a960b91b604482015260" +
-  "640161015a565b600180546001600160a01b0319166001600160a01b038381169182179092555f805460405192931691" +
-  "7f38d16b8cac22d99fc7c124b9cd0de2d3fa1faef420bfe791d8c362d765e227009190a350565b5f60418214610c9157" +
-  "60405162461bcd60e51b815260206004820152600e60248201526d0848288bea6928ebe988a9c8ea8960931b60448201" +
-  "5260640161015a565b8235602084013560408501355f1a601b811480610cb157508060ff16601c145b610ce957604051" +
-  "62461bcd60e51b81526020600482015260096024820152682120a22fa9a4a3afab60b91b604482015260640161015a56" +
-  "5b7f7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0821115610d495760405162461bcd" +
-  "60e51b815260206004820152600d60248201526c5349475f4d414c4c4541424c4560981b604482015260640161015a56" +
-  "5b604080515f808252602082018084528a905260ff841692820192909252606081018590526080810184905260019060" +
-  "a0016020604051602081039080840390855afa158015610d9a573d5f803e3d5ffd5b5050604051601f19015191505060" +
-  "01600160a01b038116610ded5760405162461bcd60e51b815260206004820152600d60248201526c4241445f5349474e" +
-  "415455524560981b604482015260640161015a565b979650505050505050565b80820180821115610e1757634e487b71" +
-  "60e01b5f52601160045260245ffd5b92915050565b5f60208284031215610e2d575f80fd5b81358015158114610e3c57" +
-  "5f80fd5b9392505050565b80356001600160a01b0381168114610e59575f80fd5b919050565b5f60208284031215610e" +
-  "6e575f80fd5b610e3c82610e43565b803567ffffffffffffffff81168114610e59575f80fd5b5f805f805f8060a08789" +
-  "031215610ea3575f80fd5b610eac87610e43565b95506020870135945060408701359350610ec860608801610e77565b" +
-  "9250608087013567ffffffffffffffff811115610ee3575f80fd5b8701601f81018913610ef3575f80fd5b803567ffff" +
-  "ffffffffffff811115610f09575f80fd5b896020828401011115610f1a575f80fd5b6020820193508092505050929550" +
-  "9295509295565b5f805f805f60a08688031215610f43575f80fd5b610f4c86610e43565b945060208601359350604086" +
-  "01359250610f6860608701610e77565b949793965091946080013592915050565b5f60208284031215610f89575f80fd" +
-  "5b5035919050565b6020808252600990820152682727aa2fa7aba722a960b91b60408201526060019056fea264697066" +
-  "7358221220db3f36b568b907eb0ede88f4716bdfcae194435b85ed6d16c9814a0b2b20784964736f6c634300081a0033";
-      const FUND_WEI = 50000000000000000n; // 0.05 zkLTC dari treasury
-      const readState = async () => {
-        const row = await db.prepare(
-          "SELECT value FROM secrets WHERE key = 'prize_claim_deploy_state'").first();
-        try { return row ? JSON.parse(row.value) : {}; } catch (e) { return {}; }
-      };
-      const writeState = async (st) => db.prepare(
-        `INSERT INTO secrets (key, value, created_at) VALUES ('prize_claim_deploy_state', ?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
-        .bind(JSON.stringify(st), Date.now()).run();
-      let st = await readState();
-      if (st.status === "done" && st.address)
-        return json({ ok: true, already: true, address: st.address,
-          deployTx: st.deployTx, fundTx: st.fundTx, funded: "0.05" });
-      const signer = await signerWallet();
-      const treasury = await treasuryWallet(db);
-      if (!signer || !treasury)
-        return json({ error: "Signer/treasury not configured." }, 503);
-      const signerLease = await leaseAcquire(db, "signer", 120000, 40);
-      if (!signerLease) return json({ error: "Signer busy." }, 409);
-      const treasuryLease = await wdLock(db);
-      if (!treasuryLease) {
-        await leaseRelease(db, "signer", signerLease);
-        return json({ error: "Treasury busy." }, 409);
-      }
-      try {
-        st = await readState();
-        if (st.status === "done" && st.address)
-          return json({ ok: true, already: true, address: st.address,
-            deployTx: st.deployTx, fundTx: st.fundTx, funded: "0.05" });
-        if (parseInt(await rpcCall("eth_chainId", []), 16) !== CHAIN_ID)
-          throw new Error("RPC is on the wrong chain.");
-        const gasPriceFor = async () => {
-          let gp = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
-          if (gp < 1000000n) gp = 1000000n;
-          if (gp > 100000000000n) gp = 100000000000n;
-          return gp;
-        };
-        if (!st.deployRaw || !st.deployTx) {
-          const initCode = PRIZE_CLAIM_BYTECODE +
-            mescAddrWord(NFT_V2_SAFE_ADDRESS) + mescAddrWord(TREASURY_ADDRESS) +
-            mescAddrWord(SIGNER_ADDRESS);
-          await rpcCall("eth_call", [{ from: signer.address, data: initCode }, "latest"]);
-          let gasLimit = 1500000;
-          try {
-            const est = Number(BigInt(await rpcCall("eth_estimateGas",
-              [{ from: signer.address, data: initCode }])));
-            if (est > 0) gasLimit = Math.max(600000, Math.ceil(est * 1.3));
-          } catch (e) {}
-          const gasPrice = await gasPriceFor();
-          const signerBal = BigInt(await rpcCall("eth_getBalance", [signer.address, "latest"]));
-          if (signerBal < gasPrice * BigInt(gasLimit))
-            throw new Error("Signer balance cannot cover deploy gas.");
-          const stored = await db.prepare(
-            "SELECT value FROM secrets WHERE key = 'market_signer_nonce'").first();
-          const nonce = Math.max(
-            Number(BigInt(await rpcCall("eth_getTransactionCount", [signer.address, "pending"]))),
-            stored ? Number(stored.value) || 0 : 0);
-          const raw = signLegacyTx(signer.key, { nonce, gasPrice, gasLimit,
-            to: "", value: 0n, data: initCode });
-          const txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
-          st = { ...st, status: "deploying", deployRaw: raw, deployTx: txHash, deployNonce: nonce };
-          await writeState(st);
-          await db.prepare(`INSERT INTO secrets (key, value, created_at)
-            VALUES ('market_signer_nonce', ?, ?)
-            ON CONFLICT(key) DO UPDATE SET
-              value = CAST(MAX(CAST(value AS INTEGER), ?) AS TEXT)`)
-            .bind(String(nonce + 1), Date.now(), nonce + 1).run();
-        }
-        if (!st.address) {
-          await rpcCall("eth_sendRawTransaction", [st.deployRaw]).catch((e) => {
-            if (!/already known|already imported/i.test(String(e.rpcMessage || e.message || ""))) throw e;
-          });
-          const receipt = await waitReceipt(st.deployTx, 30);
-          if (!receipt) return json({ ok: false, pending: true, deployTx: st.deployTx }, 202);
-          if (receipt.status !== "0x1" || !receipt.contractAddress)
-            throw new Error("Deploy tx failed on-chain: " + st.deployTx);
-          st = { ...st, status: "deployed", address: receipt.contractAddress.toLowerCase() };
-          await writeState(st);
-        }
-        const code = await rpcCall("eth_getCode", [st.address, "latest"]);
-        if (!code || code === "0x") throw new Error("Deployed contract has no code.");
-        const callAddr = async (sel) => topicAddress(await rpcCall("eth_call",
-          [{ to: st.address, data: sel }, "latest"]));
-        const [ownerOut, treasuryOut, signerOut] = await Promise.all([
-          callAddr("0x8da5cb5b"), callAddr("0x61d027b3"), callAddr("0x238ac933")]);
-        if (ownerOut !== NFT_V2_SAFE_ADDRESS.toLowerCase() ||
-            treasuryOut !== TREASURY_ADDRESS.toLowerCase() ||
-            signerOut !== SIGNER_ADDRESS.toLowerCase())
-          throw new Error("Deployed contract owner/treasury/signer mismatch.");
-        if (!st.fundRaw || !st.fundTx) {
-          await rpcCall("eth_call", [{ from: treasury.address, to: st.address,
-            value: "0x" + FUND_WEI.toString(16) }, "latest"]);
-          let gasLimit = 80000;
-          try {
-            const est = Number(BigInt(await rpcCall("eth_estimateGas",
-              [{ from: treasury.address, to: st.address,
-                 value: "0x" + FUND_WEI.toString(16) }])));
-            if (est > 0) gasLimit = Math.max(50000, Math.ceil(est * 1.3));
-          } catch (e) {}
-          const gasPrice = await gasPriceFor();
-          const treasuryBal = BigInt(await rpcCall("eth_getBalance", [treasury.address, "latest"]));
-          if (treasuryBal < FUND_WEI + gasPrice * BigInt(gasLimit))
-            throw new Error("Treasury balance cannot cover fund + gas.");
-          const nonce = Number(BigInt(await rpcCall(
-            "eth_getTransactionCount", [treasury.address, "pending"])));
-          const raw = wdSignLegacyTx(treasury.key, { nonce, gasPrice, gasLimit,
-            to: st.address, value: FUND_WEI, data: "0x" });
-          const txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
-          st = { ...st, status: "funding", fundRaw: raw, fundTx: txHash };
-          await writeState(st);
-        }
-        await rpcCall("eth_sendRawTransaction", [st.fundRaw]).catch((e) => {
-          if (!/already known|already imported/i.test(String(e.rpcMessage || e.message || ""))) throw e;
-        });
-        const fundReceipt = await waitReceipt(st.fundTx, 30);
-        if (!fundReceipt)
-          return json({ ok: false, pending: true, address: st.address,
-            deployTx: st.deployTx, fundTx: st.fundTx }, 202);
-        if (fundReceipt.status !== "0x1")
-          throw new Error("Fund tx failed on-chain: " + st.fundTx);
-        const poolBal = BigInt(await rpcCall("eth_getBalance", [st.address, "latest"]));
-        st = { ...st, status: "done", deployRaw: null, fundRaw: null };
-        await writeState(st);
-        await ledger(db, 0, "prize_claim_contract_deploy", {
-          address: st.address, deployTx: st.deployTx, fundTx: st.fundTx,
-          fundedWei: FUND_WEI.toString(), poolWei: poolBal.toString() });
-        return json({ ok: true, address: st.address, deployTx: st.deployTx,
-          fundTx: st.fundTx, funded: "0.05", poolWei: poolBal.toString(),
-          owner: NFT_V2_SAFE_ADDRESS, treasury: TREASURY_ADDRESS,
-          signer: SIGNER_ADDRESS });
-      } catch (e) {
-        return json({ error: String((e && e.message) || e).slice(0, 300),
-          address: st.address || null, deployTx: st.deployTx || null,
-          fundTx: st.fundTx || null }, 500);
-      } finally {
-        await wdUnlock(db, treasuryLease);
-        await leaseRelease(db, "signer", signerLease);
-      }
-    }
-
     if (route === "register" && method === "POST") {
       const { username, email: rawEmail, password } = await request.json().catch(() => ({}));
       const name = String(username || "").trim();
@@ -16719,15 +16650,29 @@ export async function onRequest(context) {
           if (!signer)
             return json({ error: "Prize payout is not configured yet. Your prize balance is safe." }, 503);
           const amountWei = BigInt(micro) * 1000000000000n;
-          // Preflight saldo payout sebelum debit apa pun.
+          // Preflight kontrak claim sebelum debit apa pun: signer
+          // kontrak cocok, tidak pause, pool cukup atau treasury
+          // sanggup refill, signer sanggup gas submit claim.
           try {
+            const cstate = await prizeClaimContractState();
+            if (cstate.signer !== SIGNER_ADDRESS.toLowerCase() || cstate.paused)
+              return json({ error: "Prize claim contract is paused or signer rotated. Your prize balance is safe — try again later." }, 503);
+            if (cstate.poolWei < amountWei) {
+              const treasury = await treasuryWallet(db);
+              if (!treasury)
+                return json({ error: "Claim pool refill is not configured yet. Your prize balance is safe." }, 503);
+              const tBal = BigInt(await rpcCall("eth_getBalance",
+                [treasury.address, "latest"]));
+              if (tBal < (amountWei - cstate.poolWei) + 100000000000000n)
+                return json({ error: "Claim pool cannot cover prize yet. Your prize balance is safe — try again later." }, 503);
+            }
             let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
             if (gasPrice < 1000000n) gasPrice = 1000000n;
             if (gasPrice > 100000000000n) gasPrice = 100000000000n;
             const bal = BigInt(await rpcCall("eth_getBalance",
               [signer.address, "latest"]));
-            if (bal < amountWei + gasPrice * 50000n)
-              return json({ error: "Payout wallet cannot cover prize + gas yet. Your prize balance is safe — try again later." }, 503);
+            if (bal < gasPrice * 220000n)
+              return json({ error: "Payout signer cannot cover claim gas yet. Your prize balance is safe — try again later." }, 503);
           } catch (e) {
             return json({ error: "Payout check failed — nothing was debited. Try again in a minute." }, 503);
           }
@@ -16743,19 +16688,20 @@ export async function onRequest(context) {
               .bind(micro, claimId, user.id, micro),
             db.prepare(`INSERT INTO zkltc_prize_claims
               (id, user_id, wallet, amount_micro, amount_wei, status,
-               created_at, updated_at)
-              SELECT ?, ?, ?, ?, ?, 'pending', ?, ?
+               contract_address, created_at, updated_at)
+              SELECT ?, ?, ?, ?, ?, 'pending', ?, ?, ?
               WHERE EXISTS (SELECT 1 FROM economy
                 WHERE user_id = ? AND zkltc_claim_marker = ?)`)
               .bind(claimId, user.id, wallet, micro,
-                amountWei.toString(), now, now, user.id, claimId),
+                amountWei.toString(), PRIZE_CLAIM_CONTRACT, now, now,
+                user.id, claimId),
             db.prepare(`INSERT INTO transactions
               (user_id, kind, detail, created_at)
               SELECT ?, 'zkltc_prize_claim', ?, ?
               WHERE EXISTS (SELECT 1 FROM zkltc_prize_claims
                 WHERE id = ?)`)
               .bind(user.id, JSON.stringify({ claimId, wallet,
-                amountMicro: micro,
+                amountMicro: micro, contract: PRIZE_CLAIM_CONTRACT,
                 amount: fmtScaled(amountWei, 18) }), now, claimId),
           ]);
           if (!res[0].meta || res[0].meta.changes !== 1 ||

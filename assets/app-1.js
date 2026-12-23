@@ -2504,8 +2504,11 @@ function walletRapiHTML(){
  const showClaimBtn=lfPrizeClaim.busy||claimActive||prize>0;
  const claimTx=claim&&claim.txHash&&exTx(claim.txHash)
   ?`<a class="wr-prize-tx" href="${exTx(claim.txHash)}" target="_blank" rel="noopener">${claim.status==="confirmed"?"Claimed":"Claim"} ${esc(claim.amount||"")} zkLTC \u00b7 tx ${claim.txHash.slice(0,6)}\u2026${claim.txHash.slice(-4)} \u2197</a>`:"";
+ const claimContract=(LF_CFG.prizeClaim&&LF_CFG.prizeClaim.contract)||(claim&&claim.contractAddress)||"";
+ const claimContractHTML=claimContract&&exAddr(claimContract)
+  ?`<a class="wr-prize-tx wr-prize-contract" href="${exAddr(claimContract)}" target="_blank" rel="noopener">Claim contract ${claimContract.slice(0,6)}\u2026${claimContract.slice(-4)} \u2197</a>`:"";
  const prizeHTML=
-  `<div class="wr-prize"><div class="wr-prize-row"><div><div class="wr-prize-t">\u{1F3C6} TOURNAMENT PRIZE</div><div class="wr-prize-a">${fmtPrizeZk(prize)} zkLTC</div></div>${showClaimBtn?`<button type="button" class="wr-claim" data-lf-onclick="h324" ${lfPrizeClaim.busy?"disabled":""}>${lfPrizeClaim.busy?"SIGNING\u2026":claimActive?"SIGN & CHECK CLAIM":"SIGN & CLAIM"}</button>`:""}</div>${claimTx}</div>`;
+  `<div class="wr-prize"><div class="wr-prize-row"><div><div class="wr-prize-t">\u{1F3C6} TOURNAMENT PRIZE</div><div class="wr-prize-a">${fmtPrizeZk(prize)} zkLTC</div></div>${showClaimBtn?`<button type="button" class="wr-claim" data-lf-onclick="h324" ${lfPrizeClaim.busy?"disabled":""}>${lfPrizeClaim.busy?"SIGNING\u2026":claimActive?"SIGN & CHECK CLAIM":"SIGN & CLAIM"}</button>`:""}</div>${claimTx}${claimContractHTML}</div>`;
  let nftHTML,count="";
  if(!linked){
   nftHTML=`<p class="wr-empty">Connect your wallet to see your NFTs on LitVM testnet.</p>`;

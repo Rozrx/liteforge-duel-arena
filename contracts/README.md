@@ -193,3 +193,26 @@
   UI `test/player-rent-23des-ui-e2e.mjs` 6/6 HP390/360.
 - Explorer source verification not submitted yet. Mainnet needs
   external audit first.
+
+## Prize claim contract — LiteForge testnet (deployed 24 Dec 2026)
+
+- `LiteForgePrizeClaim` `0xc04ad36d083a7c52a33beaa16330aa8fd8a92f52`
+  (deploy tx `0x756659bb5c127b037cd9623dd22ee50c9dabe41328f28f6e4b65fcc00e7ae25c`,
+  block 84415319, owner Safe 2-of-3, treasury Bos, signer server epoch 1;
+  verified on-chain owner/treasury/signer/epoch/paused/balance).
+- Treasury funded the pool with 0.05 zkLTC (tx
+  `0xa268d94284d69b2c0ae75d9074c7af0367fad80914705254c9cdf277eae42c6c`).
+  Server refills the pool from treasury toward 0.05 zkLTC when a claim
+  exceeds the pool; refill raw tx is recorded in D1 before broadcast.
+- Wallet claim flow: player signs the claim message (amount + wallet +
+  nonce), server debits the prize balance atomically, signer signs an
+  EIP-712 `PrizeClaim` voucher (recipient/amount/nonce/expiry/epoch),
+  server submits `claim()` and confirms only on the contract `Claimed`
+  log with exact recipient + amount. Cap 0.01 zkLTC per claim in both
+  server and contract. Owner Safe can pause/rotate signer only; no
+  withdraw/rescue/sweep. Legacy pending claims without a contract
+  address settle on the old direct-transfer path until empty.
+- Tests: contract `test/prize-claim-contract-24des-test.js` 26/26,
+  integration `test/wallet-prize-claim-23des-e2e.js` 19/19.
+- Explorer source verification not submitted yet. Mainnet needs
+  external audit first.
