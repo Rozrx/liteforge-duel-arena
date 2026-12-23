@@ -14426,3 +14426,21 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
  #scr-home .hAstory{min-height:34px;margin-top:6px}
  #scr-home .hAduel{min-height:48px}#scr-home .hAnav{min-height:68px;padding-top:3px;padding-bottom:7px}#scr-home .hAnav button{gap:2px}#scr-home .hAnav button .bnic svg{width:20px;height:20px}
 }
+
+/* lf-home-nav-teks-rapi-23des (Bos 23 Des 07:00): teks nav bawah
+   Home HP mepet/terpotong — label DECK BUILDER memenuhi kolom
+   tengah persis (HP360: 69/69px, jarak ke EXCHANGE cuma 3px),
+   di font HP Bos jadi bertabrakan. Khusus HP <=767px: kolom
+   tengah dilebarkan, EXCHANGE sedikit lebih lebar, huruf label
+   diperkecil + letter-spacing dirapatkan dan diskala vw supaya
+   semua label utuh di dalam kolomnya dengan jarak antar label.
+   Pad/laptop tidak disentuh. */
+@media(max-width:767px){
+ #scr-home .hAnav{display:grid;
+  grid-template-columns:1fr 1fr 1.32fr 1.08fr 1fr;gap:2px;
+  padding-left:10px;padding-right:10px}
+ #scr-home .hAnav button{font-size:min(10px,2.8vw);
+  letter-spacing:.2px;white-space:nowrap}
+ #scr-home .hAnav .hAdecklabel{font-size:min(9px,2.5vw);
+  letter-spacing:.1px}
+}
