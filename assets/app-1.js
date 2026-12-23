@@ -1397,11 +1397,15 @@ function heroShow(i,anim){
     slide dibuat SEKALI lalu crossfade opacity — anti kedap-kedip. */
  if(!el.dataset.slides){
   el.dataset.slides="1";
-  el.innerHTML=HERO_CARDS.map(id=>{const c=CARDS[id];
-   return `<div class="heroslide"><img src="${A}${c.img}.webp" alt="${esc(c.name)}" loading="lazy" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
+  el.innerHTML=HERO_CARDS.map((id,k)=>{const c=CARDS[id];
+   return `<div class="heroslide"><img src="${A}${c.img}.webp" alt="${esc(c.name)}" loading="${k<2?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
    +`<span class="herodots" id="herodots" aria-hidden="true">${HERO_CARDS.map(()=>"<i></i>").join("")}</span>`;
  }
  el.querySelectorAll(".heroslide").forEach((sl,k)=>sl.classList.toggle("on",k===heroIdx));
+ /* Slide berikut dimuat+decode duluan selama slide ini tampil,
+    jadi crossfade tidak kedip menunggu gambar (Bos 23 Des). */
+ const nx=el.querySelectorAll(".heroslide img")[(heroIdx+1)%HERO_CARDS.length];
+ if(nx){nx.loading="eager";if(nx.decode)nx.decode().catch(()=>{})}
  const d=document.getElementById("herodots");
  if(d)d.querySelectorAll("i").forEach((dot,k)=>dot.classList.toggle("on",k===heroIdx));
 }
@@ -13587,7 +13591,7 @@ function predCustomInput(el,ai){const lim=predLimits(ai),raw=el.value;
  predStakeUI(el,valid?n:0,lim)}
 function pdCustomInput(el){const _td=el.dataset&&el.dataset.tournId;
  const _arena=!!(el.closest&&el.closest("[data-arena-duel]"));
- const lim=_arena?{min:50,max:500,cur:"gems",label:"Gems"}:predLimits(false,_td?PRED.tourn.holder:PRED.player.holder),raw=el.value;
+ const lim=_arena||!_td?{min:50,max:500,cur:"gems",label:"Gems"}:predLimits(false,PRED.tourn.holder),raw=el.value;
  const n=Number(raw),valid=raw!==""&&Number.isInteger(n)&&n>=lim.min&&n<=lim.max;
  if(_td){PRED.tourn._raw=raw;PRED.tourn.stake=valid?n:0}
  else{PRED.player._raw=raw;PRED.player.stake=valid?n:0}
@@ -13596,14 +13600,14 @@ function predCustomStake(v,ai){const lim=predLimits(ai),n=Number(v);
  PRED._raw=v==null?"":String(v);
  const valid=v!==""&&Number.isInteger(n)&&n>=lim.min&&n<=lim.max;
  if(lim.cur==="aegis")S.predTokenStake=valid?n:0;else S.predStake=valid?n:0;renderPredict()}
-function pdCustomStake(v){const lim=predLimits(false,PRED.player.holder),n=Number(v);
+function pdCustomStake(v){const lim={min:50,max:500},n=Number(v);
  PRED.player._raw=v==null?"":String(v);
  PRED.player.stake=v!==""&&Number.isInteger(n)&&n>=lim.min&&n<=lim.max?n:0;renderPredict()}
 function predCustomHTML(ai,holder,cur,fn){const lim=predLimits(ai,holder);
  const raw=fn==="pdCustomStake"?PRED.player._raw:PRED._raw;
  const val=raw===undefined?(cur||""):(ai&&cur>0&&Number(raw)>lim.max?cur:raw);
  const handler=fn==="pdCustomStake"?"pdCustomInput(this)":"predCustomInput(this,"+(ai?1:0)+")";
- return `<div class="pm-custom">${predCurSegHTML(holder)}<input type="number" inputmode="numeric" min="${lim.min}" max="${lim.max}" step="1" value="${esc(String(val))}" placeholder="Enter amount" aria-label="Custom stake amount in ${lim.label}" data-lf-oninput="h194" data-lf-args-input="${encodeURIComponent(JSON.stringify([String(handler)]))}" data-lf-onkeydown="h195"><small>${lim.min.toLocaleString("en-US")}–${lim.max.toLocaleString("en-US")} ${lim.label}</small></div>`}
+ return `<div class="pm-custom">${fn==="pdCustomStake"?`<span class="lm-curseg"><button type="button" class="on" aria-label="Gems" title="Stake Gems"><img src="assets/gems-logo.webp" alt=""></button></span>`:predCurSegHTML(holder)}<input type="number" inputmode="numeric" min="${lim.min}" max="${lim.max}" step="1" value="${esc(String(val))}" placeholder="Enter amount" aria-label="Custom stake amount in ${lim.label}" data-lf-oninput="h194" data-lf-args-input="${encodeURIComponent(JSON.stringify([String(handler)]))}" data-lf-onkeydown="h195"><small>${lim.min.toLocaleString("en-US")}–${lim.max.toLocaleString("en-US")} ${lim.label}</small></div>`}
 function predProfit(stake,mult){return Math.floor(Math.round(stake*(mult-1))*0.95)} /* net sesudah fee 5% dari profit, sama dengan server */
 function predWinText(stake,mult){
  const p=predProfit(stake,mult);
@@ -14138,7 +14142,7 @@ function lmTradeHTML(m,open,yesLabel,noLabel){
    <button class="no" data-pred-buy="no" data-lm-btn="1" ${stake?"":"disabled"} data-lf-onclick="h204" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}">
     <b>${noLabel}</b><small data-pay-no>${stake?"payout ≈"+payN.toLocaleString("en-US")+" "+unit:"enter amount"}</small></button>
   </div>
-  <p class="lm-terms">${cur==="aegis"?"NFT/rental holder staking $AEGIS: win = token back + pool profit + Gems bonus from real profit ("+(PRED.live.bonusMult||predBonusMult())+"x the smaller of stake and profit; no opposing pool = stake returned, no bonus). Rental must stay active until close."
+  <p class="lm-terms">${cur==="aegis"?"NFT/rental holder staking $AEGIS: win = token back + pool profit + Gems bonus from real profit ("+(PRED.live.bonusMult||predBonusMult())+"x the smaller of stake and profit; limited house positions keep both sides live). Rental must stay active until close."
     :holder?"NFT/rental holder staking Gems "+predLimits(false,false).min+"–"+predLimits(false,false).max+": win = stake back + share of losing Gems pool. Bonus "+(PRED.live.bonusMult||predBonusMult())+"x only on $AEGIS stake."
     :"Free player: stake Gems "+predLimits(false,false).min+"–"+predLimits(false,false).max+". Win = stake back + share of losing pool."}</p>
  </div>`}
@@ -14244,7 +14248,7 @@ function lmFootballCompactHTML(m,nowSrv,open){
    <span class="y" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>YES · ${esc(home)} ${y}%</span>
    <span class="n" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>NO ${100-y}%</span>
   </div>
-  <div class="lm-pool2">Pool ${GEMS_IC} ${((m.pool.gemsYes||0)+(m.pool.gemsNo||0)).toLocaleString("en-US")} · Draw = No</div>
+  <div class="lm-pool2">Pool ${GEMS_IC} ${((m.pool.gemsYes||0)+(m.pool.gemsNo||0)).toLocaleString("en-US")}${((m.pool.aegisYes||0)+(m.pool.aegisNo||0))?" · "+AEGIS_IC+" "+((m.pool.aegisYes||0)+(m.pool.aegisNo||0)).toLocaleString("en-US"):""} · ${(m.pool.bettors||0)} in · Draw = No</div>
   ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
   ${lmResolvedHTML(m)}${ftStrip}
   ${expanded?lmTradeHTML(m,true,"YES","NO"):""}
@@ -14269,7 +14273,7 @@ function lmCompactHTML(m,nowSrv,open){
    <span class="y" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>YES ${y}%</span>
    <span class="n" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>NO ${100-y}%</span>
   </div>
-  <div class="lm-pool2">Pool ${GEMS_IC} ${poolTot.toLocaleString("en-US")}${poolAeg?" · "+AEGIS_IC+" "+poolAeg.toLocaleString("en-US"):""}</div>
+  <div class="lm-pool2">Pool ${GEMS_IC} ${poolTot.toLocaleString("en-US")}${poolAeg?" · "+AEGIS_IC+" "+poolAeg.toLocaleString("en-US"):""} · ${(m.pool.bettors||0)} in</div>
   ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
   ${lmResolvedHTML(m)}
   ${expanded&&m.asset==="BTC"?`<div class="lm-tfrow"><small>CHART</small>${["1m","5m","15m","1H","1D"].map(tf=>
@@ -14327,7 +14331,7 @@ function lmMainHTML(){
   ${!openList.length&&!resList.length?`<div class="pm-card pred-empty"><p>No market open for betting in this category right now — new rounds open shortly.</p></div>`:""}
   ${resList.length?`<div class="pred-sec"><b>RESOLVING</b><span>Betting locked</span></div>${grid(resList)}`:""}
   ${done.length?`<div class="pred-sec"><b>RECENTLY RESOLVED</b><span>Real results</span></div>${grid(done)}`:""}
-  <p class="lm-footer">Betting locks before close (time shown on each market) · one-sided pool (no opposing bets) = stake refunded win or lose · 5% fee on profit (AEGIS fee 20% burn · 60% treasury · 20% Holder Pool)</p>
+  <p class="lm-footer">Betting locks before close (time shown on each market) · limited house positions keep reward pools live · void markets refund stakes · 5% fee on profit (AEGIS fee 20% burn · 60% treasury · 20% Holder Pool)</p>
  </div>`}
 function lmUsd(n){if(n==null)return "—";const v=Number(n);
  const dp=v>=10000?0:v>0&&v<10?4:2; /* lf-sam-b3: pasangan forex butuh 4 desimal */
@@ -14489,7 +14493,7 @@ function pdStake(v){PRED.player.stake=v;sfx("click");renderPredict()}
 async function pdBet(matchId){
  if(String(matchId).indexOf("t:")===0){tdBet(String(matchId).slice(2));return} /* handler h211 dipakai ulang */
  if(lfGuestBlock("use Prediction"))return;
- const side=PRED.player.sel[matchId]||"p1",stake=PRED.player.stake,_arena=String(matchId).indexOf("arena:")===0,holder=_arena?false:PRED.player.holder,cur=_arena?"gems":predCur(holder);
+ const side=PRED.player.sel[matchId]||"p1",stake=PRED.player.stake,_arena=String(matchId).indexOf("arena:")===0,holder=false,cur="gems"; /* Player Duels hanya Gems (Bos 20:28) */
  if(!predStakeValid(false,holder,stake)){toast("Enter a stake amount first");sfx("error");return}
  if(cur==="aegis"?S.token<stake:S.gems<stake){toast(cur==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions");sfx("error");return}
  lfMarkBusy();toast("Placing prediction…");
@@ -14528,7 +14532,7 @@ function pdCardHTML(d0){
  const status=finished
    ?(d.result==="void"?"Void — stakes refunded":(d.winnerName||"")+" won")
    :d.bettingOpen?"● Betting open":"Betting closed";
- const _arena=!!d.arena,_holder=_arena?false:PRED.player.holder;
+ const _arena=!!d.arena,_holder=false; /* Player Duels hanya Gems */
  const _cur=_arena?"gems":predCur(_holder),_py=(d.pool||{})[_cur+"P1"]||0,_pn=(d.pool||{})[_cur+"P2"]||0;
  const _y=finished&&d.yesPct!=null?d.yesPct:(_py+_pn>0?Math.max(1,Math.min(99,Math.round(_py/(_py+_pn)*100))):50);
  const poolTot=((d.pool||{}).gemsP1||0)+((d.pool||{}).gemsP2||0);
@@ -14540,7 +14544,7 @@ function pdCardHTML(d0){
    <small>${rp!=null?Number(rp).toLocaleString("en-US")+" RP · ":""}${Math.max(0,lp||0).toLocaleString("en-US")} LP</small></div>`;
  return `<div class="pm-card pd-card" ${_arena?'data-arena-duel="1"':""}>
   <div class="pd-head"><span class="pd-logo"><img src="assets/gems-logo.webp" alt=""></span>
-   <div class="pd-htitle"><b>${_arena?"Arena Duel":"Ranked Duel"}</b><small>${_arena?(d.startedAt>Date.now()?"Starts soon · stake Gems, win Gems":"Live exhibition · stake Gems, win Gems"):"Turn "+d.turnCount+(finished?"":" · "+esc(d.turnName||"")+" to move")}</small></div>
+   <div class="pd-htitle"><b>${_arena?"Arena Duel":(d.mode==="casual"?"Casual Duel":d.mode==="tournament"?"Tournament Duel":"Ranked Duel")}</b><small>${_arena?(d.startedAt>Date.now()?"Starts soon · stake Gems, win Gems":"Live exhibition · stake Gems, win Gems"):"Turn "+d.turnCount+(finished?"":" · "+esc(d.turnName||"")+" to move")}</small></div>
    <span class="lm-timer">${d.bettingOpen&&d.betClosesAt?`<span data-countdown="${d.betClosesAt}" data-lockat="${d.betClosesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,d.betClosesAt-Date.now()))}</span>`:esc(status)}</span></div>
   <div class="pd-versus">${player(d.p1Name,d.p1Rp,d.lp1,d.p1Avatar)}<div class="pd-vs">VS<small>BO1</small></div>${player(d.p2Name,d.p2Rp,d.lp2,d.p2Avatar)}</div>
   <span class="lm-poolbar2"><i data-lf-style="width:${_y}%"></i></span>
@@ -14548,7 +14552,7 @@ function pdCardHTML(d0){
    <button type="button" class="y ${sel==="p1"?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId),"p1"]))}">YES ${esc(d.p1Name)} ${_y}%</button>
    <button type="button" class="n ${sel==="p2"?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId),"p2"]))}">NO ${esc(d.p2Name)} ${100-_y}%</button>
   </div>
-  <div class="lm-pool2">Pool ${GEMS_IC} ${poolTot.toLocaleString("en-US")}${poolAeg?" · "+AEGIS_IC+" "+poolAeg.toLocaleString("en-US"):""}${_arena?" · house seed "+(((d.pool||{}).houseGemsP1||0)+((d.pool||{}).houseGemsP2||0)).toLocaleString("en-US")+" · win Gems · fee 5% profit":" · participants cannot bet own duel"}</div>
+  <div class="lm-pool2">Pool ${GEMS_IC} ${poolTot.toLocaleString("en-US")}${poolAeg?" · "+AEGIS_IC+" "+poolAeg.toLocaleString("en-US"):""}${" · "+(((d.pool||{}).bettors)||0)+" predictors · win Gems · fee 5% profit"}</div>
   ${finished?`<div class="pm-position">${d.result==="void"?"Void — stakes refunded (early surrender/timeout)":"Finished — "+esc(d.winnerName||"")+" won"}${mine?(payTxt?" · your payout "+payTxt:" · your stake lost"):""}</div>`:""}
   ${mine&&!finished?`<div class="pm-position">Your position: <b>${esc(mine.pick==="p1"?d.p1Name:d.p2Name)}</b> ${curAmt(betCur(mine),mine.stake)} · ${esc(mine.status||"open")}</div>`:""}
   ${d.isParticipant&&!finished?`<div class="pm-position">This is your duel — betting on your own duel is not allowed.</div>`:""}
@@ -14682,7 +14686,7 @@ function tdCardHTML(d0){
    <button type="button" class="y ${sel==="p1"?"sel":""}" ${!open||d.myPick?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id),"p1"]))}">YES · ${esc(d.p1Name||"P1")} ${y}%</button>
    <button type="button" class="n ${sel==="p2"?"sel":""}" ${!open||d.myPick?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id),"p2"]))}">NO · ${esc(d.p2Name||"P2")} ${100-y}%</button>
   </div>
-  <div class="td-meta"><span>Prediction pool <b>${(p1+p2).toLocaleString("en-US")} ${esc(unit)}</b></span><span>${d.entryLabel?"Entry "+esc(d.entryLabel):""}</span></div>
+  <div class="td-meta"><span>Prediction pool <b>${(p1+p2).toLocaleString("en-US")} ${esc(unit)}</b> · ${((d.pool||{}).bettors||0)} predictors</span><span>${d.entryLabel?"Entry "+esc(d.entryLabel):""}</span></div>
   ${d.myPick?`<div class="pm-position">Your position: <b>${esc(d.myPick==="p1"?d.p1Name:d.p2Name)}</b>${d.myStake?" "+curAmt(d.myCurrency==="aegis"?"aegis":"gems",d.myStake):""} · ${open?"open":esc(String(d.status||"closed"))}</div>`
    :open?`${tdStakeHTML(d)}
    <button class="pm-cta" data-pred-cta data-cta-amt="1" data-cta-label="Place prediction · ${esc(sel==="p1"?d.p1Name:d.p2Name)}" ${!predStakeValid(false,T.holder,stake)||(predCur(T.holder)==="aegis"?S.token:S.gems)<stake?"disabled":""} data-lf-onclick="h211" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id)]))}">${predStakeValid(false,T.holder,stake)?"Place prediction · "+esc(sel==="p1"?d.p1Name:d.p2Name)+" · "+curAmt(predCur(T.holder),stake):"Enter amount first"}</button>`

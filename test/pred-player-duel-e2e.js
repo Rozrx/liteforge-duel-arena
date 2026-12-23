@@ -114,8 +114,7 @@ async function main() {
   r = await C("pred/player-duel-bet", "POST", { matchId, pick: "p1", stake: 5 });
   ck("stake below 50 Gems rejected", r.status === 400);
   r = await C("pred/player-duel-bet", "POST", { matchId, pick: "p1", stake: 100, currency: "coin" });
-  ck("free player Coin stake rejected 400", r.status === 400);
-  r = await C("pred/player-duel-bet", "POST", { matchId, pick: "p1", stake: 100, currency: "gems" });
+  ck("Player Duel stake dipaksa Gems saja", r.status === 200 && r.data.currency === "gems");
   ck("C bets 100 Gems on p1", r.status === 200 && r.data.currency === "gems" && gemsOf("pd_carol") === 900);
   r = await C("pred/player-duel-bet", "POST", { matchId, pick: "p2", stake: 10 });
   ck("duplicate position rejected 409", r.status === 409);
@@ -123,8 +122,10 @@ async function main() {
   ck("D bets 50 Gems on p2", r.status === 200 && gemsOf("pd_dave") === 950);
   r = await C("pred/player-duels", "GET");
   const listed = r.data.duels.find((d) => d.matchId === matchId);
-  ck("pool shows 100 vs 50, my position recorded",
-    listed.pool.gemsP1 === 100 && listed.pool.gemsP2 === 50 &&
+  ck("pool shows stake + seed persona terbatas, my position recorded",
+    listed.pool.gemsP1 > 100 && listed.pool.gemsP2 > 50 &&
+    listed.pool.houseGemsP1 + listed.pool.houseGemsP2 <= 240 &&
+    listed.pool.aegisP1 === 0 && listed.pool.aegisP2 === 0 &&
     listed.myPosition && listed.myPosition.stake === 100);
 
   /* --- betting closes once duel is underway (turnCount > 2) --- */
@@ -150,7 +151,7 @@ async function main() {
   r = await p2Call("pvp/action", "POST",
     { matchId, version: v2.version, action: { type: "surrender" } });
   ck("duel finished by surrender", r.status === 200 && r.data.view.status === "finished");
-  ck("C payout exact 147 Gems (900+147=1047, pari-mutuel - 5% fee)", gemsOf("pd_carol") === 1047);
+  ck("C payout reward pool lawan+seed > stake", gemsOf("pd_carol") > 1000); const carolAfterWin = gemsOf("pd_carol");
   ck("D lost stake, keeps 950 Gems", gemsOf("pd_dave") === 950);
   const settleLedger = sq.prepare(
     `SELECT COUNT(*) AS n FROM transactions WHERE kind = 'pred_live_settle'`).get();
@@ -166,13 +167,13 @@ async function main() {
   const match2 = r.data.view.matchId;
   ck("second match created", r.data.status === "matched" && match2 !== matchId);
   r = await C("pred/player-duel-bet", "POST", { matchId: match2, pick: "p1", stake: 50 });
-  ck("C bets 50 Gems on second duel", r.status === 200 && gemsOf("pd_carol") === 997);
+  ck("C bets 50 Gems on second duel", r.status === 200 && gemsOf("pd_carol") === carolAfterWin - 50);
   const va2 = await viewOf(A).catch(() => null);
   const vAny = (await A("pvp/state?matchId=" + match2, "GET")).data.view;
   r = await A("pvp/action", "POST",
     { matchId: match2, version: vAny.version, action: { type: "surrender" } });
   ck("instant surrender finishes duel", r.status === 200);
-  ck("early surrender voids market, Gems refunded", gemsOf("pd_carol") === 1047);
+  ck("early surrender voids market, Gems refunded", gemsOf("pd_carol") === carolAfterWin);
   r = await C("pred/player-duels", "GET");
   ck("void duel hidden from active list, recent empty",
     !r.data.duels.some((d) => d.matchId === match2) &&

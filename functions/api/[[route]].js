@@ -6659,15 +6659,15 @@ async function settleMarketPositions(db, market) {
     else if (p.currency === "coin") pool[p.pick === "yes" ? "coinYes" : "coinNo"] += p.stake;
     else pool[p.pick === "yes" ? "aegisYes" : "aegisNo"] += p.stake * 10;
   }
-  /* lf-arena-duels-23des: seed house terbatas ikut pool Gems
-     exhibition supaya pemenang dapat reward dari pool lawan.
-     Seed hanya dari meta market (maks 400/market), bukan posisi
-     persona dan tidak pernah dibayar ke persona. */
-  if (market.kind === "arena_duel") {
-    let _meta = {}; try { _meta = JSON.parse(market.meta || "{}"); } catch (e) {}
-    pool.gemsYes += Math.max(0, Math.min(400, _meta.houseGemsP1 || 0));
-    pool.gemsNo += Math.max(0, Math.min(400, _meta.houseGemsP2 || 0));
-  }
+  /* lf-pred-house-hidup-23des (Bos 20:26): posisi persona/house
+     terbatas ikut pool semua market supaya reward selalu ada lawan.
+     Seed final deterministik per market (cap kecil, lihat
+     predHouseSeed), bukan posisi akun persona dan tidak pernah
+     dibayar ke persona. Void tetap refund penuh tanpa seed. */
+  const _seed = predHouseSeed(market, market.close_at || Date.now(), true);
+  pool.gemsYes += _seed.gemsYes; pool.gemsNo += _seed.gemsNo;
+  pool.aegisYes += _seed.aegisYes * 10;
+  pool.aegisNo += _seed.aegisNo * 10;
   for (const p of rows) {
     const req = await econRequestBegin(db, p.user_id,
       "pred-live-settle-" + p.id, "pred-live-settle", { positionId: p.id });
@@ -6943,6 +6943,66 @@ async function resolveExpiredMarkets(db) {
       }
     }
   }));
+}
+/* lf-pred-house-hidup-23des (Bos 23 Des 20:26): semua market
+   Prediction hidup oleh posisi persona/house TERBATAS. Seed
+   deterministik dari id market, tumbuh bertahap 20% -> 100%
+   selama jendela market (pool terlihat bergerak berkala), split
+   dua sisi 38-62% supaya persen wajar. Cap kecil per market:
+   Global/Football 300 Gems + 15 AEGIS, Tournament 240 + 12,
+   Player Duel 240 Gems saja (AEGIS 0, Bos 20:28), Arena meta
+   400 Gems saja. Persona tidak punya akun/posisi DB dan tidak
+   menerima payout; subsidi maksimum = cap di atas per market,
+   fee 5% profit tetap, void refund penuh. */
+function predHouseSeed(market, now, finalSeed) {
+  const zero = { gemsYes: 0, gemsNo: 0, aegisYes: 0, aegisNo: 0,
+    gemsTotal: 0, aegisTotal: 0, personaBettors: 0, fraction: 0 };
+  if (!market || !market.id) return zero;
+  if (market.kind === "arena_duel") {
+    let meta = {}; try { meta = JSON.parse(market.meta || "{}"); } catch (e) {}
+    const gy = Math.max(0, Math.min(400, meta.houseGemsP1 || 0));
+    const gn = Math.max(0, Math.min(400 - gy, meta.houseGemsP2 || 0));
+    return { ...zero, gemsYes: gy, gemsNo: gn, gemsTotal: gy + gn,
+      personaBettors: gy + gn > 0 ? 8 : 0, fraction: 1 };
+  }
+  const caps = market.kind === "price" || market.kind === "football"
+    ? { gems: 300, aegis: 15, horizon: market.kind === "football" ? 864e5 : 432e5 }
+    : market.kind === "tourney_duel"
+    ? { gems: 240, aegis: 12, horizon: 12e4 }
+    : market.kind === "pvp_duel"
+    ? { gems: 240, aegis: 0, horizon: 3e5 } : null;
+  if (!caps) return zero;
+  const close = market.close_at || now;
+  const open = market.open_at || market.created_at || close - caps.horizon;
+  const start = Math.max(open, close - caps.horizon);
+  let fraction = 1;
+  if (!finalSeed && market.status !== "resolved" && now < close) {
+    const span = Math.max(60000, close - start);
+    const raw = now <= start ? 0 : Math.min(1, (now - start) / span);
+    fraction = 0.2 + 0.8 * (Math.floor(raw * 20) / 20);
+  }
+  const h = lbHash("pred-house|" + market.id);
+  const yesShare = 0.38 + (h % 25) / 100;
+  const gemsTotal = Math.round(caps.gems * fraction);
+  const aegisTotal = Math.round(caps.aegis * fraction);
+  const gemsYes = Math.round(gemsTotal * yesShare);
+  const aegisYes = Math.round(aegisTotal * yesShare);
+  return { gemsYes, gemsNo: gemsTotal - gemsYes,
+    aegisYes, aegisNo: aegisTotal - aegisYes,
+    gemsTotal, aegisTotal, fraction,
+    personaBettors: 4 + Math.floor(fraction * 10) + (h % 4) };
+}
+function applyPredHouseSeed(pool, market, now) {
+  const seed = predHouseSeed(market, now || Date.now(), false);
+  pool.gemsYes += seed.gemsYes; pool.gemsNo += seed.gemsNo;
+  pool.aegisYes += seed.aegisYes; pool.aegisNo += seed.aegisNo;
+  pool.houseGemsYes = seed.gemsYes; pool.houseGemsNo = seed.gemsNo;
+  pool.houseAegisYes = seed.aegisYes; pool.houseAegisNo = seed.aegisNo;
+  pool.houseGemsTotal = seed.gemsTotal;
+  pool.houseAegisTotal = seed.aegisTotal;
+  pool.personaBettors = seed.personaBettors;
+  pool.bettors = (pool.bettors || 0) + seed.personaBettors;
+  return pool;
 }
 /* Pools for many markets in ONE indexed query (pred/markets poll).
    Same numbers as marketPools() per market, ~13x fewer rows read. */
@@ -11816,9 +11876,14 @@ const PRED_PVP_MAX_TURNCOUNT = 2;
 const PRED_PVP_MIN_LP = 2500;
 const PRED_PVP_VOID_TURNCOUNT = 4;
 function pvpDuelMarketId(matchId) { return "pvpduel-" + matchId; }
+const PRED_PLAYER_MODES = new Set(["ranked", "casual", "tournament"]);
 function pvpDuelBettingState(match, state) {
-  if (!match || match.p1 <= 0 || match.p2 === 0 || (state.mode || "ranked") !== "ranked")
-    return { open: false, reason: "not-ranked-human" };
+  /* Bos 23 Des 20:28: duel player asli yang sedang jalan tampil
+     meski lawan persona, Ranked/Casual/Tournament. Story/private
+     tidak. Minimal satu sisi manusia asli. */
+  if (!match || !(match.p1 > 0 || match.p2 > 0) || match.p1 === 0 || match.p2 === 0 ||
+      !PRED_PLAYER_MODES.has(state.mode || "ranked"))
+    return { open: false, reason: "not-player-duel" };
   if (match.status !== "active" || state.winner)
     return { open: false, reason: "finished" };
   if ((state.turnCount || 1) > PRED_PVP_MAX_TURNCOUNT)
@@ -11832,7 +11897,8 @@ function pvpDuelBettingState(match, state) {
   return { open: true, reason: null };
 }
 async function ensurePvpDuelMarket(db, match, state) {
-  if (match.p1 <= 0 || match.p2 === 0 || (state.mode || "ranked") !== "ranked")
+  if (!(match.p1 > 0 || match.p2 > 0) || match.p1 === 0 || match.p2 === 0 ||
+      !PRED_PLAYER_MODES.has(state.mode || "ranked"))
     return null;
   const id = pvpDuelMarketId(match.id);
   const existing = await db.prepare("SELECT * FROM pred_markets WHERE id = ?")
@@ -11841,7 +11907,7 @@ async function ensurePvpDuelMarket(db, match, state) {
   const p1Name = predDisplayName(state.names[match.p1] || "Player 1", match.p1 === PVP_BOT_ID);
   const p2Name = predDisplayName(state.names[match.p2] || "Player 2", match.p2 === PVP_BOT_ID);
   const meta = { label: "Player Duel", matchId: match.id,
-    p1: match.p1, p2: match.p2, p1Name, p2Name, mode: "ranked" };
+    p1: match.p1, p2: match.p2, p1Name, p2Name, mode: state.mode || "ranked" };
   await db.prepare(`INSERT OR IGNORE INTO pred_markets
     (id, kind, asset, question, strike, open_price, open_at, close_at,
      status, source, meta, created_at)
@@ -11879,9 +11945,9 @@ async function pvpDuelPublic(db, match, userId) {
   const state = JSON.parse(match.state);
   const market = await ensurePvpDuelMarket(db, match, state);
   if (!market) return null;
-  const pool = await marketPools(db, market.id);
-  const yesPool = pool.gemsYes + pool.coinYes + pool.aegisYes * 10;
-  const noPool = pool.gemsNo + pool.coinNo + pool.aegisNo * 10;
+  const pool = applyPredHouseSeed(await marketPools(db, market.id), market);
+  const yesPool = pool.gemsYes;
+  const noPool = pool.gemsNo;
   let yesPct = yesPool + noPool > 0
     ? Math.max(1, Math.min(99, Math.round(yesPool / (yesPool + noPool) * 100))) : 50; /* lf-mat12-pct */
   if (market.status === "resolved")
@@ -11932,9 +11998,11 @@ async function pvpDuelPublic(db, match, userId) {
     winnerName: match.winner ? predDisplayName(state.names[match.winner], match.winner === PVP_BOT_ID) : null,
     endReason: state.endReason || null,
     marketStatus: market.status, result: market.result,
+    mode: state.mode || "ranked", gemsOnly: true,
     pool: { gemsP1: pool.gemsYes, gemsP2: pool.gemsNo,
-      aegisP1: pool.aegisYes, aegisP2: pool.aegisNo,
-      coinP1: pool.coinYes, coinP2: pool.coinNo, bettors: pool.bettors },
+      aegisP1: 0, aegisP2: 0, coinP1: 0, coinP2: 0,
+      houseGemsP1: pool.houseGemsYes, houseGemsP2: pool.houseGemsNo,
+      personaBettors: pool.personaBettors, bettors: pool.bettors },
     yesPct, noPct: 100 - yesPct,
     isParticipant: userId === match.p1 || userId === match.p2,
     myPosition,
@@ -12536,10 +12604,12 @@ function tourneyEntryLabel(kind) {
   return kind === "aegis" ? "5 AEGIS"
     : kind === "zkltc" ? "0.0001 zkLTC" : "100 Gems";
 }
-async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine) {
+async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine, market) {
   const { tm, a, b } = ctx;
   const marketId = tourneyDuelMarketId(tm.id);
+  if (!market) market = await ensureTourneyDuelMarket(db, ctx);
   if (!pool) pool = await marketPools(db, marketId);
+  if (pool.houseGemsTotal == null) applyPredHouseSeed(pool, market);
   if (mine === undefined) {
     mine = userId ? await db.prepare(
       "SELECT * FROM pred_positions WHERE user_id = ? AND market_id = ?")
@@ -12568,7 +12638,9 @@ async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine) {
     poolUnit,
     pool: { gemsP1: pool.gemsYes, gemsP2: pool.gemsNo,
       aegisP1: pool.aegisYes, aegisP2: pool.aegisNo,
-      bettors: pool.bettors },
+      houseGemsP1: pool.houseGemsYes, houseGemsP2: pool.houseGemsNo,
+      houseAegisP1: pool.houseAegisYes, houseAegisP2: pool.houseAegisNo,
+      personaBettors: pool.personaBettors, bettors: pool.bettors },
     closesAt: betting.closesAt,
     entryLabel: tourneyEntryLabel(tm.tourney_kind),
     myPick: mine ? (mine.pick === "yes" ? "p1" : "p2") : null,
@@ -12595,7 +12667,7 @@ async function listTourneyDuels(db, user, holderInfo) {
     const ctx = await tourneyDuelContext(db, r.tm_id);
     if (!ctx) continue;
     if (!tourneyDuelBettingState(ctx).open) continue;
-    await ensureTourneyDuelMarket(db, ctx);
+    ctx.market = await ensureTourneyDuelMarket(db, ctx);
     ctxs.push(ctx);
   }
   const marketIds = ctxs.map((c) => tourneyDuelMarketId(c.tm.id));
@@ -12612,7 +12684,7 @@ async function listTourneyDuels(db, user, holderInfo) {
   for (const ctx of ctxs)
     duels.push(await tourneyDuelPublic(db, ctx, user.id, holderInfo,
       pools[tourneyDuelMarketId(ctx.tm.id)],
-      mineByMarket[tourneyDuelMarketId(ctx.tm.id)] || null));
+      mineByMarket[tourneyDuelMarketId(ctx.tm.id)] || null, ctx.market));
   return duels;
 }
 
@@ -12638,10 +12710,14 @@ const ARENA_DUEL_DAILY_STAKE_CAP = 1000;
 function arenaDuelSpec(slot) {
   const names = [...PERSONA_NAMES, ...PERSONA_EXTRA_HANDLES];
   const h = lbHash("arena-duel|" + slot);
-  const i1 = h % names.length;
-  let i2 = (h >>> 7) % names.length;
-  if (i2 === i1) i2 = (i2 + 7) % names.length;
-  const p1Name = names[i1], p2Name = names[i2];
+  /* Rotasi stream 44 handle: 6 kartu tampil = 12 nama berbeda,
+     pasangan sama baru berulang sesudah 43 slot (~2,9 jam),
+     bukan nama/pasangan yang sama terus (Bos 23 Des 20:26). */
+  const streamName = (k) => {
+    const block = Math.floor(k / names.length), pos = k % names.length;
+    return names[(13 * pos + 13 * block) % names.length];
+  };
+  const p1Name = streamName(slot * 2), p2Name = streamName(slot * 2 + 1);
   const p1Rp = 320 + (h % 660);
   const p2Rp = 320 + ((h >>> 11) % 660);
   const prob1 = Math.max(0.35, Math.min(0.65,
@@ -12726,7 +12802,15 @@ async function listArenaDuels(db, user) {
     .bind(user.id, ...specs.map((x) => x.id)).all();
   const mineBy = {};
   for (const m of mineRows.results || []) mineBy[m.market_id] = m;
-  return specs.map((spec, i) => {
+  return specs.map((spec0, i) => {
+    /* Market yang sudah lahir sebelum rotasi baru tetap memakai
+       nama/RP/seed meta aslinya sampai selesai. */
+    let meta = {}; try { meta = JSON.parse(markets[i] && markets[i].meta || "{}"); } catch (e) {}
+    const spec = meta.p1Name && meta.p2Name ? { ...spec0,
+      p1Name: meta.p1Name, p2Name: meta.p2Name,
+      p1Rp: meta.p1Rp || spec0.p1Rp, p2Rp: meta.p2Rp || spec0.p2Rp,
+      houseP1: meta.houseGemsP1 ?? spec0.houseP1,
+      houseP2: meta.houseGemsP2 ?? spec0.houseP2 } : spec0;
     const pool = pools[spec.id] || { gemsYes: 0, gemsNo: 0, aegisYes: 0, aegisNo: 0, bettors: 0 };
     const gemsP1 = pool.gemsYes + spec.houseP1;
     const gemsP2 = pool.gemsNo + spec.houseP2;
@@ -12749,7 +12833,7 @@ async function listArenaDuels(db, user) {
       betClosesAt: spec.betClosesAt, startedAt: spec.startAt,
       pool: { gemsP1, gemsP2, aegisP1: 0, aegisP2: 0,
         houseGemsP1: spec.houseP1, houseGemsP2: spec.houseP2,
-        bettors: pool.bettors },
+        personaBettors: 8, bettors: pool.bettors + 8 },
       yesPct: Math.max(1, Math.min(99,
         Math.round(gemsP1 / (gemsP1 + gemsP2) * 100))),
       isParticipant: false,
@@ -17334,7 +17418,7 @@ export async function onRequest(context) {
       if (user) holderInfoEarly = await isNftHolderOnChain(db, user.id);
       const out = [];
       for (const m of all) {
-        const pool = poolsByMarket[m.id];
+        const pool = applyPredHouseSeed(poolsByMarket[m.id], m);
         let live = null;
         if (m.kind === "price" && m.status === "open") {
           if (!(m.asset in liveByAsset)) {
@@ -17526,7 +17610,7 @@ export async function onRequest(context) {
         "SELECT id FROM pred_positions WHERE user_id = ? AND market_id = ?")
         .bind(user.id, marketId).first();
       const ins = { meta: { last_row_id: posRow ? posRow.id : null } };
-      const pool = await marketPools(db, marketId);
+      const pool = applyPredHouseSeed(await marketPools(db, marketId), market);
       const _cur = currency;
       const yesPool = pool[_cur + "Yes"] || 0;
       const noPool = pool[_cur + "No"] || 0;
@@ -17554,8 +17638,9 @@ export async function onRequest(context) {
       for (const m of finished.results || [])
         await settlePvpDuelMarket(db, m).catch(() => {});
       const active = await db.prepare(`SELECT * FROM pvp_matches
-        WHERE status = 'active' AND p1 > 0 AND p2 != 0
-        ORDER BY created_at DESC LIMIT 20`).all();
+        WHERE status = 'active' AND (p1 > 0 OR p2 > 0)
+          AND p1 != 0 AND p2 != 0
+        ORDER BY created_at DESC LIMIT 30`).all();
       const duels = [];
       for (const m0 of active.results || []) {
         const m = await pvpApplyTimeout(db, m0);
@@ -17681,8 +17766,9 @@ export async function onRequest(context) {
       if (!match) return json({ error: "Duel not found." }, 404);
       match = await pvpApplyTimeout(db, match);
       const state = JSON.parse(match.state);
-      if (match.p1 <= 0 || match.p2 === 0 || (state.mode || "ranked") !== "ranked")
-        return json({ error: "Only ranked duels can be predicted." }, 400);
+      if (!(match.p1 > 0 || match.p2 > 0) || match.p1 === 0 || match.p2 === 0 ||
+          !PRED_PLAYER_MODES.has(state.mode || "ranked"))
+        return json({ error: "Only Ranked, Casual, or Tournament player duels can be predicted." }, 400);
       if (user.id === match.p1 || user.id === match.p2)
         return json({ error: "You cannot bet on your own duel." }, 403);
       const betting = pvpDuelBettingState(match, state);
@@ -17698,17 +17784,11 @@ export async function onRequest(context) {
         return json({ error: "You already have a position on this duel." }, 409);
       const holderInfo = await isNftHolderOnChain(db, user.id);
       const holder = holderInfo.holder;
-      const wantCur = String(body.currency || "").toLowerCase();
-      const currency = predBetCurrency(holder, wantCur);
-      if (!currency)
-        return json({ error: holder
-          ? "Stake currency must be Gems or $AEGIS."
-          : "Free players stake Gems only." }, 400);
-      const aegisStake = currency === "aegis";
-      if (!aegisStake && (stake < PRED_GEMS_STAKE_MIN || stake > PRED_GEMS_STAKE_MAX))
+      /* Bos 23 Des 20:28: Prediction Player hanya Gems. */
+      const currency = "gems";
+      const aegisStake = false;
+      if (stake < PRED_GEMS_STAKE_MIN || stake > PRED_GEMS_STAKE_MAX)
         return json({ error: `Gems stake must be ${PRED_GEMS_STAKE_MIN}-${PRED_GEMS_STAKE_MAX}.` }, 400);
-      if (aegisStake && stake > PRED_AEGIS_STAKE_MAX)
-        return json({ error: `AEGIS stake must be ${PRED_STAKE_MIN}-${PRED_AEGIS_STAKE_MAX}.` }, 400);
       /* Recheck SESUDAH RPC holder (bisa makan detik): turn/LP/
          jendela 5 menit bisa berubah selama RPC, dan bet tidak
          boleh masuk sesudah hasil mulai terlihat. State dibaca
@@ -17719,8 +17799,8 @@ export async function onRequest(context) {
         if (!fresh) return json({ error: "Duel not found." }, 404);
         fresh = await pvpApplyTimeout(db, fresh);
         const freshState = JSON.parse(fresh.state);
-        if (fresh.p1 <= 0 || fresh.p2 === 0 ||
-            (freshState.mode || "ranked") !== "ranked" ||
+        if (!(fresh.p1 > 0 || fresh.p2 > 0) || fresh.p1 === 0 || fresh.p2 === 0 ||
+            !PRED_PLAYER_MODES.has(freshState.mode || "ranked") ||
             user.id === fresh.p1 || user.id === fresh.p2)
           return json({ error: "Betting is closed — this duel is already underway." }, 409);
         const bettingNow = pvpDuelBettingState(fresh, freshState);

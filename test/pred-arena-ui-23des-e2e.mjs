@@ -69,8 +69,8 @@ try{
   })()`);
   ck("Player Duels tampil 6 kartu Arena HP390",
     out && out.cards>=6 && out.arenaCards>=6, JSON.stringify(out).slice(0,400));
-  ck("reward Gems + house seed tampil jelas",
-    out && /win Gems/.test(out.txt) && /house seed 400/.test(out.txt),
+  ck("reward Gems + predictors tampil jelas",
+    out && /win Gems/.test(out.txt) && /predictors/.test(out.txt),
     out && out.txt && out.txt.slice(0,400));
   ck("tidak ada kata bot / Finished di daftar",
     out && !/\bbot\b/i.test(out.txt) && !/Finished/.test(out.txt));

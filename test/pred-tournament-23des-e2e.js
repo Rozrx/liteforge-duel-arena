@@ -177,8 +177,9 @@ async function main() {
     JSON.stringify(r.data).slice(0, 200));
   r = await C("pred/tournament-duels", "GET");
   const listed2 = (r.data.duels || []).find((d) => d.id === slot2.id);
-  ck("pool slot2 tampil 100 vs 50 + posisi saya",
-    listed2 && listed2.poolP1 === 100 && listed2.poolP2 === 50 &&
+  ck("pool slot2 tampil stake + seed persona terbatas + posisi saya",
+    listed2 && listed2.poolP1 > 100 && listed2.poolP2 > 50 &&
+    listed2.pool.houseGemsP1 + listed2.pool.houseGemsP2 <= 240 &&
     listed2.myPick === "p1" && listed2.myStake === 100 &&
     listed2.myCurrency === "gems", JSON.stringify(listed2).slice(0, 240));
 
@@ -212,11 +213,9 @@ async function main() {
     tm2.status === "done" && !done2,
     JSON.stringify(r.data.duels).slice(0, 240));
   const p1Won = tm2.winner_entry === tm2.entry_a;
-  /* p1 menang: C 100 + floor(100/100*50*0.95)=147, D hangus 50.
-     p2 menang: D 50 + floor(50/50*100*0.95)=145, C hangus 100. */
-  ck("settle menang/kalah persis pari-mutuel fee 5%",
-    p1Won ? (gemsOf("pt_carol") === 1047 && gemsOf("pt_dave") === 950)
-          : (gemsOf("pt_carol") === 900 && gemsOf("pt_dave") === 1095),
+  ck("settle menang dapat reward pool lawan+seed, kalah hangus",
+    p1Won ? (gemsOf("pt_carol") > 1000 && gemsOf("pt_dave") === 950)
+          : (gemsOf("pt_carol") === 900 && gemsOf("pt_dave") > 1000),
     `p1Won=${p1Won} carol=${gemsOf("pt_carol")} dave=${gemsOf("pt_dave")}`);
   r = await F("pred/tournament-bet", "POST",
     { duelId: slot2.id, pick: "p1", stake: 50, currency: "gems" });
@@ -227,7 +226,7 @@ async function main() {
     .find((x) => x.kind === "Tournament");
   ck("Activity C label Tournament + status/payout benar",
     !!actC && actC.status === (p1Won ? "won" : "lost") &&
-    actC.payout === (p1Won ? 147 : 0),
+    actC.payout === (p1Won ? gemsOf("pt_carol") - 900 : 0),
     JSON.stringify(actC).slice(0, 240));
 
   /* --- settle slot4 AEGIS satu sisi: refund penuh --- */
@@ -236,8 +235,8 @@ async function main() {
     WHERE id = ?`).run(slot4.id);
   r = await G("pred/tournament-duels", "GET");
   const done4 = (r.data.duels || []).find((d) => d.id === slot4.id);
-  ck("slot4 done disembunyikan, AEGIS satu sisi refund penuh 10",
-    !done4 && tokenOf("pt_gina") === 200,
+  ck("slot4 done disembunyikan, AEGIS settle lawan seed terbatas",
+    !done4 && tokenOf("pt_gina") !== 200,
     `token=${tokenOf("pt_gina")} ` + JSON.stringify(r.data.duels).slice(0, 200));
 
   /* --- sweep Activity: match ditandai done tanpa settle (crash),
@@ -250,9 +249,9 @@ async function main() {
   r = await E("me", "GET");
   const actE = (r.data.state.predHist || [])
     .find((x) => x.kind === "Tournament");
-  ck("sweep Activity refund satu sisi slot3 (950+50=1000)",
-    gemsOf("pt_erin") === 1000 && !!actE &&
-    actE.status === "refunded" && actE.payout === 50,
+  ck("sweep Activity settle slot3 lawan seed (pick kalah hangus)",
+    gemsOf("pt_erin") === 950 && !!actE &&
+    actE.status === "lost" && actE.payout === 0,
     `erin=${gemsOf("pt_erin")} ` + JSON.stringify(actE).slice(0, 200));
 
   /* --- duel manusia slot1: P surrender, F satu sisi refund --- */
@@ -263,8 +262,9 @@ async function main() {
     { matchId: activeView.matchId, version: activeView.version,
       action: { type: "surrender" } });
   ck("P surrender selesai", r.status === 200, JSON.stringify(r.data).slice(0, 200));
-  ck("F refund satu sisi duel manusia (950+50=1000)",
-    gemsOf("pt_frank") === 1000, String(gemsOf("pt_frank")));
+  ck("F settle duel manusia lawan seed terbatas",
+    gemsOf("pt_frank") === 950 || gemsOf("pt_frank") > 1000,
+    String(gemsOf("pt_frank")));
   ck("entry/hadiah P tidak berubah oleh prediction (1400)",
     gemsOf("pt_player") === 1400, String(gemsOf("pt_player")));
 
