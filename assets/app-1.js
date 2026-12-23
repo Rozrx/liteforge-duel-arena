@@ -2484,17 +2484,22 @@ function walletRapiHTML(){
  const aegisChain=linked&&lc.aegis!==null&&lc.aegis!==undefined
   ?Number(lc.aegis)/1e18:null;
  const aegisTotal=(Number(S.token)||0)+(aegisChain||0);
- const zkNote=linked&&lc.zkltc!==null&&lc.zkltc!==undefined
-  ?"Prize \u00b7 wallet "+fmtWeiExact(lc.zkltc,4)
+ /* lf-wallet-prize-nol-24des (Bos 24 Des 00:08): banner
+    Tournament Prize JANGAN dihilangkan; sesudah claim angkanya
+    jadi 0 dan saldo pindah ke wallet, tampil utuh di kartu
+    zkLTC (10 desimal, presisi micro hadiah). */
+ const zkWallet=linked&&lc.zkltc!==null&&lc.zkltc!==undefined
+  ?fmtWeiExact(lc.zkltc,10):null;
+ const zkAmt=zkWallet!==null?zkWallet:fmtPrizeZk(prize);
+ const zkNote=zkWallet!==null
+  ?"Wallet \u00b7 Prize "+fmtPrizeZk(prize)
   :"Prize balance";
  const addrHTML=linked
   ?`<div class="wr-addr"><div><b>${lfShortWallet(w.addr)}</b> <span>\u00b7 LitVM Testnet</span></div><button type="button" class="wr-copy" data-lf-onclick="h56">Copy \u29c9</button></div>`
   :`<div class="wr-addr"><div><b>Not connected</b> <span>\u00b7 LitVM Testnet</span></div><button type="button" class="wr-copy" data-lf-onclick="h54">Connect</button></div>`;
- const prizeHTML=(prize>0||claimActive)
-  ?`<div class="wr-prize"><div><div class="wr-prize-t">\u{1F3C6} TOURNAMENT PRIZE</div><div class="wr-prize-a">${claimActive&&prize<=0?esc(claim.amount):fmtPrizeZk(prize)} zkLTC</div></div><button type="button" class="wr-claim" data-lf-onclick="h324" ${lfPrizeClaim.busy?"disabled":""}>${lfPrizeClaim.busy?"SENDING\u2026":claimActive?"CHECK CLAIM":"CLAIM TO WALLET"}</button></div>`
-  :(claim&&claim.status==="confirmed"
-   ?`<p class="wr-claimed">\u2713 Claimed ${esc(claim.amount)} zkLTC to ${lfShortWallet(claim.wallet)}${claim.txHash?` \u00b7 <a href="${LF_CFG.explorerUrl}/tx/${esc(claim.txHash)}" target="_blank" rel="noopener">tx ${esc(claim.txHash.slice(0,6))}\u2026${esc(claim.txHash.slice(-4))} \u2197</a>`:""}</p>`
-   :"");
+ const claimDone=claim&&claim.status==="confirmed"&&prize<=0;
+ const prizeHTML=
+  `<div class="wr-prize"><div><div class="wr-prize-t">\u{1F3C6} TOURNAMENT PRIZE</div><div class="wr-prize-a">${fmtPrizeZk(prize)} zkLTC</div></div><button type="button" class="wr-claim" data-lf-onclick="h324" ${lfPrizeClaim.busy||(!claimActive&&prize<=0)?"disabled":""}>${lfPrizeClaim.busy?"SENDING\u2026":claimActive?"CHECK CLAIM":claimDone?"CLAIMED \u2713":"CLAIM TO WALLET"}</button></div>`;
  let nftHTML,count="";
  if(!linked){
   nftHTML=`<p class="wr-empty">Connect your wallet to see your NFTs on LitVM testnet.</p>`;
@@ -2512,7 +2517,7 @@ function walletRapiHTML(){
  }
  return `${addrHTML}
   <div class="wr-bal">
-   <div class="wr-bcard"><div class="wr-lab"><img src="assets/coin-litvm.webp" alt="">zkLTC</div><div class="wr-amt">${fmtPrizeZk(prize)}</div><div class="wr-note">${zkNote}</div></div>
+   <div class="wr-bcard"><div class="wr-lab"><img src="assets/coin-litvm.webp" alt="">zkLTC</div><div class="wr-amt wr-amt-zk">${zkAmt}</div><div class="wr-note">${zkNote}</div></div>
    <div class="wr-bcard"><div class="wr-lab"><img src="assets/aegis-logo-256.png" alt="">AEGIS</div><div class="wr-amt">${fmtLedgerAegis(aegisTotal)}</div><div class="wr-note">In-game + wallet${linked&&aegisChain===null?" \u2026":""}</div></div>
   </div>
   ${prizeHTML}

@@ -16090,6 +16090,7 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 .wr-lab{display:flex;align-items:center;gap:7px;color:#b9c4ee;font-size:12px;font-weight:700;letter-spacing:1px}
 .wr-lab img{width:22px;height:22px;object-fit:contain}
 .wr-amt{font-size:21px;font-weight:800;margin-top:6px;white-space:nowrap;color:#fff}
+.wr-amt-zk{font-size:17px;letter-spacing:-.2px}
 .wr-note{color:#8fa0d8;font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wr-prize{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(90deg,rgba(80,58,4,.92),rgba(40,30,6,.92));border:1px solid #d9a93a;border-radius:16px;padding:11px 14px;margin-bottom:14px}
 .wr-prize-t{font-size:12px;color:#ffe1a0;font-weight:700;letter-spacing:1px;white-space:nowrap}
@@ -16117,6 +16118,7 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 .wr-connect{width:100%;height:48px;border-radius:14px;border:none;background:linear-gradient(180deg,#ffd76a,#e8a91c);color:#241a02;font-weight:800;font-size:14px;letter-spacing:1px;cursor:pointer}
 @media(max-width:360px){
  .wr-amt{font-size:18px}
+ .wr-amt-zk{font-size:15px}
  .wr-prize-a{font-size:17px}
  .wr-claim{padding:11px 10px;font-size:12px}
  .wr-nft{height:218px}
@@ -16125,7 +16127,7 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 
 /* lf-toast-halus-24des (Bos 24 Des 00:04 Ok mantap): semua toast
    kecil halus premium persis preview shots-toast-halus-preview-24des. */
-#toast{position:fixed!important;left:50%!important;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important;z-index:999!important;width:min(332px,92vw)!important;max-width:min(332px,92vw)!important;min-height:64px;box-sizing:border-box;
+#toast{position:fixed!important;left:50%!important;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important;z-index:10050!important;width:min(332px,92vw)!important;max-width:min(332px,92vw)!important;min-height:64px;box-sizing:border-box;
  display:flex;align-items:center;gap:12px;padding:10px 38px 15px 14px!important;border-radius:20px!important;
  text-align:left;overflow:hidden;pointer-events:none;
  background:linear-gradient(180deg,#182244,#090e20)!important;
