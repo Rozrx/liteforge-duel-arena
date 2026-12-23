@@ -16485,3 +16485,15 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
    Prompt + toast harus selalu di depan layar Login/Loading. */
 #lfpassprompt{position:fixed;inset:0;z-index:10050}
 #toast{z-index:10060}
+
+/* lf-tournament-teks-kolom-24des (Bos 24 Des 04:39: teks keluar
+   kolom Tournament zkLTC): nominal hadiah terpanjang
+   "0.00025 zkLTC" 99px di kolom isi 92px HP390 karena font
+   14.5px nowrap. Font nominal sekarang mengikuti lebar layar
+   (maks 14.5px di pad/laptop) + padding kolom dirapatkan,
+   berlaku semua Tournament Gems/AEGIS/zkLTC/King yang memakai
+   .kingprize yang sama. */
+#scr-tournament .kingprize{padding:8px 4px}
+#scr-tournament .kingprize small{font-size:min(9.5px,2.6vw);letter-spacing:.5px;white-space:nowrap}
+#scr-tournament .kingprize b{font-size:min(14.5px,3.35vw);letter-spacing:-.3px;white-space:normal;overflow-wrap:break-word}
+#scr-tournament .kingprize span{font-size:min(10.5px,2.9vw);overflow-wrap:break-word}
