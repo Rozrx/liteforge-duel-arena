@@ -15400,3 +15400,30 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-exchange .lf-liq-create{padding-left:11px;padding-right:11px;font-size:13.5px}
  #scr-exchange .wx-seg button{font-size:10.5px}
 }
+
+/* lf-cards-premium23des: Cards redesign premium (Bos 23 Des) */
+#scr-collection{background:radial-gradient(120% 70% at 50% 0%,#2a1052,#04081a 65%)!important}
+#scr-collection .coltabs{display:flex;flex-wrap:nowrap!important;gap:5px;margin:0 14px 10px;padding:5px;width:auto;max-width:calc(100% - 28px);background:rgba(10,5,28,.82);border:1px solid rgba(150,115,255,.5);border-radius:16px;box-shadow:0 0 16px rgba(90,50,220,.25),inset 0 1px 0 rgba(255,255,255,.07)}
+#scr-collection .coltabs button{flex:1 1 0!important;min-width:0;min-height:40px;height:auto;padding:8px 1px;font-size:11px!important;white-space:normal;line-height:1.15;border-radius:12px;color:#cbbcf5;background:linear-gradient(180deg,#241453,#150a38);border:1px solid rgba(130,100,255,.35)}
+#scr-collection .coltabs button.on{background:linear-gradient(180deg,#ffe27a,#f5b921)!important;color:#2a1a00!important;border-color:#ffd94d!important;box-shadow:0 0 14px rgba(255,190,40,.45)}
+#scr-collection #colfilter{margin:0 14px 10px;max-width:calc(100% - 28px)}
+#scr-collection .gridcards{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:2px 14px 18px;max-width:1180px;margin:0 auto}
+#scr-collection .colbanner{grid-column:1/-1;position:relative;border-radius:16px;overflow:hidden;height:62px;border:1px solid rgba(255,205,80,.55);box-shadow:0 0 16px rgba(255,190,40,.18)}
+#scr-collection .colbanner img{width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block}
+#scr-collection .colbanner-t{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,2,20,.9) 32%,transparent);display:flex;flex-direction:column;justify-content:center;padding-left:14px;min-width:0}
+#scr-collection .colbanner-t b{font-size:16px;letter-spacing:1.5px;color:#ffd94d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-collection .colbanner-t span{font-size:11px;color:#d8ccff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-collection .colseries{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-radius:14px;background:linear-gradient(160deg,rgba(28,14,62,.85),rgba(8,4,24,.9));border:1px solid rgba(150,115,255,.5);box-shadow:0 0 14px rgba(100,60,255,.18)}
+#scr-collection .colseries b{color:#ffd94d;letter-spacing:1px}
+#scr-collection .colseries em{margin-left:auto;color:#b9a8e8;font-style:normal;font-size:11.5px}
+#scr-collection .cell{min-width:0;padding:6px;border-radius:14px;background:linear-gradient(170deg,rgba(34,18,74,.9),rgba(10,5,30,.94));border:1px solid rgba(150,115,255,.5);box-shadow:0 0 12px rgba(100,60,255,.18)}
+#scr-collection .cell .ownbadge{top:10px;right:10px;background:rgba(5,2,18,.9);border:1px solid rgba(255,205,80,.75);color:#ffd94d;border-radius:999px;padding:2px 7px;font-size:10px;z-index:3;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-collection .combinepanel,#scr-collection .burnpanel,#scr-collection .fusioncombine,#scr-collection .panel{grid-column:1/-1;background:linear-gradient(160deg,rgba(28,14,62,.86),rgba(8,4,24,.92))!important;border:1px solid rgba(150,115,255,.55)!important;border-radius:18px!important;box-shadow:0 0 18px rgba(100,60,255,.22),inset 0 1px 0 rgba(255,255,255,.08);max-width:100%;min-width:0;overflow:hidden}
+#scr-collection .combinerow,#scr-collection .burnrow,#scr-collection .fusionrow{border:1px solid rgba(150,115,255,.35);border-radius:14px;background:rgba(16,8,42,.72);padding:10px;margin-bottom:8px;min-width:0}
+#scr-collection .combinebtn,#scr-collection .burndupebtn,#scr-collection .burnallbtn,#scr-collection .sellbtn,#scr-collection .burnbtn{border-radius:11px;min-height:40px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+#scr-collection .combinebtn,#scr-collection .sellbtn{background:linear-gradient(180deg,#ffe27a,#f5b921);color:#2a1a00;border:1px solid #ffd94d}
+#scr-collection .burndupebtn,#scr-collection .burnallbtn,#scr-collection .burnbtn{background:linear-gradient(180deg,#7a1d2e,#450d1a);color:#ffd7dd;border:1px solid rgba(255,110,130,.6)}
+#scr-collection .nftmeta{color:#d8ccff;min-width:0}
+#scr-collection .nftmeta>span{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:380px){#scr-collection .coltabs{margin:0 12px 10px;max-width:calc(100% - 24px)}#scr-collection .gridcards{padding-left:12px;padding-right:12px;gap:8px}#scr-collection .coltabs button{font-size:10.5px!important}}
+@media(min-width:768px){#scr-collection .gridcards{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}#scr-collection .coltabs{margin:0 auto 10px}}

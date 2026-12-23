@@ -5570,6 +5570,8 @@ async function cancelFusionOrder(orderId){
  }catch(e){sfx("error");toast("Cancel failed: "+((e&&e.message)||e),8000)}
  finally{LF_FUSION.busy=false;renderCollection()}
 }
+/* lf-cards-premium23des: banner kategori Cards (Bos 23 Des) */
+function colBanner(img,title,sub){return `<div class="colbanner"><img src="assets/${img}.webp" alt=""><div class="colbanner-t"><b>${title}</b><span>${sub}</span></div></div>`}
 function renderCollection(){
  document.querySelectorAll("#colfilter button").forEach(b=>b.classList.toggle("on",b.dataset.f===S.filter));
  const tc=$("#coltab-coin"),tn=$("#coltab-nft"),tb=$("#coltab-burn"),cnt=$("#coltab-nftcount");
@@ -5588,18 +5590,18 @@ function renderCollection(){
   if(!LF_CFG.dupeBurn&&!window._lfBurnCfgTried){window._lfBurnCfgTried=true;
    loadLfConfig().then(()=>{if(S.colTab==="burn"&&LF_CFG.dupeBurn)renderCollection()})}
   $("#colsub").textContent="Burn duplicate cards for Gems · burn NFT cards for AEGIS";
-  lfSetHTML($("#colgrid"),burnMenuHTML());
+  lfSetHTML($("#colgrid"),colBanner("cerberus-v2","BURN","Duplicates \u2192 Gems \u00b7 NFT \u2192 AEGIS")+burnMenuHTML());
   return;
  }
  if(S.colTab==="combine"){
   $("#colsub").textContent="Combine UR copies into an NFT";
-  lfSetHTML($("#colgrid"),combineHTML());
+  lfSetHTML($("#colgrid"),colBanner("zeus-v2","COMBINE","UR copies \u2192 NFT Foil")+combineHTML());
   return;
  }
  if(S.colTab==="fusion"){
   const mine=S.nfts.filter(n=>nftIsFusion(n));
   $("#colsub").textContent="Forge a Fusion NFT · 100% success · 4x Prediction Gems";
-  lfSetHTML($("#colgrid"),fusionCombineHTML()+(mine.length?mine.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
+  lfSetHTML($("#colgrid"),colBanner("omegaforge","FUSION NFT","Forge \u00b7 100% success \u00b7 4x Gems")+fusionCombineHTML()+(mine.length?mine.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
     <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join(""):""));
   return;
  }
@@ -5610,7 +5612,7 @@ function renderCollection(){
    :"NFT foil cards live here, separate from coin cards";
   const legacyMine=mine.filter(n=>n.onchain&&!n.listed&&nftIsLegacy(n));
   const migPanel=legacyMine.length?`<div class="panel" data-lf-style="grid-column:1/-1;margin:0"><h3>⬡ NFT v2 migration available — ${legacyMine.length} legacy NFT</h3><p>Legacy mint is frozen. Migrate each NFT to capped NFT v2 (LFNFT), owned by a 2-of-3 Safe multisig. Same card, legacy token burned/dead in the same transaction. Exact approve for one token only — never approval for all.</p></div>`:"";
-  lfSetHTML($("#colgrid"),migPanel+(mine.length?mine.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
+  lfSetHTML($("#colgrid"),colBanner("eclipsedragon","NFT FOIL","On-chain \u00b7 LitVM Testnet")+migPanel+(mine.length?mine.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
     <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}${migrateBtnHTML(n)}${clearApprovalBtnHTML(n)}</div>`).join("")
    :`<div class="nftempty"><h3>◈ No NFT foil cards yet</h3>
      <p>NFT is UR tier only — 3 per series. Booster Box (${NFT_BOX_PRICE} zkLTC) is 100% NFT, Single Pack only ${NFT_PACK_ODDS}%, direct buy ${NFT_DIRECT_PRICE} zkLTC (50% of box) at ${NFT_DIRECT_ODDS}% rate.</p>
@@ -5655,7 +5657,7 @@ function renderCollection(){
    +`<div>Fusion Summon materials face-up on your field: ${mats}</div>`
    +`<div>ATK ${c.atk.toLocaleString("en-US")} / DEF ${c.def.toLocaleString("en-US")} \u00b7 Fusion NFT forge: burn both material NFTs + 1,000 AEGIS in the <b>Fusion NFT</b> tab \u00b7 4x Prediction Gems. Duplicates above 1 ordinary copy burn for 1,000 Gems.</div></div>`;
  };
- lfSetHTML($("#colgrid"),Object.keys(PACKS).map(pk=>{
+ lfSetHTML($("#colgrid"),colBanner("fenrir-v2","COIN CARDS","92 cards \u00b7 23 per series")+Object.keys(PACKS).map(pk=>{
   const list=ids.filter(id=>CARDS[id].pack===pk);
   if(!list.length&&!showExtra)return "";
   const all=BASE_CARD_IDS.filter(id=>CARDS[id].pack===pk);
