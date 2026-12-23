@@ -12277,17 +12277,13 @@ async function tourneyMatches(db, tid) {
     WHERE tournament_id = ? ORDER BY round, slot`).bind(tid).all();
   return r.results || [];
 }
-function tourneyPrizeTiers(kind, humans) {
-  if (kind === "gems") {
-    const pool = 100 * humans;
-    const runner = Math.floor(pool / 4), semi = Math.floor(pool / 8);
-    return [pool - runner - 2 * semi, runner, semi, semi];
-  }
-  if (kind === "zkltc") { // micro: pool 100h, fee 20%, hadiah 80h
-    const h = humans; return [40 * h, 20 * h, 10 * h, 10 * h];
-  }
-  const h = humans; // tenths: pool 50h, fee 10h, hadiah 40h
-  return [20 * h, 10 * h, 5 * h, 5 * h];
+function tourneyPrizeTiers(kind) {
+  /* Bos 23 Des: hadiah DIJAMIN PENUH seolah 8 manusia bayar,
+     walau persona mengisi kursi. Kekurangan pool entry manusia
+     disubsidi treasury (dicatat ledger tournament_subsidy). */
+  if (kind === "gems") return [400, 200, 100, 100];
+  if (kind === "zkltc") return [320, 160, 80, 80]; // micro zkLTC
+  return [160, 80, 40, 40]; // tenths AEGIS: 16/8/4/4
 }
 async function tourneyStart(db, t) {
   const entries = await tourneyEntries(db, t.id);
@@ -12409,15 +12405,15 @@ async function tourneyFinish(db, t, entries, matches) {
     rankIds.push(m.entry_a === m.winner_entry ? m.entry_b : m.entry_a);
   const humansRanked = rankIds.map((id) => byId[id]).filter((e) => e && !e.is_bot);
   if (!humansRanked.length) return;
-  const tiers = tourneyPrizeTiers(t.kind, humansRanked.length);
+  const tiers = tourneyPrizeTiers(t.kind);
   const prizes = new Map();
-  humansRanked.slice(0, 4).forEach((e, i) => prizes.set(e.id, tiers[i]));
-  if (humansRanked.length < 4) {
-    const leftover = tiers.slice(humansRanked.length)
-      .reduce((x, y) => x + y, 0);
-    prizes.set(humansRanked[0].id,
-      (prizes.get(humansRanked[0].id) || 0) + leftover);
-  }
+  /* Hadiah per posisi akhir sebenarnya: champion/runner/semi.
+     Persona yang menempati posisi itu tidak menerima apa pun,
+     tier-nya tidak digeser ke manusia di bawahnya. */
+  rankIds.slice(0, 4).forEach((id, i) => {
+    const e = byId[id];
+    if (e && !e.is_bot) prizes.set(e.id, tiers[i]);
+  });
   const token = randomHex(8), now = Date.now();
   const gate = `EXISTS (SELECT 1 FROM tournaments WHERE id = ?
     AND status = 'finished' AND settle_token = ?)`;
@@ -12445,6 +12441,22 @@ async function tourneyFinish(db, t, entries, matches) {
         amount: t.kind === "aegis" ? amount / 10 : t.kind === "zkltc" ? amount / 1000000 : amount,
         currency: t.kind, champion: entryId === final.winner_entry }),
         now, t.id, token));
+  }
+  const prizeTotal = [...prizes.values()].reduce((x, y) => x + y, 0);
+  const humanPrizePool = t.kind === "gems" ? 100 * humansRanked.length
+    : t.kind === "zkltc" ? 80 * humansRanked.length
+    : 40 * humansRanked.length;
+  const subsidy = Math.max(0, prizeTotal - humanPrizePool);
+  if (subsidy > 0) {
+    stmts.push(db.prepare(`INSERT INTO transactions
+        (user_id, kind, detail, created_at)
+      SELECT ?, 'tournament_subsidy', ?, ? WHERE ${gate}`)
+      .bind(humansRanked[0].user_id, JSON.stringify({
+        tournamentId: t.id, kind: t.kind,
+        amount: t.kind === "aegis" ? subsidy / 10
+          : t.kind === "zkltc" ? subsidy / 1000000 : subsidy,
+        currency: t.kind, from: "treasury",
+        humans: humansRanked.length }), now, t.id, token));
   }
   if (t.kind === "zkltc") {
     /* Fee 20% zkLTC tetap di treasury (entry sudah on-chain ke
@@ -12565,13 +12577,13 @@ async function tourneyView(db, user) {
       WHERE kind = ? ORDER BY created_at DESC LIMIT 1`).bind(kind).first();
     if (!t) { out[kind] = { kind, status: "open", entries: [], matches: [],
       seatsTaken: 0, humans: 0, fillAt: null, champion: null, myMatchId: null,
-      prizes: tourneyPrizeTiers(kind, 8)
+      prizes: tourneyPrizeTiers(kind)
         .map((v) => kind === "aegis" ? v / 10 : kind === "zkltc" ? v / 1000000 : v),
       prizeNote: kind === "aegis"
-        ? "20% fee to Holder Pool (20 burn / 60 treasury / 20 holder)"
+        ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · 20% fee to Holder Pool"
         : kind === "zkltc"
-        ? "20% fee to treasury · prizes paid as prize zkLTC balance (entry / Premium)"
-        : "Prizes come from the entry pool — nothing is minted",
+        ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · prize zkLTC balance (entry / Premium)"
+        : "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall",
       myEntry: null, entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.0001 : 100 }; continue; }
     const entries = await tourneyEntries(db, t.id);
     const matches = await tourneyMatches(db, t.id);
@@ -12592,13 +12604,13 @@ async function tourneyView(db, user) {
       seatsTaken: entries.length, humans,
       fillAt: t.status === "open" && oldest
         ? oldest + TOURNEY_FILL_MS : null,
-      prizes: tourneyPrizeTiers(kind, Math.max(humans, 8) === 8 && t.status === "open" ? 8 : Math.max(humans, 1))
+      prizes: tourneyPrizeTiers(kind)
         .map((v) => kind === "aegis" ? v / 10 : kind === "zkltc" ? v / 1000000 : v),
       prizeNote: kind === "aegis"
-        ? "20% fee to Holder Pool (20 burn / 60 treasury / 20 holder)"
+        ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · 20% fee to Holder Pool"
         : kind === "zkltc"
-        ? "20% fee to treasury · prizes paid as prize zkLTC balance (entry / Premium)"
-        : "Prizes come from the entry pool — nothing is minted",
+        ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · prize zkLTC balance (entry / Premium)"
+        : "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall",
       entries: entries.map((e) => ({ seat: e.seat,
         name: personaGlobalName(e.name, !!e.is_bot),
         rp: tourneyEntryDeck(e).rp,
@@ -12612,7 +12624,7 @@ async function tourneyView(db, user) {
         winner: byId[m.winner_entry] ? personaGlobalName(byId[m.winner_entry].name, !!byId[m.winner_entry].is_bot) : null,
         status: m.status })),
       champion: byId[t.champion_entry] ? personaGlobalName(byId[t.champion_entry].name, !!byId[t.champion_entry].is_bot) : null,
-      myEntry: my ? { seat: my.seat, status: my.status,
+      myEntry: my ? { seat: my.seat, status: my.status, prizePaid: !!my.prize_paid,
         prize: kind === "aegis" ? my.prize_amount / 10 : kind === "zkltc" ? my.prize_amount / 1000000 : my.prize_amount } : null,
       myMatchId,
     };

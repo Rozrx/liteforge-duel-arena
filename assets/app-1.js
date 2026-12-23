@@ -11779,6 +11779,7 @@ async function renderTournament(){
     ${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
+     ${t.status==="finished"&&t.myEntry&&t.myEntry.prize>0?`<button class="claimbtn" data-tourney-claim="${kind}" data-prize="${t.myEntry.prize}">CLAIM PRIZE · ${tourneyPrizeText(kind,t.myEntry.prize)}</button>`:""}
      ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
     </div></div>`;
   }).join("");
@@ -11788,6 +11789,24 @@ async function renderTournament(){
    btn.addEventListener("click",()=>tourneyEnter(btn.dataset.tourneyEnter)));
   wrap.querySelectorAll("[data-tourney-match]").forEach(btn=>
    btn.addEventListener("click",tourneyEnterMatch));
+  wrap.querySelectorAll("[data-tourney-claim]").forEach(btn=>
+   btn.addEventListener("click",async()=>{
+    /* Hadiah Tournament dikreditkan otomatis server saat bracket
+       selesai (prize_paid); tombol ini memastikan saldo terbaru
+       tampil dan menjelaskan tempat hadiahnya, bukan klaim ulang
+       yang bisa dobel. */
+    btn.disabled=true;btn.textContent="CLAIMING…";
+    try{
+     if(typeof lfSave==="function")await lfSave(true);
+     const kind=btn.dataset.tourneyClaim,prize=btn.dataset.prize;
+     const bal=kind==="zkltc"?" Prize zkLTC balance: "+(S.zkltcBalance||0)+" zkLTC — usable for Tournament entry + Premium Pack/Box."
+      :kind==="aegis"?" AEGIS balance: "+fmtLedgerAegis(S.token)+" AEGIS."
+      :" Gems balance: "+(S.gems||0).toLocaleString("en-US")+" Gems.";
+     btn.textContent="PRIZE CLAIMED ✓";
+     toast("🏆 Prize "+tourneyPrizeText(kind,Number(prize))+" claimed — already credited to your balance."+bal,7000);
+     sfx("spell");
+    }catch(e){btn.disabled=false;btn.textContent="CLAIM PRIZE";toast("Claim check failed — refresh and try again.",5000)}
+   }));
   if(_scrEl&&_scrEl.scrollTop!==_scrollTop)_scrEl.scrollTop=_scrollTop;
   if((window.scrollY||0)!==_winY)window.scrollTo(0,_winY);
  }catch(e){/* transient: keep last bracket */}

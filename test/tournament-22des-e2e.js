@@ -71,6 +71,7 @@ async function main() {
       if (t.status === "finished") return t;
       const active = t.matches.filter((m) => m.status === "active");
       if (!active.length) {
+        sq.prepare("UPDATE tournament_matches SET ready_at = ready_at - 300000 WHERE status = 'pending'").run();
         await new Promise((r) => setTimeout(r, 200));
         continue;
       }
@@ -184,8 +185,11 @@ async function main() {
   ck("solo punya match bracket aktif", !!tS.myMatchId);
   const tSolo = await playBracket([solo], "gems");
   ck("bracket challenger selesai", tSolo.status === "finished");
-  ck("hadiah cascade: pool manusia kembali utuh 500-100+100=500",
-    bal("tousolo1", "gems") === 500, String(bal("tousolo1", "gems")));
+  ck("solo kalah QF: hadiah penuh hanya champion/runner/semi, saldo 500-100=400",
+    bal("tousolo1", "gems") === 400, String(bal("tousolo1", "gems")));
+  ck("view hadiah gems dijamin penuh 400/200/100",
+    JSON.stringify(tSolo.prizes) === JSON.stringify([400,200,100,100]),
+    JSON.stringify(tSolo.prizes));
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);
