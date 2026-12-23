@@ -1571,7 +1571,7 @@ function buildScreens(){
    </div></div></section>
  <section class="screen" id="scr-tournament">
    ${topbar(true)}<h2 class="screentitle">TOURNAMENT</h2>
-   <p class="sub">Gems/AEGIS/zkLTC bracket 8 · zkLTC pay entry, play instantly · ♛ King Duel 16 register first.</p>
+   <p class="sub">Gems/AEGIS/zkLTC bracket 8 · zkLTC pay entry, play instantly · ♛ King Duel 10 double elimination, register first.</p>
    <div class="scroll"><div class="pvpwrap">
     <div id="tourneywrap"></div>
     <div class="pvpsteps"><span><b>1</b>Enter bracket</span><span><b>2</b>Win your duels</span><span><b>3</b>Claim the prize</span></div>
@@ -11943,12 +11943,15 @@ async function renderTournament(){
     const lose=!!(m&&m.winner&&name&&m.winner!==name);
     const me=!!(name&&S.name&&name===S.name);
     return `<div class="tbp ${win?"win":lose?"lose":""}${me?" me":""}"><span>${esc(name||"TBD")}</span><b>${m&&m.winner?(win?"1":"0"):"–"}</b></div>`};
+   const kingDE=kind==="king"&&(t.bracketSize||8)===10;
+   const kingStages=[[1,"UPPER R1"],[2,"LOWER R1"],[3,"UPPER R2"],[4,"LOWER R2"],[5,"UPPER R3"],[6,"LOWER R3"],[7,"UPPER FINAL"],[8,"LOWER SEMIFINAL"],[9,"LOWER FINAL"],[10,"GRAND FINAL"],[11,"GRAND FINAL RESET"]];
    const bracket=(t.matches||[]).length?`<div class="tbracketwrap">
-    <div class="tbracket">${((t.bracketSize||8)===16?[1,2,3,4]:[1,2,3]).map(r=>{
+    <div class="tbracket${kingDE?" kingde":""}">${(kingDE?kingStages.map(x=>x[0]):[1,2,3]).map(r=>{
      const ms=(t.matches||[]).filter(m=>m.round===r);
-     const need=(t.bracketSize||8)/Math.pow(2,r);
+     if(kingDE&&!ms.length)return "";
+     const need=kingDE?ms.length:(t.bracketSize||8)/Math.pow(2,r);
      while(ms.length<need)ms.push(null);
-     const label=(t.bracketSize||8)===16?(r===1?"ROUND OF 16":r===2?"QUARTERFINAL":r===3?"SEMIFINAL":"FINAL"):(r===1?"QUARTERFINAL":r===2?"SEMIFINAL":"FINAL");
+     const label=kingDE?kingStages.find(x=>x[0]===r)[1]:(r===1?"QUARTERFINAL":r===2?"SEMIFINAL":"FINAL");
      return `<div class="tbround tb${r}"><h4>${label}</h4>${ms.slice(0,need).map(m=>
       `<div class="tbmatch">${pRow(m,m&&m.a)}${pRow(m,m&&m.b)}</div>`).join("")}</div>`;
     }).join("")}</div>
@@ -11973,9 +11976,9 @@ async function renderTournament(){
       ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" disabled>PRIZE CLAIMED ✓ · ${tourneyPrizeText(kind,t.myEntry.prize)}</button></div>`:"");
    return `<div class="pvpcard tourneycard">
     <img class="tbwm tbwm-${kind}" src="${wmSrc}" alt="" aria-hidden="true">
-    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="king"?"♛ KING DUEL · 16 · 0.001 zkLTC ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
+    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="king"?"♛ KING DUEL · 10 · DOUBLE ELIM · 0.001 zkLTC ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
     <h3>${kind==="king"?"♛ King Duel":"🏆 "+cur+" Tournament"}</h3>
-    <p>${statusTxt} · Single elimination, ${t.bracketSize||8} duelists.</p>
+    <p>${statusTxt} · ${kind==="king"?"Double elimination upper/lower bracket":"Single elimination"}, ${t.bracketSize||8} duelists.</p>
     <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b>${(t.prizes||[])[2]?` · Semifinalists <b>${tourneyPrizeText(kind,t.prizes[2])}</b> each`:""}</p>
     <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${(kind==="zkltc"||kind==="king")?" · Pay "+(kind==="king"?"0.001":"0.0001")+" zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
     ${claimRow}${rounds}${myTxt}${fillTxt}
@@ -14957,14 +14960,14 @@ function tdKindMeta(k){return {gems:{label:"Gems",img:"assets/gems-logo.webp",cl
  zkltc:{label:"zkLTC",img:"assets/coin-litvm.webp",cls:"zk"},
  king:{label:"♛ King",img:"assets/coin-litvm.webp",cls:"zk"}}[k]||{label:String(k||""),img:"assets/gems-logo.webp",cls:"gems"}}
 function tdRoundKey(r,kind){r=String(r==null?"":r).toLowerCase();
- if(kind==="king"){if(r==="1")return "r16";if(r==="2")return "quarter";
-  if(r==="3")return "semi";if(r==="4")return "final"}
+ if(kind==="king")return "king"+r;
  if(r.indexOf("semi")>=0||r==="sf"||r==="2")return "semi";
  if(r.indexOf("quart")>=0||r==="qf"||r==="1")return "quarter";
  if(r.indexOf("final")>=0||r==="f"||r==="3")return "final";
  return r}
 function tdRoundLabel(d){const k=tdRoundKey(d.round,tdKind(d.kind)),slot=d.slot!=null&&d.slot!==""?" "+d.slot:"";
- return (k==="r16"?"Round of 16":k==="quarter"?"Quarterfinal":k==="semi"?"Semifinal":k==="final"?"Final":String(d.round||"Match"))+slot}
+ const kingLbl={king1:"Upper R1",king2:"Lower R1",king3:"Upper R2",king4:"Lower R2",king5:"Upper R3",king6:"Lower R3",king7:"Upper Final",king8:"Lower Semifinal",king9:"Lower Final",king10:"Grand Final",king11:"Grand Final Reset"};
+ return (kingLbl[k]||(k==="quarter"?"Quarterfinal":k==="semi"?"Semifinal":k==="final"?"Final":String(d.round||"Match")))+slot}
 function tdOpen(d){const st=String(d.status||"open").toLowerCase();
  if(["finished","resolved","closed","done","void","cancelled","canceled"].includes(st))return false;
  return !d.closesAt||predServerNow()<d.closesAt}
@@ -15047,17 +15050,17 @@ function champCardHTML(){
    <span class="champ-name"><b>${esc(e.name)}</b><small>${e.rp!=null?Number(e.rp).toLocaleString("en-US")+" RP":"Duelist"}${e.me?" · YOU":""}</small></span>
    <span class="champ-pool"><b>${e.pct||0}%</b><small>${e.odds?e.odds+"x":"—"}</small></span>
    <span class="champ-check">${e.id===sel?"✓":""}</span></button>`).join("")
-  :`<div class="pm-position">Registration open — ${c.seatsTaken||0}/16 seats filled. Champion prediction opens when King Duel is full, before it starts.</div>`;
+  :`<div class="pm-position">Registration open — ${c.seatsTaken||0}/10 seats filled. Champion prediction opens when King Duel is full, before it starts.</div>`;
  const stakes=[100,500,1000].map(v=>`<button type="button" class="champ-stake ${T.champStake===v?"sel":""}" ${open?"":"disabled"} data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify(["champstake:"+v]))}">${champFmtMicro(v)} zkLTC</button>`).join("");
  const status=c.myBet?`Your pick: <b>${esc(c.myBet.pickName||"")}</b> · ${champFmtMicro(c.myBet.stakeMicro)} zkLTC · ${esc(c.myBet.status)}${c.myBet.payoutMicro?" · payout "+champFmtMicro(c.myBet.payoutMicro)+" zkLTC":""}`
   :c.isParticipant?"Participants cannot predict this bracket."
   :c.bettingOpen?`Betting closes in <span data-countdown="${c.closesAt}" data-lockat="${c.closesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,c.closesAt-predServerNow()))}</span> · bracket starts after`
   :c.status==="running"?"Bracket running — champion prediction closed."
   :c.status==="finished"?"Champion: "+esc(c.champion||"—")
-  :"Opens when 16 King Duel seats are full, before the bracket starts.";
+  :"Opens when 10 King Duel seats are full, before the bracket starts.";
  return `<div class="pm-card champ-card">
   <div class="td-head"><span class="td-badge zk"><img src="assets/coin-litvm.webp" alt="">zkLTC</span>
-   <b>♛ PREDICT KING CHAMPION</b><span class="td-sub">16 · before start</span></div>
+   <b>♛ PREDICT KING CHAMPION</b><span class="td-sub">10 · before start</span></div>
   <div class="champ-rows">${rows}</div>
   <div class="td-meta"><span>Pool <b>${champFmtMicro(c.poolMicro)} zkLTC</b> · ${c.bettors||0} predictors</span><span>fee 5% profit</span></div>
   <div class="pm-position">${status}</div>
@@ -15176,7 +15179,7 @@ function tdMainHTML(){
    return `<div class="td-step ${liveN?"live":""}"><b>${label}</b><span>${ds.length?liveN?liveN+" live":ds.length+" match"+(ds.length===1?"":"es"):"Waiting"}</span></div>`};
   const fin=list.find(d=>tdRoundKey(d.round,T.kind)==="final");
   bracket=`<div class="td-bracket">
-   <div class="td-bhead"><b>${tdKindMeta(T.kind).label} BRACKET · ${T.kind==="king"?16:8} PLAYERS</b><span>${list.length} match${list.length===1?"":"es"} listed</span></div>
+   <div class="td-bhead"><b>${tdKindMeta(T.kind).label} BRACKET · ${T.kind==="king"?10:8} PLAYERS</b><span>${list.length} match${list.length===1?"":"es"} listed</span></div>
    <div class="td-steps">${step("quarter","QUARTER")}<span class="td-arrow">›</span>${step("semi","SEMI")}<span class="td-arrow">›</span>${step("final","FINAL")}<span class="td-arrow">›</span>
     <div class="td-step champ"><b>♛ CHAMPION</b><span>${fin&&fin.entryLabel?"Entry "+esc(fin.entryLabel):"Takes pool"}</span></div></div></div>`;
  }

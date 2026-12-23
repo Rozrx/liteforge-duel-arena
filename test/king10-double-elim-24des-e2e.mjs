@@ -1,0 +1,105 @@
+// King Duel 16 daftar dulu + Prediction champion zkLTC;
+// Tournament zkLTC biasa 8 bayar entry langsung main (Bos 24 Des)
+import fs from "fs"; import path from "path"; import os from "os";
+import { DatabaseSync } from "node:sqlite";
+let pass=0,fail=0;
+const ck=(n,c,x="")=>{if(c){pass++;console.log("PASS",n)}else{fail++;console.log("FAIL",n,x)}};
+const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),"..");
+const sqlite=new DatabaseSync(":memory:");
+const wrap=(sql,args=[])=>({bind(...a){return wrap(sql,a)},
+  async first(){return sqlite.prepare(sql).get(...args)||null},
+  async all(){return{results:sqlite.prepare(sql).all(...args)}},
+  async run(){const i=sqlite.prepare(sql).run(...args);
+    return{meta:{last_row_id:Number(i.lastInsertRowid),changes:Number(i.changes)}}}});
+const db={prepare:sql=>wrap(sql),batch:async stmts=>{
+  sqlite.exec("BEGIN");try{const out=[];
+    for(const st of stmts)out.push(await st.run());
+    sqlite.exec("COMMIT");return out}
+  catch(e){sqlite.exec("ROLLBACK");throw e}}};
+const src=fs.readFileSync(path.join(root,"functions/api/[[route]].js"),"utf8");
+const tmp=path.join(os.tmpdir(),"lf-route-king-test.mjs");
+fs.writeFileSync(tmp,src);
+const {onRequest}=await import("file://"+tmp+"?t="+Date.now());
+async function makeUser(name){
+  let cookie="";
+  const api=async(route,method,body)=>{
+    const req=new Request("https://game.test/api/"+route,{method,
+      headers:{"content-type":"application/json","cf-connecting-ip":"1.2.3.9",
+        ...(cookie?{cookie}:{})},
+      body:body===undefined?undefined:JSON.stringify(body)});
+    const res=await onRequest({request:req,env:{DB:db},
+      params:{route:route.split("/")}});
+    const sc=res.headers.get("set-cookie");
+    if(sc&&sc.includes("lf_session=")&&!sc.includes("Max-Age=0"))
+      cookie=sc.split(";")[0];
+    return{status:res.status,data:await res.json().catch(()=>({}))};
+  };
+  const r=await api("register","POST",{username:name,
+    email:name+"@test.local",password:"testpass123"});
+  ck("register "+name,r.status===201,JSON.stringify(r.data));
+  const id=sqlite.prepare("SELECT id FROM users WHERE username=?").get(name).id;
+  return{id,api,name};
+}
+const runner=await makeUser("kingrunner");
+const semi=await makeUser("kingsemi");
+const bettorA=await makeUser("kingbettora");
+const bettorB=await makeUser("kingbettorb");
+const direct=await makeUser("zkdirect");
+const now=Date.now();
+
+// zkLTC biasa: 1 manusia bayar entry -> langsung main bracket 8
+sqlite.prepare(`INSERT INTO tournaments
+  (id,kind,status,created_at,bracket_size) VALUES('zk8_direct','zkltc','open',?,8)`)
+// King Duel 10 double elimination upper/lower + grand final (Bos 24 Des)
+sqlite.prepare(`INSERT INTO tournaments
+  (id,kind,status,created_at,bracket_size,prediction_closes_at)
+  VALUES('king10_de','king','open',?,10,NULL)`).run(now-1000);
+const ids=[];
+for(let seat=1;seat<=10;seat++){
+  const human=seat===2?runner:null;
+  const name=seat===1?"kingchamp":human?human.name:["kai.exe","matteor","hanayoon","camiller","clarav","jihok","yui.moon","renjiro","avafox"][seat-2];
+  ids.push(Number(sqlite.prepare(`INSERT INTO tournament_entries
+    (tournament_id,user_id,name,seat,is_bot,status,created_at,last_seen)
+    VALUES('king10_de',?,?,?,?, 'waiting',?,?)`)
+    .run(human?human.id:null,name,seat,human?0:1,now-1000,now).lastInsertRowid));
+}
+let r=await bettorA.api("pvp/tournament/state","GET");
+let t=r.data.tournaments.king;
+ck("King bracketSize 10",t.bracketSize===10,JSON.stringify(t).slice(0,200));
+ck("King 10 penuh jendela prediction",t.status==="open"&&t.predictionClosesAt>now);
+r=await bettorA.api("pred/tournament-duels","GET");
+ck("Prediction champion 10 pilihan bettingOpen",
+  r.data.champion&&r.data.champion.bettingOpen===true&&r.data.champion.entries.length===10,
+  JSON.stringify(r.data.champion).slice(0,300));
+sqlite.prepare("UPDATE tournaments SET prediction_closes_at=? WHERE id='king10_de'").run(now-1000);
+r=await bettorA.api("pvp/tournament/state","GET"); t=r.data.tournaments.king;
+ck("Upper R1 5 match",t.status==="running"&&t.matches.length===5&&t.matches.every(m=>m.round===1),
+  JSON.stringify(t.matches));
+// seat1 selalu menang, match lain entry_a menang; tandai done lalu advance
+for(let guard=0;guard<30;guard++){
+  const open=sqlite.prepare(`SELECT * FROM tournament_matches
+    WHERE tournament_id='king10_de' AND status!='done' ORDER BY round,slot`).all();
+  if(!open.length)break;
+  for(const m of open){
+    const w=(m.entry_a===ids[0]||m.entry_b===ids[0])?ids[0]:m.entry_a;
+    sqlite.prepare(`UPDATE tournament_matches SET status='done',winner_entry=?,finished_at=? WHERE id=?`)
+      .run(w,Date.now(),m.id);
+  }
+  r=await bettorA.api("pvp/tournament/state","GET"); t=r.data.tournaments.king;
+  if(t.status==="finished")break;
+}
+const stages=sqlite.prepare(`SELECT round,COUNT(*) c FROM tournament_matches
+  WHERE tournament_id='king10_de' GROUP BY round ORDER BY round`).all();
+ck("stage DE lengkap 1-10",JSON.stringify(stages.map(x=>x.round))==="[1,2,3,4,5,6,7,8,9,10]",
+  JSON.stringify(stages));
+ck("match per stage 5,2,2,2,1,2,1,1,1,1",
+  JSON.stringify(stages.map(x=>x.c))==="[5,2,2,2,1,2,1,1,1,1]",JSON.stringify(stages));
+ck("King DE finished champion seat1 manusia",
+  t.status==="finished"&&t.champion==="kingchamp",JSON.stringify(t).slice(0,240));
+ck("champion persona prize 0",
+  sqlite.prepare("SELECT prize_amount FROM tournament_entries WHERE id=?").get(ids[0]).prize_amount===0);
+const botPrize=sqlite.prepare(`SELECT COALESCE(SUM(prize_amount),0) a
+  FROM tournament_entries WHERE tournament_id='king10_de' AND is_bot=1`).get();
+ck("bot tidak dibayar",botPrize.a===0,JSON.stringify(botPrize));
+console.log(`\n${pass} pass, ${fail} fail`);
+process.exit(fail?1:0);

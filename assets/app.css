@@ -16397,3 +16397,8 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-tournament .tourneytabs button{font-size:11.5px;gap:3px;padding:8px 1px}
  #scr-tournament .tourneytablogo{width:16px;height:16px;flex-basis:16px}
 }
+
+/* King Duel 10 double elimination bracket (Bos 24 Des) */
+#scr-tournament .tbracket.kingde{display:block}
+#scr-tournament .tbracket.kingde .tbround{margin:0 0 10px}
+#scr-tournament .tbracket.kingde .tbmatch{margin:0 0 6px}

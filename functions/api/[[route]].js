@@ -806,7 +806,7 @@ function publicConfig() {
     combineAegisCost: COMBINE_AEGIS_COST,
     combineOdds: COMBINE_ODDS,
     combinePityOdds: COMBINE_PITY_ODDS,
-    tourneyZkltcPrize24des: "lf-king-duel16-pred-champion-zkltc8-langsung-24des",
+    tourneyZkltcPrize24des: "lf-king-duel10-double-elim-pred-champion-24des",
     chainId: CHAIN_ID,
     chainIdHex: "0x" + CHAIN_ID.toString(16),
     chainName: "LitVM LiteForge",
@@ -3658,6 +3658,15 @@ const MIGRATIONS = [
       entry_id INTEGER NOT NULL, stake_micro INTEGER NOT NULL,
       wallet TEXT NOT NULL, nonce TEXT NOT NULL,
       expires_at INTEGER NOT NULL)`,
+  ]},
+  { version: 50, statements: [
+    // King Duel 10 peserta double elimination (Bos 24 Des):
+    // bracket King open lama 16 yang belum penuh jadi 10.
+    `UPDATE tournaments SET bracket_size = 10,
+       prediction_closes_at = NULL
+     WHERE kind = 'king' AND status = 'open' AND bracket_size = 16
+       AND (SELECT COUNT(*) FROM tournament_entries
+            WHERE tournament_id = tournaments.id) <= 10`,
   ]},
   { version: 48, statements: [
     // lf-claim-sign-24des (Bos 24 Des 00:21): claim prize wajib
@@ -12610,7 +12619,7 @@ const TOURNEY_KINDS = {
   gems: { entry: 100, field: "gems", label: "Gems", size: 8 },
   aegis: { entry: 50, field: "token_tenths", label: "AEGIS", size: 8 }, // 5 AEGIS = 50 tenths
   zkltc: { entry: 100, field: "zkltc_micro", label: "zkLTC", size: 8 }, // biasa 8 orang, entry 0,0001
-  king: { entry: 1000, field: "zkltc_micro", label: "King Duel", size: 16 }, // King Duel tinggi: 16 peserta daftar dulu, entry 0,001
+  king: { entry: 1000, field: "zkltc_micro", label: "King Duel", size: 10 }, // King Duel: 10 peserta double elimination daftar dulu, entry 0,001
 };
 function tourneySize(t) {
   return (t && t.bracket_size) || TOURNEY_KINDS[t.kind].size || 8;
@@ -12645,8 +12654,8 @@ async function tourneyStart(db, t) {
   const size = tourneySize(t);
   if (entries.length < size) return false;
   /* Prediction champion King Duel: peserta daftar dulu sampai
-     16 penuh, jendela pilih champion 2 menit sebelum start. */
-  if (t.kind === "king" && size === 16) {
+     10 penuh, jendela pilih champion 2 menit sebelum start. */
+  if (t.kind === "king" && size === 10) {
     if (!t.prediction_closes_at) {
       const closes = Date.now() + 120000;
       await db.prepare(`UPDATE tournaments SET prediction_closes_at = ?
@@ -12723,9 +12732,23 @@ async function tourneyMarkWinner(db, tm, winnerEntry, entriesById) {
     .bind(winnerEntry, Date.now(), tm.id).run();
   if (!upd.meta || upd.meta.changes !== 1) return false;
   const loser = tm.entry_a === winnerEntry ? tm.entry_b : tm.entry_a;
+  /* King Duel 10 double elimination: kalah sekali turun lower
+     bracket, kalah kedua baru eliminated. */
+  const tRow = await db.prepare(
+    "SELECT kind, bracket_size FROM tournaments WHERE id = ?")
+    .bind(tm.tournament_id).first().catch(() => null);
+  let elim = true;
+  if (tRow && tRow.kind === "king" && tRow.bracket_size === 10) {
+    const losses = await db.prepare(`SELECT COUNT(*) AS c
+      FROM tournament_matches WHERE tournament_id = ?
+        AND status = 'done' AND winner_entry IS NOT NULL
+        AND winner_entry != ? AND (entry_a = ? OR entry_b = ?)`)
+      .bind(tm.tournament_id, loser, loser, loser).first();
+    elim = (losses && losses.c >= 2);
+  }
   await db.prepare(`UPDATE tournament_entries
-    SET status = 'eliminated', round_reached = ?
-    WHERE id = ?`).bind(tm.round, loser).run();
+    SET status = ?, round_reached = MAX(round_reached, ?)
+    WHERE id = ?`).bind(elim ? "eliminated" : "alive", tm.round, loser).run();
   await db.prepare(`UPDATE tournament_entries
     SET round_reached = MAX(round_reached, ?)
     WHERE id = ?`).bind(tm.round, winnerEntry).run();
@@ -12765,16 +12788,67 @@ async function tourneyTryCreateMatch(db, t, tm, a, b) {
   if (!upd.meta || upd.meta.changes !== 1) return null;
   return match;
 }
+
+/* King Duel 10 double elimination (Bos 24 Des): round = stage.
+   1 Upper R1 (5 match) · 2 Lower R1 · 3 Upper R2 · 4 Lower R2 ·
+   5 Upper R3 · 6 Lower R3 · 7 Upper Final · 8 Lower Semifinal ·
+   9 Lower Final · 10 Grand Final · 11 Grand Final Reset
+   (hanya bila juara lower menang Grand Final pertama). */
+function kingDEStagePairs(matches, entries) {
+  const M = (r, slot) => matches.find((m) => m.round === r && m.slot === slot);
+  const W = (r, slot) => { const m = M(r, slot);
+    return m && m.status === "done" ? m.winner_entry : null; };
+  const L = (r, slot) => { const m = M(r, slot);
+    return m && m.status === "done"
+      ? (m.entry_a === m.winner_entry ? m.entry_b : m.entry_a) : null; };
+  const bySeat = {}; entries.forEach((e) => { bySeat[e.seat] = e.id; });
+  const stages = {
+    2: () => [[L(1,1), L(1,2)], [L(1,3), L(1,4)]],           // L5 bye
+    3: () => [[W(1,1), W(1,2)], [W(1,3), W(1,4)]],           // W5 bye
+    4: () => [[W(2,1), L(3,1)], [W(2,2), L(3,2)]],           // L(1,5) bye
+    5: () => [[W(3,1), W(1,5)]],                             // W(3,2) bye
+    6: () => [[W(4,1), L(5,1)], [W(4,2), L(1,5)]],
+    7: () => [[W(5,1), W(3,2)]],                             // Upper Final
+    8: () => [[W(6,1), W(6,2)]],                             // Lower Semifinal
+    9: () => [[W(8,1), L(7,1)]],                             // Lower Final
+    10: () => [[W(7,1), W(9,1)]],                            // Grand Final
+    11: () => (W(10,1) && W(10,1) === W(9,1))
+      ? [[W(7,1), W(9,1)]] : null,                           // Reset
+  };
+  return { M, W, L, bySeat, stages };
+}
+function kingDEFinalMatch(matches) {
+  const gf = matches.find((m) => m.round === 10 && m.status === "done");
+  if (!gf) return null;
+  const lowerChamp = (() => { const lf = matches.find(
+    (m) => m.round === 9 && m.status === "done");
+    return lf ? lf.winner_entry : null; })();
+  if (gf.winner_entry !== lowerChamp) return gf; // upper champ menang
+  return matches.find((m) => m.round === 11 && m.status === "done") || null;
+}
 async function tourneyFinish(db, t, entries, matches) {
+  const isKingDE = t.kind === "king" && tourneySize(t) === 10;
   const finalRound = tourneyFinalRound(t);
-  const final = matches.find((m) => m.round === finalRound && m.status === "done");
+  const final = isKingDE ? kingDEFinalMatch(matches)
+    : matches.find((m) => m.round === finalRound && m.status === "done");
   if (!final) return;
   const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
   const rankIds = [final.winner_entry,
     final.entry_a === final.winner_entry ? final.entry_b : final.entry_a];
-  for (let r = finalRound - 1; r >= 1; r--)
-    for (const m of matches.filter((x) => x.round === r))
-      rankIds.push(m.entry_a === m.winner_entry ? m.entry_b : m.entry_a);
+  if (isKingDE) {
+    /* 3rd = kalah Lower Final, 4th = kalah Lower Semifinal,
+       sisanya urut stage eliminasi terakhir. */
+    const { L } = kingDEStagePairs(matches, entries);
+    for (const id of [L(9,1), L(8,1)])
+      if (id && !rankIds.includes(id)) rankIds.push(id);
+    const rest = entries.filter((e) => !rankIds.includes(e.id))
+      .sort((a, b) => (b.round_reached || 0) - (a.round_reached || 0));
+    for (const e of rest) rankIds.push(e.id);
+  } else {
+    for (let r = finalRound - 1; r >= 1; r--)
+      for (const m of matches.filter((x) => x.round === r))
+        rankIds.push(m.entry_a === m.winner_entry ? m.entry_b : m.entry_a);
+  }
   const humansRanked = rankIds.map((id) => byId[id]).filter((e) => e && !e.is_bot);
   if (!humansRanked.length) return;
   const tiers = tourneyPrizeTiers(t.kind);
@@ -12916,6 +12990,28 @@ async function tourneyAdvanceOne(db, t) {
       }
     }
     matches = await tourneyMatches(db, t.id);
+    if (fresh.kind === "king" && tourneySize(fresh) === 10) {
+      const { stages } = kingDEStagePairs(matches, entries);
+      for (let stage = 2; stage <= 11; stage++) {
+        if (matches.some((m) => m.round === stage)) continue;
+        const pairs = stages[stage]();
+        if (!pairs || pairs.some((pr) => !pr[0] || !pr[1])) continue;
+        const now = Date.now();
+        for (let i = 0; i < pairs.length; i++)
+          await db.prepare(`INSERT OR IGNORE INTO tournament_matches
+            (tournament_id, round, slot, entry_a, entry_b, status, ready_at, created_at)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`)
+            .bind(t.id, stage, i + 1, pairs[i][0], pairs[i][1], now, now).run();
+        changed = true;
+        matches = await tourneyMatches(db, t.id);
+      }
+      if (kingDEFinalMatch(matches)) {
+        await tourneyFinish(db, fresh, entries, matches);
+        return;
+      }
+      if (!changed) return;
+      continue;
+    }
     for (let round = 1; round < tourneyFinalRound(fresh); round++) {
       const cur = matches.filter((m) => m.round === round);
       const next = matches.filter((m) => m.round === round + 1);
@@ -12984,7 +13080,7 @@ async function tourneyView(db, user) {
       prizeNote: kind === "aegis"
         ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · 20% fee to Holder Pool"
         : kind === "king"
-        ? "16 duelists · register first · Champion 0.01 · Runner-up 0.005 zkLTC · predict champion before start"
+        ? "10 duelists · double elimination upper/lower bracket · register first · Champion 0.01 · Runner-up 0.005 zkLTC · predict champion before start"
         : kind === "zkltc"
         ? "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC"
         : "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall",
@@ -13015,7 +13111,7 @@ async function tourneyView(db, user) {
       prizeNote: kind === "aegis"
         ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · 20% fee to Holder Pool"
         : kind === "king"
-        ? "16 duelists · register first · Champion 0.01 · Runner-up 0.005 zkLTC · predict champion before start"
+        ? "10 duelists · double elimination upper/lower bracket · register first · Champion 0.01 · Runner-up 0.005 zkLTC · predict champion before start"
         : kind === "zkltc"
         ? "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC"
         : "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall",
@@ -13051,7 +13147,7 @@ async function tourneyView(db, user) {
 }
 
 /* ---------- PREDICTION CHAMPION KING DUEL (Bos 24 Des) ----------
-   King Duel 16 peserta daftar dulu penuh -> jendela 2 menit pilih champion
+   King Duel 10 peserta double elimination daftar dulu penuh -> jendela 2 menit pilih champion
    sebelum bracket start. Stake zkLTC dibayar wallet terhubung ke
    treasury (plain transfer, tx sekali pakai) + sign pesan wallet
    terikat turnamen/pilihan/stake/nonce. Peserta bracket tidak bisa
@@ -13070,7 +13166,7 @@ async function championTournament(db) {
 }
 async function championPublic(db, user) {
   const t = await championTournament(db);
-  if (!t) return { status: "waiting", bracketSize: 16, entries: [],
+  if (!t) return { status: "waiting", bracketSize: 10, entries: [],
     poolMicro: 0, bettors: 0, closesAt: null, myBet: null,
     isParticipant: false, stakes: PRED_CHAMPION_STAKES };
   const entries = await tourneyEntries(db, t.id);
@@ -13087,8 +13183,8 @@ async function championPublic(db, user) {
     tournamentId: t.id, status: t.status,
     bracketSize: tourneySize(t), seatsTaken: entries.length,
     closesAt: t.prediction_closes_at || null,
-    bettingOpen: t.status === "open" && tourneySize(t) === 16 &&
-      entries.length >= 16 && !!t.prediction_closes_at &&
+    bettingOpen: t.status === "open" && tourneySize(t) === 10 &&
+      entries.length >= 10 && !!t.prediction_closes_at &&
       Date.now() < t.prediction_closes_at,
     champion: byId[t.champion_entry]
       ? personaGlobalName(byId[t.champion_entry].name, !!byId[t.champion_entry].is_bot) : null,
@@ -13174,14 +13270,14 @@ async function championBetContext(db, user, tournamentId, entryId, stakeMicro) {
     return { error: "Stake must be 0.0001, 0.0005, or 0.001 zkLTC.", status: 400 };
   const t = await db.prepare("SELECT * FROM tournaments WHERE id = ?")
     .bind(tournamentId).first();
-  if (!t || t.kind !== "king" || tourneySize(t) !== 16)
+  if (!t || t.kind !== "king" || tourneySize(t) !== 10)
     return { error: "King Duel not found.", status: 404 };
   const entries = await tourneyEntries(db, t.id);
   const entry = entries.find((e) => e.id === entryId);
   if (!entry) return { error: "Champion pick not in this bracket.", status: 400 };
   if (entries.some((e) => e.user_id === user.id))
     return { error: "Tournament participants cannot predict this bracket.", status: 403 };
-  if (t.status !== "open" || entries.length < 16 ||
+  if (t.status !== "open" || entries.length < 10 ||
       !t.prediction_closes_at || Date.now() >= t.prediction_closes_at)
     return { error: "Champion prediction is closed — bracket is starting.", status: 409 };
   const existing = await db.prepare(`SELECT id FROM pred_champion_bets
@@ -19192,7 +19288,7 @@ export async function onRequest(context) {
         SELECT ?, ?, ?, ?, ?, ?, 'open', ?
         WHERE EXISTS (SELECT 1 FROM tournaments
           WHERE id = ? AND kind = 'king' AND status = 'open'
-            AND bracket_size = 16 AND prediction_closes_at > ?)
+            AND bracket_size = 10 AND prediction_closes_at > ?)
           AND NOT EXISTS (SELECT 1 FROM tournament_entries
             WHERE tournament_id = ? AND user_id = ?)`)
         .bind(tournamentId, user.id, entryId, stakeMicro, wallet,
