@@ -260,6 +260,15 @@ if(_lfEmailEl)_lfEmailEl.addEventListener("keydown",e=>{if(e.key==="Enter")lfSub
   const resetToken=qs.get("resetToken"),verifyToken=qs.get("verifyToken");
   if(resetToken||verifyToken){
    history.replaceState(null,"",location.pathname+location.hash);
+   /* lf-reset-tidak-muter-24des (Bos 24 Des 03:10): prompt sandi baru
+      (z-index 40) dan toast (90) ada di bawah overlay loading #lfboot
+      (9999) — dulu prompt menunggu di belakang layar Loading yang
+      muter selamanya. Turunkan overlay + tampilkan layar Login dulu
+      sebelum prompt, supaya pemain bisa mengetik sandi baru. */
+   document.body.classList.remove("lf-boot");
+   try{lfMode("login")}catch(e){}
+   const _authEl=document.getElementById("lfauth");
+   if(_authEl)_authEl.style.display="flex";
    if(verifyToken){
     const r=await fetch("/api/account/email-verify/confirm",{method:"POST",
      headers:{"content-type":"application/json"},
