@@ -806,6 +806,7 @@ function publicConfig() {
     combineAegisCost: COMBINE_AEGIS_COST,
     combineOdds: COMBINE_ODDS,
     combinePityOdds: COMBINE_PITY_ODDS,
+    tourneyZkltcPrize24des: "lf-tourney-zkltc-prize-1000-500-250-24des",
     chainId: CHAIN_ID,
     chainIdHex: "0x" + CHAIN_ID.toString(16),
     chainName: "LitVM LiteForge",
