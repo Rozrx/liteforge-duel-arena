@@ -8008,6 +8008,7 @@ function pvpDiscardToLimit(state, userId) {
 }
 function pvpEndTurn(state) {
   delete state.endTurnIntent;
+  delete state.endTurnGrace;
   pvpDiscardToLimit(state, state.turnUser);
   /* atkMod expires end of THIS turn for BOTH sides: a defensive boost
      played on the opponent's turn must not carry into the next turn. */
@@ -8394,6 +8395,10 @@ function pvpFinalizeReadingPauses(state, now, endingUserId = null) {
   if (!targets.size) return 0;
   const shift = pvpReadingPauseShift(state, now);
   state.deadline = (state.deadline || now) + shift;
+  if (state.endTurnGrace && state.endTurnGrace.capAt)
+    state.endTurnGrace.capAt += shift;
+  if (state.endTurnIntent && state.endTurnIntent.graceUntil)
+    state.endTurnIntent.graceUntil += shift;
   if (state.pending) {
     if (state.pending.ackDeadline) state.pending.ackDeadline += shift;
     if (state.pending.deadline) state.pending.deadline += shift;
@@ -8495,9 +8500,14 @@ async function pvpApplyTimeout(db, match) {
      animasi/replay masih jalan tidak boleh berubah jadi timeout.
      Intent tercatat server menahan timeout maks 30 dtk. */
   const _eti = state.endTurnIntent;
+  const _graceCap = state.endTurnGrace &&
+      state.endTurnGrace.userId === state.turnUser &&
+      state.endTurnGrace.turnCount === state.turnCount
+    ? state.endTurnGrace.capAt : null;
   if (_eti && _eti.userId === state.turnUser &&
       _eti.turnCount === state.turnCount &&
-      Date.now() <= (_eti.at || 0) + 30000) return match;
+      Date.now() <= Math.min(_eti.graceUntil || ((_eti.at || 0) + 30000),
+        _graceCap || Infinity)) return match;
   const idle = state.players[state.turnUser];
   idle.timeouts = (idle.timeouts || 0) + 1;
   if (idle.timeouts >= PVP_MAX_TIMEOUTS) {
@@ -11679,22 +11689,43 @@ async function pvpRoute(db, request, route, method) {
         const iState = JSON.parse(match.state);
         if (iState.winner || iState.turnUser !== user.id)
           return json({ ok: true, version: match.version });
+        /* lf-timer-intent-cap-23des: total grace intent per giliran
+           dibatasi 30 dtk dari deadline asli. Anggaran (endTurnGrace)
+           TIDAK dihapus saat cancel, jadi siklus intent->cancel->
+           intent tidak bisa mengulur timer tanpa batas. */
+        const _now = Date.now();
+        const _prevGrace = iState.endTurnGrace &&
+            iState.endTurnGrace.userId === user.id &&
+            iState.endTurnGrace.turnCount === iState.turnCount
+          ? iState.endTurnGrace : null;
         if (want) {
-          if (Date.now() > iState.deadline + 3000)
-            return json({ error: "Turn timer already expired.", version: match.version }, 409);
           const prev = iState.endTurnIntent;
-          const remaining = prev && prev.userId === user.id &&
-            prev.turnCount === iState.turnCount
-            ? prev.remainingMs : Math.max(0, iState.deadline - Date.now());
+          const prevSame = prev && prev.userId === user.id &&
+            prev.turnCount === iState.turnCount;
+          const capAt = _prevGrace ? _prevGrace.capAt
+            : prevSame ? (prev.graceUntil || ((prev.at || _now) + 30000))
+            : Math.max(iState.deadline, _now) + 30000;
+          if (_now > capAt || _now > iState.deadline + 3000)
+            return json({ error: "Turn timer already expired.", version: match.version }, 409);
+          const remaining = prevSame
+            ? prev.remainingMs : Math.max(0, iState.deadline - _now);
+          iState.endTurnGrace = { userId: user.id,
+            turnCount: iState.turnCount, capAt };
           iState.endTurnIntent = { userId: user.id,
-            turnCount: iState.turnCount, at: Date.now(), remainingMs: remaining };
-          iState.deadline = Math.max(iState.deadline, Date.now() + 30000);
+            turnCount: iState.turnCount,
+            at: prevSame ? (prev.at || _now) : _now,
+            remainingMs: remaining, graceUntil: capAt };
+          iState.deadline = Math.min(
+            Math.max(iState.deadline, _now + 30000), capAt);
         } else {
           const prev = iState.endTurnIntent;
           if (prev && prev.userId === user.id &&
-              prev.turnCount === iState.turnCount)
-            iState.deadline = Date.now() +
+              prev.turnCount === iState.turnCount) {
+            iState.deadline = _now +
               Math.min(PVP_TURN_MS, Math.max(1000, prev.remainingMs || 1000));
+            if (_prevGrace)
+              iState.deadline = Math.min(iState.deadline, _prevGrace.capAt);
+          }
           delete iState.endTurnIntent;
         }
         if (await pvpPersist(db, match, iState))
