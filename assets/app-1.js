@@ -10689,6 +10689,10 @@ async function attackFx(o){
     fase kembali kata Bos). Return sekarang Hermite slope awal 0,85:
     langsung mengalir pulang dari hantaman, mendarat slope 0 di rumah. */
  const reachAt=t=>{if(t<0.45)return smoother(t/0.45);
+  /* lf-target-diam-24des: penyerang yang hancur TIDAK meluncur
+     pulang sambil memudar — tetap di titik benturan sampai hilang,
+     dua-duanya hancur di tempat benturan. */
+  if(attDestroyed)return 1;
   const u=(t-0.45)/0.55;return 1-(0.85*(u*u*u-2*u*u+u)+(-2*u*u*u+3*u*u))};
  const ghostKf=[];const STEPS=48;
  for(let k=0;k<=STEPS;k++){const t=k/STEPS,r=reachAt(t);
@@ -10697,7 +10701,10 @@ async function attackFx(o){
      dengan ghost target — bukan tetap utuh sampai 0,56 lalu
      memudar sambil pulang. Dua-duanya hancur di titik benturan. */
   const fade=attDestroyed&&t>0.45?Math.max(0,1-(t-0.45)/0.36):1;
-  const drop=attDestroyed&&t>0.45?(t-0.45)*54:0;
+  /* lf-target-diam-24des (Bos: Amaterasu sama, musuh menyerang,
+     kartu Bos ikut gerak ke belakang): penyerang yang hancur
+     memudar DI TITIK BENTURAN, tidak meluncur turun/mundur. */
+  const drop=0;
   ghostKf.push({transform:`translate(${dx*reach*r}px,${dy*reach*r+drop}px) scale(${1+(phone?0.07:0.16)*(o.stay?0.25:1)*r}) rotate(${rot*r}deg)`,
    opacity:fade,offset:t})}
  const ghostAnim=ghost?ghost.animate(ghostKf,{duration:dur,easing:"linear",fill:"both"}):null;
@@ -10767,10 +10774,14 @@ async function attackFx(o){
     ?{duration:Math.round(dur*0.36),delay:tImpact,
       easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}
     :{duration:1,delay:tImpact,fill:"forwards"}));
+  /* lf-target-diam-24des: target yang hancur DIAM di tempatnya,
+     hanya memudar — dulu ghost-nya meluncur turun 34px + membesar
+     sehingga kartu target terasa ikut bergerak ke belakang saat
+     diserang monster yang sama. Penyerang saja yang maju. */
   if(dg)dg.animate([
     {transform:"translate(0,0) scale(1)",opacity:1},
-    {transform:"translate(0,8px) scale(1.04)",opacity:.68,offset:.5},
-    {transform:"translate(0,34px) scale(1.18)",opacity:0}],
+    {transform:"translate(0,0) scale(1)",opacity:.68,offset:.5},
+    {transform:"translate(0,0) scale(1)",opacity:0}],
    {duration:Math.round(dur*0.36),delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"});
   shards.forEach(sh=>{
    const dx=(Math.random()-0.5)*190,dy=-(34+Math.random()*72),rot=Math.round(Math.random()*420-210);

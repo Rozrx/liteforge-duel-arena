@@ -826,6 +826,7 @@ function publicConfig() {
     kingStart24des: "lf-king-penuh-prediction-countdown-start24des",
     kingEnterTimeout24des: "lf-king-enter-duel-anti-signal-timeout24des",
     kingBracketEnter24des: "lf-king-bracket-moba-watermark-mahkota-enter-selalu-24des",
+    targetDiam24des: "lf-target-diam-penyerang-maju-dua-hancur-24des",
     prizeClaim: { contract: PRIZE_CLAIM_CONTRACT,
       owner: NFT_V2_SAFE_ADDRESS, treasury: TREASURY_ADDRESS,
       signer: SIGNER_ADDRESS, maxPerClaim: "0.01",
