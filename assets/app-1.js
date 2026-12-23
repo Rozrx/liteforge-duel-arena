@@ -11736,8 +11736,9 @@ async function renderTournament(){
   const _scrollTop=_scrEl?_scrEl.scrollTop:0,_winY=window.scrollY||0;
   /* tab atas Tournament (Bos 23 Des): GEMS/AEGIS/zkLTC, isi
      hanya tournament terpilih supaya tidak scroll ke bawah */
-  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"]].map(([k,logo,label])=>
-   `<button type="button" role="tab" data-tourney-tab="${k}" class="${_tourneyKind===k?"on":""}" aria-selected="${_tourneyKind===k}"><img class="tourneytablogo" src="${logo}" alt="" aria-hidden="true"><span>${label}</span></button>`).join("")}</div>`;
+  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"]].map(([k,logo,label])=>{
+   const pending=(T[k]&&T[k].myUnclaimedPrize&&T[k].myUnclaimedPrize.amount)||0;
+   return `<button type="button" role="tab" data-tourney-tab="${k}" class="${_tourneyKind===k?"on":""}" aria-selected="${_tourneyKind===k}" aria-label="${label}${pending?" — prize waiting to claim":""}"><img class="tourneytablogo" src="${logo}" alt="" aria-hidden="true"><span>${label}</span>${pending?'<i class="tourneyclaimdot" aria-hidden="true">!</i>':""}</button>`}).join("")}</div>`;
   wrap.innerHTML=tabs+[_tourneyKind].map(kind=>{
    const t=T[kind]||{};const cur=kind==="aegis"?"AEGIS":kind==="zkltc"?"zkLTC":"Gems";
    const statusTxt=t.status==="running"?"Bracket running"
@@ -11769,6 +11770,14 @@ async function renderTournament(){
    const canEnter=!t.myEntry&&(t.status==="open"||t.status==="finished");
    const myTxt=t.myEntry
     ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(t.myEntry.status)}${t.myEntry.prize?" · prize +"+tourneyPrizeText(kind,t.myEntry.prize):""}</p>`:"";
+   /* Bos 23 Des 23:38: CLAIM PRIZE jelas di SEMUA Tournament.
+      Hadiah belum-claim tetap tampil walau bracket ini sudah
+      open/running lagi; hadiah lama tidak hilang dari layar. */
+   const unclaimed=t.myUnclaimedPrize||{amount:0,count:0};
+   const claimRow=unclaimed.amount>0
+    ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" data-tourney-claim="${kind}" data-prize="${unclaimed.amount}">🏆 CLAIM PRIZE · ${tourneyPrizeText(kind,unclaimed.amount)}</button><small>${unclaimed.count>1?unclaimed.count+" tournament prizes waiting · ":""}Prize already credited — tap to claim and confirm your balance.</small></div>`
+    :(t.status==="finished"&&t.myEntry&&t.myEntry.prize>0
+      ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" disabled>PRIZE CLAIMED ✓ · ${tourneyPrizeText(kind,t.myEntry.prize)}</button></div>`:"");
    return `<div class="pvpcard tourneycard">
     <img class="tbwm tbwm-${kind}" src="${wmSrc}" alt="" aria-hidden="true">
     <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
@@ -11776,10 +11785,9 @@ async function renderTournament(){
     <p>${statusTxt} · Single elimination, 8 duelists.</p>
     <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b> · Semifinalists <b>${tourneyPrizeText(kind,(t.prizes||[])[2]||0)}</b> each</p>
     <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${kind==="zkltc"?" · Pay 0.0001 zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
-    ${rounds}${myTxt}${fillTxt}
+    ${claimRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
-     ${t.status==="finished"&&t.myEntry&&t.myEntry.prize>0?`<button class="claimbtn" data-tourney-claim="${kind}" data-prize="${t.myEntry.prize}">CLAIM PRIZE · ${tourneyPrizeText(kind,t.myEntry.prize)}</button>`:""}
      ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
     </div></div>`;
   }).join("");
@@ -11797,14 +11805,16 @@ async function renderTournament(){
        yang bisa dobel. */
     btn.disabled=true;btn.textContent="CLAIMING…";
     try{
-     if(typeof lfSave==="function")await lfSave(true);
      const kind=btn.dataset.tourneyClaim,prize=btn.dataset.prize;
+     const claimed=await pvpApi("/api/pvp/tournament/claim","POST",{kind});
+     if(typeof lfSave==="function")await lfSave(true);
      const bal=kind==="zkltc"?" Prize zkLTC balance: "+(S.zkltcBalance||0)+" zkLTC — usable for Tournament entry + Premium Pack/Box."
       :kind==="aegis"?" AEGIS balance: "+fmtLedgerAegis(S.token)+" AEGIS."
       :" Gems balance: "+(S.gems||0).toLocaleString("en-US")+" Gems.";
      btn.textContent="PRIZE CLAIMED ✓";
-     toast("🏆 Prize "+tourneyPrizeText(kind,Number(prize))+" claimed — already credited to your balance."+bal,7000);
+     toast("🏆 Prize "+tourneyPrizeText(kind,Number(claimed.claimed||prize))+" claimed — already credited to your balance."+bal,7000);
      sfx("spell");
+     _tourneySig="";renderTournament();
     }catch(e){btn.disabled=false;btn.textContent="CLAIM PRIZE";toast("Claim check failed — refresh and try again.",5000)}
    }));
   if(_scrEl&&_scrEl.scrollTop!==_scrollTop)_scrEl.scrollTop=_scrollTop;

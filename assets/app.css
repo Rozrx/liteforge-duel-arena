@@ -16064,3 +16064,10 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-shop .shopnav{align-items:stretch}
  #scr-shop .shopnav .navtab{height:54px;box-sizing:border-box}
 }
+
+/* lf-tournament-claim-semua-23des: tombol claim besar di semua tab */
+#scr-tournament .tourneyclaimrow{display:flex;flex-direction:column;gap:6px;margin:10px 0 12px;position:relative;z-index:2}
+#scr-tournament .tourneyclaimbtn{width:100%;min-height:52px;padding:13px 12px;font-size:16px!important;line-height:1.2;white-space:normal}
+#scr-tournament .tourneyclaimrow small{color:#ffe9b8;font-size:12px;font-weight:700;text-align:center;line-height:1.35}
+#scr-tournament .tourneytabs button{position:relative}
+#scr-tournament .tourneyclaimdot{position:absolute;top:-7px;right:-5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#e63946;color:#fff;border:2px solid #fff;font-size:13px;font-style:normal;font-weight:1000;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.4)}

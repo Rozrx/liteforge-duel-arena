@@ -3319,6 +3319,18 @@ const MIGRATIONS = [
            AND x.id > t.id)
      GROUP BY t.user_id, json_extract(t.detail, '$.cardId')`,
   ]},
+  { version: 44, statements: [
+    // lf-tournament-claim-semua-23des (Bos 23 Des 23:38): tombol
+    // CLAIM PRIZE harus tetap ada di semua Tournament, termasuk
+    // saat bracket berikutnya sudah aktif. Hadiah tetap dikreditkan
+    // otomatis saat bracket selesai; kolom ini hanya menandai
+    // hadiah yang sudah diakui/ditekan pemain, anti tombol hilang
+    // dan anti klaim dobel. Aditif saja.
+    `ALTER TABLE tournament_entries ADD COLUMN prize_claimed_at INTEGER`,
+    `ALTER TABLE tournament_entries ADD COLUMN prize_claim_token TEXT`,
+    `CREATE INDEX IF NOT EXISTS idx_tourney_entries_unclaimed
+     ON tournament_entries (user_id, prize_paid, prize_claimed_at)`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -12568,8 +12580,30 @@ async function tourneyAdvance(db) {
   for (const t of rows.results || [])
     await tourneyAdvanceOne(db, t).catch(() => {});
 }
+function tourneyDisplayAmount(kind, amount) {
+  return kind === "aegis" ? amount / 10
+    : kind === "zkltc" ? amount / 1000000 : amount;
+}
+async function tourneyUnclaimedPrizes(db, userId) {
+  const out = { gems: { amount: 0, count: 0 },
+    aegis: { amount: 0, count: 0 }, zkltc: { amount: 0, count: 0 } };
+  const rows = await db.prepare(`SELECT t.kind AS kind,
+      COALESCE(SUM(e.prize_amount), 0) AS amount, COUNT(*) AS count
+    FROM tournament_entries e
+    JOIN tournaments t ON t.id = e.tournament_id
+    WHERE e.user_id = ? AND e.prize_paid = 1
+      AND e.prize_amount > 0 AND e.prize_claimed_at IS NULL
+    GROUP BY t.kind`).bind(userId).all();
+  for (const r of rows.results || []) {
+    if (!out[r.kind]) continue;
+    out[r.kind] = { amount: tourneyDisplayAmount(r.kind, r.amount || 0),
+      count: r.count || 0 };
+  }
+  return out;
+}
 async function tourneyView(db, user) {
   await tourneyAdvance(db);
+  const unclaimed = await tourneyUnclaimedPrizes(db, user.id);
   const out = {};
   for (const kind of Object.keys(TOURNEY_KINDS)) {
     let t = await tourneyCurrent(db, kind);
@@ -12584,7 +12618,7 @@ async function tourneyView(db, user) {
         : kind === "zkltc"
         ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · prize zkLTC balance (entry / Premium)"
         : "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall",
-      myEntry: null, entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.0001 : 100 }; continue; }
+      myEntry: null, myUnclaimedPrize: unclaimed[kind], entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.0001 : 100 }; continue; }
     const entries = await tourneyEntries(db, t.id);
     const matches = await tourneyMatches(db, t.id);
     const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
@@ -12626,7 +12660,7 @@ async function tourneyView(db, user) {
       champion: byId[t.champion_entry] ? personaGlobalName(byId[t.champion_entry].name, !!byId[t.champion_entry].is_bot) : null,
       myEntry: my ? { seat: my.seat, status: my.status, prizePaid: !!my.prize_paid,
         prize: kind === "aegis" ? my.prize_amount / 10 : kind === "zkltc" ? my.prize_amount / 1000000 : my.prize_amount } : null,
-      myMatchId,
+      myMatchId, myUnclaimedPrize: unclaimed[kind],
     };
   }
   return out;
@@ -13205,6 +13239,30 @@ async function pvpRoute(db, request, route, method) {
         (SELECT id FROM tournaments WHERE status IN ('open','running'))`)
       .bind(Date.now(), user.id).run().catch(() => null);
     return json({ ok: true, tournaments: await tourneyView(db, user) });
+  }
+  if (route === "pvp/tournament/claim" && method === "POST") {
+    const kind = String(body.kind || "");
+    if (!TOURNEY_KINDS[kind])
+      return json({ error: "Unknown tournament." }, 400);
+    await tourneyAdvance(db);
+    const now = Date.now(), token = randomHex(12);
+    const upd = await db.prepare(`UPDATE tournament_entries
+      SET prize_claimed_at = ?, prize_claim_token = ?
+      WHERE user_id = ? AND prize_paid = 1 AND prize_amount > 0
+        AND prize_claimed_at IS NULL
+        AND tournament_id IN
+          (SELECT id FROM tournaments WHERE kind = ?)`)
+      .bind(now, token, user.id, kind).run();
+    const claimed = await db.prepare(`SELECT
+        COALESCE(SUM(prize_amount), 0) AS amount, COUNT(*) AS count
+      FROM tournament_entries
+      WHERE user_id = ? AND prize_claim_token = ?`)
+      .bind(user.id, token).first();
+    const amount = tourneyDisplayAmount(kind, claimed?.amount || 0);
+    return json({ ok: true, kind, claimed: amount,
+      count: claimed?.count || 0,
+      changed: upd.meta?.changes || 0,
+      tournaments: await tourneyView(db, user) });
   }
   if (route === "pvp/tournament/enter" && method === "POST") {
     const kind = String(body.kind || "");
