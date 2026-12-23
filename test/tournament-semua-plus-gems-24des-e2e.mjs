@@ -114,13 +114,17 @@ for(const kind of ["gems","aegis","zkltc"]){
     after.semi.gems-before.semi.gems===mainGems[2]+expected[kind].extra[2]&&
     after.quarter.gems-before.quarter.gems===expected[kind].extra[7],
     JSON.stringify({before,after}));
-  if(kind==="gems")
-    ck("gems +AEGIS kecil 5/3/2/gugur1",
-      after.champ.token_tenths-before.champ.token_tenths===50&&
-      after.runner.token_tenths-before.runner.token_tenths===30&&
-      after.semi.token_tenths-before.semi.token_tenths===20&&
-      after.quarter.token_tenths-before.quarter.token_tenths===10,
-      JSON.stringify({before,after}));
+  if(kind==="gems"){
+    ck("gems bonus +Gems saja, AEGIS tidak berubah",
+      after.champ.token_tenths===before.champ.token_tenths&&
+      after.runner.token_tenths===before.runner.token_tenths&&
+      after.semi.token_tenths===before.semi.token_tenths&&
+      after.quarter.token_tenths===before.quarter.token_tenths&&
+      extra.every(x=>x.aegis===0)&&
+      JSON.stringify(t.extraAegis)===JSON.stringify([0,0,0,0,0,0,0,0])&&
+      !(t.prizeNote||"").includes("+AEGIS"),
+      JSON.stringify({before,after,extra,extraAegis:t.extraAegis,prizeNote:t.prizeNote}));
+  }
   if(kind==="aegis")
     ck("aegis hadiah utama pool 4 manusia 8/4/2",
       after.champ.token_tenths-before.champ.token_tenths===80&&
@@ -148,7 +152,8 @@ ck("gems/aegis tanpa subsidi hadiah utama, zkltc subsidi",
 const cfg=await viewer.api("config","GET");
 ck("config marker plus gems + pool entry",
   cfg.data.tourneyExtraGems24des==="lf-tournament-semua-plus-gems-24des"&&
-  cfg.data.tourneyPoolEntry24des==="lf-tournament-gems-aegis-pool-entry-zkltc-subsidi-24des",
+  cfg.data.tourneyPoolEntry24des==="lf-tournament-gems-aegis-pool-entry-zkltc-subsidi-24des"&&
+  cfg.data.tourneyGemsPlusOnly24des==="lf-tournament-gems-plus-gems-saja-24des",
   JSON.stringify(cfg.data).slice(0,200));
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);

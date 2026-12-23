@@ -809,6 +809,7 @@ function publicConfig() {
     tourneyZkltcPrize24des: "lf-king-duel10-gems10000-dibagi-24des",
     tourneyExtraGems24des: "lf-tournament-semua-plus-gems-24des",
     tourneyPoolEntry24des: "lf-tournament-gems-aegis-pool-entry-zkltc-subsidi-24des",
+    tourneyGemsPlusOnly24des: "lf-tournament-gems-plus-gems-saja-24des",
     chainId: CHAIN_ID,
     chainIdHex: "0x" + CHAIN_ID.toString(16),
     chainName: "LitVM LiteForge",
@@ -12652,11 +12653,10 @@ function tourneyExtraGems(kind) {
   return [500, 300, 200, 200, 100, 100, 100, 100]; // AEGIS + zkLTC
 }
 function tourneyExtraAegisTenths(kind) {
-  /* AEGIS tambahan kecil: Tournament Gems semua posisi manusia
-     champion 5 / runner 3 / semi 2 / gugur 1. King tetap
-     50/25/10/gugur 5. Bot tidak dibayar. */
+  /* Bos 24 Des 01:22: Tournament Gems jangan ambil AEGIS
+     fee, tidak bagus ke ekonomi — bonusnya +Gems saja.
+     King tetap +AEGIS 50/25/10/gugur 5. Bot tidak dibayar. */
   if (kind === "king") return [500, 250, 100, 100, 50, 50, 50, 50, 50, 50];
-  if (kind === "gems") return [50, 30, 20, 20, 10, 10, 10, 10];
   return [0, 0, 0, 0, 0, 0, 0, 0];
 }
 function tourneyPrizeNote(kind) {
@@ -12666,7 +12666,7 @@ function tourneyPrizeNote(kind) {
     return "Prizes from the human entry pool only · 5 AEGIS entry · 20% fee to Holder Pool · net pool split Champion 50% · Runner-up 25% · Semifinalists 12.5% each · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
   if (kind === "zkltc")
     return "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
-  return "Prizes from the human entry pool only · 100 Gems entry · pool split Champion 50% · Runner-up 25% · Semifinalists 12.5% each · +Gems every human position: Champion +200 · Runner-up +100 · Semifinalists +50 each · eliminated +25 each · +AEGIS Champion +5 · Runner-up +3 · Semifinalists +2 each · eliminated +1 each";
+  return "Prizes from the human entry pool only · 100 Gems entry · pool split Champion 50% · Runner-up 25% · Semifinalists 12.5% each · +Gems every human position: Champion +200 · Runner-up +100 · Semifinalists +50 each · eliminated +25 each";
 }
 function tourneyPrizeTiers(kind, humans = 8) {
   /* Bos 24 Des 01:20: Gems/AEGIS hadiah utama dari pool
@@ -12930,7 +12930,8 @@ async function tourneyFinish(db, t, entries, matches) {
   }
   /* Bos 24 Des 01:05 + 01:17: hadiah tambahan +Gems SEMUA
      Tournament, semua posisi manusia termasuk gugur.
-     King juga +AEGIS. Bot/persona tidak dibayar apa pun. */
+     King juga +AEGIS; Tournament Gems +Gems saja tanpa
+     AEGIS. Bot/persona tidak dibayar apa pun. */
   {
     const extraGems = tourneyExtraGems(t.kind);
     const extraAegis = tourneyExtraAegisTenths(t.kind);
