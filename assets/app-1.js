@@ -11616,7 +11616,6 @@ async function renderTournament(){
     const me=!!(name&&S.name&&name===S.name);
     return `<div class="tbp ${win?"win":lose?"lose":""}${me?" me":""}"><span>${esc(name||"TBD")}</span><b>${m&&m.winner?(win?"1":"0"):"–"}</b></div>`};
    const bracket=(t.matches||[]).length?`<div class="tbracketwrap">
-    <img class="tbwm" src="${wmSrc}" alt="" aria-hidden="true">
     <div class="tbracket">${[1,2,3].map(r=>{
      const ms=(t.matches||[]).filter(m=>m.round===r);
      const need=r===1?4:r===2?2:1;
@@ -11632,6 +11631,7 @@ async function renderTournament(){
    const myTxt=t.myEntry
     ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(t.myEntry.status)}${t.myEntry.prize?" · prize +"+tourneyPrizeText(kind,t.myEntry.prize):""}</p>`:"";
    return `<div class="pvpcard tourneycard">
+    <img class="tbwm tbwm-${kind}" src="${wmSrc}" alt="" aria-hidden="true">
     <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
     <h3>🏆 ${cur} Tournament</h3>
     <p>${statusTxt} · Single elimination, 8 duelists.</p>

@@ -14899,3 +14899,21 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  .pubprof-ava{width:72px;height:72px}
  .lf-profbg-ident .pubprof-ava{width:56px;height:56px}
 }
+
+/* lf-tournament-watermark-pinggir-23des (Bos: watermark Tournament
+   tidak terlihat): dulu di tengah bracket, opacity .07, tertutup
+   kotak bracket solid. Sekarang di pinggir kanan panel, separuh
+   terlihat separuh terpotong tepi panel, opacity terbaca tapi
+   halus, di latar belakang isi. Panel tetap solid navy, bracket
+   tidak kedip (polling data sama tidak rerender). */
+#scr-tournament .tourneycard{position:relative;overflow:hidden;isolation:isolate}
+#scr-tournament .tourneycard>*{position:relative;z-index:1}
+#scr-tournament .tourneycard>.tbwm{position:absolute;z-index:0;left:auto;
+ right:-130px;top:58%;transform:translateY(-50%);width:260px;max-width:none;
+ opacity:.20;pointer-events:none;mix-blend-mode:screen;
+ filter:drop-shadow(0 0 18px rgba(231,198,95,.35))}
+#scr-tournament .tourneycard>.tbwm-gems{opacity:.22}
+#scr-tournament .tourneycard>.tbwm-zkltc{opacity:.26}
+@media(min-width:768px){
+ #scr-tournament .tourneycard>.tbwm{right:-160px;width:320px}
+}
