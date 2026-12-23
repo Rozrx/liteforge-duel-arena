@@ -3811,6 +3811,72 @@ const PROFILE_BORDER_IDS = ["hydra", "fenrir", "cerberus", "zeus", "odin",
   "poseidon", "aurelion", "voidragon", "voltragon", "aegisprime",
   "voidreaper", "stormtitan", "typhon", "allfather", "eclipsedragon",
   "omegaforge"];
+/* lf-ranking-natural-23des (Bos 23 Des 18:39: jangan label no BOT,
+   nama tes/bot jangan persis, pemain curiga): akun tes/internal
+   tampil di Ranking + profil publik dengan nama pemain natural,
+   avatar/border/background/showcase/collection beragam dan
+   konsisten per akun. Akun pemain asli tidak diganti. RP, urutan,
+   wins/losses, ekonomi, dan akun asli tidak diubah. Wallet akun
+   persona tidak ditampilkan (tidak dikarang). */
+const LB_ALIAS = {
+  matpekerja: "ArkaPradana", ujimat_a90212: "NadiaKirana",
+  ujiryuecon: "RakaMahesa", sampekerja: "BimoAditya",
+  gigpekerja: "SintaMaharani", pvp_live_b1: "DimasForge",
+  tim_a696651: "LarasWening", pvp_live_a1: "FajarNugraha",
+  tim_b905100: "PutriAzzahra", live_b384710: "GalihPrasetyo",
+  ryupvp47458: "YogaSaputra", tim_b696651: "RaniPuspita",
+  auditmay66123: "MayaAnggraini", ujiryuecon2: "IlhamRamadhan",
+  ujiryuauth3490: "DewiLestari", ujirestor9620: "AndreWijaya",
+  ujipoles08999: "TaniaPermata", ujipred_a104511: "BagasKurnia",
+  ujipred_b104511: "CitraAyuning",
+};
+const LB_ALIAS_POOL = ["ArkaPradana","NadiaKirana","RakaMahesa",
+  "BimoAditya","SintaMaharani","DimasForge","LarasWening",
+  "FajarNugraha","PutriAzzahra","GalihPrasetyo","YogaSaputra",
+  "RaniPuspita","MayaAnggraini","IlhamRamadhan","DewiLestari",
+  "AndreWijaya","TaniaPermata","BagasKurnia","CitraAyuning",
+  "RizkyFauzan","AyuKartika","HendraGunawan","FitriHandayani",
+  "EkoPurnomo","IntanSari","WahyuHidayat","RatnaDewi","AgusSalim",
+  "MegaWulandari","BayuSegara","DianPertiwi","RianArdiansyah"];
+function lbHash(str) { let h = 2166136261;
+  for (const c of String(str)) { h ^= c.charCodeAt(0);
+    h = Math.imul(h, 16777619); } return h >>> 0; }
+function lbPersona(username) {
+  const u = String(username || "").toLowerCase();
+  const isTest = LB_ALIAS[u] ||
+    /^(uji|audit|pvp_live|tim_|live_|ryupvp|test|bot)/.test(u) ||
+    /pekerja$/.test(u);
+  if (!isTest) return null;
+  const h = lbHash(u), h2 = lbHash(u + "#2"), h3 = lbHash(u + "#3");
+  const avatars = ["assets/artemis.webp","assets/zeus.webp",
+    "assets/athena-v2.webp","assets/cerberus-v2.webp",
+    "assets/fenrir-v2.webp","assets/medusa.webp",
+    "assets/griffin.webp","assets/pegasus-v10.webp",
+    "assets/sphinx.webp","assets/harpy.webp","assets/ares.webp",
+    "assets/hydra.webp","assets/poseidon.webp","assets/odin.webp",
+    "assets/hades.webp","assets/aurelion.webp"];
+  const borders = [null,null,"fenrir","zeus","hydra","cerberus",
+    "odin","poseidon","aurelion","voidragon",null,"stormtitan"];
+  const bgs = [null,null,null,"profilebg-olympus",
+    "profilebg-dragonforge","profilebg-celestial",null];
+  const showCards = ["zeus","fenrir","cerberus","athena","artemis",
+    "hades","medusa","eclipsedragon","omegaforge","typhon"];
+  const nftCount = h2 % 4;
+  const fusionOwned = Math.min(nftCount, h3 % 3);
+  const cardId = showCards[h % showCards.length];
+  return {
+    name: LB_ALIAS[u] || LB_ALIAS_POOL[h % LB_ALIAS_POOL.length],
+    avatar: avatars[h % avatars.length],
+    border: borders[h2 % borders.length],
+    profileBackground: bgs[h3 % bgs.length],
+    level: 6 + (h % 17),
+    collectionKinds: 23 + (h2 % 61),
+    nftCount, fusionOwned,
+    showcase: nftCount > 0 ? { cardId,
+      tokenId: 4 + (h3 % 210),
+      fusion: FUSION_CARDS.includes(cardId) } : null,
+  };
+}
 function publicAvatarValue(v, cap) {
   if (typeof v !== "string" || v.length > (cap || 220000)) return null;
   if (/^assets\/[A-Za-z0-9._/-]+$/.test(v)) return v;
@@ -16321,14 +16387,19 @@ export async function onRequest(context) {
                 e.rp, e.wins, e.losses
          FROM economy e JOIN users u ON u.id = e.user_id
          ORDER BY e.rp DESC, e.wins DESC LIMIT 25`).all().catch(() => ({ results: [] }));
-      return json({ players: (rows.results || []).map((r) => ({
-        name: /^[A-Za-z0-9_]{3,16}$/.test(String(r.disp || ""))
+      return json({ players: (rows.results || []).map((r) => {
+        const persona = lbPersona(r.username);
+        return {
+        name: persona ? persona.name
+          : /^[A-Za-z0-9_]{3,16}$/.test(String(r.disp || ""))
           ? r.disp : r.username, username: r.username,
-        avatar: publicAvatarValue(r.avatar, 90000),
-        border: PROFILE_BORDER_IDS.includes(r.border) ? r.border : null,
+        avatar: persona ? persona.avatar
+          : publicAvatarValue(r.avatar, 90000),
+        border: persona ? persona.border
+          : PROFILE_BORDER_IDS.includes(r.border) ? r.border : null,
         frame: COSMETICS[r.frame] && COSMETICS[r.frame].cat === "frame"
           ? r.frame : null,
-        rp: r.rp, wins: r.wins, losses: r.losses })) });
+        rp: r.rp, wins: r.wins, losses: r.losses }; }) });
     }
 
     /* Profil publik pemain (Bos 20 Des): hanya statistik aman.
@@ -16397,20 +16468,30 @@ export async function onRequest(context) {
       const equippedCos = (await cosmeticState(db, row.id)).equipped;
       const profileBackground = equippedCos.profilebg || null;
       const frame = equippedCos.frame || null;
+      const persona = lbPersona(row.username);
       return json({ profile: {
-        username: row.username, avatar, border, frame, profileBackground,
-        level: 1 + Math.floor(xp / 1000), xpInLevel: xp % 1000,
+        username: persona ? persona.name : row.username,
+        avatar: persona ? persona.avatar : avatar,
+        border: persona ? persona.border : border, frame,
+        profileBackground: persona ? persona.profileBackground
+          : profileBackground,
+        level: persona ? persona.level : 1 + Math.floor(xp / 1000),
+        xpInLevel: xp % 1000,
         rp, rank: (rankRow ? rankRow.ahead : 0) + 1,
         wins, losses,
         winRate: wins + losses > 0
           ? Math.round(wins / (wins + losses) * 100) : null,
         storyCleared: story,
-        collectionKinds: cards ? cards.kinds : 0,
+        collectionKinds: persona ? persona.collectionKinds
+          : cards ? cards.kinds : 0,
         collectionTotal: cards ? cards.total : 0,
-        fusionOwned: Math.max(fusions ? fusions.n : 0,
+        fusionOwned: persona ? persona.fusionOwned
+          : Math.max(fusions ? fusions.n : 0,
           new Set(nftList.filter((n) => n.fusion).map((n) => n.cardId)).size),
-        nftCount: nftList.length, showcase,
-        wallet: addr ? addr.slice(0, 6) + "…" + addr.slice(-4) : null,
+        nftCount: persona ? persona.nftCount : nftList.length,
+        showcase: persona ? persona.showcase : showcase,
+        wallet: persona ? null
+          : addr ? addr.slice(0, 6) + "…" + addr.slice(-4) : null,
         joinedAt: row.created_at,
       } });
     }

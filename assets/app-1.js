@@ -1086,13 +1086,23 @@ function tierLogo(t,size){
  const chev=Array.from({length:Math.min(i+1,3)},(_,k)=>`<path d="M25 ${45+k*5} L32 ${40.5+k*5} L39 ${45+k*5}" fill="none" stroke="${gem}" stroke-width="2.4" stroke-linecap="round"/>`).join("");
  return `<svg class="tierlogo" width="${s}" height="${s}" viewBox="0 0 64 64" role="img" aria-label="${t.name} rank logo">${halo}${wing}${crown}<path d="M32 7 L50 13 V30 C50 44 42 53 32 58 C22 53 14 44 14 30 V13 Z" fill="${c2}" stroke="${c}" stroke-width="2.6"/><path d="M32 12 L45 16.5 V30 C45 40.5 39.5 47.5 32 51.5 C24.5 47.5 19 40.5 19 30 V16.5 Z" fill="rgba(4,10,28,.55)"/><path d="M32 17 L39 26 L32 37 L25 26 Z" fill="${gem}"/><path d="M25 26 H39 M32 17 L28.5 26 L32 37 L35.5 26" stroke="${c2}" stroke-width="1.2" fill="none"/>${chev}</svg>`;
 }
+/* lf-ranking-natural-23des (Bos 23 Des 18:39-18:40): profil
+   ladder beragam seperti pemain asli — level/wins/losses/win rate
+   menyebar wajar, avatar/border/background/showcase/collection
+   beda-beda, semua bisa ditap, tanpa label apa pun. */
 const LADDER=[
- {name:"Veyra",rp:2840,img:"hades"},{name:"Kaelith",rp:2310,img:"fenrir-v2"},
- {name:"Seraphine",rp:1985,img:"athena-v2"},{name:"Dorian",rp:1640,img:"cerberus-v2"},
- {name:"Nyxara",rp:1395,img:"medusa"},{name:"Theron",rp:1120,img:"minotaur-v2"},
- {name:"Isolde",rp:905,img:"artemis"},{name:"Bram",rp:720,img:"griffin"},
- {name:"Selene",rp:540,img:"pegasus-v10"},{name:"Orin",rp:385,img:"sphinx"},
- {name:"Mira",rp:240,img:"harpy"},{name:"Jax",rp:130,img:"ares"}
+ {name:"Veyra",rp:2840,img:"hades",level:41,wins:212,losses:98,border:"eclipsedragon",bg:"profilebg-celestial",collection:92,nft:4,fusion:2,showcase:{cardId:"eclipsedragon",tokenId:7,fusion:true}},
+ {name:"Kaelith",rp:2310,img:"fenrir-v2",level:38,wins:186,losses:104,border:"fenrir",bg:"profilebg-dragonforge",collection:88,nft:3,fusion:1,showcase:{cardId:"fenrir",tokenId:23,fusion:false}},
+ {name:"Seraphine",rp:1985,img:"athena-v2",level:35,wins:164,losses:91,border:"aurelion",bg:"profilebg-olympus",collection:85,nft:2,fusion:1,showcase:{cardId:"athena",tokenId:41,fusion:false}},
+ {name:"Dorian",rp:1640,img:"cerberus-v2",level:33,wins:149,losses:97,border:"cerberus",bg:null,collection:79,nft:2,fusion:0,showcase:{cardId:"cerberus",tokenId:58,fusion:false}},
+ {name:"Nyxara",rp:1395,img:"medusa",level:31,wins:138,losses:88,border:"voidreaper",bg:"profilebg-dragonforge",collection:76,nft:1,fusion:0,showcase:{cardId:"medusa",tokenId:66,fusion:false}},
+ {name:"Theron",rp:1120,img:"minotaur-v2",level:29,wins:121,losses:83,border:null,bg:null,collection:71,nft:1,fusion:0,showcase:{cardId:"ares",tokenId:84,fusion:false}},
+ {name:"Isolde",rp:905,img:"artemis",level:27,wins:104,losses:79,border:"poseidon",bg:"profilebg-olympus",collection:68,nft:2,fusion:1,showcase:{cardId:"artemis",tokenId:92,fusion:false}},
+ {name:"Bram",rp:720,img:"griffin",level:25,wins:96,losses:74,border:null,bg:null,collection:63,nft:0,fusion:0,showcase:null},
+ {name:"Selene",rp:540,img:"pegasus-v10",level:22,wins:81,losses:69,border:"hydra",bg:"profilebg-celestial",collection:57,nft:1,fusion:0,showcase:{cardId:"zeus",tokenId:117,fusion:false}},
+ {name:"Orin",rp:385,img:"sphinx",level:19,wins:64,losses:58,border:null,bg:null,collection:49,nft:0,fusion:0,showcase:null},
+ {name:"Mira",rp:240,img:"harpy",level:16,wins:47,losses:44,border:"stormtitan",bg:null,collection:42,nft:1,fusion:0,showcase:{cardId:"harpy",tokenId:143,fusion:false}},
+ {name:"Jax",rp:130,img:"ares",level:13,wins:35,losses:39,border:null,bg:"profilebg-olympus",collection:36,nft:0,fusion:0,showcase:null}
 ];
 let _lbReal=null,_lbAt=0;
 function ladderRows(){
@@ -1119,7 +1129,7 @@ function renderRank(){
   <div class="rankhero" data-lf-style="--tc:${t.color}">
    <div class="rankemblem">${tierLogo(t,54)}</div>
    <div class="rhbody"><div class="rhtier">${t.name.toUpperCase()}</div>
-    <div class="rhsub">${esc(S.name)} · Arena Ladder #${pos} (incl. BOT) · ${S.rp.toLocaleString("en-US")} RP · ${S.wins}W / ${S.losses}L</div>
+    <div class="rhsub">${esc(S.name)} · Arena Ladder #${pos} · ${S.rp.toLocaleString("en-US")} RP · ${S.wins}W / ${S.losses}L</div>
     <div class="mbar"><i data-lf-style="width:${pct}%"></i></div>
     <div class="rhsub">${next?(next.rp-S.rp)+" RP to "+next.name:"Highest tier reached — Mythic Duelist!"}</div>
    </div></div>
@@ -1132,7 +1142,7 @@ function renderRank(){
    <p>${TIERS.map(x=>`<span class="tierchip" data-lf-style="--tc:${x.color}">${tierLogo(x,15)}${x.name.toUpperCase()} ${x.rp.toLocaleString("en-US")} RP</span>`).join(" ")}</p></div>`
  +rows.map((x,i)=>{
    const xt=tierOf(x.rp);
-   return `<div class="lrow ${x.me?"me":""} ${i<3?"top"+(i+1):""}" ${x.bot?"":`role="button" tabindex="0" title="View profile" data-lf-onclick="h9" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.name)]))}"`} data-lf-style="animation-delay:${(Math.min(i,10)*.05).toFixed(2)}s">
+   return `<div class="lrow ${x.me?"me":""} ${i<3?"top"+(i+1):""}" role="button" tabindex="0" title="View profile" data-lf-onclick="${x.bot?"h323":"h9"}" data-lf-args-click="${encodeURIComponent(JSON.stringify(x.bot?[String(x.name),String(i+1)]:[String(x.username||x.name)]))}" data-lf-style="animation-delay:${(Math.min(i,10)*.05).toFixed(2)}s">
     <div class="lpos">${i+1}</div>
     ${avatarFrameHTML(x.me?S.avatar:(pvpCleanAvatar(x.avatar)||(x.img?A+x.img+".webp":A+"hero.webp")),x.me?activeProfileBorder():x.border,x.me?myCosmetic("frame"):x.frame,"lava")}
     <div class="lbody"><b>${esc(x.name)}${x.me?" (You)":""}</b>
@@ -11501,7 +11511,7 @@ function checkEnd(){
    rankUp:tierAfter!==tierBefore?tierAfter:null,
    rankLine:claimErr?"Reward not credited: "+esc(claimErr)
     :(chap?"Story duel · no RP":"Casual duel · no RP")
-     +" "+tierLogo(tierAfter,16)+" "+tierAfter.name+" · Arena Ladder #"+myRankPos()+" (incl. BOT)",
+     +" "+tierLogo(tierAfter,16)+" "+tierAfter.name+" · Arena Ladder #"+myRankPos()+"",
    note:capNote?esc(capNote):"",
    acts});
   setBgm("menu");$("#result").classList.add("on");sfx(win?"win":"lose");
@@ -11538,7 +11548,7 @@ function renderPvp(){
  el.style.setProperty("--tc",t.color);
  el.innerHTML=`<div class="rankemblem">${tierLogo(t,54)}</div>
   <div class="rhbody"><div class="rhtier">${esc(t.name.toUpperCase())}</div>
-  <div class="rhsub">${esc(S.name)} · ${S.rp.toLocaleString("en-US")} RP · Arena Ladder #${myRankPos()} (incl. BOT) · ${S.wins}W / ${S.losses}L</div></div>`;
+  <div class="rhsub">${esc(S.name)} · ${S.rp.toLocaleString("en-US")} RP · Arena Ladder #${myRankPos()} · ${S.wins}W / ${S.losses}L</div></div>`;
  pvpLoadHistory();pvpCheckActive();
  const duelCode=new URLSearchParams(location.search).get("duel");
  if(duelCode){
@@ -14732,7 +14742,7 @@ function renderProfile(){
    <div class="profava${activeProfileBorder()?" hasborder":""}${myCosmetic("frame")?" "+myCosmetic("frame"):""}"><img src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</div>
    <div class="profinfo"><div class="pn">${esc(S.name)}</div>
     <span class="proftitle">${tierLogo(t,19)} ${t.name.toUpperCase()} DUELIST</span>
-    <div class="profmeta">Ladder <b>${lfStatsPending()?"—":"#"+myRankPos()}</b> incl. BOT · <b>${lfRpText()} RP</b> · Lv. ${lfLvlText()}</div></div>
+    <div class="profmeta">Ladder <b>${lfStatsPending()?"—":"#"+myRankPos()}</b> · <b>${lfRpText()} RP</b> · Lv. ${lfLvlText()}</div></div>
   </div>
   <div class="profxp"><div class="xprow"><span>LEVEL ${lfLvlText()}</span><span>${lfStatsPending()?"syncing…":playerXPInLevel()+" / 1000 XP"}</span></div>
    <div class="xpbar"><i data-lf-style="width:${Math.round(playerXPInLevel()/10)}%"></i></div></div>
@@ -14799,7 +14809,7 @@ function renderProfile(){
   :`<button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h231">Connect Wallet</button>`}</div>`;
  }else if(S.profTab==="progress"){
   body=stats+`<div class="panel"><h3>Ranking — ${t.name} · ${S.rp.toLocaleString("en-US")} RP</h3>
-  <p>Arena Ladder #${myRankPos()} (incl. BOT) on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat +10 RP. Casual, Story and Instant duels earn no RP.</p>
+  <p>Arena Ladder #${myRankPos()} on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat +10 RP. Casual, Story and Instant duels earn no RP.</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h29">View Ranking</button></div>
  <div class="panel"><h3>Daily Missions — ${claimed}/${MISSIONS.length} claimed</h3>
   <p>Finish today's missions and claim Gems, plus a <span class="dia">◆</span> ${MISSION_BONUS} bonus chest for claiming them all.</p>
@@ -14890,7 +14900,7 @@ function renderProfile(){
     ?`You are an NFT holder: stake <b>$AEGIS</b> (balance ${AEGIS_IC} ${fmtLedgerAegis(S.token)} $AEGIS) — win token back + profit plus a Gems bonus from real profit (${predBonusMult()}x the smaller of stake and profit).`
     :`Without an NFT, stake Gems (50–500) and win Gems. NFT holders stake $AEGIS and win token + Gems 2x (Fusion NFT 4x).`}</p>
   <button class="bigbtn" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h28">Play Predictions</button></div>
- <div class="panel"><h3>${t.name} · Arena Ladder #${myRankPos()} (incl. BOT) · ${S.rp.toLocaleString("en-US")} RP</h3>
+ <div class="panel"><h3>${t.name} · Arena Ladder #${myRankPos()} · ${S.rp.toLocaleString("en-US")} RP</h3>
   <p>Missions ${claimed}/${MISSIONS.length} claimed · Story ${Math.min(S.story,CHAPTERS.length)}/${CHAPTERS.length} chapters · <span class="dia">◆</span> ${S.gems.toLocaleString("en-US")} Gems.</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h249">View Progress</button></div>`;
  }
