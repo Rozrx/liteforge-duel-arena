@@ -66,11 +66,13 @@ try{
       return {text:body?body.textContent.replace(/\\s+/g," ").trim():"",
         hasForm:!!document.querySelector("#prent-token"),
         price7:document.querySelector("#prent-price-7")?.value,
+        min7:document.querySelector("#prent-price-7")?.min,
         overflow:document.documentElement.scrollWidth>innerWidth+1,
         viewport:innerWidth}})()`)};
   const hp=await inspect(390);
   ck("HP390 tab Treasury/Player Rent",/TREASURY RENT/.test(hp.text)&&/PLAYER RENT/.test(hp.text),JSON.stringify(hp).slice(0,400));
   ck("HP390 form rent-out + harga default",hp.hasForm&&hp.price7==="50",JSON.stringify(hp).slice(0,400));
+  ck("HP390 lantai harga treasury tampil",/Minimum price = Treasury Rent/.test(hp.text)&&hp.min7==="50",JSON.stringify(hp).slice(0,400));
   ck("HP390 katalog pemain + owner 80%",/jamalfriedman/.test(hp.text)&&/80%/.test(hp.text),JSON.stringify(hp).slice(0,400));
   ck("HP390 tanpa overflow horizontal",!hp.overflow,JSON.stringify(hp).slice(0,200));
   await shot("player-rent-hp390.png");

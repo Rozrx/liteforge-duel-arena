@@ -274,14 +274,16 @@ function nftRentPriceTenths(cardId, days) {
    pegangan holder. Custody LiteForgeRentEscrow testnet 4441
    (owner Safe 2-of-3, signer server, whitelist 5 kontrak NFT);
    penyewa hanya manfaat in-game 2x/cap 500 seperti rent treasury.
-   Harga pemilik dalam pagar anti-wash, pemilik terima 80% cair
+   Harga pemilik tidak boleh di bawah rent treasury (Bos 23 Des
+   07:58 "jangan lebih kecil dari kita"): lantai persis harga
+   treasury per tier/durasi, plafon 2x treasury. Pemilik terima 80% cair
    harian pro-rata, fee 20% dibagi burn 4 / treasury 12 /
    Holder Pool 4 dari harga bruto. */
 const RENT_ESCROW_CONTRACT = "0x28a0972fed453143e5586140ca6494559788d3a4";
 const RENT_ESCROW_LISTING_SEC = 30 * 24 * 3600;
 const PLAYER_RENT_PRICE_BOUNDS_TENTHS = {
-  ordinary: { 1: [50, 200], 7: [250, 1000], 30: [750, 3000] },
-  fusion: { 1: [125, 500], 7: [625, 2500], 30: [2000, 8000] },
+  ordinary: { 1: [100, 200], 7: [500, 1000], 30: [1500, 3000] },
+  fusion: { 1: [250, 500], 7: [1250, 2500], 30: [4000, 8000] },
 };
 const RESC_LIST_SELECTOR = "0xdebc731d";   // list(address,uint256,uint256,uint256,uint256,uint64)
 const RESC_CANCEL_SELECTOR = "0x40e58ee5"; // cancel(uint256)
@@ -860,9 +862,10 @@ function publicConfig() {
       playerRent: { escrowContract: RENT_ESCROW_CONTRACT,
         minOwnedToRentOut: 2, ownerSharePct: 80,
         feeSplitPct: { burn: 4, treasury: 12, holder: 4 },
-        priceBounds: { ordinary: { 1: [5, 20], 7: [25, 100], 30: [75, 300] },
-          fusion: { 1: [12.5, 50], 7: [62.5, 250], 30: [200, 800] } },
-        marker: "lf-player-rent-23des" } },
+        priceBounds: { ordinary: { 1: [10, 20], 7: [50, 100], 30: [150, 300] },
+          fusion: { 1: [25, 50], 7: [125, 250], 30: [400, 800] } },
+        priceFloor: "treasury rent price — player rent cannot undercut treasury",
+        marker: "lf-player-rent-floor-treasury-23des" } },
     nftGacha: { treasury: TREASURY_ADDRESS, series: Object.keys(NFT_GACHA_SERIES),
       box: { price: NFT_GACHA.box.price, odds: NFT_GACHA.box.odds, cards: NFT_GACHA.box.cards,
         fusionOdds: FUSION_GACHA_BOX_ODDS },
@@ -13780,7 +13783,8 @@ export async function onRequest(context) {
               scaled > BigInt(bounds[days][1]))
             return json({ error: "Price for " + days + " day(s) must be between " +
               (bounds[days][0] / 10) + " and " + (bounds[days][1] / 10) +
-              " AEGIS for this NFT." }, 400);
+              " AEGIS for this NFT. Player Rent cannot be cheaper than Treasury Rent (" +
+              (bounds[days][0] / 10) + " AEGIS for " + days + " day(s))." }, 400);
           priceTenths[days] = Number(scaled);
         }
         if (!(priceTenths[7] >= priceTenths[1] &&
@@ -14045,6 +14049,11 @@ export async function onRequest(context) {
         if (!listing) return json({ error: "Rent listing not found." }, 404);
         const priceTenths = days === 1 ? listing.price1_tenths
           : days === 7 ? listing.price7_tenths : listing.price30_tenths;
+        const treasuryFloorTenths = nftRentPriceTenths(listing.card_id, days);
+        if (!treasuryFloorTenths || priceTenths < treasuryFloorTenths)
+          return json({ error: "This Player Rent price is below Treasury Rent (" +
+            (treasuryFloorTenths / 10) + " AEGIS for " + days +
+            " day(s)), so it cannot be rented. The owner must cancel and relist at or above the Treasury Rent price." }, 409);
         const req = await econRequestBegin(db, user.id, body.requestId,
           "player-rent", { listingId, days, priceTenths });
         if (req.error) return json({ error: req.error }, req.status);

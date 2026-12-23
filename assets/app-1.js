@@ -6365,13 +6365,13 @@ async function renderPlayerRent(){
  const rentOut=el.eligible&&el.slots>0&&cand.length?`
   <div class="prentform">
    <b>◈ RENT OUT MY NFT</b>
-   <p>You own <b>${el.totalNfts} NFTs</b> (${el.walletNfts} in wallet). One stays with you as your holder NFT — you can rent out <b>${el.slots}</b> more. You receive <b>80%</b> of the price, released daily. The NFT locks in the rent escrow contract and gives you no holder benefit while rented.</p>
+   <p>You own <b>${el.totalNfts} NFTs</b> (${el.walletNfts} in wallet). One stays with you as your holder NFT — you can rent out <b>${el.slots}</b> more. You receive <b>80%</b> of the price, released daily. The NFT locks in the rent escrow contract and gives you no holder benefit while rented.<br><b>Minimum price = Treasury Rent:</b> ordinary 10 / 50 / 150 AEGIS, Fusion 25 / 125 / 400 AEGIS for 1 / 7 / 30 days. Player Rent cannot be cheaper than Treasury Rent.</p>
    <label>Choose NFT</label>
    <select id="prent-token">${cand.map((c,i)=>
     `<option value="${i}">${esc(CARDS[c.cardId].name.split(",")[0])} NFT #${c.tokenId}${c.fusion?" · Fusion":""}</option>`).join("")}</select>
    <div class="prentprices">
     ${[1,7,30].map(d=>`<label>${d} DAY${d===1?"":"S"} · AEGIS
-     <input id="prent-price-${d}" inputmode="decimal" value="${defPrices[d]}" autocomplete="off"></label>`).join("")}
+     <input id="prent-price-${d}" inputmode="decimal" min="${defPrices[d]}" value="${defPrices[d]}" autocomplete="off"></label>`).join("")}
    </div>
    <button class="mktbtn rentbtn sell prentoutbtn" ${PLAYERRENT.busy?"disabled":""}
     data-lf-onclick="h319">RENT OUT MY NFT</button>
@@ -6453,6 +6453,12 @@ async function rentOutMyNft(){
   const v=($("#prent-price-"+d)||{}).value;
   prices[d]=String(v||"").trim();
   if(!prices[d]){toast("Enter the "+d+"-day price");sfx("error");return}
+ }
+ const floorPrices=cand.fusion?{1:25,7:125,30:400}:{1:10,7:50,30:150};
+ for(const d of [1,7,30]){
+  if(!(Number(prices[d])>=floorPrices[d])){
+   toast("Player Rent cannot be cheaper than Treasury Rent: minimum "+floorPrices[d]+" AEGIS for "+d+" day"+(d===1?"":"s"),7000);
+   sfx("error");return}
  }
  if(!(await lfConfirm("Rent out "+CARDS[cand.cardId].name+" NFT #"+cand.tokenId+"?\n\n"+
   "• Prices: "+prices[1]+" / "+prices[7]+" / "+prices[30]+" AEGIS for 1 / 7 / 30 days\n"+

@@ -200,6 +200,13 @@ async function main() {
     { contractAddress: v2Addr, tokenId: nft1.tokenId,
       prices: { 1: 1, 7: 50, 30: 150 } });
   ck("harga di bawah pagar ditolak", r.status === 400);
+  for (const prices of [{1:9.9,7:50,30:150},{1:10,7:49.9,30:150},
+                        {1:10,7:50,30:149.9}]) {
+    r = await O.call("nft-rent/player-list-intent", "POST",
+      { contractAddress: v2Addr, tokenId: nft1.tokenId, prices });
+    ck("harga player rent di bawah treasury ditolak " + JSON.stringify(prices),
+      r.status === 400 && /cannot be cheaper than Treasury Rent/.test(r.data.error || ""));
+  }
   r = await O.call("nft-rent/player-list-intent", "POST",
     { contractAddress: v2Addr, tokenId: nft1.tokenId,
       prices: { 1: 10, 7: 50, 30: 150 } });
