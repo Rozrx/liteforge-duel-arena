@@ -11517,11 +11517,9 @@ function checkEnd(){
     storyBonus?{icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:storyBonus,label:"Chapter bonus",cls:"gem"}:null,
     {icon:'<span class="resexp">EXP</span>',amount:xpGain,label:"EXP",cls:"exp"},
     ],
-   rankUp:tierAfter!==tierBefore?tierAfter:null,
+   rankUp:null,
    level:playerLevel(),progressFrom:(xpBefore%1000)/10,progressTo:(xpAfter%1000)/10,
-   rankLine:claimErr?"Reward not credited: "+esc(claimErr)
-    :tierLogo(tierAfter,16)+" "+tierAfter.name+" · Arena Ladder #"+myRankPos(),
-   note:capNote?esc(capNote):"",
+   note:claimErr?"Reward not credited: "+esc(claimErr):capNote?esc(capNote):"",
    acts}));
  });
  return true;
@@ -11583,6 +11581,9 @@ function resultRewardHTML(list){
     <small>${c.label}</small></div>`).join("")}</div>`;
 }
 function resultHTML(o){
+ /* lf-casual-exp-bukan-rank-23des (Bos): EXP kalah/menang adalah
+    progres LEVEL. Rank Progress, tier, ladder, dan RP hanya Ranked;
+    Casual/Story/Tournament/Private/Arena tidak menampilkannya. */
  const ranked=o.mode==="ranked";
  const rpDelta=Number(o.rpDelta)||0;
  const rpBefore=Number.isFinite(o.rpBefore)?o.rpBefore:Math.max(0,(Number(o.rpAfter)||0)-rpDelta);
@@ -11608,13 +11609,13 @@ function resultHTML(o){
   ${o.extra||""}
   <div class="resrewards-title">Rewards</div>
   ${resultRewardHTML(rewards)}
-  ${o.rankUp?`<div class="resrankup">${tierLogo(o.rankUp,30)}<span>RANK UP!<small>You reached ${o.rankUp.name}</small></span></div>`:""}
+  ${ranked&&o.rankUp?`<div class="resrankup">${tierLogo(o.rankUp,30)}<span>RANK UP!<small>You reached ${o.rankUp.name}</small></span></div>`:""}
   <div class="resprogress">
-   <div class="resprogress-title">Rank Progress</div>
+   <div class="resprogress-title">${ranked?"Rank Progress":"Level Progress"}</div>
    <div class="resbar"><span data-res-bar data-from="${progFrom}" data-to="${progTo}" style="width:${progFrom}%"></span><i data-res-knob data-from="${progFrom}" data-to="${progTo}" style="left:${progFrom}%"></i></div>
    <p class="resrank">${ranked
      ?`Lv. ${o.level||playerLevel()} · <span data-res-rp data-from="${rpBefore}" data-to="${rpAfter}">${rpBefore.toLocaleString("en-US")}</span> RP (${rpDelta>=0?"+":""}${rpDelta})`
-     :`Lv. ${o.level||playerLevel()}${o.rankLine?" · "+o.rankLine:""}`}</p>
+     :`Lv. ${o.level||playerLevel()} · EXP level only · no RP`}</p>
   </div>
   ${o.note?`<p class="resnote">${o.note}</p>`:""}
   <div class="actrow">${o.acts}</div></div>`;
@@ -13357,7 +13358,7 @@ async function pvpShowResult(view){
   :(win?"The arena roars your name, "+esc(S.name)+".":esc(view.foe.name)+" takes this duel. Shuffle up and strike back.");
  const tierNow=tierOf(S.rp),tierWas=tierOf(Math.max(0,S.rp-(r.rp||0)));
  const chap=view.mode==="story"&&view.storyIdx!==null&&view.storyIdx!==undefined?CHAPTERS[view.storyIdx]:null;
- const xpGain=(win?200:80)+(r.rp||0)+(r.firstClear?150:0),xpAfter=playerXP(),xpBefore=Math.max(0,xpAfter-xpGain);
+ const xpGain=(win?200:80)+(view.mode==="ranked"?(r.rp||0):0)+(r.firstClear?150:0),xpAfter=playerXP(),xpBefore=Math.max(0,xpAfter-xpGain);
  const modeLabel={ranked:"Ranked",casual:"Casual",story:"Story",tournament:"Tournament",bot:"Arena",private:"Private"}[view.mode]||"Duel";
  showResult(resultHTML({
   win,title:win?"VICTORY":"LOSE",
