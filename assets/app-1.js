@@ -11606,10 +11606,6 @@ async function renderTournament(){
     :"Open · "+(t.seatsTaken||0)+"/8 seats";
    const fillTxt=t.status==="open"&&t.fillAt&&t.seatsTaken>0
     ?`<p class="rankednote">Challengers fill empty seats at ${new Date(t.fillAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})} if the bracket is not full.</p>`:"";
-   const entries=(t.entries||[]).length
-    ?`<div class="tourneyentries">${t.entries.map(e=>
-      `<span class="${e.me?"me":""}">${e.seat}. ${esc(e.name)}${e.prize?" · +"+tourneyPrizeText(kind,e.prize):""}</span>`).join("")}</div>`
-    :`<p class="rankednote">No duelists yet — be the first seat.</p>`;
    /* bracket MOBA + watermark per Tournament (Bos 23 Des):
       Gems watermark Gems, AEGIS logo AEGIS, zkLTC logo zkLTC */
    const wmSrc=kind==="aegis"?"assets/aegis-logo.png"
@@ -11641,7 +11637,7 @@ async function renderTournament(){
     <p>${statusTxt} · Single elimination, 8 duelists.</p>
     <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b> · Semifinalists <b>${tourneyPrizeText(kind,(t.prizes||[])[2]||0)}</b> each</p>
     <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${kind==="zkltc"?" · Pay 0.0001 zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
-    ${entries}${rounds}${myTxt}${fillTxt}
+    ${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
      ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
