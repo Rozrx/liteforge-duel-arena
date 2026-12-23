@@ -11273,7 +11273,7 @@ function resultHTML(o){
 }
 function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gems · <span class="coinic">C</span> Coin +'+(r.coin||0)+((r.rp||0)>0?" · ★ +"+r.rp+" RP":"")}
 /* ---- TOURNAMENT (Bos 22 Des 20:31): bracket 8 Gems + AEGIS ---- */
-let _tourneyTimer=null,_tourneyBusy=false;
+let _tourneyTimer=null,_tourneyBusy=false,_tourneyKind="gems";
 function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":kind==="zkltc"?v+" zkLTC":'<span class="dia">◆</span> '+v+' Gems'}
 async function renderTournament(){
  const wrap=$("#tourneywrap");if(!wrap)return;
@@ -11283,7 +11283,11 @@ async function renderTournament(){
  try{
   const d=await pvpApi("/api/pvp/tournament/state");
   const T=d.tournaments||{};
-  wrap.innerHTML=["gems","aegis","zkltc"].map(kind=>{
+  /* tab atas Tournament (Bos 23 Des): GEMS/AEGIS/zkLTC, isi
+     hanya tournament terpilih supaya tidak scroll ke bawah */
+  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","◆ GEMS"],["aegis","AEGIS"],["zkltc","zkLTC"]].map(([k,label])=>
+   `<button type="button" role="tab" data-tourney-tab="${k}" class="${_tourneyKind===k?"on":""}" aria-selected="${_tourneyKind===k}">${label}</button>`).join("")}</div>`;
+  wrap.innerHTML=tabs+[_tourneyKind].map(kind=>{
    const t=T[kind]||{};const cur=kind==="aegis"?"AEGIS":kind==="zkltc"?"zkLTC":"Gems";
    const statusTxt=t.status==="running"?"Bracket running"
     :t.status==="finished"?"Finished"+(t.champion?" · Champion "+esc(t.champion):"")
@@ -11331,6 +11335,8 @@ async function renderTournament(){
      ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
     </div></div>`;
   }).join("");
+  wrap.querySelectorAll("[data-tourney-tab]").forEach(btn=>
+   btn.addEventListener("click",()=>{if(_tourneyKind!==btn.dataset.tourneyTab){_tourneyKind=btn.dataset.tourneyTab;sfx("click");renderTournament()}}));
   wrap.querySelectorAll("[data-tourney-enter]").forEach(btn=>
    btn.addEventListener("click",()=>tourneyEnter(btn.dataset.tourneyEnter)));
   wrap.querySelectorAll("[data-tourney-match]").forEach(btn=>
@@ -11338,7 +11344,7 @@ async function renderTournament(){
  }catch(e){/* transient: keep last bracket */}
  if(_tourneyTimer)clearInterval(_tourneyTimer);
  _tourneyTimer=setInterval(()=>{
-  const scr=$("#scr-pvp");
+  const scr=$("#scr-tournament");
   if(!scr||!scr.classList.contains("on")){clearInterval(_tourneyTimer);_tourneyTimer=null;return}
   renderTournament();
  },5000);

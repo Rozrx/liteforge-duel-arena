@@ -14466,3 +14466,16 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
 .tbchamp b{display:block;color:#ffd76a;letter-spacing:2px;font-size:11px}
 .tbchamp span{display:block;color:#fff;font-size:18px;font-weight:900;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:380px){.tbracket{gap:11px}.tbp{font-size:11px;padding:6px 5px}.tbround h4{font-size:9px;letter-spacing:.2px}}
+
+/* tab atas Tournament (Bos 23 Des) */
+.tourneytabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 12px}
+.tourneytabs button{padding:11px 4px;border-radius:12px;border:1px solid #5269a8;background:#0a173d;color:#dbe7ff;font-weight:900;letter-spacing:.6px;font-size:14px;cursor:pointer}
+.tourneytabs button.on{background:linear-gradient(180deg,#ffe27a,#f5b81e);color:#231600;border-color:#ffe27a;box-shadow:0 4px 16px rgba(245,184,30,.35)}
+#scr-tournament .pvpsteps{display:none}
+#scr-tournament .tourneycard{padding:12px 13px;margin-bottom:0}
+#scr-tournament .tbracketwrap{margin:8px 0 4px}
+#scr-tournament .tb1{gap:8px}
+#scr-tournament .tb2{padding-top:32px;gap:72px}
+#scr-tournament .tb3{padding-top:100px}
+#scr-tournament .tbchamp{margin:12px auto 2px;padding:8px}
+#scr-tournament .tbchamp span{font-size:16px}
