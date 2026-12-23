@@ -16125,7 +16125,7 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 
 /* lf-toast-halus-24des (Bos 24 Des 00:04 Ok mantap): semua toast
    kecil halus premium persis preview shots-toast-halus-preview-24des. */
-#toast{width:min(332px,92vw)!important;max-width:min(332px,92vw)!important;min-height:64px;box-sizing:border-box;
+#toast{position:fixed!important;left:50%!important;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important;z-index:999!important;width:min(332px,92vw)!important;max-width:min(332px,92vw)!important;min-height:64px;box-sizing:border-box;
  display:flex;align-items:center;gap:12px;padding:10px 38px 15px 14px!important;border-radius:20px!important;
  text-align:left;overflow:hidden;pointer-events:none;
  background:linear-gradient(180deg,#182244,#090e20)!important;
@@ -16178,3 +16178,8 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 .wx-err.ok{border-color:rgba(170,255,222,.5)}
 .wx-err.bad,.autherr,.wr-err{border-color:rgba(255,190,190,.5)}
 .wx-err.info{border-color:rgba(255,220,150,.5)}
+
+/* lf-nav-wallet-posisi-lobby24des (Bos 24 Des): LOBBY dihapus,
+   WALLET emas di posisi LOBBY paling kiri nav bawah Home. */
+#scr-home .hAnav .walletnav{color:#ffc94d}
+#scr-home .hAnav .walletnav .bnic{filter:drop-shadow(0 0 6px rgba(255,201,77,.55))}
