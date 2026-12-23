@@ -11294,13 +11294,28 @@ async function renderTournament(){
     ?`<div class="tourneyentries">${t.entries.map(e=>
       `<span class="${e.me?"me":""}">${e.seat}. ${esc(e.name)}${e.prize?" · +"+tourneyPrizeText(kind,e.prize):""}</span>`).join("")}</div>`
     :`<p class="rankednote">No duelists yet — be the first seat.</p>`;
-   const rounds=[1,2,3].map(r=>{
-    const ms=(t.matches||[]).filter(m=>m.round===r);
-    if(!ms.length)return"";
-    const label=r===1?"Quarterfinal":r===2?"Semifinal":"Final";
-    return `<div class="tourneyround"><b>${label}</b>${ms.map(m=>
-     `<div class="tourneymatch"><span class="${m.winner&&m.winner===m.a?"win":""}">${esc(m.a||"—")}</span><i>vs</i><span class="${m.winner&&m.winner===m.b?"win":""}">${esc(m.b||"—")}</span></div>`).join("")}</div>`;
-   }).join("");
+   /* bracket MOBA + watermark per Tournament (Bos 23 Des):
+      Gems watermark Gems, AEGIS logo AEGIS, zkLTC logo zkLTC */
+   const wmSrc=kind==="aegis"?"assets/aegis-logo.png"
+    :kind==="zkltc"?"assets/coin-litvm.webp":"assets/gems-logo.webp";
+   const pRow=(m,name)=>{
+    const win=!!(m&&m.winner&&name&&m.winner===name);
+    const lose=!!(m&&m.winner&&name&&m.winner!==name);
+    const me=!!(name&&S.name&&name===S.name);
+    return `<div class="tbp ${win?"win":lose?"lose":""}${me?" me":""}"><span>${esc(name||"TBD")}</span><b>${m&&m.winner?(win?"1":"0"):"–"}</b></div>`};
+   const bracket=(t.matches||[]).length?`<div class="tbracketwrap">
+    <img class="tbwm" src="${wmSrc}" alt="" aria-hidden="true">
+    <div class="tbracket">${[1,2,3].map(r=>{
+     const ms=(t.matches||[]).filter(m=>m.round===r);
+     const need=r===1?4:r===2?2:1;
+     while(ms.length<need)ms.push(null);
+     const label=r===1?"QUARTERFINAL":r===2?"SEMIFINAL":"FINAL";
+     return `<div class="tbround tb${r}"><h4>${label}</h4>${ms.slice(0,need).map(m=>
+      `<div class="tbmatch">${pRow(m,m&&m.a)}${pRow(m,m&&m.b)}</div>`).join("")}</div>`;
+    }).join("")}</div>
+    <div class="tbchamp"><b>🏆 CHAMPION</b><span>${esc(t.champion||"Waiting Final")}</span></div>
+   </div>`:"";
+   const rounds=bracket;
    const canEnter=!t.myEntry&&(t.status==="open"||t.status==="finished");
    const myTxt=t.myEntry
     ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(t.myEntry.status)}${t.myEntry.prize?" · prize +"+tourneyPrizeText(kind,t.myEntry.prize):""}</p>`:"";

@@ -14444,3 +14444,25 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
  #scr-home .hAnav .hAdecklabel{font-size:min(9px,2.5vw);
   letter-spacing:.1px}
 }
+
+/* bracket MOBA + watermark Tournament (Bos 23 Des) */
+.tbracketwrap{position:relative;margin:14px 0 10px;padding:4px 2px 2px}
+.tbwm{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(300px,82%);opacity:.14;filter:drop-shadow(0 0 18px rgba(231,198,95,.4));pointer-events:none}
+.tbracket{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:22px}
+.tbround{display:flex;flex-direction:column;position:relative;min-width:0}
+.tbround h4{position:absolute;top:-22px;left:0;right:0;margin:0;font-size:10px;letter-spacing:.6px;color:#ffd76a;text-align:center;white-space:nowrap}
+.tb1{gap:12px}.tb2{padding-top:40px;gap:96px}.tb3{padding-top:124px}
+.tbmatch{position:relative;background:rgba(8,16,45,.94);border:1px solid #5269a8;border-radius:10px;box-shadow:0 5px 16px rgba(0,0,0,.5)}
+.tbmatch:after{content:"";position:absolute;right:-15px;top:50%;width:14px;height:2px;background:#d8b95e}
+.tb2 .tbmatch:before,.tb3 .tbmatch:before{content:"";position:absolute;left:-15px;top:50%;width:14px;height:2px;background:#d8b95e}
+.tb3 .tbmatch:after{display:none}
+.tbp{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:7px 7px;font-size:12px;font-weight:700;color:#eaf2ff;border-bottom:1px solid rgba(255,255,255,.09)}
+.tbp:last-child{border-bottom:0}
+.tbp span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbp b{flex:0 0 auto;font-size:11px;color:#fff;background:#1b2b5d;border-radius:5px;padding:2px 5px}
+.tbp.win{color:#55f29a}.tbp.win b{background:#087443}
+.tbp.lose{color:#9aa7c7}.tbp.me{color:#ffd76a}.tbp.me.win{color:#55f29a}
+.tbchamp{position:relative;margin:20px auto 4px;width:min(220px,80%);text-align:center;background:linear-gradient(180deg,#3a2b08,#171106);border:1px solid #e7c65f;border-radius:14px;padding:11px;box-shadow:0 0 24px rgba(231,198,95,.27)}
+.tbchamp b{display:block;color:#ffd76a;letter-spacing:2px;font-size:11px}
+.tbchamp span{display:block;color:#fff;font-size:18px;font-weight:900;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:380px){.tbracket{gap:11px}.tbp{font-size:11px;padding:6px 5px}.tbround h4{font-size:9px;letter-spacing:.2px}}
