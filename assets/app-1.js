@@ -1567,6 +1567,13 @@ function buildScreens(){
  <div class="overlay" id="spellfx"><div class="spellstage" id="spellstage"></div></div>
  <div class="overlay" id="result"></div>
   <div class="overlay" id="matchfx"><div class="matchbox lf-match-search">
+   <div class="matchhead">
+    <img class="pava matchheadava" src="${esc(S.avatar)}" alt="">
+    <div class="matchheadwho"><b id="matchmyname">${esc(S.name)}</b><small id="matchmylvl"></small></div>
+    <span class="matchpill"><img src="assets/coin-logo.webp" alt="Coin"><b id="matchcoin">0</b></span>
+    <span class="matchpill"><img src="assets/gems-logo.webp" alt="Gems"><b id="matchgems">0</b></span>
+   </div>
+   <div class="matchbrand">LITEFORGE<small>DUEL ARENA · SEASON 1 · LITEFORGE TESTNET</small></div>
    <div class="matchcrest" aria-hidden="true"><i></i></div>
    <div class="matchtitle" id="matchtitle">DUEL ARENA</div>
    <div class="matchvs" id="matchvs">
@@ -6970,6 +6977,7 @@ function startDuel(){
  if(foeImg)foeImg.src="assets/card-back-v3.webp";
  title.textContent="DUEL ARENA";
  const _ms=$("#matchsub");if(_ms)_ms.textContent="Casual duel";
+ lfMatchHeader();
  fx.classList.add("on");sfx("spell");
  const opp=pickCasualAI();
  const silhouettes=shuffle(CASUAL_AI.map(o=>o.img));
@@ -11739,6 +11747,16 @@ async function pvpCheckActive(){
   }else if(find){PVP.resumeView=null;find.textContent="FIND RANKED MATCH"}
  }catch(e){}
 }
+function lfMatchHeader(){
+ const n=$("#matchmyname"),l=$("#matchmylvl"),c=$("#matchcoin"),g=$("#matchgems");
+ if(n)n.textContent=S.name;
+ if(l)l.textContent="Lv "+playerLevel()+" · "+tierOf(S.rp).name;
+ if(c)c.textContent=(S.coin||0).toLocaleString("en-US");
+ if(g)g.textContent=(S.gems||0).toLocaleString("en-US");
+ document.querySelectorAll("#matchfx .pava").forEach(e=>e.src=S.avatar);
+ const pu=document.querySelector("#matchfx .pnameup");
+ if(pu)pu.textContent=String(S.name).toUpperCase();
+}
 function pvpMatchSearchUi(searching,mode){
  const fx=$("#matchfx");if(!fx)return;
  if(!searching){fx.classList.remove("on");return}
@@ -11753,6 +11771,7 @@ function pvpMatchSearchUi(searching,mode){
  if(sub)sub.textContent=mode==="casual"?"Casual · searching for a duelist":"Ranked · "+S.rp.toLocaleString("en-US")+" RP · 0s";
  if(fill)fill.style.width="12%";
  if(cancel)cancel.style.display="";
+ lfMatchHeader();
  fx.classList.add("on");
 }
 function pvpQueueUi(searching,mode){

@@ -14685,3 +14685,43 @@ body.fx-low .lf-profbg-fx i,body.fx-low .lf-profbg-fx::after{animation-duration:
    berulang; data sama tidak rerender (JS), data berubah pun tidak
    kedip. Watermark/garis/tab tidak diubah. */
 #scr-tournament .tourneycard{animation:none}
+
+/* lf-watermark-popup-searching-23des (Bos: "Tetap yang dulu tapi
+   kasi watermark aja"): desain lama popup Victory/Lose + Searching
+   tidak diubah layout/data/tombolnya, hanya watermark AEGIS redup
+   di latar panel, di belakang isi, tidak menutupi teks/tombol. */
+#result .resultbox{isolation:isolate}
+#result .resultbox::before{display:block!important;content:""!important;
+ position:absolute;z-index:-1;pointer-events:none;left:50%;top:50%;
+ width:min(300px,78%);aspect-ratio:1;transform:translate(-50%,-50%);
+ background:url("aegis-watermark.webp") center/contain no-repeat;opacity:.38}
+#result .resultbox.lose::before{opacity:.30}
+#matchfx .matchbox.lf-match-search{isolation:isolate}
+#matchfx .matchbox.lf-match-search::before{content:"";position:absolute;
+ z-index:-1;pointer-events:none;left:50%;top:52%;
+ width:min(320px,80%);aspect-ratio:1;transform:translate(-50%,-50%);
+ background:url("aegis-watermark.webp") center/contain no-repeat;opacity:.30}
+#matchfx .matchbox.lf-match-search>*:not(.matchcrest){position:relative;z-index:1}
+
+/* lf-searching-redesign-23des (Bos: Searching tetap diganti):
+   header pemain asli + brand LiteForge di atas panel DUEL ARENA,
+   panel tidak menutupi nav bawah, avatar/nama/coin/gems dinamis. */
+#matchfx{padding:10px 8px 92px;box-sizing:border-box}
+#matchfx .matchbox.lf-match-search{max-height:calc(100dvh - 112px);overflow-y:auto;
+ scrollbar-width:none}
+#matchfx .matchbox.lf-match-search::-webkit-scrollbar{display:none}
+.matchhead{display:flex;align-items:center;gap:8px;width:100%}
+.matchheadava{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:none;
+ border:2px solid #e8c15a;box-shadow:0 0 14px rgba(232,193,90,.45)}
+.matchheadwho{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1}
+.matchheadwho b{font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.matchheadwho small{font-size:11.5px;font-weight:700;color:#a9c8ef}
+.matchpill{display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;
+ background:rgba(6,18,48,.9);border:1px solid rgba(255,210,122,.5);color:#ffe9b8;font-size:13.5px}
+.matchpill img{width:18px;height:18px;object-fit:contain}
+.matchbrand{font-family:Cinzel,serif;font-weight:900;letter-spacing:3px;font-size:19px;
+ color:#ffd95e;text-shadow:0 2px 0 #7a3d00,0 0 18px rgba(255,170,40,.55);line-height:1.15}
+.matchbrand small{display:block;font-size:9.5px;letter-spacing:2.6px;color:#a9c8ef;margin-top:2px}
+@media(max-width:380px){.matchheadwho b{max-width:74px}.matchpill{padding:4px 8px;font-size:12.5px}}
+@media(min-width:700px){#matchfx{padding-bottom:24px}
+ #matchfx .matchbox.lf-match-search{max-height:calc(100dvh - 48px)}}
