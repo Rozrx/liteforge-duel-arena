@@ -90,25 +90,6 @@ ck("Upper R1 5 match",t.status==="running"&&t.matches.length===5&&t.matches.ever
 r=await runner.api("pvp/tournament/state","GET");
 const myMatchId=r.data.tournaments.king.myMatchId;
 ck("King myMatchId tampil untuk ENTER",!!myMatchId,JSON.stringify(r.data.tournaments.king).slice(0,240));
-// Bos 24 Des 02:06: hidup seat 1 tidak ada tombol ENTER berikutnya.
-// myNextMatch selalu dilaporkan (ready/pending + lawan), dan yang
-// hidup menunggu lawan stage berikutnya dapat flag menunggu.
-const myNext=r.data.tournaments.king.myNextMatch;
-ck("King myNextMatch ready + lawan untuk tombol ENTER",
-  !!myNext&&myNext.ready===true&&myNext.matchId===myMatchId&&!!myNext.opponent,
-  JSON.stringify(myNext));
-ck("King peserta match siap bukan waitingOpponent",
-  r.data.tournaments.king.myWaitingOpponent===false);
-const appSrcEnter=fs.readFileSync(path.join(root,"assets/app-1.js"),"utf8");
-ck("klien ENTER di atas bracket + bar menunggu + watermark mahkota",
-  appSrcEnter.includes("tourneyenterrow")&&appSrcEnter.includes("myWaitingOpponent")&&
-  appSrcEnter.includes('tbwm tbwm-${kind}')&&
-  appSrcEnter.includes('king"?"assets/king-litvm-mahkota.webp"'));
-const cssSrcEnter=fs.readFileSync(path.join(root,"assets/app.css"),"utf8");
-ck("CSS bracket King MOBA kolom + watermark jelas + enter sticky",
-  cssSrcEnter.includes(".tbracket.kingde{display:flex;overflow-x:auto")&&
-  cssSrcEnter.includes(".tbwm-king{right:-58px")&&
-  cssSrcEnter.includes(".tourneyenterrow{position:sticky"));
 const t0=Date.now();
 r=await runner.api("pvp/active?matchId="+encodeURIComponent(myMatchId),"GET");
 ck("ENTER duel King dapat view tournament",

@@ -11998,23 +11998,12 @@ async function renderTournament(){
     ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" data-tourney-claim="${kind}" data-prize="${unclaimed.amount}">🏆 CLAIM PRIZE · ${tourneyPrizeText(kind,unclaimed.amount)}</button><small>${unclaimed.count>1?unclaimed.count+" tournament prizes waiting · ":""}Prize already credited — tap to claim and confirm your balance.</small></div>`
     :(t.status==="finished"&&myPrizeEligible
       ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" disabled>PRIZE CLAIMED ✓ · ${tourneyPrizeText(kind,t.myEntry.prize)}</button></div>`:"");
-   /* lf-king-enter-selalu-24des (Bos: hidup seat 1 tapi tidak ada
-      tombol ENTER duel berikutnya): tombol ENTER selalu tampil
-      di ATAS bracket (sticky saat scroll) begitu match Bos siap
-      atau sedang disiapkan; hidup tapi lawan stage berikutnya
-      belum ketemu = bar menunggu yang jelas, bukan kosong.
-      Dulu tombol cuma di paling bawah bracket panjang. */
-   const nextMatch=t.myNextMatch||(t.myMatchId?{matchId:t.myMatchId,ready:true}:null);
-   const enterRow=nextMatch
-    ?`<div class="tourneyenterrow"><button class="claimbtn kingbtn tourneyenterbtn" data-tourney-match="${esc(nextMatch.matchId||"")}" data-tourney-kind="${kind}">⚔ ENTER TOURNAMENT DUEL${nextMatch.opponent?" · vs "+esc(nextMatch.opponent):""}</button></div>`
-    :(t.myWaitingOpponent
-      ?`<div class="tourneywaitrow">♛ You are still alive — waiting for your next opponent. The ENTER button appears here as soon as your next duel is ready.</div>`:"");
    /* King Duel logo besar Bos + teks ringkas (Bos 24 Des:
       lingkari King Duel, kasih logo besar yang dikirim) */
    if(kind==="king"){
     const kp=t.prizes||[],kg=t.extraGems||[],ka=t.extraAegis||[];
     const kbox=(label,i)=>`<div class="kingprize"><small>${label}</small><b>${kp[i]||0} zkLTC</b><span>+${(kg[i]||0).toLocaleString("en-US")} Gems · +${ka[i]||0} AEGIS</span></div>`;
-    return `<div class="pvpcard tourneycard kingcard">${wmImg}
+    return `<div class="pvpcard tourneycard kingcard">
     <div class="kinghero">
      <img class="kinglogo" src="assets/king-litvm-mahkota.webp" alt="King Duel Tournament">
      <div class="kingherotxt">
@@ -12027,8 +12016,9 @@ async function renderTournament(){
     <div class="kingprizes">${kbox("CHAMPION",0)}${kbox("RUNNER-UP",1)}${kbox("SEMIFINAL",2)}</div>
     <p class="kingnote">Eliminated: <b>+${(kg[kg.length-1]||0).toLocaleString("en-US")} Gems · +${ka[ka.length-1]||0} AEGIS</b> each · Predict champion in Prediction before start</p>
     <p class="kingnote dim">Account 24h+ · pay from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""} · no-show = loss</p>
-    ${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
+    ${claimRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
+     ${t.myMatchId?`<button class="claimbtn kingbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
      ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="king">REGISTER · 0.001 zkLTC</button>`:""}
     </div></div>`;
    }
@@ -12036,7 +12026,7 @@ async function renderTournament(){
    const heroLogo=kind==="aegis"?"assets/aegis-logo-hero.webp":kind==="zkltc"?"assets/coin-litvm.webp":"assets/gems-logo.webp";
    const eg=t.extraGems||[];
    const pbox=(label,i)=>`<div class="kingprize"><small>${label}</small><b>${tourneyPrizeText(kind,(t.prizes||[])[i]||0)}</b>${eg[i]?`<span>+${Number(eg[i]).toLocaleString("en-US")} Gems</span>`:""}</div>`;
-   return `<div class="pvpcard tourneycard kingcard">${wmImg}
+   return `<div class="pvpcard tourneycard kingcard">
     <div class="kinghero">
      <img class="kinglogo tourneyherologo" src="${heroLogo}" alt="${cur} Tournament">
      <div class="kingherotxt">
@@ -12050,8 +12040,9 @@ async function renderTournament(){
     ${eg.length?`<p class="kingnote">Eliminated: <b>+${Number(eg[eg.length-1]).toLocaleString("en-US")} Gems</b> each · bonus Gems all human positions</p>`:""}
     ${kind==="gems"?`<p class="kingnote">Entry pool now: <b>${tourneyPrizeText(kind,t.prizePool||0)}</b> from ${t.humansPaid||0} paid human${(t.humansPaid||0)===1?"":"s"} · prizes grow as more humans enter</p>`:kind==="aegis"?`<p class="kingnote">Guaranteed minimum 16 / 8 / 4 AEGIS · shortfall subsidized</p>`:`<p class="kingnote">Guaranteed prizes · pay entry from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""}</p>`}
     <p class="kingnote dim">Account 24h+ · entry lost if you lose · no-show = loss</p>
-    ${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
+    ${claimRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
+     ${t.myMatchId?`<button class="claimbtn kingbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
      ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":"100 GEMS"}</button>`:""}
     </div></div>`;
   }).join("");
@@ -12153,25 +12144,9 @@ async function tourneyEnterMatch(ev){
     coba lagi otomatis maks 3x (GET idempoten), tombol dikunci
     selama proses, pesan gagal bahasa manusia. */
  const btn=ev&&ev.currentTarget;
- let matchId=btn&&btn.dataset?btn.dataset.tourneyMatch:"";
+ const matchId=btn&&btn.dataset?btn.dataset.tourneyMatch:"";
  if(btn){if(btn.disabled)return;btn.disabled=true;btn.textContent="ENTERING DUEL…"}
  try{
-  /* lf-king-enter-selalu-24des: tombol tampil walau match masih
-     disiapkan (match_id belum terbit) — klik memicu state segar
-     (server membuat match-nya), lalu masuk begitu siap. */
-  if(!matchId){
-   const kind=(btn&&btn.dataset&&btn.dataset.tourneyKind)||_tourneyKind;
-   for(let i=0;i<4&&!matchId;i++){
-    const st=await pvpApi("/api/pvp/tournament/state","GET",undefined,20000);
-    const tt=st&&st.tournaments&&st.tournaments[kind];
-    matchId=(tt&&(tt.myMatchId||(tt.myNextMatch&&tt.myNextMatch.matchId)))||"";
-    if(!matchId)await new Promise(res=>setTimeout(res,1200));
-   }
-   if(!matchId){
-    toast("Your next duel is being prepared — tap ENTER TOURNAMENT DUEL again in a few seconds.",6000);
-    _tourneySig="";renderTournament();return;
-   }
-  }
   let lastErr=null;
   for(let i=0;i<3;i++){
    try{
