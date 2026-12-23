@@ -10559,6 +10559,10 @@ body.fx-low .profborderwrap .profborder{animation-duration:7s}
  text-shadow:0 2px 14px rgba(56,189,248,.55)}
 #spellfx .lf-act-label.counter{color:#5eead4;
  text-shadow:0 2px 14px rgba(45,212,191,.55)}
+/* lf-counter-seal-negated-23des: label "<kartu> NEGATED" pada popup
+   Counter Trap — merah-ungu, huruf rapat supaya nama kartu muat HP. */
+#spellfx .lf-act-label.negated{color:#ff7ab8;letter-spacing:2px;
+ text-shadow:0 2px 14px rgba(219,39,119,.65)}
 #spellfx.lf-activation-popup .spellcard,
 #spellfx.lf-activation-popup .fieldcardfx{width:min(54vw,215px);
  animation:none}

@@ -8337,10 +8337,15 @@ function activationPopupInner(id,opts,gen){
   D.foe&&D.foe.isBot;
  const syncHuman=!viewerIsEnemy&&!!opts.pvpEventSeq&&
   typeof D!=="undefined"&&D&&D.pvpServer&&!enemyIsBot;
- const autoMs=viewerIsEnemy?10000:syncHuman?11500:
-  (reducedMotion()?500:2200);
+ const autoMs=opts.autoMsOverride||(viewerIsEnemy?10000:syncHuman?11500:
+  (reducedMotion()?500:2200));
  const stage=$("#spellstage"),fx=$("#spellfx");
- const kind=activationKind(c),label=activationLabel(c);
+ const kind=activationKind(c);
+ /* lf-counter-seal-negated-23des (Bos: Mirror Aegis dinegasi Seal
+    of the Fates tapi kartu penegasinya tidak terlihat): popup
+    Counter Trap boleh berlabel "<kartu> NEGATED" supaya jelas
+    kartu siapa yang gugur, bukan sekadar COUNTER TRAP ACTIVATED. */
+ const label=opts.labelOverride||activationLabel(c);
  /* lf-popup-tengah-solid-23des (Bos: popup Spell jadi pinggir
     kanan bawah): popup KEMBALI TENGAH layar, kartu solid tidak
     tembus. Target tetap di zonanya dengan outline cyan + mini/
@@ -8351,7 +8356,7 @@ function activationPopupInner(id,opts,gen){
  if(_tgtEl)_tgtEl.classList.add("lf-target-mark");
  const tok=stage._lfTok=(stage._lfTok||0)+1;
  stage.innerHTML=`
-  <div class="lf-act-label ${kind}">${label}</div>
+  <div class="lf-act-label ${kind}${opts.negated?" negated":""}">${esc(label)}</div>
   <div class="${c.field?"fieldcardfx":"spellcard"} ${kind==="trap"?"trapcard":""} ${kind==="spell"?"spellcard-kind":""}"
    data-lf-style="--fc:${FIELD_GLOW[c.pack]||"#ffb340"}">${cardHTML(id)}</div>
   ${viewerIsEnemy?`<button type="button" class="lf-act-close"
@@ -10392,7 +10397,8 @@ async function trapNegateCheck(activatorSide,cardId){
  renderDuel();sfx("trap");
  fxImpact(document.querySelector(`[data-st="${defSide}-${ctrZone}"]`),"#7dffce");
  fxShake(false);
- await spellCastFx(ctr.id,820,{side:defSide,zone:ctrZone,fromSet:true,deferFade:true});
+ await spellCastFx(ctr.id,820,{side:defSide,zone:ctrZone,fromSet:true,deferFade:true,
+  labelOverride:CARDS[cardId].name.toUpperCase()+" NEGATED",negated:true});
  sendStToGrave(D[defSide],ctrZone);renderDuel();
  if(window._lfSpellDeferredCleanup)await window._lfSpellDeferredCleanup();
  return true}
@@ -12648,8 +12654,14 @@ async function pvpAttackFx(ev,sim){
    serangan lanjut di event berikutnya). */
 async function pvpTrapFx(ev,next,sim,view,opts){
  const trap=CARDS[ev.cardId];
+ /* lf-counter-seal-negated-23des: nama kartu yang dinegasi dari
+    pesan server ("... negates Mirror Aegis! ...") untuk label
+    popup "<kartu> NEGATED". */
+ const _negName=(ev.msg||"").match(/negates (?:the Field Spell )?(.+?)!/);
+ const _negOpts=_negName&&_negName[1]!=="it"
+  ?{labelOverride:_negName[1].toUpperCase()+" NEGATED",negated:true}:{};
  if(!sim||trap.fx==="counter"||trap.fx==="fieldcounter"||ev.cardId==="allfather"){
-  await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:ev.cardId!=="allfather",deferFade:!!(opts&&opts.deferFade)});return false}
+  await spellCastFx(ev.cardId,null,Object.assign({pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:ev.cardId!=="allfather",deferFade:!!(opts&&opts.deferFade)},_negOpts));return false}
  const defSide=ev.mine?"me":"ai",attSide=ev.mine?"ai":"me";
  const countered=/negates it|survives by its effect/.test(ev.msg||"");
  const mayCounter=/may Counter/.test(ev.msg||"");
@@ -12679,6 +12691,28 @@ async function pvpTrapFx(ev,next,sim,view,opts){
  const defIdx=sim[defSide].monsters.findIndex(Boolean);
  await chargeFx(attSide,attIdx);
  await spellCastFx(ev.cardId,null,{pvpEventSeq:ev.seq,side:defSide,zone:ev.stZone,fromSet:true,deferFade:!!(opts&&opts.deferFade),targetSide:attSide,targetZone:attIdx});
+ /* lf-counter-seal-negated-23des (Bos 06:54: Mirror Aegis Bos
+    dinegasi Seal of the Fates Bram, Anubis tidak hancur, Artemis
+    Bos yang hancur): bot penyerang men-counter otomatis dan
+    server menggabungkannya dalam SATU event ber-cardId Trap Bos
+    ("Mirror Aegis springs — but Counter Trap Seal of the Fates
+    negates it!"). Dulu hanya Mirror yang di-popup, kartu
+    penegasinya tidak pernah terlihat. Sekarang sesudah popup
+    Trap, kartu Counter Trap penyerang di-popup berlabel
+    "<Trap> NEGATED" (Close tersedia, auto 2,8 dtk supaya
+    serangan tidak tertahan lama), baru event attack berikutnya
+    jalan. Allfather penyerang sama. Jalur Trap yang sudah fix
+    (stay/hologram asli) tidak diubah. */
+ const _ctrMatch=(ev.msg||"").match(/Counter Trap (.+?) negates it/);
+ const _ctrId=_ctrMatch?Object.keys(CARDS).find(k=>
+  CARDS[k].fx==="counter"&&CARDS[k].name===_ctrMatch[1]):null;
+ const _negCardId=_ctrId||(/Allfather Storm King negates it/.test(ev.msg||"")
+  ?"allfather":null);
+ if(_negCardId){
+  await activationPopup(_negCardId,{activatorSide:attSide,
+   labelOverride:trap.name.toUpperCase()+" NEGATED",negated:true,
+   autoMsOverride:reducedMotion()?500:2800});
+  return false; /* serangan lanjut di event attack berikutnya */}
  if(mayCounter||trap.fx==="counter")return false; /* chain belum resolve / Counter tampil saja — hasil di event berikutnya */
  if(countered||trap.fx==="weaken"||trap.fx==="boost"||trap.fx==="stkill"||trap.fx==="facedown"){
   if(trap.fx==="weaken"&&sim[attSide].monsters[attIdx])
