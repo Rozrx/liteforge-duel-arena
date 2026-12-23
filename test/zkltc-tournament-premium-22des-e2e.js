@@ -58,8 +58,9 @@ async function main() {
       users.push({ c, name });
     }
     if (ageDays) sq.prepare(
-      `UPDATE users SET created_at = ? WHERE username LIKE ?`)
-      .run(Date.now() - ageDays * 86400000, prefix + "%");
+      `UPDATE users SET created_at = ?, email_verified_at = ?
+       WHERE username LIKE ?`)
+      .run(Date.now() - ageDays * 86400000, Date.now(), prefix + "%");
     return users;
   }
   /* Pemain dengan kursi lebih kecil selalu menang (lawan surrender). */
@@ -110,12 +111,12 @@ async function main() {
   ck("dobel tidak debit",bal("zkta1","zkltc_micro")===1900);
   for(let i=1;i<8;i++){r=await A[i].c("pvp/tournament/enter","POST",{kind:"zkltc",requestId:rid()});if(r.status!==200)throw new Error("entry "+i+JSON.stringify(r.data));}
   r=await A[0].c("pvp/tournament/state","GET");
-  ck("bracket zk running 8/8 hadiah juara 0,00032",r.data.tournaments.zkltc.status==="running"&&r.data.tournaments.zkltc.prizes[0]===0.00032,JSON.stringify(r.data.tournaments.zkltc.prizes));
+  ck("bracket zk running 8/8 hadiah juara 0,001",r.data.tournaments.zkltc.status==="running"&&r.data.tournaments.zkltc.prizes[0]===0.001,JSON.stringify(r.data.tournaments.zkltc.prizes));
   const t=await playBracket(A,"zkltc");
   ck("champion zkta1",t.champion==="zkta1");
-  ck("juara 1900+320=2220 micro",bal("zkta1","zkltc_micro")===2220,String(bal("zkta1","zkltc_micro")));
-  ck("runner 1900+160=2060",bal("zkta3","zkltc_micro")===2060);
-  ck("semi 1900+80=1980",bal("zkta2","zkltc_micro")===1980&&bal("zkta4","zkltc_micro")===1980);
+  ck("juara 1900+1000=2900 micro",bal("zkta1","zkltc_micro")===2900,String(bal("zkta1","zkltc_micro")));
+  ck("runner 1900+500=2400",bal("zkta3","zkltc_micro")===2400);
+  ck("semi 1900+250=2150",bal("zkta2","zkltc_micro")===2150&&bal("zkta4","zkltc_micro")===2150);
   ck("QF kalah 1900",bal("zkta5","zkltc_micro")===1900);
   const fee=sq.prepare("SELECT detail FROM transactions WHERE kind='tournament_fee'").get();
   ck("fee 20% pool 0,00016 ledger",fee&&JSON.parse(fee.detail).feeZkltc===0.00016,fee&&fee.detail);
@@ -124,16 +125,16 @@ async function main() {
   const before=sq.prepare("SELECT COALESCE(SUM(qty),0) s FROM cards_owned WHERE user_id=(SELECT id FROM users WHERE username='zkta1')").get().s;
   r=await A[0].c("zkltc-balance/buy","POST",{product:"premium_pack",series:"myth",requestId:rid()});
   ck("premium pack saldo zk 200 kartu 3",r.status===200&&(r.data.cards||[]).length===3,JSON.stringify(r.data).slice(0,200));
-  ck("premium debit 100 micro",bal("zkta1","zkltc_micro")===2120,String(bal("zkta1","zkltc_micro")));
+  ck("premium debit 100 micro",bal("zkta1","zkltc_micro")===2800,String(bal("zkta1","zkltc_micro")));
   const dupId=rid();
   r=await A[0].c("zkltc-balance/buy","POST",{product:"premium_box",series:"myth",requestId:dupId});
   ck("premium box saldo 200 kartu 30",r.status===200&&(r.data.cards||[]).length===30,JSON.stringify(r.data).slice(0,200));
-  ck("box debit 1000 micro",bal("zkta1","zkltc_micro")===1120);
+  ck("box debit 1000 micro",bal("zkta1","zkltc_micro")===1800);
   r=await A[0].c("zkltc-balance/buy","POST",{product:"premium_box",series:"myth",requestId:dupId});
-  ck("replay requestId tidak debit dobel",bal("zkta1","zkltc_micro")===1120);
+  ck("replay requestId tidak debit dobel",bal("zkta1","zkltc_micro")===1800);
   r=await A[0].c("zkltc-balance/buy","POST",{product:"premium_box",series:"myth",requestId:rid()});
   ck("cap box 1/hari ditolak 429",r.status===429,JSON.stringify(r.data).slice(0,200));
-  ck("cap ditolak saldo utuh 1120",bal("zkta1","zkltc_micro")===1120);
+  ck("cap ditolak saldo utuh 1800",bal("zkta1","zkltc_micro")===1800);
   console.log(`\n${pass} pass, ${fail} fail`);process.exit(fail?1:0);
 }
 main().catch(e=>{console.error(e);process.exit(1);});

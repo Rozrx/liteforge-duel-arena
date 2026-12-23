@@ -12563,7 +12563,7 @@ function tourneyPrizeTiers(kind) {
      walau persona mengisi kursi. Kekurangan pool entry manusia
      disubsidi treasury (dicatat ledger tournament_subsidy). */
   if (kind === "gems") return [400, 200, 100, 100];
-  if (kind === "zkltc") return [320, 160, 80, 80]; // micro zkLTC
+  if (kind === "zkltc") return [1000, 500, 250, 250]; // micro zkLTC: Bos 24 Des champion 0,001 runner 0,0005 semi 0,00025, entry tetap 0,0001
   return [160, 80, 40, 40]; // tenths AEGIS: 16/8/4/4
 }
 async function tourneyStart(db, t) {
