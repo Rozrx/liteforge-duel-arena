@@ -123,6 +123,12 @@ async function main() {
   const sql = (s, ...a) => db._sqlite.prepare(s).all(...a);
   const micro = () =>
     sql("SELECT zkltc_micro m FROM economy WHERE user_id = 1")[0].m;
+  const signClaim = async () => {
+    const n = await A("wallet/prize-claim/nonce", "POST", {});
+    if (n.status !== 200) return n;
+    const signature = await player.signMessage(n.data.message);
+    return A("wallet/prize-claim", "POST", { signature });
+  };
 
   let r = await A("register", "POST",
     { username: "pz_test", email: "pz_test@test.local",
@@ -154,8 +160,13 @@ async function main() {
     "UPDATE claims SET created_at = ? WHERE claim_key = 'wallet_relink_at'")
     .run(old);
 
-  // happy path: 0,00032 zkLTC penuh ke linked wallet
+  // tanpa sign -> ditolak, saldo utuh (Bos 24 Des sign transparan)
   r = await A("wallet/prize-claim", "POST", {});
+  ck("claim tanpa sign ditolak, saldo utuh",
+     r.status === 403 && micro() === 320 && rpcState.sent.length === 0);
+
+  // happy path: sign + 0,00032 zkLTC penuh ke linked wallet
+  r = await signClaim();
   ck("claim confirmed 0.00032 zkLTC",
      r.status === 200 && r.data.ok === true &&
      r.data.claim.status === "confirmed" &&
@@ -176,7 +187,7 @@ async function main() {
      kinds.includes("zkltc_prize_claim_confirmed"));
 
   // dobel claim: saldo 0 -> ditolak, tidak ada tx kedua
-  r = await A("wallet/prize-claim", "POST", {});
+  r = await signClaim();
   ck("dobel claim ditolak, tanpa tx kedua",
      r.status === 400 && micro() === 0 && rpcState.sent.length === 1);
 
@@ -190,12 +201,12 @@ async function main() {
   db._sqlite.prepare(
     "UPDATE economy SET zkltc_micro = 160 WHERE user_id = 1").run();
   rpcState.receiptMode = "pending";
-  r = await A("wallet/prize-claim", "POST", {});
+  r = await signClaim();
   ck("pending receipt -> 202, saldo terdebit tertahan",
      r.status === 202 && r.data.pending === true && micro() === 0);
   const sentBefore = rpcState.sent.length;
   rpcState.receiptMode = "ok";
-  r = await A("wallet/prize-claim", "POST", {});
+  r = await signClaim();
   ck("resume mengonfirmasi klaim yang sama tanpa debit/tx baru",
      r.status === 200 && r.data.claim.status === "confirmed" &&
      r.data.claim.amount === "0.00016" && micro() === 0 &&
@@ -205,7 +216,7 @@ async function main() {
   db._sqlite.prepare(
     "UPDATE economy SET zkltc_micro = 80 WHERE user_id = 1").run();
   rpcState.receiptMode = "fail";
-  r = await A("wallet/prize-claim", "POST", {});
+  r = await signClaim();
   ck("tx revert -> refund penuh 80 micro",
      r.status === 409 && r.data.failed === true && micro() === 80);
   rpcState.receiptMode = "ok";
@@ -213,7 +224,7 @@ async function main() {
   // saldo di atas cap per klaim -> ditolak tanpa debit
   db._sqlite.prepare(
     "UPDATE economy SET zkltc_micro = 20000 WHERE user_id = 1").run();
-  r = await A("wallet/prize-claim", "POST", {});
+  r = await signClaim();
   ck("di atas cap 0,01 ditolak, saldo utuh",
      r.status === 400 && micro() === 20000);
 
@@ -221,7 +232,7 @@ async function main() {
   db._sqlite.prepare(
     "UPDATE economy SET zkltc_micro = 320 WHERE user_id = 1").run();
   rpcState.signerWei = 1000n;
-  r = await A("wallet/prize-claim", "POST", {});
+  r = await signClaim();
   ck("payout wallet kurang saldo -> 503, tanpa debit",
      r.status === 503 && micro() === 320);
   rpcState.signerWei = 20n * 10n ** 15n;

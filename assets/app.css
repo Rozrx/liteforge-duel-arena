@@ -16097,6 +16097,7 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 .wr-prize-a{font-size:19px;font-weight:800;white-space:nowrap;color:#fff}
 .wr-claim{background:linear-gradient(180deg,#ffd76a,#e8a91c);color:#241a02;border:none;border-radius:12px;padding:11px 14px;font-weight:800;font-size:13px;white-space:nowrap;cursor:pointer;min-height:44px}
 .wr-claim:disabled{opacity:.65;cursor:wait}
+.wr-prize-tx{display:block;color:#6fd3ff;font-size:11px;font-weight:700;text-decoration:none;margin-top:3px;white-space:nowrap}
 .wr-claimed{color:#9fe8b1;font-size:12.5px;font-weight:700;text-align:center;margin:0 0 14px}
 .wr-claimed a{color:#6fd3ff;text-decoration:none}
 .wr-err{color:#ffb3b3;font-size:12.5px;font-weight:700;text-align:center;margin:0 0 12px}
@@ -16185,3 +16186,185 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
    WALLET emas di posisi LOBBY paling kiri nav bawah Home. */
 #scr-home .hAnav .walletnav{color:#ffc94d}
 #scr-home .hAnav .walletnav .bnic{filter:drop-shadow(0 0 6px rgba(255,201,77,.55))}
+
+/* lf-deck-ranked-preview24des (Bos 24 Des 00:20 Ok pasang):
+   Deck Builder revisi + PVP Ranked transparan persis preview
+   23 Des. Hanya dua menu ini; arena duel tidak disentuh. */
+#scr-deck{position:relative;overflow:hidden;background:#07040f}
+#scr-deck::before{content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(180deg,rgba(10,4,28,.55),rgba(5,2,16,.88) 55%,rgba(4,2,12,.96)),url(home-olympus-v2.webp) center/cover;
+ filter:brightness(.82) saturate(1.05)}
+#scr-deck::after{content:"";position:absolute;right:-70px;top:330px;width:230px;height:230px;
+ background:url(aegis-watermark.webp) center/contain no-repeat;opacity:.13;pointer-events:none}
+#scr-deck>*{position:relative;z-index:1}
+#scr-deck .deckhead{margin:4px 12px 0;gap:10px}
+#scr-deck .deckhead h2{font-family:var(--sans);font-size:21px!important;line-height:1.15;
+ letter-spacing:1.2px;font-weight:900;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.8)}
+#scr-deck .deckcount{height:30px;display:flex;align-items:center;padding:0 10px;
+ font-size:12px!important;border-radius:999px;white-space:nowrap}
+#scr-deck .deckcount.ready{border:1px solid rgba(61,220,132,.65);background:rgba(4,20,16,.85);color:#b8ffd9}
+#scr-deck>.sub{margin:5px 12px 0;color:#b9a8e8;font-size:11.5px;line-height:1.35}
+#scr-deck .deckwrap{padding:12px 12px 18px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+#scr-deck .decktray{display:flex;flex-direction:column;gap:12px;padding:0!important;margin:0!important;
+ background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+#scr-deck .deckslotpanel,#scr-deck .deckmainpanel,#scr-deck .extratray,#scr-deck .deckcardspanel{
+ background:linear-gradient(160deg,rgba(28,14,62,.68),rgba(8,4,24,.76))!important;
+ border:1px solid rgba(150,115,255,.55)!important;border-radius:18px!important;padding:12px!important;
+ box-shadow:0 0 18px rgba(100,60,255,.22),inset 0 1px 0 rgba(255,255,255,.08)!important;box-sizing:border-box;min-width:0}
+#scr-deck .deckslots{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;margin:0}
+#scr-deck .deckslot{flex:1;min-width:0;height:40px;padding:0 2px;display:flex;align-items:center;justify-content:center;
+ gap:4px;border-radius:12px;font-size:10.5px;font-weight:900;color:#cbbcf5;white-space:nowrap;
+ background:linear-gradient(180deg,#241453,#150a38);border:1px solid rgba(130,100,255,.4)}
+#scr-deck .deckslot.on{background:linear-gradient(180deg,#ffe27a,#f5b921);color:#2a1a00;
+ border-color:#ffd94d;box-shadow:0 0 14px rgba(255,190,40,.4)}
+#scr-deck .deckslot.locked{opacity:.75}
+#scr-deck .deckslotnote{position:absolute;right:12px;bottom:-20px;font-size:11px;color:#93a5c4;font-weight:700}
+#scr-deck .deckslotpanel{position:relative;margin-bottom:20px}
+#scr-deck .trayhead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 12px}
+#scr-deck .trayhead b{font-size:13.5px;letter-spacing:.8px;color:#f5ead2;white-space:nowrap}
+#scr-deck .traychips{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+#scr-deck .traychips span{height:24px;display:flex;align-items:center;padding:0 8px;font-size:10.5px;font-weight:800;
+ color:#cfe2ff;background:rgba(10,24,60,.9);border:1px solid rgba(140,110,255,.45);border-radius:999px;white-space:nowrap}
+#scr-deck .deckbar{height:8px;border-radius:99px;background:#0a1736;border:1px solid rgba(140,110,255,.4);overflow:hidden;margin:0}
+#scr-deck .deckbar i{background:linear-gradient(90deg,#2ee6a8,#12b76a)}
+#scr-deck .deckstatus{color:#3ddc84;font-weight:800;font-size:13px;margin:8px 0 12px}
+#scr-deck .traygrid{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:0 0 2px;scrollbar-width:none}
+#scr-deck .traygrid::-webkit-scrollbar{display:none}
+#scr-deck .traycard{position:relative;flex:1 0 52px;width:52px;aspect-ratio:59/86;border-radius:10px;overflow:hidden;
+ border:2px solid #8a6a2e;background:#060b20;box-shadow:0 6px 16px rgba(0,0,0,.55);padding:0}
+#scr-deck .traycard.ur{border-color:#ffd94d;box-shadow:0 0 12px rgba(255,190,40,.5)}
+#scr-deck .traycard.sr{border-color:#9fd8ff}
+#scr-deck .traycard img{width:100%;height:100%;object-fit:cover;display:block}
+#scr-deck .traycard.fusionlocked img{filter:grayscale(1) brightness(.55)}
+#scr-deck .traycard .tx{position:absolute;top:3px;right:3px;height:18px;display:flex;align-items:center;padding:0 5px;
+ background:rgba(3,8,26,.9);border:1px solid #c9a86a;color:#ffe9b8;font-weight:900;font-size:10px;border-radius:999px}
+#scr-deck .traycard .tatk{position:absolute;left:0;right:0;bottom:0;height:20px;padding:0 1px;display:flex;align-items:center;justify-content:center;
+ background:linear-gradient(0deg,rgba(2,5,18,.94),rgba(2,5,18,.35));color:#fff;font-weight:900;font-size:9px;
+ letter-spacing:-.2px;text-shadow:0 1px 4px #000;white-space:nowrap}
+#scr-deck .deckactions{display:flex;gap:8px;margin-top:12px}
+#scr-deck .deckactions .autobtn,#scr-deck .deckactions .bigbtn,#scr-deck .deckactions .clearbtn{
+ height:48px!important;min-height:48px!important;border-radius:14px!important;padding:0 4px!important;
+ display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;white-space:nowrap}
+#scr-deck .deckactions .autobtn{flex:1.15;background:linear-gradient(180deg,#ffb340,#f25400)!important;
+ border:1px solid #ffd28a!important;color:#fff!important;font-size:12.5px;box-shadow:0 0 14px rgba(255,140,0,.35)}
+#scr-deck .deckactions .bigbtn{flex:1.3;background:linear-gradient(180deg,#2f7fe0,#144a9e)!important;
+ border:1px solid #6fc3ff!important;color:#fff!important;font-size:12.5px!important;letter-spacing:.2px!important}
+#scr-deck .deckactions .clearbtn{width:48px;flex:0 0 48px;background:rgba(8,20,48,.9)!important;
+ border:1px solid rgba(130,100,255,.5)!important;color:#cfe2ff!important;font-size:17px}
+#scr-deck .extratray{margin:0!important}
+#scr-deck .extratray .traygrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;overflow:visible}
+#scr-deck .extratray .traycard{width:auto;flex:none}
+#scr-deck .decksec{display:flex;align-items:baseline;gap:8px;margin:0;font-family:var(--sans);
+ font-size:14.5px;letter-spacing:.8px;color:#ffe9b8;white-space:nowrap}
+#scr-deck .decksec small{font-size:11px;white-space:nowrap;font-weight:700;color:#93a5c4}
+#scr-deck .decktools{display:flex;gap:8px;margin-top:10px}
+#scr-deck .decksearch{flex:1.5;min-width:0;height:42px;display:flex;align-items:center;gap:7px;padding:0 10px;
+ border-radius:12px;background:rgba(10,5,28,.85);border:1px solid rgba(140,110,255,.45);color:#93a5c4;font-size:12px;white-space:nowrap;overflow:hidden}
+#scr-deck .decksearch input{flex:1;min-width:0;background:none;border:0;outline:0;color:#eaf2ff;font:inherit}
+#scr-deck .decksort{flex:1;min-width:0;padding:0 4px;height:42px;border-radius:12px;
+ background:rgba(10,5,28,.85);border:1px solid rgba(140,110,255,.45);color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
+#scr-deck #deckfilter{display:flex;gap:6px;margin:10px 0 0;background:rgba(10,5,28,.8);
+ border:1px solid rgba(140,110,255,.45);border-radius:14px;padding:5px}
+#scr-deck #deckfilter button{flex:1;min-width:0;height:36px;min-height:36px;padding:0 2px;border-radius:10px;
+ font-size:12px;font-weight:800;color:#cbbcf5;white-space:nowrap;background:transparent;border:0}
+#scr-deck #deckfilter button.on{background:#fff;color:#14102a}
+#scr-deck .deckgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin-top:12px}
+#scr-deck .deckgrid .cell{position:relative;min-width:0}
+#scr-deck .deckgrid .card{border-radius:10px;overflow:hidden;border:2px solid #8a6a2e}
+#scr-deck .deckgrid .cell.indeck .card{border-color:#ffd94d;box-shadow:0 0 0 1.5px #ffd94d,0 8px 20px rgba(0,0,0,.6)}
+#scr-deck .deckgrid .ownbadge{position:absolute;top:5px;right:5px;z-index:2;height:20px;display:flex;align-items:center;
+ padding:0 6px;background:#0b3f9e;border:1.5px solid #6fc3ff;color:#fff;font-weight:800;font-size:12px;border-radius:999px}
+#scr-deck .cellstep{display:flex;align-items:center;gap:4px;margin-top:7px;background:rgba(6,14,38,.92);
+ border:1px solid rgba(140,110,255,.4);border-radius:12px;padding:4px}
+#scr-deck .cellstep button{width:28px;height:34px;min-height:34px;flex:none;border-radius:9px;
+ background:linear-gradient(180deg,#1d4b96,#0c2150);border:1px solid #4a7cc9;color:#fff;font-size:19px;font-weight:900;line-height:1}
+#scr-deck .cellstep button.plus{background:linear-gradient(180deg,#ffb340,#f25400);border-color:#ffd28a}
+#scr-deck .cellstep button:disabled{opacity:.32}
+#scr-deck .cellstep .csn{flex:1;text-align:center;line-height:1.05;min-width:0}
+#scr-deck .cellstep .csn b{font-size:15px;display:block}
+#scr-deck .cellstep .csn small{font-size:8.5px;font-weight:700;color:#93a5c4;white-space:nowrap}
+@media(max-width:370px){
+ #scr-deck .deckwrap{padding:10px 10px 16px;gap:10px}
+ #scr-deck .deckslotpanel,#scr-deck .deckmainpanel,#scr-deck .extratray,#scr-deck .deckcardspanel{padding:10px!important}
+ #scr-deck .deckhead h2{font-size:19px!important}#scr-deck .deckcount{font-size:11px!important;padding:0 8px}
+ #scr-deck .deckslot{font-size:9.5px}#scr-deck .traychips span{font-size:10px;padding:0 7px}
+ #scr-deck .deckactions .autobtn,#scr-deck .deckactions .bigbtn{font-size:11.5px!important}
+ #scr-deck .traycard .tatk{font-size:8.5px}#scr-deck #deckfilter button{font-size:11px}
+ #scr-deck .decksearch,#scr-deck .decksort{font-size:11px}#scr-deck .decksec small{font-size:10px}
+}
+
+/* PVP Ranked transparan: panel dark glass .44/.40, watermark kanan. */
+#scr-pvp{background:radial-gradient(110% 60% at 50% -10%,rgba(47,123,255,.20),transparent 60%),
+ linear-gradient(180deg,rgba(4,7,18,.56),rgba(4,7,18,.40) 45%,rgba(3,5,14,.76)),
+ url(duel-bg.webp) center 12%/cover no-repeat #02040c}
+#scr-pvp h2.screentitle{font-size:24px;line-height:1.15;letter-spacing:2.6px;font-weight:900;
+ margin:8px 16px 0;text-align:left;text-shadow:0 2px 14px rgba(0,0,0,.85)}
+#scr-pvp h2.screentitle::after{display:none}
+#scr-pvp>.sub{margin:7px 16px 0;color:#b9c4da;font-size:12.5px;line-height:1.5;font-weight:600;
+ text-shadow:0 1px 10px rgba(0,0,0,.9)}
+#scr-pvp .pvpwrap{padding:14px 16px 22px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+#scr-pvp .rankhero,#scr-pvp .pvpstatus,#scr-pvp .pvpcard,#scr-pvp .pvpsteps span,#scr-pvp .pvphistrow{
+ border:1px solid rgba(216,190,140,.48)!important;border-radius:18px!important;
+ backdrop-filter:blur(8px) saturate(1.12);-webkit-backdrop-filter:blur(8px) saturate(1.12);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 28px rgba(0,0,0,.22)!important;
+ text-shadow:0 1px 8px rgba(0,0,0,.72)}
+#scr-pvp .rankhero{min-height:98px;margin:0;padding:16px;gap:16px;background:rgba(5,8,24,.44)!important;
+ position:relative;overflow:hidden;isolation:isolate}
+#scr-pvp .rankemblem{width:66px;height:66px;flex:0 0 66px;border:1px solid rgba(216,190,140,.82);
+ border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(255,176,32,.22),rgba(13,19,38,.48) 74%);
+ box-shadow:0 0 0 4px rgba(4,8,24,.45),0 0 0 5px rgba(216,190,140,.22)}
+#scr-pvp .rhbody{min-width:0;flex:1;display:flex;flex-direction:column;justify-content:center}
+#scr-pvp .rhtier{font-family:Georgia,"Times New Roman",serif;font-size:24px;line-height:1.1;letter-spacing:3.2px;font-weight:800;color:#f0dfb8}
+#scr-pvp .rhsub{margin-top:7px;color:#b9c4da;font-size:12.5px;line-height:1.45;font-weight:650}
+#scr-pvp .pvpstatus{min-height:52px;margin:0;padding:0 16px;display:flex;align-items:center;gap:11px;
+ background:rgba(5,8,24,.40)!important;font-size:14px!important;line-height:1.35;font-weight:750;color:#e9e2d2}
+#scr-pvp .pvpdot{width:11px;height:11px;flex:0 0 11px;border-radius:50%;background:#d8be8c;
+ box-shadow:0 0 0 4px rgba(216,190,140,.12)}
+#scr-pvp .pvpcard{margin:0;padding:20px 16px 18px;text-align:center;background:rgba(5,8,24,.44)!important;
+ position:relative;overflow:hidden;isolation:isolate}
+#scr-pvp .rankedemblem{width:76px;height:76px;margin:2px auto 20px;transform:rotate(45deg);display:grid;place-items:center;
+ border-radius:18px;border:1px solid rgba(216,190,140,.88);
+ background:linear-gradient(145deg,rgba(61,139,255,.32),rgba(124,92,255,.24)),rgba(4,10,36,.54);
+ box-shadow:0 12px 30px rgba(0,0,0,.42),0 0 28px rgba(56,140,255,.28)}
+#scr-pvp .rankedemblem span{transform:rotate(-45deg);font-family:var(--sans);font-size:27px;line-height:1;
+ font-weight:900;letter-spacing:1px;color:#fff;text-shadow:none}
+#scr-pvp .rankedcard h3{font-family:var(--sans);font-size:20px;line-height:1.2;font-weight:900;letter-spacing:.2px;color:#f7ecd4;margin:0}
+#scr-pvp .rankedcard p{margin:7px 0 0;color:#b9c4da;font-size:12.5px;line-height:1.5;font-weight:600}
+#scr-pvp .pvprow{margin-top:17px}
+#scr-pvp #rankedfind,#scr-pvp #rankedcancel{width:100%;height:52px;min-height:52px;border:1px solid #ffd76a;
+ border-radius:999px;background:linear-gradient(180deg,#ffe08a,#e8a91c);color:#231a00;
+ font-family:var(--sans);font-size:14px;font-weight:900;letter-spacing:1.35px;
+ box-shadow:0 8px 20px rgba(232,169,28,.30),inset 0 1px 0 rgba(255,255,255,.55);text-shadow:none}
+#scr-pvp #rankedcancel{background:rgba(5,8,24,.55);color:#ffe9b8}
+#scr-pvp .rankednote{margin-top:13px!important;color:#8d99b5!important;font-size:11.5px!important;line-height:1.45}
+#scr-pvp .pvpsteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+#scr-pvp .pvpsteps span{min-height:78px;padding:12px 6px 11px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ text-align:center;background:rgba(5,8,24,.40)!important;color:#cdd8ec;font-size:12px;line-height:1.3;font-weight:750}
+#scr-pvp .pvpsteps b{font-family:var(--sans);font-size:18px;line-height:1;color:#7db4ff;font-weight:900;margin-bottom:7px}
+#scr-pvp #pvphistory{position:relative;overflow:hidden;isolation:isolate;padding-top:2px}
+#scr-pvp .pvphisttitle{margin:2px 2px 10px;font-size:14px;line-height:1.3;letter-spacing:.4px;color:#f7ecd4}
+#scr-pvp .pvphistrow{min-height:50px;margin-bottom:8px;padding:10px 12px;display:grid;
+ grid-template-columns:72px minmax(0,1fr) auto auto;align-items:center;gap:9px;border-radius:14px!important;
+ background:rgba(5,8,24,.40)!important;font-size:12px;font-weight:700;color:#dff0ff}
+#scr-pvp .pvphistrow span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-pvp .pvphistrow .win{color:#7dffce}#scr-pvp .pvphistrow .lose{color:#ff9a72}
+#scr-pvp .rankhero::after,#scr-pvp .pvpcard::after,#scr-pvp #pvphistory::after{
+ content:"";position:absolute;z-index:0;pointer-events:none;
+ background:url(aegis-watermark.webp) center/contain no-repeat}
+#scr-pvp .rankhero::after{width:154px;height:154px;right:-60px;top:50%;transform:translateY(-50%);opacity:.30}
+#scr-pvp .pvpcard::after{width:212px;height:212px;right:-84px;top:4px;opacity:.24}
+#scr-pvp #pvphistory::after{width:190px;height:190px;right:-74px;bottom:-22px;opacity:.22}
+#scr-pvp .rankhero>*,#scr-pvp .pvpcard>*,#scr-pvp #pvphistory>*{position:relative;z-index:1}
+@media(max-width:370px){
+ #scr-pvp .pvpwrap{padding-left:12px;padding-right:12px}
+ #scr-pvp h2.screentitle,#scr-pvp>.sub{margin-left:12px;margin-right:12px}
+ #scr-pvp .pvphistrow{grid-template-columns:62px minmax(0,1fr) auto;gap:6px}
+ #scr-pvp .pvphistrow span:nth-child(3){display:none}
+}
+#scr-deck .deckhead h2,#scr-pvp h2.screentitle{text-align:left!important;margin-left:0!important}
+#scr-deck .deckslot{overflow:hidden}
+#scr-deck .deckslot.locked{font-size:9.5px;letter-spacing:-.2px}
+#scr-deck .deckslot .dia{width:11px!important;height:11px!important;flex:none}
+#scr-deck #deckfilter button.on{background:#fff!important;color:#14102a!important;box-shadow:none!important}
+#scr-pvp::before{display:none!important}
+@media(max-width:370px){#scr-deck .deckslot.locked{font-size:8.8px}}

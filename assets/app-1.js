@@ -1516,6 +1516,7 @@ function buildScreens(){
    <p class="sub">Tap a card to see it big · + / − to add or remove</p>
    <div class="scroll"><div class="deckwrap">
     <div class="decktray" id="decktray"></div>
+    <div class="deckcardspanel">
     <div class="decksec">YOUR CARDS <small id="deckowned">tap to view</small></div>
     <div class="decktools">
      <label class="decksearch">⌕<input id="decksearch" type="search" placeholder="Search card name…" autocomplete="off" data-lf-oninput="h38"></label>
@@ -1526,6 +1527,7 @@ function buildScreens(){
     </div>
     <div class="tabs decktabs" id="deckfilter">${[["all","All"],["monster","Monsters"],["spell","Spells"],["trap","Traps"]].map(([k,l])=>`<button data-f="${k}" data-lf-onclick="h40" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}">${l}</button>`).join("")}</div>
     <div class="deckgrid" id="deckgrid"></div>
+    </div>
    </div></div></section>
  <section class="screen" id="scr-profile">
    ${topbar(true)}<h2 class="screentitle">Profile</h2>
@@ -2500,8 +2502,10 @@ function walletRapiHTML(){
  /* Bos 24 Des 00:17: angka 0 tombol claim jangan tampil lagi.
     Tombol hanya bila prize > 0 atau claim lama belum selesai. */
  const showClaimBtn=lfPrizeClaim.busy||claimActive||prize>0;
+ const claimTx=claim&&claim.txHash&&exTx(claim.txHash)
+  ?`<a class="wr-prize-tx" href="${exTx(claim.txHash)}" target="_blank" rel="noopener">${claim.status==="confirmed"?"Claimed":"Claim"} ${esc(claim.amount||"")} zkLTC \u00b7 tx ${claim.txHash.slice(0,6)}\u2026${claim.txHash.slice(-4)} \u2197</a>`:"";
  const prizeHTML=
-  `<div class="wr-prize"><div><div class="wr-prize-t">\u{1F3C6} TOURNAMENT PRIZE</div><div class="wr-prize-a">${fmtPrizeZk(prize)} zkLTC</div></div>${showClaimBtn?`<button type="button" class="wr-claim" data-lf-onclick="h324" ${lfPrizeClaim.busy?"disabled":""}>${lfPrizeClaim.busy?"SENDING\u2026":claimActive?"CHECK CLAIM":"CLAIM TO WALLET"}</button>`:""}</div>`;
+  `<div class="wr-prize"><div><div class="wr-prize-t">\u{1F3C6} TOURNAMENT PRIZE</div><div class="wr-prize-a">${fmtPrizeZk(prize)} zkLTC</div>${claimTx}</div>${showClaimBtn?`<button type="button" class="wr-claim" data-lf-onclick="h324" ${lfPrizeClaim.busy?"disabled":""}>${lfPrizeClaim.busy?"SIGNING\u2026":claimActive?"SIGN & CHECK CLAIM":"SIGN & CLAIM"}</button>`:""}</div>`;
  let nftHTML,count="";
  if(!linked){
   nftHTML=`<p class="wr-empty">Connect your wallet to see your NFTs on LitVM testnet.</p>`;
@@ -2548,16 +2552,6 @@ async function loadPrizeClaimStatus(){
   if(typeof d.prizeMicro==="number")
    S.zkltcBalance=d.prizeMicro/1000000;
   paintWalletChain();
-  /* Claim lama belum selesai (prize sudah 0 terdebit) dilanjutkan
-     otomatis sekali per 30 detik saat Wallet dibuka, jadi Bos
-     tidak perlu menekan CHECK CLAIM berulang. */
-  const c=lfPrizeClaim.claim;
-  if(c&&(c.status==="pending"||c.status==="sent")&&
-     S.wallet&&S.wallet.linked&&!lfPrizeClaim.busy&&
-     (lfPrizeClaim.autoId!==c.id||Date.now()-(lfPrizeClaim.autoAt||0)>30000)){
-   lfPrizeClaim.autoId=c.id;lfPrizeClaim.autoAt=Date.now();
-   claimPrizeToWallet();
-  }
  }catch(e){}
 }
 async function claimPrizeToWallet(){
@@ -2574,19 +2568,37 @@ async function claimPrizeToWallet(){
  if(!active&&!(Number(S.zkltcBalance)>0)){
   toast("No prize zkLTC balance to claim");return;
  }
- if(!active&&!(await lfConfirm(
-   "Claim "+amount+" zkLTC to "+lfShortWallet(S.wallet.addr)+"?\n\n"+
-   "\u2022 Full Tournament prize balance \u00b7 LitVM testnet\n"+
-   "\u2022 Sent to your linked wallet, gas covered by the game\n"+
-   "\u2022 Prize balance becomes 0 \u00b7 cannot be undone",
-   "CLAIM "+amount+" zkLTC")))return;
+ if(!window.ethereum||!window.ethereum.request){openInMetaMask();return}
  lfPrizeClaim.busy=true;paintWalletChain();
  try{
-  toast(active?"Checking your claim on-chain\u2026"
-   :"Sending "+amount+" zkLTC to your wallet\u2026",6000);
+  /* lf-claim-sign-24des (Bos 24 Des 00:21): sign pesan wallet
+     biar transparan. Pesan memuat jumlah + wallet + nonce;
+     sign gratis, bukan pembayaran, bukan seed phrase. */
+  await loadLfConfig();
+  const acc=await window.ethereum.request({method:"eth_requestAccounts"});
+  if(!acc||!acc[0]||acc[0].toLowerCase()!==S.wallet.addr.toLowerCase())
+   throw new Error("Select linked wallet "+lfShortWallet(S.wallet.addr)+" in MetaMask, then tap claim again");
+  await ensureLiteForgeChain();
+  const nr=await fetch("/api/wallet/prize-claim/nonce",{method:"POST",
+   headers:{"content-type":"application/json"},body:"{}"});
+  const nd=await nr.json().catch(()=>({}));
+  if(!nr.ok)throw new Error(nd.error||"Could not start claim sign");
+  if(typeof nd.message!=="string"||
+   !nd.message.startsWith("LiteForge Duel Arena: claim my Tournament prize.\n")||
+   !nd.message.includes("\nAmount: "+amount+" zkLTC\n")||
+   !nd.message.includes("\nWallet: "+S.wallet.addr.toLowerCase()+"\n")||
+   !nd.message.includes("\nChain: 4441\n")||
+   !/\nNonce: [0-9a-f]{32}$/.test(nd.message))
+   throw new Error("Claim message failed the safety check — nothing was signed");
+  toast("Sign the claim message in MetaMask — "+amount+" zkLTC to "+lfShortWallet(S.wallet.addr),6000);
+  const msgHex="0x"+[...new TextEncoder().encode(nd.message)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const signature=await window.ethereum.request({method:"personal_sign",params:[msgHex,acc[0]]});
+  toast(active?"Signed — checking your claim on-chain\u2026"
+   :"Signed — sending "+amount+" zkLTC to your wallet\u2026",6000);
   const r=await fetch("/api/wallet/prize-claim",{method:"POST",
    signal:AbortSignal.timeout(60000),
-   headers:{"content-type":"application/json"},body:"{}"});
+   headers:{"content-type":"application/json"},
+   body:JSON.stringify({signature})});
   const d=await r.json().catch(()=>({}));
   if(d.claim)lfPrizeClaim.claim=d.claim;
   if(d.state)applyServerState(d.state);
@@ -2598,13 +2610,16 @@ async function claimPrizeToWallet(){
      d.claim.txHash.slice(0,6)+"\u2026"+d.claim.txHash.slice(-4):""),8000);
    lfWalletChain.at=0;loadWalletChain(true);
   }else if(r.status===202||d.pending){
-   toast("Claim sent \u2014 confirming on-chain. Tap CHECK CLAIM in a moment; do not claim again.",8000);
+   toast("Claim sent \u2014 confirming on-chain. Tap SIGN & CHECK CLAIM in a moment; do not claim again.",8000);
   }else{
    sfx("error");
    toast(d.error||"Claim failed \u2014 your prize balance is safe.",8000);
   }
  }catch(e){
-  toast("Claim status unknown \u2014 tap CHECK CLAIM, do not pay or claim twice.",8000);
+  if(e&&e.code===4001)toast("Sign rejected — prize balance unchanged.",6000);
+  else if(e&&e.message&&!/fetch|network|timeout/i.test(e.message))
+   toast(String(e.message).slice(0,140),7000);
+  else toast("Claim status unknown \u2014 tap SIGN & CHECK CLAIM, do not claim twice.",8000);
   loadPrizeClaimStatus();
  }finally{
   lfPrizeClaim.busy=false;renderWallet();
@@ -5867,7 +5882,8 @@ function renderDeck(){
    :"Remove "+(total-30)+" card"+(total-30>1?"s":"")+" — a deck holds 30 at most.";
  const trayIds=Object.keys(S.deck).filter(id=>S.deck[id]>0).sort(deckSort);
  $("#decktray").innerHTML=`
-  ${deckSlotTabsHTML()}
+  <div class="deckslotpanel">${deckSlotTabsHTML()}</div>
+  <div class="deckmainpanel">
   <div class="trayhead"><b>YOUR DECK</b>
    <span class="traychips"><span>Monsters ${kinds.monster}</span><span>✦ Spells ${kinds.spell}</span><span>✧ Traps ${kinds.trap}</span></span></div>
   <div class="deckbar ${ready?"ready":""}"><i data-lf-style="width:${Math.min(100,total/30*100)}%"></i></div>
@@ -5883,6 +5899,7 @@ function renderDeck(){
    <button class="autobtn" data-lf-onclick="h126">✦ AUTO BUILD</button>
    <button class="bigbtn blue" id="deckduel" data-lf-onclick="h10">DUEL · THIS DECK</button>
    <button class="clearbtn" data-lf-onclick="h127" aria-label="Clear deck">🗑</button>
+  </div>
   </div>`;
  const exTray=document.createElement("div");exTray.className="decktray extratray";
  const _fOwned=fusionUnlockedIds().length;

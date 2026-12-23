@@ -55,7 +55,7 @@ try{
     const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
     const amt=q(".wr-amt-zk");
     return {banner:!!q(".wr-prize"),prize:q(".wr-prize-a")?.textContent,
-      btn:q(".wr-claim")?.textContent.trim(),btnOff:q(".wr-claim")?.disabled,
+      btn:q(".wr-claim")?.textContent.trim(),btnOff:q(".wr-claim")?.disabled,tx:q(".wr-prize-tx")?.textContent,
       zk:amt?.textContent,note:q(".wr-note")?.textContent,
       zkFit:amt?amt.scrollWidth<=amt.clientWidth+1:false,
       overflow:document.documentElement.scrollWidth>390}})()`;
@@ -67,7 +67,7 @@ try{
   await sleep(300);
   let m=await ev(measure); console.log("BELUM",JSON.stringify(m));
   ck("belum claim banner 0.00032 + CLAIM TO WALLET",
-    m.banner&&m.prize==="0.00032 zkLTC"&&m.btn==="CLAIM TO WALLET"&&!m.btnOff,JSON.stringify(m));
+    m.banner&&m.prize==="0.00032 zkLTC"&&m.btn==="SIGN & CLAIM"&&!m.btnOff,JSON.stringify(m));
   ck("kartu zkLTC saldo wallet utuh",m.zk==="2.4072098728"&&m.zkFit,JSON.stringify(m));
   // 2) claim terkirim: prize sudah 0, banner tetap 0 + CHECK CLAIM
   await ev(setup(0,`{status:"sent",amount:"0.00032",wallet:S.wallet.addr,txHash:null}`,
@@ -75,15 +75,16 @@ try{
   await sleep(700);
   m=await ev(measure); console.log("SENT",JSON.stringify(m));
   ck("claim sent banner tetap angka 0 + CHECK CLAIM",
-    m.banner&&m.prize==="0 zkLTC"&&m.btn==="CHECK CLAIM"&&!m.btnOff,JSON.stringify(m));
+    m.banner&&m.prize==="0 zkLTC"&&m.btn==="SIGN & CHECK CLAIM"&&!m.btnOff,JSON.stringify(m));
   await shot("wallet-prize-nol-sent-hp390.png");
   // 3) claim sukses: banner tetap 0 CLAIMED, wallet bertambah 0.00032
-  await ev(setup(0,`{status:"confirmed",amount:"0.00032",wallet:S.wallet.addr,txHash:"0xabc"} `,
+  await ev(setup(0,`{status:"confirmed",amount:"0.00032",wallet:S.wallet.addr,txHash:"0x4b4582d165d98cd29db641fa5f982c626f7e17c1d420a0c6f3c282fce52bdf41"} `,
     "2407529872800000000"));
   await sleep(700);
   m=await ev(measure); console.log("CONFIRMED",JSON.stringify(m));
   ck("claim sukses banner tetap angka 0 + tombol claim hilang",
     m.banner&&m.prize==="0 zkLTC"&&!m.btn,JSON.stringify(m));
+  ck("tx hash tampil sesudah claim",/tx 0x4b45/.test(m.tx||""),JSON.stringify(m));
   ck("saldo wallet bertambah tampil utuh 2.4075298728",
     m.zk==="2.4075298728"&&m.zkFit&&/Prize 0/.test(m.note),JSON.stringify(m));
   await ev(setup(0,"null","2407529872800000000"));

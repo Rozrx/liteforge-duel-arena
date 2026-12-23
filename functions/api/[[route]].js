@@ -3631,6 +3631,15 @@ const MIGRATIONS = [
      ON zkltc_prize_claims (user_id, status, created_at)`,
     `ALTER TABLE economy ADD COLUMN zkltc_claim_marker TEXT`,
   ]},
+  { version: 48, statements: [
+    // lf-claim-sign-24des (Bos 24 Des 00:21): claim prize wajib
+    // sign pesan wallet biar transparan. Nonce sekali pakai
+    // terikat akun + wallet + jumlah persis.
+    `CREATE TABLE IF NOT EXISTS prize_claim_nonces (
+      user_id INTEGER PRIMARY KEY, wallet TEXT NOT NULL,
+      amount_micro INTEGER NOT NULL, claim_id TEXT,
+      nonce TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -15952,6 +15961,46 @@ export async function onRequest(context) {
        email terverifikasi (bila provider aktif), relink <24 jam
        ditahan. POST idempoten: klaim aktif dilanjutkan, bukan
        debit baru. GET = status klaim terakhir + saldo hadiah. */
+    if (route === "wallet/prize-claim/nonce" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      await ensureEconomy(db, user);
+      if (!(await claimRateSlot(db, `prizeclaimnonce|${user.id}`, 30,
+          RATE_WINDOW_MS)))
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      const w = await linkedWallet(db, user.id);
+      if (!w || !isAddress(w.address))
+        return json({ error: "Connect your wallet first — prize is sent only to your linked wallet." }, 403);
+      const active = await db.prepare(
+        `SELECT * FROM zkltc_prize_claims
+         WHERE user_id = ? AND status IN ('pending','sent')
+         ORDER BY created_at DESC LIMIT 1`).bind(user.id).first();
+      const econ = await db.prepare(
+        "SELECT zkltc_micro FROM economy WHERE user_id = ?")
+        .bind(user.id).first();
+      const micro = active ? active.amount_micro
+        : ((econ && econ.zkltc_micro) || 0);
+      if (!(micro > 0))
+        return json({ error: "No prize zkLTC balance to claim.", prizeMicro: 0 }, 400);
+      const wallet = w.address.toLowerCase();
+      const nonce = randomHex(16);
+      const expires = Date.now() + 10 * 60 * 1000;
+      await db.prepare(`INSERT INTO prize_claim_nonces
+        (user_id, wallet, amount_micro, claim_id, nonce, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET wallet = ?, amount_micro = ?,
+          claim_id = ?, nonce = ?, expires_at = ?`)
+        .bind(user.id, wallet, micro, active ? active.id : null,
+          nonce, expires, wallet, micro, active ? active.id : null,
+          nonce, expires).run();
+      const amount = fmtScaled(BigInt(micro) * 1000000000000n, 18);
+      const message = `LiteForge Duel Arena: claim my Tournament prize.\n` +
+        `Account: ${user.username}\nAmount: ${amount} zkLTC\n` +
+        `Wallet: ${wallet}\nChain: ${CHAIN_ID}\nNonce: ${nonce}`;
+      return json({ message, amount, amountMicro: micro,
+        claimId: active ? active.id : null, expiresAt: expires });
+    }
+
     if (route === "wallet/prize-claim" &&
         (method === "GET" || method === "POST")) {
       const user = await currentUser(db, request);
@@ -15986,6 +16035,46 @@ export async function onRequest(context) {
         .bind(user.id).first().catch(() => null);
       if (relink && Date.now() - relink.created_at < 24 * 60 * 60 * 1000)
         return json({ error: "Prize claims are held for 24 hours after changing your linked wallet." }, 403);
+      /* lf-claim-sign-24des: wajib sign pesan wallet (transparan).
+         Nonce sekali pakai terikat jumlah + wallet + claim aktif. */
+      const signBody = await request.json().catch(() => ({}));
+      const nonceRow = await db.prepare(
+        "SELECT * FROM prize_claim_nonces WHERE user_id = ?")
+        .bind(user.id).first().catch(() => null);
+      const activeForSign = await db.prepare(
+        `SELECT * FROM zkltc_prize_claims
+         WHERE user_id = ? AND status IN ('pending','sent')
+         ORDER BY created_at DESC LIMIT 1`).bind(user.id).first();
+      const econForSign = await econRow();
+      const expectMicro = activeForSign ? activeForSign.amount_micro
+        : ((econForSign && econForSign.zkltc_micro) || 0);
+      if (!nonceRow || nonceRow.expires_at < Date.now() ||
+          nonceRow.wallet !== w.address.toLowerCase() ||
+          nonceRow.amount_micro !== expectMicro ||
+          (nonceRow.claim_id || null) !==
+            (activeForSign ? activeForSign.id : null) ||
+          typeof signBody.signature !== "string") {
+        if (nonceRow) await db.prepare(
+          "DELETE FROM prize_claim_nonces WHERE user_id = ?")
+          .bind(user.id).run().catch(() => null);
+        return json({ error: "Sign the claim message in your wallet first — nothing was debited.",
+          prizeMicro: (econForSign && econForSign.zkltc_micro) || 0,
+          claim: prizeClaimPublic(await latestClaim()) }, 403);
+      }
+      const signAmount = fmtScaled(
+        BigInt(nonceRow.amount_micro) * 1000000000000n, 18);
+      const signMessage = `LiteForge Duel Arena: claim my Tournament prize.\n` +
+        `Account: ${user.username}\nAmount: ${signAmount} zkLTC\n` +
+        `Wallet: ${nonceRow.wallet}\nChain: ${CHAIN_ID}\nNonce: ${nonceRow.nonce}`;
+      const recoveredClaim = recoverAddress(
+        eip191Hash(enc.encode(signMessage)), signBody.signature);
+      await db.prepare("DELETE FROM prize_claim_nonces WHERE user_id = ?")
+        .bind(user.id).run().catch(() => null);
+      if (!recoveredClaim ||
+          recoveredClaim.toLowerCase() !== nonceRow.wallet)
+        return json({ error: "Wallet signature does not match the linked wallet — nothing was debited.",
+          prizeMicro: (econForSign && econForSign.zkltc_micro) || 0,
+          claim: prizeClaimPublic(await latestClaim()) }, 401);
       const lease = await leaseAcquire(db,
         "prize-claim:" + user.id, 90000, 20);
       if (!lease)
