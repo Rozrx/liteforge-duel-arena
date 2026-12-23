@@ -1,0 +1,26 @@
+name: Prediction settle sweep
+# Settle Prediction tepat close tanpa bergantung pemain membuka
+# game. GitHub cron minimum 5 menit, jadi satu run memanggil
+# endpoint tiap menit selama 5 menit. Endpoint idempoten dan
+# terkunci klaim global 1x/40 detik di server.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: pred-settle-sweep
+  cancel-in-progress: false
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Settle sweep tiap menit
+        run: |
+          for i in 1 2 3 4 5; do
+            curl -sS -m 50 -X POST -H 'content-type: application/json' \
+              -d '{}' https://liteforge-duel-arena.pages.dev/api/pred/settle-sweep || true
+            echo
+            if [ "$i" -lt 5 ]; then sleep 60; fi
+          done

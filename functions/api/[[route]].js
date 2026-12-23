@@ -17475,6 +17475,42 @@ export async function onRequest(context) {
       try { return json(await fetchChart(asset, tf)); }
       catch (e) { return json({ error: "Chart unavailable." }, 502); }
     }
+    /* lf-pred-settle-cron-23des (Bos 20:47): kenapa sampai
+       terlambat 2 menit? Settle dulu HANYA jalan saat pemain
+       membuka Prediction/bet/positions (resolveExpiredMarkets
+       dipanggil dari request pemain). Tidak ada yang membuka =
+       tidak ada settle, harga live lewat jendela, lalu void.
+       Endpoint ini dipanggil penjadwal server tiap menit
+       (GitHub Actions cron + Cloudflare Worker cron di
+       workers/pred-settle-cron), jadi settle tepat close tanpa
+       bergantung pemain. Aman dipanggil publik: idempoten
+       (market resolved tidak disentuh lagi, payout atomik
+       econRequest), dan klaim global 1x/40 detik di D1 supaya
+       tidak bisa di-hammer membakar D1/feed. */
+    if (route === "pred/settle-sweep" && method === "POST") {
+      const slot = await claimRateSlot(db, "pred-settle-sweep", 1, 40000);
+      if (!slot) return json({ ok: true, skipped: "rate" });
+      const t0 = Date.now();
+      await resolveExpiredMarkets(db);
+      await sweepArenaDuelSettlements(db, null).catch(() => {});
+      /* Rantai market crypto tidak putus walau tidak ada pemain:
+         jendela 5m/1h berikutnya dibuat penjadwal. */
+      const made = await Promise.allSettled([
+        ensurePriceMarket(db, "BTC", 5 * 60 * 1000, "5 min"),
+        ensurePriceMarket(db, "ETH", 5 * 60 * 1000, "5 min"),
+        ensurePriceMarket(db, "LTC", 5 * 60 * 1000, "5 min"),
+        ensurePriceMarket(db, "BTC", 60 * 60 * 1000, "1 hour"),
+        ensurePriceMarket(db, "ETH", 60 * 60 * 1000, "1 hour"),
+        ensurePriceMarket(db, "LTC", 60 * 60 * 1000, "1 hour"),
+      ]);
+      const open = await db.prepare(
+        `SELECT COUNT(*) AS n FROM pred_markets
+         WHERE status IN ('open','locked') AND close_at <= ?`)
+        .bind(Date.now()).first();
+      return json({ ok: true, ms: Date.now() - t0,
+        ensured: made.filter((r) => r.status === "fulfilled").length,
+        overdueOpen: open ? open.n : null });
+    }
     if (route === "pred/markets" && method === "GET") {
       // Guest lock (Bos 19 Des 2026): Prediction wajib akun.
       const predUser = await currentUser(db, request);

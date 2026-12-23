@@ -1,0 +1,7 @@
+name = "liteforge-pred-settle-cron"
+main = "index.js"
+compatibility_date = "2026-12-23"
+workers_dev = true
+
+[triggers]
+crons = ["* * * * *"]
