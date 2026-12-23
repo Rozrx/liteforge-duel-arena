@@ -16479,3 +16479,9 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-tournament .tourneycard>.tbwm-king{right:-70px;width:300px}
  #scr-tournament .tbracket.kingde .tbking{flex-basis:168px}
 }
+/* lf-reset-prompt-depan-24des (Bos 24 Des 03:21): prompt sandi baru
+   (overlay z40) kalah dari layar Login #lfauth (fixed z9999) sehingga
+   link reset mendarat di Login kosong, prompt tersembunyi di belakang.
+   Prompt + toast harus selalu di depan layar Login/Loading. */
+#lfpassprompt{position:fixed;inset:0;z-index:10050}
+#toast{z-index:10060}

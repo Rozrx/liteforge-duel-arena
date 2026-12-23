@@ -111,15 +111,15 @@ async function lfMaybeImportLegacy(force){
   toast(data.error||"Import failed. Your old data is still on this device.");
  }catch(e){toast("Cannot reach the account server. Import not done.")}}
 /* lf-security-fix-21des-round2: step-up password modal */
-function lfPasswordPrompt(title,note){
+function lfPasswordPrompt(title,note,placeholder){
  return new Promise(resolve=>{
   let ov=document.getElementById("lfpassprompt");
   if(!ov){ov=document.createElement("div");ov.id="lfpassprompt";
    ov.className="overlay lfconfirm-ov";document.body.appendChild(ov)}
   ov.innerHTML='<div class="lfmodal" role="dialog" aria-modal="true">'
    +'<h3 class="lfmodal-title"></h3><p class="lfmodal-msg"></p>'
-   +'<input id="lfpassprompt-in" type="password" autocomplete="current-password" '
-   +'placeholder="Account password" data-lf-style="width:100%;padding:12px;border-radius:10px;'
+   +'<input id="lfpassprompt-in" type="password" autocomplete="new-password" '
+   +'placeholder="'+(placeholder||"Account password")+'"  data-lf-style="width:100%;padding:12px;border-radius:10px;'
    +'border:1px solid rgba(245,197,66,.5);background:rgba(0,0,0,.35);color:#fff;box-sizing:border-box">'
    +'<div class="lfmodal-row"><button class="lfmodal-ok" id="lfpassprompt-ok">CONFIRM</button>'
    +'<button class="lfmodal-no" id="lfpassprompt-no">Cancel</button></div></div>';
@@ -277,7 +277,8 @@ if(_lfEmailEl)_lfEmailEl.addEventListener("keydown",e=>{if(e.key==="Enter")lfSub
     toast(r.ok?"Email verified.":(d.error||"Verification link invalid."),6000);
    }else{
     const pw=await lfPasswordPrompt("Reset password",
-     "Enter your NEW password (min. 10 characters). All sessions will be signed out.");
+     "Enter your NEW password (min. 10 characters). All sessions will be signed out.",
+     "New password (min. 10 characters)");
     if(pw){
      const r=await fetch("/api/password-reset/confirm",{method:"POST",
       headers:{"content-type":"application/json"},

@@ -43,6 +43,10 @@ try{
         promptDisp:ov?getComputedStyle(ov).display:"none",
         title:ov?ov.querySelector(".lfmodal-title").textContent:"",
         inpVisible:!!(inp&&inp.getBoundingClientRect().width>0),
+        placeholder:inp?inp.placeholder:"",
+        topmost:(()=>{if(!inp)return false;const r=inp.getBoundingClientRect();
+          const el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+          return !!(el&&(el===inp||ov.contains(el)))})(),
         authDisp:getComputedStyle(document.getElementById("lfauth")).display,
         url:location.search}})()`).catch(()=>null);
     if(s&&s.promptOn&&!s.bootClass)break}
@@ -50,6 +54,8 @@ try{
   ck("overlay loading turun, tidak muter",s&&!s.bootClass&&s.bootDisp==="none",JSON.stringify(s));
   ck("prompt Reset password tampil",s&&s.promptOn&&s.title==="Reset password",JSON.stringify(s));
   ck("input sandi baru terlihat bisa diketik",s&&s.inpVisible,JSON.stringify(s));
+  ck("prompt di DEPAN layar Login (elementFromPoint)",s&&s.topmost,JSON.stringify(s));
+  ck("placeholder sandi baru",s&&/New password/.test(s.placeholder||""),JSON.stringify(s));
   ck("layar Login di belakang prompt",s&&s.authDisp==="flex",JSON.stringify(s));
   ck("token dibersihkan dari URL",s&&s.url==="",JSON.stringify(s));
   const shot=await cdp("Page.captureScreenshot",{format:"png"});

@@ -968,6 +968,7 @@ function publicConfig() {
       tournamentBotHard: "lf-tournament-zkltc-king-bot-keras24des",
       battleBgmVolume: "lf-musik-battle-nyaring-085-file-plus6db-24des",
       resetTidakMuter: "lf-reset-tidak-muter-24des",
+      resetPromptDepan: "lf-reset-prompt-depan-24des",
       chapterRewards: CHAPTER_REWARDS, welcomeGems: WELCOME_GEMS,
       welcomeCoin: WELCOME_COIN, holderGrantAegis: HOLDER_AEGIS_GRANT_TENTHS / 10,
       reset: "00:00 WIB" },
