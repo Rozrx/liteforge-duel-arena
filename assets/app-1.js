@@ -11949,7 +11949,7 @@ async function renderTournament(){
   const _scrollTop=_scrEl?_scrEl.scrollTop:0,_winY=window.scrollY||0;
   /* tab atas Tournament (Bos 23 Des): GEMS/AEGIS/zkLTC, isi
      hanya tournament terpilih supaya tidak scroll ke bawah */
-  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"],["king","assets/king-litvm-mahkota.webp","KING"]].map(([k,logo,label])=>{
+  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"],["king","assets/king-coin-mahkota.webp","KING"]].map(([k,logo,label])=>{
    const pending=(T[k]&&T[k].myUnclaimedPrize&&T[k].myUnclaimedPrize.amount)||0;
    return `<button type="button" role="tab" data-tourney-tab="${k}" class="${_tourneyKind===k?"on":""}" aria-selected="${_tourneyKind===k}" aria-label="${label}${pending?" — prize waiting to claim":""}"><img class="tourneytablogo" src="${logo}" alt="" aria-hidden="true"><span>${label}</span>${pending?'<i class="tourneyclaimdot" aria-hidden="true">!</i>':""}</button>`}).join("")}</div>`;
   wrap.innerHTML=tabs+[_tourneyKind].map(kind=>{
@@ -11970,7 +11970,7 @@ async function renderTournament(){
       logo LitVM bermahkota kiriman Bos, jelas di pinggir kanan
       panel. Dulu wmSrc dihitung tapi img-nya tidak dirender. */
    const wmSrc=kind==="aegis"?"assets/aegis-logo.png"
-    :kind==="king"?"assets/king-litvm-mahkota.webp"
+    :kind==="king"?"assets/king-coin-mahkota.webp"
     :kind==="zkltc"?"assets/coin-litvm.webp":"assets/gems-logo.webp";
    const wmImg=`<img class="tbwm tbwm-${kind}" src="${wmSrc}" alt="" aria-hidden="true">`;
    const pRow=(m,name)=>{
@@ -12029,7 +12029,7 @@ async function renderTournament(){
     const kbox=(label,i)=>`<div class="kingprize"><small>${label}</small><b>${kp[i]||0} zkLTC</b><span>+${(kg[i]||0).toLocaleString("en-US")} Gems · +${ka[i]||0} AEGIS</span></div>`;
     return `<div class="pvpcard tourneycard kingcard">${wmImg}
     <div class="kinghero">
-     <img class="kinglogo" src="assets/king-litvm-mahkota.webp" alt="King Duel Tournament">
+     <img class="kinglogo" src="assets/king-coin-mahkota.webp" alt="King Duel Tournament">
      <div class="kingherotxt">
       <span class="tourneybadge">${t.bracketSize||8} DUELISTS · DOUBLE ELIM</span>
       <h3>King Duel Tournament</h3>

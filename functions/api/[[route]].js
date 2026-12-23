@@ -1016,6 +1016,7 @@ function publicConfig() {
       navBawahTeks: "lf-nav-bawah-teks-hilang-24des",
       homePanelSemula: "lf-home-panel-semula-24des",
       homeAwalSebelumUbah: "lf-home-awal-sebelum-ubah-24des",
+      kingCoinMahkota: "lf-king-coin-mahkota-crop-24des",
       chapterRewards: CHAPTER_REWARDS, welcomeGems: WELCOME_GEMS,
       welcomeCoin: WELCOME_COIN, holderGrantAegis: HOLDER_AEGIS_GRANT_TENTHS / 10,
       reset: "00:00 WIB" },
