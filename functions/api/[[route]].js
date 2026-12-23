@@ -806,7 +806,7 @@ function publicConfig() {
     combineAegisCost: COMBINE_AEGIS_COST,
     combineOdds: COMBINE_ODDS,
     combinePityOdds: COMBINE_PITY_ODDS,
-    tourneyZkltcPrize24des: "lf-king-duel10-hadiah-tambahan-gugur-24des",
+    tourneyZkltcPrize24des: "lf-king-duel10-gems10000-dibagi-24des",
     chainId: CHAIN_ID,
     chainIdHex: "0x" + CHAIN_ID.toString(16),
     chainName: "LitVM LiteForge",
@@ -12890,16 +12890,17 @@ async function tourneyFinish(db, t, entries, matches) {
         now, t.id, token));
   }
   /* Bos 24 Des 01:05: hadiah tambahan King Duel, yang gugur
-     lower juga dapat. Champion +1000 Gems +50 AEGIS, runner-up
-     +500 +25, semifinalis (3rd/4th) +250 +10, gugur lower
-     +100 Gems +5 AEGIS. Bot/persona tidak dibayar apa pun. */
+     lower juga dapat. Total 10.000 Gems dibagi: champion 3000
+     +50 AEGIS, runner-up 2000 +25, semifinalis (3rd/4th)
+     1000 masing-masing +10, gugur lower 500 masing-masing
+     +5 AEGIS. Bot/persona tidak dibayar apa pun. */
   if (t.kind === "king") {
-    const extraByRank = [[1000, 500], [500, 250], [250, 100],
-      [250, 100]];
+    const extraByRank = [[3000, 500], [2000, 250], [1000, 100],
+      [1000, 100]];
     rankIds.forEach((id, i) => {
       const e = byId[id];
       if (!e || e.is_bot || !e.user_id) return;
-      const [gems, aegisTenths] = extraByRank[i] || [100, 50];
+      const [gems, aegisTenths] = extraByRank[i] || [500, 50];
       stmts.push(db.prepare(`UPDATE economy
         SET gems = gems + ?, token_tenths = token_tenths + ?,
             updated_at = ?
@@ -13106,7 +13107,7 @@ async function tourneyView(db, user) {
       prizeNote: kind === "aegis"
         ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · 20% fee to Holder Pool"
         : kind === "king"
-        ? "10 duelists · double elimination · register first · Champion 0.01 zkLTC +1000 Gems +50 AEGIS · Runner-up 0.005 +500 +25 · Semifinalists 0.0025 +250 +10 · eliminated +100 Gems +5 AEGIS · predict champion before start"
+        ? "10 duelists · double elimination · register first · Champion 0.01 zkLTC +3000 Gems +50 AEGIS · Runner-up 0.005 +2000 +25 · Semifinalists 0.0025 +1000 +10 each · eliminated +500 Gems +5 AEGIS each · 10,000 Gems total · predict champion before start"
         : kind === "zkltc"
         ? "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC"
         : "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall",
@@ -13137,7 +13138,7 @@ async function tourneyView(db, user) {
       prizeNote: kind === "aegis"
         ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · 20% fee to Holder Pool"
         : kind === "king"
-        ? "10 duelists · double elimination · register first · Champion 0.01 zkLTC +1000 Gems +50 AEGIS · Runner-up 0.005 +500 +25 · Semifinalists 0.0025 +250 +10 · eliminated +100 Gems +5 AEGIS · predict champion before start"
+        ? "10 duelists · double elimination · register first · Champion 0.01 zkLTC +3000 Gems +50 AEGIS · Runner-up 0.005 +2000 +25 · Semifinalists 0.0025 +1000 +10 each · eliminated +500 Gems +5 AEGIS each · 10,000 Gems total · predict champion before start"
         : kind === "zkltc"
         ? "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC"
         : "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall",

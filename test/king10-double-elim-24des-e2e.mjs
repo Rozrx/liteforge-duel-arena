@@ -104,9 +104,9 @@ ck("bot tidak dibayar",botPrize.a===0,JSON.stringify(botPrize));
 const extra=sqlite.prepare(`SELECT detail FROM transactions
   WHERE kind='king_extra_prize'`).all().map(x=>JSON.parse(x.detail));
 ck("hadiah tambahan King hanya manusia runner/semi/gugur",
-  extra.length===1&&[100,250,500].includes(extra[0].gems)&&
-  extra[0].aegis===extra[0].gems/20,JSON.stringify(extra));
+  extra.length===1&&[500,1000,2000].includes(extra[0].gems)&&
+  extra[0].aegis==={500:5,1000:10,2000:25}[extra[0].gems],JSON.stringify(extra));
 ck("prizeNote hadiah tambahan gugur tampil",
-  (t.prizeNote||"").includes("eliminated +100 Gems +5 AEGIS"),t.prizeNote);
+  (t.prizeNote||"").includes("eliminated +500 Gems +5 AEGIS each"),t.prizeNote);
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);
