@@ -111,19 +111,22 @@ async function main() {
 
   let r = await viewer("pred/player-duels", "GET");
   const duels = r.data.duels || [];
-  ck("Player Duels hanya duel aktif bisa diprediksi",
-    r.status === 200 && duels.length === 1 &&
-    duels[0].matchId === "pn-active" && duels[0].bettingOpen === true,
+  const pnActive = duels.find((d) => d.matchId === "pn-active");
+  ck("Player Duels hanya duel aktif bisa diprediksi + Arena terjadwal",
+    r.status === 200 && !!pnActive && pnActive.bettingOpen === true &&
+    duels.filter((d) => d.arena).length >= 5 &&
+    !duels.some((d) => d.matchId === "pn-finished" ||
+      d.matchId === "pn-underway"),
     JSON.stringify(r.data).slice(0, 400));
   ck("recent duel selesai kosong",
     Array.isArray(r.data.recent) && r.data.recent.length === 0);
   ck("matpekerja tampil arka.exe, kunfayakun asli tetap",
-    duels[0] && duels[0].p1Name === "kunfayakun" &&
-    duels[0].p2Name === "arka.exe" && duels[0].turnName === "kunfayakun",
-    JSON.stringify(duels[0]).slice(0, 300));
+    pnActive && pnActive.p1Name === "kunfayakun" &&
+    pnActive.p2Name === "arka.exe" && pnActive.turnName === "kunfayakun",
+    JSON.stringify(pnActive).slice(0, 300));
   ck("avatar + RP tampil di Player Duels",
-    duels[0] && !!duels[0].p1Avatar && !!duels[0].p2Avatar &&
-    duels[0].p2Rp === 690, JSON.stringify(duels[0]).slice(0, 300));
+    pnActive && !!pnActive.p1Avatar && !!pnActive.p2Avatar &&
+    pnActive.p2Rp === 690, JSON.stringify(pnActive).slice(0, 300));
   ck("tidak ada nama tes di respons Player Duels",
     !BAD.test(JSON.stringify(r.data)), JSON.stringify(r.data).slice(0, 300));
 

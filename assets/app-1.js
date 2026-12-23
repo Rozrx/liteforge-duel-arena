@@ -13569,7 +13569,8 @@ function predCustomInput(el,ai){const lim=predLimits(ai),raw=el.value;
   if(lim.cur==="aegis")S.predTokenStake=valid?n:0;else S.predStake=valid?n:0}
  predStakeUI(el,valid?n:0,lim)}
 function pdCustomInput(el){const _td=el.dataset&&el.dataset.tournId;
- const lim=predLimits(false,_td?PRED.tourn.holder:PRED.player.holder),raw=el.value;
+ const _arena=!!(el.closest&&el.closest("[data-arena-duel]"));
+ const lim=_arena?{min:50,max:500,cur:"gems",label:"Gems"}:predLimits(false,_td?PRED.tourn.holder:PRED.player.holder),raw=el.value;
  const n=Number(raw),valid=raw!==""&&Number.isInteger(n)&&n>=lim.min&&n<=lim.max;
  if(_td){PRED.tourn._raw=raw;PRED.tourn.stake=valid?n:0}
  else{PRED.player._raw=raw;PRED.player.stake=valid?n:0}
@@ -14471,7 +14472,7 @@ function pdStake(v){PRED.player.stake=v;sfx("click");renderPredict()}
 async function pdBet(matchId){
  if(String(matchId).indexOf("t:")===0){tdBet(String(matchId).slice(2));return} /* handler h211 dipakai ulang */
  if(lfGuestBlock("use Prediction"))return;
- const side=PRED.player.sel[matchId]||"p1",stake=PRED.player.stake,holder=PRED.player.holder,cur=predCur(holder);
+ const side=PRED.player.sel[matchId]||"p1",stake=PRED.player.stake,_arena=String(matchId).indexOf("arena:")===0,holder=_arena?false:PRED.player.holder,cur=_arena?"gems":predCur(holder);
  if(!predStakeValid(false,holder,stake)){toast("Enter a stake amount first");sfx("error");return}
  if(cur==="aegis"?S.token<stake:S.gems<stake){toast(cur==="aegis"?"Not enough $AEGIS":"Not enough Gems — win duels or claim missions");sfx("error");return}
  lfMarkBusy();toast("Placing prediction…");
@@ -14510,7 +14511,8 @@ function pdCardHTML(d0){
  const status=finished
    ?(d.result==="void"?"Void — stakes refunded":(d.winnerName||"")+" won")
    :d.bettingOpen?"● Betting open":"Betting closed";
- const _cur=predCur(PRED.player.holder),_py=(d.pool||{})[_cur+"P1"]||0,_pn=(d.pool||{})[_cur+"P2"]||0;
+ const _arena=!!d.arena,_holder=_arena?false:PRED.player.holder;
+ const _cur=_arena?"gems":predCur(_holder),_py=(d.pool||{})[_cur+"P1"]||0,_pn=(d.pool||{})[_cur+"P2"]||0;
  const _y=finished&&d.yesPct!=null?d.yesPct:(_py+_pn>0?Math.max(1,Math.min(99,Math.round(_py/(_py+_pn)*100))):50);
  const poolTot=((d.pool||{}).gemsP1||0)+((d.pool||{}).gemsP2||0);
  const poolAeg=((d.pool||{}).aegisP1||0)+((d.pool||{}).aegisP2||0);
@@ -14519,9 +14521,9 @@ function pdCardHTML(d0){
  const player=(name,rp,lp,avatar)=>`<div class="pd-player">${avatar?`<img class="pd-ava img" src="${esc(avatar)}" alt="">`:`<span class="pd-ava">${esc(pdInitials(name))}</span>`}
    <b role="button" tabindex="0" title="View profile" data-lf-onclick="h9" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(name)]))}">${esc(name)}</b>
    <small>${rp!=null?Number(rp).toLocaleString("en-US")+" RP · ":""}${Math.max(0,lp||0).toLocaleString("en-US")} LP</small></div>`;
- return `<div class="pm-card pd-card">
+ return `<div class="pm-card pd-card" ${_arena?'data-arena-duel="1"':""}>
   <div class="pd-head"><span class="pd-logo"><img src="assets/gems-logo.webp" alt=""></span>
-   <div class="pd-htitle"><b>Ranked Duel</b><small>Turn ${d.turnCount}${finished?"":" · "+esc(d.turnName||"")+" to move"}</small></div>
+   <div class="pd-htitle"><b>${_arena?"Arena Duel":"Ranked Duel"}</b><small>${_arena?(d.startedAt>Date.now()?"Starts soon · stake Gems, win Gems":"Live exhibition · stake Gems, win Gems"):"Turn "+d.turnCount+(finished?"":" · "+esc(d.turnName||"")+" to move")}</small></div>
    <span class="lm-timer">${d.bettingOpen&&d.betClosesAt?`<span data-countdown="${d.betClosesAt}" data-lockat="${d.betClosesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,d.betClosesAt-Date.now()))}</span>`:esc(status)}</span></div>
   <div class="pd-versus">${player(d.p1Name,d.p1Rp,d.lp1,d.p1Avatar)}<div class="pd-vs">VS<small>BO1</small></div>${player(d.p2Name,d.p2Rp,d.lp2,d.p2Avatar)}</div>
   <span class="lm-poolbar2"><i data-lf-style="width:${_y}%"></i></span>
@@ -14529,13 +14531,13 @@ function pdCardHTML(d0){
    <button type="button" class="y ${sel==="p1"?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId),"p1"]))}">YES ${esc(d.p1Name)} ${_y}%</button>
    <button type="button" class="n ${sel==="p2"?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId),"p2"]))}">NO ${esc(d.p2Name)} ${100-_y}%</button>
   </div>
-  <div class="lm-pool2">Pool ${GEMS_IC} ${poolTot.toLocaleString("en-US")}${poolAeg?" · "+AEGIS_IC+" "+poolAeg.toLocaleString("en-US"):""} · participants cannot bet own duel</div>
+  <div class="lm-pool2">Pool ${GEMS_IC} ${poolTot.toLocaleString("en-US")}${poolAeg?" · "+AEGIS_IC+" "+poolAeg.toLocaleString("en-US"):""}${_arena?" · house seed "+(((d.pool||{}).houseGemsP1||0)+((d.pool||{}).houseGemsP2||0)).toLocaleString("en-US")+" · win Gems · fee 5% profit":" · participants cannot bet own duel"}</div>
   ${finished?`<div class="pm-position">${d.result==="void"?"Void — stakes refunded (early surrender/timeout)":"Finished — "+esc(d.winnerName||"")+" won"}${mine?(payTxt?" · your payout "+payTxt:" · your stake lost"):""}</div>`:""}
   ${mine&&!finished?`<div class="pm-position">Your position: <b>${esc(mine.pick==="p1"?d.p1Name:d.p2Name)}</b> ${curAmt(betCur(mine),mine.stake)} · ${esc(mine.status||"open")}</div>`:""}
   ${d.isParticipant&&!finished?`<div class="pm-position">This is your duel — betting on your own duel is not allowed.</div>`:""}
   ${d.bettingOpen&&!mine&&!d.isParticipant?`
-   ${predCustomHTML(false,PRED.player.holder,stake,"pdCustomStake")}
-   <button class="pm-cta" data-pred-cta data-cta-amt="1" data-cta-label="Place prediction · ${esc(sel==="p1"?d.p1Name:d.p2Name)}" ${!predStakeValid(false,PRED.player.holder,stake)||(predCur(PRED.player.holder)==="aegis"?S.token:S.gems)<stake?"disabled":""} data-lf-onclick="h211" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId)]))}">${predStakeValid(false,PRED.player.holder,stake)?"Place prediction · "+esc(sel==="p1"?d.p1Name:d.p2Name)+" · "+curAmt(predCur(PRED.player.holder),stake):"Enter amount first"}</button>`:""}
+   ${predCustomHTML(false,_holder,stake,"pdCustomStake")}
+   <button class="pm-cta" data-pred-cta data-cta-amt="1" data-cta-label="Place prediction · ${esc(sel==="p1"?d.p1Name:d.p2Name)}" ${!predStakeValid(false,_holder,stake)||(_cur==="aegis"?S.token:S.gems)<stake?"disabled":""} data-lf-onclick="h211" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId)]))}">${predStakeValid(false,_holder,stake)?"Place prediction · "+esc(sel==="p1"?d.p1Name:d.p2Name)+" · "+curAmt(_cur,stake):"Enter amount first"}</button>`:""}
  </div>`;
 }
 function arenaCardHTML(){
@@ -14571,7 +14573,7 @@ function arenaCardHTML(){
 function pdMainHTML(){
  pdFetch(false);
  const P=PRED.player;
- const head=`<div class="pred-sec"><b>PLAYER DUELS</b><span>${P.duels.length?"● "+P.duels.length+" live now":"Arena + ranked duels"}</span></div>`;
+ const head=`<div class="pred-sec"><b>PLAYER DUELS</b><span>${P.duels.length?"● "+P.duels.length+" duels open · win Gems":"Arena + ranked duels"}</span></div>`;
  let ranked="";
  if(P.err&&!P.duels.length)
   ranked=`<div class="pm-card pred-empty"><h3>Ranked duels unavailable</h3><p>${esc(P.err)}</p></div>`;
@@ -14582,7 +14584,7 @@ function pdMainHTML(){
     <p>${P.queueCount>0?P.queueCount+" player"+(P.queueCount===1?" is":"s are")+" in the ranked queue — a duel will appear here as soon as matchmaking finishes."
       :"Nobody is in the ranked queue yet. When two players start a ranked duel, it appears here for predictions."}</p>
     <button class="pm-cta" data-lf-onclick="h212">Play ranked PvP ›</button></div>`;
- return `<div class="pm-main pd-list" data-lf-style="display:block">${head}${arenaCardHTML()}${ranked}</div>`;
+ return `<div class="pm-main pd-list" data-lf-style="display:block">${head}${ranked}</div>`; /* lf-arena-duels-23des: kartu Arena terjadwal dari server, bukan 1 simulasi klien */
 }
 /* ================= TOURNAMENT PREDICTION (lf-pred-tournament-23des) =================
    Kontrak backend: GET /api/pred/tournament-duels -> {ok,holder,duels:[...]}

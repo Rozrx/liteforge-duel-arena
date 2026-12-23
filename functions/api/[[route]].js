@@ -5093,6 +5093,7 @@ async function predictionActivity(db, userId) {
      tournament-duel milik user ini, supaya crash sesudah match
      selesai tidak menggantung payout/refund. */
   await sweepTourneyDuelSettlements(db, userId).catch(() => {});
+  await sweepArenaDuelSettlements(db, userId).catch(() => {});
   const rows = [];
   try {
     const pos = await db.prepare(`SELECT p.id, p.pick, p.stake, p.currency,
@@ -5110,7 +5111,8 @@ async function predictionActivity(db, userId) {
       let meta = {}; try { meta = JSON.parse(r.meta || "{}"); } catch (e) {}
       const isPvp = r.market_kind === "pvp_duel";
       const isTourney = r.market_kind === "tourney_duel";
-      const isDuelLike = isPvp || isTourney;
+      const isArena = r.market_kind === "arena_duel";
+      const isDuelLike = isPvp || isTourney || isArena;
       const pickName = isDuelLike
         ? predDisplayName(r.pick === "yes"
             ? (meta.p1Name || "Player 1") : (meta.p2Name || "Player 2"),
@@ -5146,7 +5148,7 @@ async function predictionActivity(db, userId) {
          per mata uang tetap di payoutGems/payoutToken/payoutCoin. */
       const settled = r.status === "settled";
       rows.push({ id: "pos-" + r.id,
-        kind: isTourney ? "Tournament" : isPvp ? "Player Duel" : "Live Market",
+        kind: isTourney ? "Tournament" : isDuelLike ? "Player Duel" : "Live Market",
         label, pick: pickName, stake: r.stake, unit: r.currency, status,
         win: status === "won",
         payout: !settled ? null
@@ -6657,6 +6659,15 @@ async function settleMarketPositions(db, market) {
     else if (p.currency === "coin") pool[p.pick === "yes" ? "coinYes" : "coinNo"] += p.stake;
     else pool[p.pick === "yes" ? "aegisYes" : "aegisNo"] += p.stake * 10;
   }
+  /* lf-arena-duels-23des: seed house terbatas ikut pool Gems
+     exhibition supaya pemenang dapat reward dari pool lawan.
+     Seed hanya dari meta market (maks 400/market), bukan posisi
+     persona dan tidak pernah dibayar ke persona. */
+  if (market.kind === "arena_duel") {
+    let _meta = {}; try { _meta = JSON.parse(market.meta || "{}"); } catch (e) {}
+    pool.gemsYes += Math.max(0, Math.min(400, _meta.houseGemsP1 || 0));
+    pool.gemsNo += Math.max(0, Math.min(400, _meta.houseGemsP2 || 0));
+  }
   for (const p of rows) {
     const req = await econRequestBegin(db, p.user_id,
       "pred-live-settle-" + p.id, "pred-live-settle", { positionId: p.id });
@@ -6715,7 +6726,7 @@ async function settleMarketPositions(db, market) {
            dulu bonus Gems bisa dipanen dari market sepi (audit). */
         if (profit > 0 && payoutTenths > p.stake * 10) {
           const bonusMult = predEffectiveBonusMult(p,
-            (market.kind === "pvp_duel" || market.kind === "tourney_duel")
+            (market.kind === "pvp_duel" || market.kind === "tourney_duel" || market.kind === "arena_duel")
               ? Date.now() : (market.close_at || Date.now()));
           const rawBonus = predBonusRaw(p.stake, bonusMult,
             (payoutTenths - p.stake * 10) / 10, p.created_at);
@@ -12568,6 +12579,153 @@ async function listTourneyDuels(db, user, holderInfo) {
   return duels;
 }
 
+
+/* ---------- ARENA EXHIBITION DUELS (Bos 23 Des 20:02) ----------
+   Player Duels tidak boleh cuma 1 kartu. Selain duel Ranked asli
+   yang sedang jalan, server menjadwalkan duel exhibition persona
+   bergilir tiap 4 menit, jendela 12 menit (5-6 kartu tampil:
+   live + berikutnya). Pool pari-mutuel HANYA stake Gems pemain asli
+   + seed house terbatas 400 Gems/market yang dibagi dua sisi
+   mengikuti kekuatan RP, jadi reward Gems selalu ada lawan pool.
+   Cap anti-farm: stake 50-500/market, 1 posisi/market, total stake
+   arena maks 1.000 Gems/24 jam/user. Persona tidak punya posisi,
+   tidak menerima payout; seed house adalah satu-satunya subsidi
+   dan terbatas per market. Pool satu sisi (tanpa seed lawan, mis.
+   market lama) tetap refund penuh lewat settleMarketPositions.
+   Hasil digulirkan server sekali saat jendela tutup, peluang dari
+   selisih RP; update market jadi gate anti-reroll. */
+const ARENA_DUEL_STEP_MS = 4 * 60 * 1000;
+const ARENA_DUEL_WINDOW_MS = 12 * 60 * 1000;
+const ARENA_DUEL_HOUSE_SEED = 400;
+const ARENA_DUEL_DAILY_STAKE_CAP = 1000;
+function arenaDuelSpec(slot) {
+  const names = [...PERSONA_NAMES, ...PERSONA_EXTRA_HANDLES];
+  const h = lbHash("arena-duel|" + slot);
+  const i1 = h % names.length;
+  let i2 = (h >>> 7) % names.length;
+  if (i2 === i1) i2 = (i2 + 7) % names.length;
+  const p1Name = names[i1], p2Name = names[i2];
+  const p1Rp = 320 + (h % 660);
+  const p2Rp = 320 + ((h >>> 11) % 660);
+  const prob1 = Math.max(0.35, Math.min(0.65,
+    0.5 + (p1Rp - p2Rp) / 2400));
+  const houseP1 = Math.round(ARENA_DUEL_HOUSE_SEED * prob1);
+  const startAt = slot * ARENA_DUEL_STEP_MS;
+  return { slot, id: "arenaduel-" + slot, p1Name, p2Name, p1Rp, p2Rp,
+    prob1, houseP1, houseP2: ARENA_DUEL_HOUSE_SEED - houseP1,
+    startAt, closeAt: startAt + ARENA_DUEL_WINDOW_MS,
+    betClosesAt: startAt + ARENA_DUEL_WINDOW_MS - 30000 };
+}
+async function ensureArenaDuelMarket(db, spec) {
+  const existing = await db.prepare("SELECT * FROM pred_markets WHERE id = ?")
+    .bind(spec.id).first();
+  if (existing) return existing;
+  const meta = { label: "Arena Duel", arena: true, slot: spec.slot,
+    p1Name: spec.p1Name, p2Name: spec.p2Name, p1: -1, p2: -1,
+    p1Rp: spec.p1Rp, p2Rp: spec.p2Rp,
+    houseGemsP1: spec.houseP1, houseGemsP2: spec.houseP2,
+    startAt: spec.startAt };
+  await db.prepare(`INSERT OR IGNORE INTO pred_markets
+    (id, kind, asset, question, strike, open_price, open_at, close_at,
+     status, source, meta, created_at)
+    VALUES (?, 'arena_duel', 'ARENA', ?, NULL, NULL, ?, ?, 'open',
+            'LiteForge Arena server', ?, ?)`)
+    .bind(spec.id, `Will ${spec.p1Name} beat ${spec.p2Name}?`,
+      spec.startAt, spec.closeAt, JSON.stringify(meta), Date.now()).run();
+  return db.prepare("SELECT * FROM pred_markets WHERE id = ?")
+    .bind(spec.id).first();
+}
+async function sweepArenaDuelSettlements(db, userId) {
+  let rows;
+  try {
+    rows = userId
+      ? await db.prepare(`SELECT m.* FROM pred_markets m
+          JOIN pred_positions p ON p.market_id = m.id
+          WHERE m.kind = 'arena_duel' AND p.user_id = ?
+            AND p.status = 'open' AND m.close_at <= ?
+          GROUP BY m.id LIMIT 20`).bind(userId, Date.now()).all()
+      : await db.prepare(`SELECT * FROM pred_markets
+          WHERE kind = 'arena_duel' AND close_at <= ?
+            AND (status != 'resolved' OR EXISTS (
+              SELECT 1 FROM pred_positions p
+              WHERE p.market_id = pred_markets.id AND p.status = 'open'))
+          ORDER BY close_at LIMIT 20`).bind(Date.now()).all();
+  } catch (e) { return; }
+  for (const market of rows.results || []) {
+    try {
+      if (market.status === "resolved") {
+        await settleMarketPositions(db, market); continue;
+      }
+      let meta = {}; try { meta = JSON.parse(market.meta || "{}"); } catch (e) {}
+      const prob1 = Math.max(0.35, Math.min(0.65,
+        0.5 + ((meta.p1Rp || 500) - (meta.p2Rp || 500)) / 2400));
+      const result = rand01() < prob1 ? "yes" : "no";
+      const upd = await db.prepare(`UPDATE pred_markets
+        SET status = 'resolved', result = ?, resolved_at = ?
+        WHERE id = ? AND status != 'resolved' AND close_at <= ?`)
+        .bind(result, Date.now(), market.id, Date.now()).run();
+      if (upd.meta && upd.meta.changes === 1)
+        await settleMarketPositions(db, { ...market, result });
+      else {
+        const fresh = await db.prepare(
+          "SELECT * FROM pred_markets WHERE id = ?").bind(market.id).first();
+        if (fresh && fresh.status === "resolved")
+          await settleMarketPositions(db, fresh);
+      }
+    } catch (e) { /* retry sweep berikutnya */ }
+  }
+}
+async function listArenaDuels(db, user) {
+  await sweepArenaDuelSettlements(db, null).catch(() => {});
+  const now = Date.now();
+  const base = Math.floor(now / ARENA_DUEL_STEP_MS);
+  const specs = [-2, -1, 0, 1, 2, 3].map((o) => arenaDuelSpec(base + o));
+  const markets = [];
+  for (const spec of specs) markets.push(await ensureArenaDuelMarket(db, spec));
+  const pools = await marketPoolsBatch(db, specs.map((x) => x.id));
+  const marks = specs.map(() => "?").join(",");
+  const mineRows = await db.prepare(`SELECT * FROM pred_positions
+    WHERE user_id = ? AND market_id IN (${marks})`)
+    .bind(user.id, ...specs.map((x) => x.id)).all();
+  const mineBy = {};
+  for (const m of mineRows.results || []) mineBy[m.market_id] = m;
+  return specs.map((spec, i) => {
+    const pool = pools[spec.id] || { gemsYes: 0, gemsNo: 0, aegisYes: 0, aegisNo: 0, bettors: 0 };
+    const gemsP1 = pool.gemsYes + spec.houseP1;
+    const gemsP2 = pool.gemsNo + spec.houseP2;
+    const mine = mineBy[spec.id] || null;
+    const elapsed = Math.max(0, now - spec.startAt);
+    const turnCount = now < spec.startAt ? 0
+      : 1 + Math.floor(elapsed / 90000);
+    const lpDrop = Math.min(5200, Math.floor(elapsed / 60000) * 420);
+    return {
+      matchId: "arena:" + spec.slot, marketId: spec.id, arena: true,
+      p1Name: spec.p1Name, p2Name: spec.p2Name,
+      p1Avatar: personaProfile(spec.p1Name, spec.p1Rp).avatar,
+      p2Avatar: personaProfile(spec.p2Name, spec.p2Rp).avatar,
+      p1Rp: spec.p1Rp, p2Rp: spec.p2Rp,
+      lp1: 8000 - (spec.p1Rp >= spec.p2Rp ? Math.floor(lpDrop / 2) : lpDrop),
+      lp2: 8000 - (spec.p2Rp > spec.p1Rp ? Math.floor(lpDrop / 2) : lpDrop),
+      turnCount, turnName: turnCount % 2 ? spec.p1Name : spec.p2Name,
+      status: "active", bettingOpen: now < spec.betClosesAt &&
+        markets[i] && markets[i].status === "open",
+      betClosesAt: spec.betClosesAt, startedAt: spec.startAt,
+      pool: { gemsP1, gemsP2, aegisP1: 0, aegisP2: 0,
+        houseGemsP1: spec.houseP1, houseGemsP2: spec.houseP2,
+        bettors: pool.bettors },
+      yesPct: Math.max(1, Math.min(99,
+        Math.round(gemsP1 / (gemsP1 + gemsP2) * 100))),
+      isParticipant: false,
+      myPosition: mine ? { id: mine.id,
+        pick: mine.pick === "yes" ? "p1" : "p2", stake: mine.stake,
+        holder: !!mine.holder, currency: mine.currency,
+        status: mine.status, payoutGems: mine.payout_gems || 0,
+        payoutCoin: mine.payout_coin || 0,
+        payoutToken: (mine.payout_token_tenths || 0) / 10 } : null,
+    };
+  }).filter((d) => d.bettingOpen);
+}
+
 async function pvpRoute(db, request, route, method) {
   if (!route.startsWith("pvp/")) return null;
   const user = await currentUser(db, request);
@@ -17095,14 +17253,14 @@ export async function onRequest(context) {
       }
       // Recently resolved markets stay visible for proof/history.
       const resolved = await db.prepare(`SELECT * FROM pred_markets
-        WHERE status = 'resolved' AND kind NOT IN ('pvp_duel', 'tourney_duel')
+        WHERE status = 'resolved' AND kind NOT IN ('pvp_duel', 'tourney_duel', 'arena_duel')
         ORDER BY resolved_at DESC LIMIT 6`).all();
       const user = predUser;
       let mineMarkets = [];
       if (user) {
         const mine = await db.prepare(
           `SELECT m.* FROM pred_positions p JOIN pred_markets m ON m.id = p.market_id
-           WHERE p.user_id = ? AND m.kind NOT IN ('pvp_duel', 'tourney_duel')
+           WHERE p.user_id = ? AND m.kind NOT IN ('pvp_duel', 'tourney_duel', 'arena_duel')
            ORDER BY p.created_at DESC LIMIT 20`).bind(user.id).all();
         mineMarkets = mine.results || [];
       }
@@ -17233,7 +17391,7 @@ export async function onRequest(context) {
       /* Market player-duel hanya lewat pred/player-duel-bet yang
          punya guard peserta/turn/LP; jalur umum ini tidak boleh
          dipakai peserta membet duelnya sendiri (audit 20 Des). */
-      if (market.kind === "pvp_duel" || market.kind === "tourney_duel")
+      if (market.kind === "pvp_duel" || market.kind === "tourney_duel" || market.kind === "arena_duel")
         return json({ error: "Use the duel market to bet on duels." }, 400);
       if (market.status !== "open" ||
           Date.now() >= market.close_at - predLockMs(market))
@@ -17296,7 +17454,7 @@ export async function onRequest(context) {
         currency, stake, pick };
       const prereq = `EXISTS (SELECT 1 FROM pred_markets
           WHERE id = '${marketId.replace(/'/g, "")}'
-            AND kind NOT IN ('pvp_duel', 'tourney_duel')
+            AND kind NOT IN ('pvp_duel', 'tourney_duel', 'arena_duel')
             AND status = 'open' AND close_at > ${Date.now() + predLockMs(market)})
         AND NOT EXISTS (SELECT 1 FROM pred_positions
           WHERE user_id = ${user.id} AND market_id = '${marketId.replace(/'/g, "")}')
@@ -17371,6 +17529,9 @@ export async function onRequest(context) {
            tampil; riwayat posisi tetap di Activity. */
         if (pub && pub.bettingOpen) duels.push(pub);
       }
+      const arena = await listArenaDuels(db, user).catch(() => []);
+      for (const d of arena) duels.push(d);
+      duels.sort((a, b) => (a.betClosesAt || 0) - (b.betClosesAt || 0));
       const recent = [];
       const queueRow = await db.prepare(
         "SELECT COUNT(*) AS n FROM pvp_queue WHERE mode = 'ranked' AND last_seen > ?")
@@ -17400,6 +17561,84 @@ export async function onRequest(context) {
       const stake = Number.isInteger(Number(body.stake)) ? Number(body.stake) : 0;
       if (!matchId || !pickSide || stake < PRED_STAKE_MIN)
         return json({ error: "Invalid prediction stake." }, 400);
+      /* lf-arena-duels-23des: bet exhibition terjadwal, stake
+         Gems saja supaya reward Gems jelas dari pool lawan +
+         seed house terbatas. Cap 1.000 Gems/24 jam/user. */
+      if (matchId.startsWith("arena:")) {
+        const slot = Number(matchId.slice(6));
+        if (!Number.isInteger(slot) || slot <= 0)
+          return json({ error: "Duel not found." }, 404);
+        if (stake < PRED_GEMS_STAKE_MIN || stake > PRED_GEMS_STAKE_MAX)
+          return json({ error: `Gems stake must be ${PRED_GEMS_STAKE_MIN}-${PRED_GEMS_STAKE_MAX}.` }, 400);
+        const spec = arenaDuelSpec(slot);
+        const nowArena = Date.now();
+        const baseSlot = Math.floor(nowArena / ARENA_DUEL_STEP_MS);
+        if (slot < baseSlot - 2 || slot > baseSlot + 3 ||
+            nowArena >= spec.betClosesAt)
+          return json({ error: "Betting is closed — this duel is already underway." }, 409);
+        await sweepArenaDuelSettlements(db, null).catch(() => {});
+        const market = await ensureArenaDuelMarket(db, spec);
+        if (!market || market.status !== "open")
+          return json({ error: "Betting is closed — this duel is already underway." }, 409);
+        const existingArena = await db.prepare(
+          "SELECT id FROM pred_positions WHERE user_id = ? AND market_id = ?")
+          .bind(user.id, market.id).first();
+        if (existingArena)
+          return json({ error: "You already have a position on this duel." }, 409);
+        const holderInfo = await isNftHolderOnChain(db, user.id);
+        const snap = predBonusSnapshot(holderInfo, spec.closeAt);
+        const req = await econRequestBegin(db, user.id, body.requestId,
+          "pred-arena-bet", { matchId, pickSide, stake, currency: "gems" });
+        if (req.error) return json({ error: req.error }, req.status);
+        if (req.replay) return json({ ...req.replay, duplicate: true,
+          state: await syncMirror(db, user) });
+        const gate = econGate(user.id, req).sql;
+        const result = { ok: true, holder: holderInfo.holder,
+          fusion: !!holderInfo.fusion, bonusMult: snap.mult,
+          bonusSource: snap.source, currency: "gems", stake,
+          duel: { p1Name: spec.p1Name, p2Name: spec.p2Name } };
+        const dayAgo = Date.now() - 24 * 3600 * 1000;
+        const prereq = `EXISTS (SELECT 1 FROM pred_markets
+            WHERE id = '${market.id}' AND kind = 'arena_duel'
+              AND status = 'open' AND close_at > ${Date.now() + 30000})
+          AND NOT EXISTS (SELECT 1 FROM pred_positions
+            WHERE user_id = ${user.id} AND market_id = '${market.id}')
+          AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
+            AND gems >= ${stake})
+          AND (SELECT COALESCE(SUM(p.stake),0) FROM pred_positions p
+            JOIN pred_markets m ON m.id = p.market_id
+            WHERE p.user_id = ${user.id} AND m.kind = 'arena_duel'
+              AND p.currency = 'gems' AND p.created_at > ${dayAgo})
+            + ${stake} <= ${ARENA_DUEL_DAILY_STAKE_CAP}`;
+        const stmts = [econRequestDoneStmt(db, user.id, req, result, prereq),
+          gatedBalanceStmt(db, user.id, req, "gems", -stake),
+          db.prepare(`INSERT INTO pred_positions
+            (user_id, market_id, pick, stake, holder, currency, bonus_currency,
+             bonus_mult, bonus_source, owned_bonus_mult, rental_expires_at,
+             status, created_at)
+            SELECT ?, ?, ?, ?, ?, 'gems', 'gems', ?, ?, ?, ?, 'open', ?
+            WHERE ${gate}`)
+            .bind(user.id, market.id, pickSide === "p1" ? "yes" : "no",
+              stake, holderInfo.holder ? 1 : 0, snap.mult, snap.source,
+              snap.ownedMult, snap.rentalExpiresAt, Date.now()),
+          gatedLedgerStmt(db, user.id, req, "pred_arena_bet",
+            { marketId: market.id, matchId, pick: pickSide,
+              pickName: pickSide === "p1" ? spec.p1Name : spec.p2Name,
+              stake, currency: "gems", holder: holderInfo.holder,
+              houseSeed: ARENA_DUEL_HOUSE_SEED, feePct: PRED_FEE_PCT })];
+        const betRes = await db.batch(stmts);
+        if (!betRes[0].meta || betRes[0].meta.changes !== 1) {
+          await econRequestAbort(db, user.id, req);
+          return json({ error: "Bet rejected: duel closed, daily Arena cap reached, position exists, or Gems insufficient." }, 409);
+        }
+        const posRow = await db.prepare(
+          "SELECT id FROM pred_positions WHERE user_id = ? AND market_id = ?")
+          .bind(user.id, market.id).first();
+        return json({ ok: true, positionId: posRow ? posRow.id : null,
+          holder: holderInfo.holder, fusion: !!holderInfo.fusion,
+          bonusMult: snap.mult, currency: "gems", stake,
+          duel: result.duel, state: await syncMirror(db, user) });
+      }
       let match = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
         .bind(matchId).first();
       if (!match) return json({ error: "Duel not found." }, 404);

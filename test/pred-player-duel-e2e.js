@@ -86,15 +86,16 @@ async function main() {
 
   /* --- empty list is honest --- */
   let r = await C("pred/player-duels", "GET");
-  ck("no duels -> empty list, queue 0",
-    r.status === 200 && r.data.duels.length === 0 && r.data.queueCount === 0);
+  ck("no ranked duels -> Arena terjadwal tetap tampil, queue 0",
+    r.status === 200 && r.data.duels.length >= 5 &&
+    r.data.duels.every((d) => d.arena) && r.data.queueCount === 0);
 
   /* --- real ranked match A vs B --- */
   r = await A("pvp/queue/join", "POST", {});
   ck("A waiting in queue", r.data.status === "waiting");
   r = await C("pred/player-duels", "GET");
-  ck("queue count visible, still no duel invented",
-    r.data.duels.length === 0 && r.data.queueCount === 1);
+  ck("queue count visible, ranked belum tampil sebelum match",
+    r.data.duels.every((d) => d.arena) && r.data.queueCount === 1);
   r = await B("pvp/queue/join", "POST", {});
   ck("B matched", r.data.status === "matched");
   const matchId = r.data.view.matchId;
