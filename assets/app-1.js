@@ -13995,7 +13995,28 @@ function lmSym(m){const map={BTC:"BTC",ETH:"ETH",LTC:"LTC",AEGIS:"AEGIS",SPX:"S&
 function lmName(m){const map={BTC:"Bitcoin",ETH:"Ethereum",LTC:"Litecoin",AEGIS:"LiteForge",SPX:"S&P 500 index",NDX:"Nasdaq 100",DJI:"Dow Jones",AAPL:"Apple Inc.",MSFT:"Microsoft",NVDA:"NVIDIA",TSLA:"Tesla",AMZN:"Amazon",META:"Meta",GOOGL:"Alphabet",XAU:"Gold spot",XAG:"Silver spot",WTI:"Crude oil",BZ:"Brent crude",NG:"Natural gas",HG:"Copper",EURUSD:"Euro / Dollar",GBPUSD:"Pound / Dollar",USDJPY:"Dollar / Yen",AUDUSD:"Aussie / Dollar"};
  const w=(m.meta&&m.meta.label)||"";
  return (map[m.asset]||lmTitle(m))+(["BTC","ETH","LTC"].includes(m.asset)&&w?" · "+w.replace("5 min","5m").replace("1 hour","1h"):"")}
+/* lf-pred-kartu-rapi-23des (Bos 23 Des 20:53): pertanyaan server
+   panjang ("Will NVIDIA (NVDA) close above $135.16 at the daily
+   close (2026-12-23 21:00 UTC)?") tumpah menimpa Now/Target di
+   kartu grid sempit. Kartu menampilkan versi ringkas; pertanyaan
+   penuh tetap di Activity/toast dari data server. */
+function lmPrice(m,v){
+ if(v==null)return "—";
+ if(LM_FOREX.includes(m.asset))
+  return Number(v).toFixed(m.asset==="USDJPY"?3:4);
+ return lmUsd(v)}
+function lmStrike(m){
+ if(LM_FOREX.includes(m.asset))
+  return Number(m.strike).toFixed(m.asset==="USDJPY"?3:4);
+ return lmUsd(m.strike)}
 function lmQuestion(m){
+ if(m.kind==="price"&&m.strike!=null){
+  const d=new Date(m.closeAt),hh=String(d.getUTCHours()).padStart(2,"0"),
+   mm=String(d.getUTCMinutes()).padStart(2,"0");
+  if(["BTC","ETH","LTC","AEGIS"].includes(m.asset))
+   return lmSym(m)+" above "+lmStrike(m)+"?";
+  const mon=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()];
+  return "Close above "+lmStrike(m)+"?"}
  if(m.question)return m.question;
  return lmSym(m)+" above "+lmUsd(m.strike)+" at close?"}
 const LM_FOREX=["EURUSD","GBPUSD","USDJPY","AUDUSD"];
@@ -14249,58 +14270,69 @@ function lmFootballCompactHTML(m,nowSrv,open){
    <span class="n" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>NO ${100-y}%</span>
   </div>
   <div class="lm-pool2">Pool ${GEMS_IC} ${((m.pool.gemsYes||0)+(m.pool.gemsNo||0)).toLocaleString("en-US")}${((m.pool.aegisYes||0)+(m.pool.aegisNo||0))?" · "+AEGIS_IC+" "+((m.pool.aegisYes||0)+(m.pool.aegisNo||0)).toLocaleString("en-US"):""} · ${(m.pool.bettors||0)} in · Draw = No</div>
-  ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
+  ${m.myPosition?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
   ${lmResolvedHTML(m)}${ftStrip}
-  ${expanded?lmTradeHTML(m,true,"YES","NO"):""}
+ </div>`}
+function lmExpandFootballHTML(m){
+ const meta=m.meta||{},home=meta.home||"Home",away=meta.away||"Away";
+ return `<div class="lm-expand">
+  <div class="lm-exmeta"><span><b>${esc(home)}</b> vs <b>${esc(away)}</b></span>
+   <span class="lm-note">Full-time result · Draw = No</span></div>
+  ${lmTradeHTML(m,true,"YES","NO")}
  </div>`}
 function lmCompactHTML(m,nowSrv,open){
  const expanded=PRED.live.sel===m.id&&open;
  const left=m.closeAt-nowSrv,y=lmYesPct(m);
  const poolTot=((m.pool.gemsYes||0)+(m.pool.gemsNo||0));
  const poolAeg=((m.pool.aegisYes||0)+(m.pool.aegisNo||0));
- const note=m._staleLock?"○ Stale · locked":m._mktClosed?"○ Market closed"
-  :m.priceAt?((nowSrv-m.priceAt>120000)?"○ Delayed price":"● Live"):"";
+ const note=m._staleLock?"○ Stale":m._mktClosed?"○ Closed"
+  :m.priceAt?((nowSrv-m.priceAt>120000)?"○ Delayed":"● Live"):"";
  return `<div class="lm-card lm-compact ${expanded?"sel":""} ${open?"":"closed"}"
    ${open?`role="button" tabindex="0" data-lf-onclick="h206" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:'aria-disabled="true"'}>
   <div class="lm-chead">${lmLogo(m)}
    <div class="lm-ctitle"><b>${esc(lmSym(m))}</b><small>${esc(lmName(m))}</small></div>
    <span class="lm-timer" ${open?`data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1"`:""}>${open?fmtCountdown(left):m.status==="resolved"?"FT":"Locked"}</span></div>
   <div class="lm-q">${esc(lmQuestion(m))}</div>
-  <div class="lm-meta2"><span>Now <b>${lmUsd(m.livePrice!=null?m.livePrice:m.closePrice)}</b></span>${lmChangeHTML(m)}</div>
-  <div class="lm-meta2 sub"><span>Target <b>${Number.isInteger(m.strike)?"$"+Number(m.strike).toLocaleString("en-US"):lmUsd(m.strike)}</b></span><span class="lm-note">${note}</span></div>
+  <div class="lm-meta2"><span>Now <b>${lmPrice(m,m.livePrice!=null?m.livePrice:m.closePrice)}</b></span>${lmChangeHTML(m)}</div>
+  <div class="lm-meta2 sub"><span>Target <b>${lmStrike(m)}</b></span><span class="lm-note">${note}</span></div>
   <span class="lm-poolbar2"><i data-lf-style="width:${y}%"></i></span>
   <div class="lm-yn">
    <span class="y" ${open?`role="button" data-lf-onclick="h207" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>YES ${y}%</span>
    <span class="n" ${open?`role="button" data-lf-onclick="h208" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(m.id)]))}"`:""}>NO ${100-y}%</span>
   </div>
   <div class="lm-pool2">Pool ${GEMS_IC} ${poolTot.toLocaleString("en-US")}${poolAeg?" · "+AEGIS_IC+" "+poolAeg.toLocaleString("en-US"):""} · ${(m.pool.bettors||0)} in</div>
-  ${m.myPosition&&!expanded?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
+  ${m.myPosition?`<div class="lm-pos">● Your ${lmPickLabel(m,m.myPosition.pick)} ${curAmt(betCur(m.myPosition),m.myPosition.stake)}</div>`:""}
   ${lmResolvedHTML(m)}
-  ${expanded&&m.asset==="BTC"?`<div class="lm-tfrow"><small>CHART</small>${["1m","5m","15m","1H","1D"].map(tf=>
-    `<button type="button" class="${PRED.live.chart.tf===tf?"on":""}" data-lf-onclick="h205" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(tf)]))}">${tf}</button>`).join("")}</div>${lmSpark(m)}`:""}
-  ${expanded?lmTradeHTML(m,true,"YES","NO"):""}
  </div>`}
-function lmCardHTML(m,featured,compactFootball){
- const nowSrv=predServerNow();
- /* lf-mat-final-pred-lock: harga basi (>15 mnt, mis. 42 jam) dan
-    football yang sudah LIVE terkunci, tombol tidak tampil aktif */
- /* lf-sam-b2: kripto basi >10 mnt / harga kosong / saham-forex-RWA
-    di luar jam pasar (server marketOpen=false) tidak bisa stake. */
- const _age=m.priceAt?nowSrv-m.priceAt:null;
+/* lf-pred-kartu-rapi-23des: bet/chart expanded TIDAK lagi di dalam
+   kartu grid (kartu sebelah ikut memanjang kosong). Panel sendiri
+   full-width di bawah baris kartu terpilih. */
+function lmExpandHTML(m,nowSrv){
+ const note=m._staleLock?"○ Stale · locked":m._mktClosed?"○ Market closed · daily close"
+  :m.priceAt?((nowSrv-m.priceAt>120000)?"○ Delayed price":"● Live"):"";
+ return `<div class="lm-expand">
+  <div class="lm-chead">${lmLogo(m)}
+   <div class="lm-ctitle"><b>${esc(lmSym(m))} · ${esc(lmName(m))}</b><small>${esc(lmQuestion(m))}</small></div>
+   <span class="lm-timer" data-countdown="${m.closeAt}" data-lockat="${m.lockAt||m.closeAt-60000}" data-cd-short="1">${fmtCountdown(m.closeAt-nowSrv)}</span></div>
+  <div class="lm-exmeta"><span>Now <b>${lmPrice(m,m.livePrice!=null?m.livePrice:m.closePrice)}</b></span>${lmChangeHTML(m)}
+   <span>Target <b>${lmStrike(m)}</b></span><span class="lm-note">${note}</span></div>
+  ${m.asset==="BTC"?`<div class="lm-tfrow"><small>CHART</small>${["1m","5m","15m","1H","1D"].map(tf=>
+    `<button type="button" class="${PRED.live.chart.tf===tf?"on":""}" data-lf-onclick="h205" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(tf)]))}">${tf}</button>`).join("")}</div>${lmSpark(m)}`:""}
+  ${lmTradeHTML(m,true,"YES","NO")}
+ </div>`}
+function lmOpenState(m,nowSrv){
  const _crypto=["BTC","ETH","LTC"].includes(m.asset);
- /* lf-pred-stale-server-23des (Sam: AUD terkunci ambang klien):
-    keputusan basi hanya dari server priceStale (feed forex Yahoo
-    memang delay; ambang klien 10 mnt mengunci AUD yang server
-    izinkan). Klien hanya mengunci crypto tanpa harga sama sekali. */
  const _stale=m.kind==="price"&&(m.priceStale===true
    ||(_crypto&&m.livePrice==null));
- /* Daily-close (saham/forex/RWA) memang di-bet saat pasar tutup
-    dengan strike close terakhir — label jujur "Market closed",
-    bukan dikunci; yang dikunci hanya basi memblokir dari server. */
  const _mktClosed=m.kind==="price"&&m.marketOpen===false;
  const _fbLive=m.kind==="football"&&m.meta&&m.meta.score&&(m.meta.score.home!=null||/live|1st|2nd|half/i.test(String(m.meta.score.status||m.meta.score.progress||"")));
- const open=m.status==="open"&&nowSrv<(m.lockAt||m.closeAt-60000)&&!_stale&&!_fbLive;
  m._staleLock=!!_stale;m._mktClosed=!!_mktClosed;
+ return m.status==="open"&&nowSrv<(m.lockAt||m.closeAt-60000)&&!_stale&&!_fbLive}
+function lmCardHTML(m,featured,compactFootball){
+ const nowSrv=predServerNow();
+ /* lf-pred-stale-server-23des: keputusan basi dari server
+    priceStale; daily-close tetap bisa di-bet label Market closed. */
+ const open=lmOpenState(m,nowSrv);
  if(m.kind==="football")return lmFootballCompactHTML(m,nowSrv,open);
  return lmCompactHTML(m,nowSrv,open)}
 function lmMainHTML(){
@@ -14321,9 +14353,19 @@ function lmMainHTML(){
    .sort((a,b)=>((popRank[a.asset]??50)-(popRank[b.asset]??50))||a.closeAt-b.closeAt);
  const openList=active.filter(isOpen),resList=active.filter(m=>!isOpen(m));
  const done=ms.filter(m=>inCat(m)&&m.status==="resolved").slice(0,4);
- const grid=list=>cat==="Football"
-   ?`<div class="lm-fblist">${list.map(m=>lmCardHTML(m)).join("")}</div>`
-   :`<div class="lm-grid2">${list.map(m=>lmCardHTML(m)).join("")}</div>`;
+ const grid=list=>{
+  if(cat==="Football"){
+   const fi=list.findIndex(m=>m.id===PRED.live.sel&&lmOpenState(m,nowSrv));
+   const fp=list.map(m=>lmCardHTML(m));
+   if(fi>=0)fp.splice(fi+1,0,lmExpandFootballHTML(list[fi]));
+   return `<div class="lm-fblist">${fp.join("")}</div>`}
+  /* lf-pred-kartu-rapi-23des: panel bet/chart full-width sesudah
+     baris kartu terpilih, grid 2 kolom tidak memanjang kosong */
+  const cols=innerWidth>=1100?4:innerWidth>=700?3:2;
+  const si=list.findIndex(m=>m.id===PRED.live.sel&&lmOpenState(m,nowSrv));
+  const parts=list.map(m=>lmCardHTML(m));
+  if(si>=0)parts.splice(si+(cols-si%cols),0,lmExpandHTML(list[si],nowSrv));
+  return `<div class="lm-grid2">${parts.join("")}</div>`};
  return `<div class="pm-main lm-v7" data-lf-style="display:block">
   ${filters}${secHead}
   ${PRED.live.err?`<div class="pm-card lm-err"><p>Connection hiccup — prices may be stale. Retrying automatically…</p></div>`:""}
