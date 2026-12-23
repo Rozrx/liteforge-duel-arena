@@ -16040,3 +16040,27 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-predict .lm-meta2.sub{background:none;border:0;box-shadow:none;
  padding:0;border-radius:0}
 #scr-predict .lm-meta2.sub b{font-size:10.5px}
+
+/* lf-audit-semua-menu-23des (Bos 23 Des 21:51): audit teks/presisi
+   semua menu selain arena. Hanya teks kepotong + grid timpang. */
+#scr-shop .products{align-items:stretch!important;grid-auto-rows:1fr}
+#scr-shop .products>.product{height:100%;box-sizing:border-box;min-width:0}
+@media(max-width:560px){
+ #scr-shop .lf-marketplace .mkttabs{
+  grid-template-columns:.98fr .92fr 1.02fr 1.18fr!important}
+ #scr-shop .lf-marketplace .mkttabs button{
+  font-size:min(9.5px,2.45vw)!important;letter-spacing:-.45px!important;
+  padding:0 1px!important;white-space:nowrap}
+ #scr-deck .deckactions .bigbtn{font-size:13px!important;
+  letter-spacing:.15px!important;padding:0 4px!important;white-space:nowrap}
+ #scr-deck .deckactions .autobtn{white-space:nowrap}
+}
+@media(max-width:370px){
+ #scr-shop .lf-marketplace .mkttabs button{
+  font-size:8.8px!important;letter-spacing:-.55px!important}
+ #scr-deck .deckactions .bigbtn{font-size:12px!important}
+}
+@media(min-width:700px){
+ #scr-shop .shopnav{align-items:stretch}
+ #scr-shop .shopnav .navtab{height:54px;box-sizing:border-box}
+}
