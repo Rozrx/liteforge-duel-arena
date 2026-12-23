@@ -14856,3 +14856,51 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #matchfx .matchradar::before,#matchfx .matchradar::after,
  #matchfx .mdots i,#matchfx .matchbar i::after{animation:none!important}
  #matchfx .matchbar i{transition:none}}
+
+/* lf-popup-profil-sama-ukuran-23des (Bos: popup profil Ranking tidak
+   sama besar, samakan seperti punya gigpekerja): SATU ukuran untuk
+   semua pemain — background/tanpa, showcase/tanpa, wallet/tanpa.
+   Patokan gigpekerja terukur 358x428 HP390, 328x428 HP360.
+   Isi dirapatkan di dalam ukuran itu, panel tidak membesar. */
+.pubprof{width:min(358px,calc(100vw - 32px));
+ height:min(428px,calc(100dvh - 96px));max-height:none;overflow:hidden;
+ display:flex;flex-direction:column;padding:16px}
+.pubprof-head{gap:12px}
+.pubprof-ava{width:64px;height:64px}
+.pubprof h3{font-size:20px}
+.pubprof-sub{font-size:12px;line-height:1.45}
+.pubprof-grid{gap:7px;margin:12px 0 0}
+.pubprof-stat{padding:7px 5px}
+.pubprof-stat b{font-size:15px}
+.pubprof-stat small{font-size:9.5px}
+.pubprof-show{margin:12px 0 0;padding:9px 11px;min-height:84px;box-sizing:border-box}
+.pubprof-show img{width:48px;height:66px}
+.pubprof .bigbtn{margin-top:auto;height:42px;flex:none}
+/* varian background: ukuran persis sama, body dirapatkan supaya
+   artwork + focal kepala tetap terlihat di strip atas */
+.pubprof.lf-profbg{width:min(358px,calc(100vw - 32px));
+ height:min(428px,calc(100dvh - 96px));padding:0}
+.lf-profbg-top{padding:10px 14px 7px;font-size:11.5px}
+.lf-profbg-body{padding:9px 10px 10px}
+.lf-profbg-ident{padding:8px 11px;border-radius:14px;gap:10px}
+.lf-profbg-ident .pubprof-ava{width:50px;height:50px}
+.lf-profbg-ident h3{font-size:20px}
+.lf-profbg-ident .pubprof-sub{font-size:11px;line-height:1.4}
+.lf-profbg-stats{margin-top:7px;padding:6px 2px;border-radius:13px}
+.lf-profbg-stats b{font-size:17px}
+.lf-profbg-stats small{font-size:8.5px}
+.lf-profbg-collection{margin-top:7px;font-size:11px;line-height:1.3}
+.lf-profbg-show{margin-top:7px;padding:7px 10px;min-height:64px}
+.lf-profbg-show img{width:36px;height:50px}
+.lf-profbg-showempty{margin-top:7px;min-height:64px;display:flex;
+ flex-direction:column;justify-content:center}
+.lf-profbg-showempty b{font-size:16px}
+.lf-profbg-showempty small{font-size:11px}
+.pubprof.lf-profbg .lf-profbg-close{width:118px;height:36px;margin-top:8px;
+ padding:6px 12px}
+@media(min-width:768px){
+ .pubprof,.pubprof.lf-profbg{width:min(480px,calc(100vw - 64px));
+  height:min(440px,calc(100dvh - 120px))}
+ .pubprof-ava{width:72px;height:72px}
+ .lf-profbg-ident .pubprof-ava{width:56px;height:56px}
+}
