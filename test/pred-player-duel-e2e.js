@@ -140,8 +140,8 @@ async function main() {
   r = await E("pred/player-duel-bet", "POST", { matchId, pick: "p1", stake: 10 });
   ck("bet after turn 2 rejected 409 (duel underway)", r.status === 409);
   r = await C("pred/player-duels", "GET");
-  ck("listing shows betting closed",
-    r.data.duels.find((d) => d.matchId === matchId).bettingOpen === false);
+  ck("listing hides duel underway (betting closed, Bos 23 Des 19:44)",
+    !r.data.duels.some((d) => d.matchId === matchId));
 
   /* --- p2 surrenders at turn 4 (legit concession) -> p1 wins,
          C payout = 100 + floor(100/100 * 50 * 0.95) = 147 --- */
@@ -155,9 +155,9 @@ async function main() {
     `SELECT COUNT(*) AS n FROM transactions WHERE kind = 'pred_live_settle'`).get();
   ck("settlement written to ledger", settleLedger.n === 2);
   r = await C("pred/player-duels", "GET");
-  const done = r.data.recent.find((d) => d.matchId === matchId);
-  ck("recent shows winner + my payout",
-    !!done && done.winnerName === duel.p1Name && done.myPosition.payoutGems === 147);
+  ck("finished duel hidden from active list, recent empty",
+    !r.data.duels.some((d) => d.matchId === matchId) &&
+    Array.isArray(r.data.recent) && r.data.recent.length === 0);
 
   /* --- early surrender voids + refunds (anti-rig) --- */
   r = await A("pvp/queue/join", "POST", {});
@@ -173,18 +173,23 @@ async function main() {
   ck("instant surrender finishes duel", r.status === 200);
   ck("early surrender voids market, Gems refunded", gemsOf("pd_carol") === 1047);
   r = await C("pred/player-duels", "GET");
-  const voided = r.data.recent.find((d) => d.matchId === match2);
-  ck("recent shows void result", !!voided && voided.result === "void");
+  ck("void duel hidden from active list, recent empty",
+    !r.data.duels.some((d) => d.matchId === match2) &&
+    Array.isArray(r.data.recent) && r.data.recent.length === 0);
 
-  /* --- bot duel never listed / never bettable as real player --- */
+  /* --- persona Ranked masuk Prediction rasa pemain asli
+         (Bos 23 Des 18:47), tanpa kata bot/nama tes --- */
   r = await A("pvp/bot", "POST", {});
   ck("bot duel created", r.data.status === "matched");
   const botMatch = r.data.view.matchId;
   r = await C("pred/player-duels", "GET");
-  ck("bot duel NOT in player-duel list",
-    !r.data.duels.some((d) => d.matchId === botMatch));
+  const personaDuel = r.data.duels.find((d) => d.matchId === botMatch);
+  ck("persona duel listed natural, bisa diprediksi",
+    !!personaDuel && personaDuel.bettingOpen === true &&
+    !/bot|pekerja|tim_|pvp_live|ryupvp/i.test(JSON.stringify(personaDuel)),
+    JSON.stringify(personaDuel).slice(0, 240));
   r = await C("pred/player-duel-bet", "POST", { matchId: botMatch, pick: "p1", stake: 10 });
-  ck("betting on bot duel rejected", r.status === 400);
+  ck("stake di bawah minimum persona duel rejected", r.status === 400);
 
   /* --- AI duel simulation: stored winner == settlement winner --- */
   r = await D("econ/pred-bet", "POST", { kind: "duel", a: 0, b: 1, side: "a", stake: 50, currency: "gems" });

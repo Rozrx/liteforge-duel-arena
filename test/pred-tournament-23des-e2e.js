@@ -208,9 +208,9 @@ async function main() {
   const tm2 = sq.prepare("SELECT * FROM tournament_matches WHERE id = ?")
     .get(slot2.id);
   const done2 = (r.data.duels || []).find((d) => d.id === slot2.id);
-  ck("slot2 done + winnerName tampil",
-    tm2.status === "done" && done2 && done2.status === "done" &&
-    !!done2.winnerName, JSON.stringify(done2).slice(0, 240));
+  ck("slot2 done disembunyikan dari daftar aktif (Bos 23 Des 19:44)",
+    tm2.status === "done" && !done2,
+    JSON.stringify(r.data.duels).slice(0, 240));
   const p1Won = tm2.winner_entry === tm2.entry_a;
   /* p1 menang: C 100 + floor(100/100*50*0.95)=147, D hangus 50.
      p2 menang: D 50 + floor(50/50*100*0.95)=145, C hangus 100. */
@@ -236,10 +236,9 @@ async function main() {
     WHERE id = ?`).run(slot4.id);
   r = await G("pred/tournament-duels", "GET");
   const done4 = (r.data.duels || []).find((d) => d.id === slot4.id);
-  ck("slot4 done, AEGIS satu sisi refund penuh 10",
-    done4 && done4.status === "done" && tokenOf("pt_gina") === 200 &&
-    done4.myPayout === 10,
-    `token=${tokenOf("pt_gina")} ` + JSON.stringify(done4).slice(0, 200));
+  ck("slot4 done disembunyikan, AEGIS satu sisi refund penuh 10",
+    !done4 && tokenOf("pt_gina") === 200,
+    `token=${tokenOf("pt_gina")} ` + JSON.stringify(r.data.duels).slice(0, 200));
 
   /* --- sweep Activity: match ditandai done tanpa settle (crash),
          GET me harus settle + refund satu sisi walau pick kalah --- */

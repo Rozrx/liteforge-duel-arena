@@ -3928,6 +3928,24 @@ async function avatarEquipped(db, userId) {
         ? st.profileBorder : null };
   } catch (e) { return { avatar: null, border: null }; }
 }
+/* lf-pred-natural-23des (Bos 23 Des 19:44): Prediction memakai
+   alias natural yang sama persis dengan Ranking untuk akun
+   tes/internal. Nama pemain asli tidak diganti. */
+function predDisplayName(name) {
+  const persona = lbPersona(name);
+  return persona ? persona.name : String(name || "Player");
+}
+async function predDisplayAvatar(db, userId, name, fallback) {
+  const persona = lbPersona(name);
+  if (persona) return persona.avatar;
+  const fb = publicAvatarValue(fallback);
+  if (fb) return fb;
+  if (userId && userId > 0) {
+    const eq = await avatarEquipped(db, userId);
+    if (eq.avatar) return eq.avatar;
+  }
+  return null;
+}
 /* lf-emote-duel-22des (Bos 22 Des 20:09): emote teks/simbol
    LiteForge, tanpa emoji hati. Kirim maks 1 per 5 detik. */
 /* lf-emote-naga-23des: emot naga baru; id lama tetap diterima
@@ -5075,12 +5093,13 @@ async function predictionActivity(db, userId) {
       const isTourney = r.market_kind === "tourney_duel";
       const isDuelLike = isPvp || isTourney;
       const pickName = isDuelLike
-        ? (r.pick === "yes" ? (meta.p1Name || "Player 1") : (meta.p2Name || "Player 2"))
+        ? predDisplayName(r.pick === "yes"
+            ? (meta.p1Name || "Player 1") : (meta.p2Name || "Player 2"))
         : r.market_kind === "football"
           ? (r.pick === "yes" ? "YES" : "NO")
           : (r.pick === "yes" ? "UP" : "DOWN");
       const label = isDuelLike
-        ? `${meta.p1Name || "Player 1"} vs ${meta.p2Name || "Player 2"}`
+        ? `${predDisplayName(meta.p1Name || "Player 1")} vs ${predDisplayName(meta.p2Name || "Player 2")}`
         : String(r.question || r.asset || "Live Market").slice(0, 90);
       const payoutToken0 = (r.payout_token_tenths || 0) / 10;
       const stakeReturned = r.status === "settled" &&
@@ -5168,7 +5187,7 @@ async function predictionActivity(db, userId) {
         : r.currency === "coin" ? (r.payout_coin || 0)
         : payoutGems;
       rows.push({ id: "bet-" + r.id, betId: r.id,
-        kind: isDuel ? "Featured Duel" : "Global Event", label, pick: pickName,
+        kind: isDuel ? "Arena Duel" : "Global Event", label, pick: pickName,
         stake: r.stake, unit: r.currency, status, win: status === "won",
         payout, payoutCurrency: r.currency,
         payoutGems, payoutToken, payoutCoin: r.payout_coin || 0,
@@ -11741,8 +11760,8 @@ async function ensurePvpDuelMarket(db, match, state) {
   const existing = await db.prepare("SELECT * FROM pred_markets WHERE id = ?")
     .bind(id).first();
   if (existing) return existing;
-  const p1Name = state.names[match.p1] || "Player 1";
-  const p2Name = state.names[match.p2] || "Player 2";
+  const p1Name = predDisplayName(state.names[match.p1] || "Player 1");
+  const p2Name = predDisplayName(state.names[match.p2] || "Player 2");
   const meta = { label: "Player Duel", matchId: match.id,
     p1: match.p1, p2: match.p2, p1Name, p2Name, mode: "ranked" };
   await db.prepare(`INSERT OR IGNORE INTO pred_markets
@@ -11801,21 +11820,38 @@ async function pvpDuelPublic(db, match, userId) {
       payoutToken: (mine.payout_token_tenths || 0) / 10 };
   }
   const betting = pvpDuelBettingState(match, state);
+  const rpRows = await db.prepare(
+    "SELECT user_id, rp FROM economy WHERE user_id IN (?, ?)")
+    .bind(match.p1, match.p2).all().catch(() => ({ results: [] }));
+  const rpById = {};
+  for (const r of rpRows.results || []) rpById[r.user_id] = r.rp;
+  const p1Avatar = await predDisplayAvatar(db, match.p1,
+    state.names[match.p1],
+    state.persona && match.p1 === PVP_BOT_ID
+      ? state.persona.profile && state.persona.profile.avatar : null);
+  const p2Avatar = await predDisplayAvatar(db, match.p2,
+    state.names[match.p2],
+    state.persona && match.p2 === PVP_BOT_ID
+      ? state.persona.profile && state.persona.profile.avatar : null);
   return {
     matchId: match.id, marketId: market.id,
-    p1Name: state.names[match.p1], p2Name: state.names[match.p2],
-    p1Rp: state.persona && match.p1 === PVP_BOT_ID ? state.persona.rp : null,
-    p2Rp: state.persona && match.p2 === PVP_BOT_ID ? state.persona.rp : null,
+    p1Name: predDisplayName(state.names[match.p1]),
+    p2Name: predDisplayName(state.names[match.p2]),
+    p1Avatar, p2Avatar,
+    p1Rp: state.persona && match.p1 === PVP_BOT_ID ? state.persona.rp
+      : (rpById[match.p1] != null ? rpById[match.p1] : null),
+    p2Rp: state.persona && match.p2 === PVP_BOT_ID ? state.persona.rp
+      : (rpById[match.p2] != null ? rpById[match.p2] : null),
     p2Profile: state.persona && match.p2 === PVP_BOT_ID ? state.persona.profile : null,
     lp1: Math.max(0, state.players[match.p1] ? state.players[match.p1].lp : 0),
     lp2: Math.max(0, state.players[match.p2] ? state.players[match.p2].lp : 0), /* lf-mat12-lp */
     turnCount: state.turnCount || 1,
-    turnName: state.names[state.turnUser] || null,
+    turnName: state.names[state.turnUser] ? predDisplayName(state.names[state.turnUser]) : null,
     status: match.status, bettingOpen: betting.open,
     closeReason: betting.reason,
     betClosesAt: match.created_at + PRED_PVP_BET_WINDOW_MS,
     startedAt: match.created_at, finishedAt: match.finished_at || null,
-    winnerName: match.winner ? state.names[match.winner] : null,
+    winnerName: match.winner ? predDisplayName(state.names[match.winner]) : null,
     endReason: state.endReason || null,
     marketStatus: market.status, result: market.result,
     pool: { gemsP1: pool.gemsYes, gemsP2: pool.gemsNo,
@@ -12225,7 +12261,8 @@ async function tourneyView(db, user) {
      sweep di GET pred/tournament-duels dan Activity. Hadiah/entry
      Tournament dan RP/reward duel tidak diubah sama sekali. */
 const PRED_TOURNEY_PENDING_MS = 120000;
-const PRED_TOURNEY_DONE_VISIBLE_MS = 60 * 60 * 1000;
+/* lf-pred-natural-23des: duel selesai tidak tampil lagi di
+   daftar aktif Prediction; riwayatnya tetap di Activity. */
 function tourneyDuelMarketId(tmId) { return "tourneyduel-" + tmId; }
 function tourneyPersonaDelayMs(tm) {
   return 45000 + tm.round * 30000 + tm.slot * 12000;
@@ -12317,7 +12354,7 @@ async function ensureTourneyDuelMarket(db, ctx) {
   const meta = { label: "Tournament", tournamentId: tm.tournament_id,
     tournamentMatchId: tm.id, tourneyKind: tm.tourney_kind,
     round: tm.round, slot: tm.slot,
-    p1Name: a.name, p2Name: b.name,
+    p1Name: predDisplayName(a.name), p2Name: predDisplayName(b.name),
     p1Entry: a.id, p2Entry: b.id,
     p1UserId: a.user_id || null, p2UserId: b.user_id || null };
   await db.prepare(`INSERT OR IGNORE INTO pred_markets
@@ -12325,7 +12362,7 @@ async function ensureTourneyDuelMarket(db, ctx) {
      status, source, meta, created_at)
     VALUES (?, 'tourney_duel', 'TOURNEY', ?, NULL, NULL, ?, ?, 'open',
             'LiteForge Tournament server', ?, ?)`)
-    .bind(id, `Will ${a.name} beat ${b.name}?`,
+    .bind(id, `Will ${predDisplayName(a.name)} beat ${predDisplayName(b.name)}?`,
       tm.ready_at || tm.created_at, closesAt,
       JSON.stringify(meta), Date.now()).run();
   return db.prepare("SELECT * FROM pred_markets WHERE id = ?").bind(id).first();
@@ -12429,12 +12466,18 @@ async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine) {
   const poolUnit = mine ? mine.currency
     : (holderInfo && holderInfo.holder ? "aegis" : "gems");
   const winnerName = tm.status === "done"
-    ? (tm.winner_entry === a.id ? a.name
-      : tm.winner_entry === b.id ? b.name : null) : null;
+    ? (tm.winner_entry === a.id ? predDisplayName(a.name)
+      : tm.winner_entry === b.id ? predDisplayName(b.name) : null) : null;
+  const aDeck = tourneyEntryDeck(a), bDeck = tourneyEntryDeck(b);
+  const p1Avatar = await predDisplayAvatar(db, a.user_id, a.name,
+    aDeck.profile && aDeck.profile.avatar);
+  const p2Avatar = await predDisplayAvatar(db, b.user_id, b.name,
+    bDeck.profile && bDeck.profile.avatar);
   return {
     id: tm.id, kind: tm.tourney_kind,
     round: tm.round, slot: tm.slot,
-    p1Name: a.name, p2Name: b.name,
+    p1Name: predDisplayName(a.name), p2Name: predDisplayName(b.name),
+    p1Avatar, p2Avatar,
     p1Rp: tourneyEntryRp(a), p2Rp: tourneyEntryRp(b),
     status: betting.status,
     poolP1: poolUnit === "aegis" ? pool.aegisYes : pool.gemsYes,
@@ -12462,15 +12505,14 @@ async function listTourneyDuels(db, user, holderInfo) {
     FROM tournament_matches tm
     JOIN tournaments t ON t.id = tm.tournament_id
     WHERE tm.entry_a IS NOT NULL AND tm.entry_b IS NOT NULL
-      AND (t.status = 'running'
-        OR (t.status = 'finished' AND t.finished_at > ?))
-    ORDER BY t.created_at, tm.round, tm.slot LIMIT 40`)
-    .bind(Date.now() - PRED_TOURNEY_DONE_VISIBLE_MS).all();
+      AND t.status = 'running' AND tm.status != 'done'
+    ORDER BY t.created_at, tm.round, tm.slot LIMIT 40`).all();
   const ctxs = [];
   for (const r of rows.results || []) {
     const ctx = await tourneyDuelContext(db, r.tm_id);
     if (!ctx) continue;
-    if (ctx.tm.status !== "done") await ensureTourneyDuelMarket(db, ctx);
+    if (!tourneyDuelBettingState(ctx).open) continue;
+    await ensureTourneyDuelMarket(db, ctx);
     ctxs.push(ctx);
   }
   const marketIds = ctxs.map((c) => tourneyDuelMarketId(c.tm.id));
@@ -17286,18 +17328,14 @@ export async function onRequest(context) {
       const duels = [];
       for (const m0 of active.results || []) {
         const m = await pvpApplyTimeout(db, m0);
+        if (m.status !== "active") continue;
         const pub = await pvpDuelPublic(db, m, user.id);
-        if (pub) duels.push(pub);
+        /* lf-pred-natural-23des: daftar aktif hanya duel yang
+           masih bisa diprediksi. Duel selesai/terkunci tidak
+           tampil; riwayat posisi tetap di Activity. */
+        if (pub && pub.bettingOpen) duels.push(pub);
       }
-      const recentRows = await db.prepare(`SELECT m.* FROM pvp_matches m
-        JOIN pred_markets pm ON pm.id = 'pvpduel-' || m.id
-        WHERE m.status = 'finished' AND pm.status = 'resolved'
-        ORDER BY m.finished_at DESC LIMIT 6`).all();
       const recent = [];
-      for (const m of recentRows.results || []) {
-        const pub = await pvpDuelPublic(db, m, user.id);
-        if (pub) recent.push(pub);
-      }
       const queueRow = await db.prepare(
         "SELECT COUNT(*) AS n FROM pvp_queue WHERE mode = 'ranked' AND last_seen > ?")
         .bind(Date.now() - PVP_QUEUE_FRESH_MS).first();
@@ -17426,7 +17464,7 @@ export async function onRequest(context) {
           snap.ownedMult, snap.rentalExpiresAt, Date.now()));
       stmts.push(gatedLedgerStmt(db, user.id, req, "pred_pvp_bet",
         { marketId: market.id, matchId: match.id, pick: pickSide,
-          pickName: pickSide === "p1" ? state.names[match.p1] : state.names[match.p2],
+          pickName: predDisplayName(pickSide === "p1" ? state.names[match.p1] : state.names[match.p2]),
           stake, holder, fusion: !!holderInfo.fusion,
           bonusMult: snap.mult, bonusSource: snap.source,
           rentalExpiresAt: snap.rentalExpiresAt,
@@ -17601,7 +17639,7 @@ export async function onRequest(context) {
         { marketId: market.id, duelId: tmId,
           tournamentId: tm.tournament_id, tourneyKind: tm.tourney_kind,
           round: tm.round, slot: tm.slot, pick: pickSide,
-          pickName: pickSide === "p1" ? ctx.a.name : ctx.b.name,
+          pickName: predDisplayName(pickSide === "p1" ? ctx.a.name : ctx.b.name),
           stake, holder, fusion: !!holderInfo.fusion,
           bonusMult: snap.mult, bonusSource: snap.source,
           rentalExpiresAt: snap.rentalExpiresAt,

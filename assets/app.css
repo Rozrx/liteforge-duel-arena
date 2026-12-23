@@ -15714,3 +15714,16 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-collection .nftmeta>span{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:380px){#scr-collection .coltabs{margin:0 12px 10px;max-width:calc(100% - 24px)}#scr-collection .gridcards{padding-left:12px;padding-right:12px;gap:8px}#scr-collection .coltabs button{font-size:10.5px!important}}
 @media(min-width:768px){#scr-collection .gridcards{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}#scr-collection .coltabs{margin:0 auto 10px}}
+
+/* lf-pred-natural-23des (Bos 23 Des 19:44): nama alias Prediction
+   tidak terpotong di tombol/nama HP390/360, avatar asli bulat. */
+#scr-predict .pd-card .lm-yn button,#scr-predict .td-card .lm-yn button{
+ height:auto;min-height:36px;white-space:normal;overflow:visible;
+ text-overflow:clip;line-height:1.15;padding:6px 5px;overflow-wrap:anywhere}
+#scr-predict .pd-player b,#scr-predict .td-pinfo b{
+ white-space:normal;overflow:visible;text-overflow:clip;
+ overflow-wrap:anywhere;line-height:1.15}
+#scr-predict .pd-ava.img.sm{width:32px;height:32px;margin:0;flex:none}
+@media(max-width:375px){
+ #scr-predict .pd-card .lm-yn button,#scr-predict .td-card .lm-yn button{min-height:34px}
+}

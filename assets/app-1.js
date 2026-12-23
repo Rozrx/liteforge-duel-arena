@@ -14445,10 +14445,10 @@ async function pdFetch(force){
   const r=await fetch("/api/pred/player-duels",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(d.error||"Player duels unavailable");
-  PRED.player.duels=d.duels||[];PRED.player.recent=d.recent||[];PRED.player.holder=!!d.holder;PRED.player.fusion=!!d.holderFusion;PRED.player.bonusMult=d.bonusMult||2;
+  PRED.player.duels=(d.duels||[]).map(pdCleanDuel).filter(x=>x.status!=="finished"&&x.bettingOpen);PRED.player.recent=[];PRED.player.holder=!!d.holder;PRED.player.fusion=!!d.holderFusion;PRED.player.bonusMult=d.bonusMult||2;
   PRED.player.queueCount=d.queueCount||0;PRED.player.at=Date.now();PRED.player.err="";
   try{const seen=JSON.parse(localStorage.getItem("lf_pred_seen")||"[]");let ch=false;
-   for(const du of [...PRED.player.duels,...PRED.player.recent]){const p=du.myPosition;
+   for(const du of PRED.player.duels){const p=du.myPosition;
     if(p&&p.status==="settled"&&p.id&&!seen.includes(p.id)){seen.push(p.id);ch=true;
      const pay=predPayPlain(p),label=du.p1Name+" vs "+du.p2Name;
      if(du.result==="void")toast("↩ Prediction refunded — "+label+" · stake returned "+(pay||predStakePlain(p)),7000);
@@ -14483,9 +14483,24 @@ async function pdBet(matchId){
  }catch(e){toast(e.message);sfx("error")}
  pdFetch(true);
 }
-function pdInitials(name){const w=String(name||"?").replace(/[^A-Za-z ]/g," ").split(/\s+/).filter(Boolean);
+/* lf-pred-natural-23des: alias klien sama dengan Ranking,
+   jaga payload lama tidak menampilkan nama tes. */
+const PD_ALIAS={matpekerja:"ArkaPradana",gigpekerja:"SintaMaharani",sampekerja:"BimoAditya",pvp_live_b1:"DimasForge",pvp_live_a1:"FajarNugraha",tim_a696651:"LarasWening",tim_b696651:"RaniPuspita",live_b384710:"GalihPrasetyo",ryupvp47458:"YogaSaputra"};
+const PD_ALIAS_POOL=["ArkaPradana","NadiaKirana","RakaMahesa","BimoAditya","SintaMaharani","DimasForge","LarasWening","FajarNugraha","PutriAzzahra","GalihPrasetyo","YogaSaputra","RaniPuspita","MayaAnggraini","IlhamRamadhan","DewiLestari","AndreWijaya","TaniaPermata","BagasKurnia","CitraAyuning","RizkyFauzan","AyuKartika","HendraGunawan","FitriHandayani","EkoPurnomo","IntanSari","WahyuHidayat","RatnaDewi","AgusSalim","MegaWulandari","BayuSegara","DianPertiwi","RianArdiansyah"];
+function pdDisplayName(name){const raw=String(name||"Player"),u=raw.toLowerCase();
+ if(PD_ALIAS[u])return PD_ALIAS[u];
+ if(/^(uji|audit|pvp_live|tim_|live_|ryupvp|test|bot)/.test(u)||/pekerja$/.test(u)){
+  let h=2166136261;for(const c of u){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}
+  return PD_ALIAS_POOL[(h>>>0)%PD_ALIAS_POOL.length]}
+ return raw}
+function pdCleanDuel(d){if(!d)return d;
+ return {...d,p1Name:pdDisplayName(d.p1Name),p2Name:pdDisplayName(d.p2Name),
+  winnerName:d.winnerName?pdDisplayName(d.winnerName):d.winnerName,
+  turnName:d.turnName?pdDisplayName(d.turnName):d.turnName}}
+function pdInitials(name){name=pdDisplayName(name);const w=String(name||"?").replace(/[^A-Za-z ]/g," ").split(/\s+/).filter(Boolean);
  return (w.length>1?w[0][0]+w[1][0]:String(name||"?").slice(0,2)).toUpperCase()}
-function pdCardHTML(d){
+function pdCardHTML(d0){
+ const d=pdCleanDuel(d0);
  const sel=PRED.player.sel[d.matchId]||"p1";
  const stake=PRED.player.stake;
  const mine=d.myPosition;
@@ -14499,14 +14514,14 @@ function pdCardHTML(d){
  const poolAeg=((d.pool||{}).aegisP1||0)+((d.pool||{}).aegisP2||0);
  const payTxt=mine&&(mine.payoutGems>0||mine.payoutCoin>0||mine.payoutToken>0)
   ?[mine.payoutToken>0?curAmt("aegis",mine.payoutToken):"",mine.payoutGems>0?curAmt("gems",mine.payoutGems):"",mine.payoutCoin>0?curAmt("coin",mine.payoutCoin):""].filter(Boolean).join(" + "):"";
- const player=(name,rp,lp)=>`<div class="pd-player"><span class="pd-ava">${esc(pdInitials(name))}</span>
+ const player=(name,rp,lp,avatar)=>`<div class="pd-player">${avatar?`<img class="pd-ava img" src="${esc(avatar)}" alt="">`:`<span class="pd-ava">${esc(pdInitials(name))}</span>`}
    <b role="button" tabindex="0" title="View profile" data-lf-onclick="h9" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(name)]))}">${esc(name)}</b>
    <small>${rp!=null?Number(rp).toLocaleString("en-US")+" RP · ":""}${Math.max(0,lp||0).toLocaleString("en-US")} LP</small></div>`;
  return `<div class="pm-card pd-card">
   <div class="pd-head"><span class="pd-logo"><img src="assets/gems-logo.webp" alt=""></span>
    <div class="pd-htitle"><b>Ranked Duel</b><small>Turn ${d.turnCount}${finished?"":" · "+esc(d.turnName||"")+" to move"}</small></div>
    <span class="lm-timer">${d.bettingOpen&&d.betClosesAt?`<span data-countdown="${d.betClosesAt}" data-lockat="${d.betClosesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,d.betClosesAt-Date.now()))}</span>`:esc(status)}</span></div>
-  <div class="pd-versus">${player(d.p1Name,d.p1Rp,d.lp1)}<div class="pd-vs">VS<small>BO1</small></div>${player(d.p2Name,d.p2Rp,d.lp2)}</div>
+  <div class="pd-versus">${player(d.p1Name,d.p1Rp,d.lp1,d.p1Avatar)}<div class="pd-vs">VS<small>BO1</small></div>${player(d.p2Name,d.p2Rp,d.lp2,d.p2Avatar)}</div>
   <span class="lm-poolbar2"><i data-lf-style="width:${_y}%"></i></span>
   <div class="lm-yn">
    <button type="button" class="y ${sel==="p1"?"sel":""}" ${!d.bettingOpen||mine||d.isParticipant?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d.matchId),"p1"]))}">YES ${esc(d.p1Name)} ${_y}%</button>
@@ -14556,7 +14571,7 @@ function pdMainHTML(){
  const P=PRED.player;
  const head=`<div class="pred-sec"><b>PLAYER DUELS</b><span>${P.duels.length?"● "+P.duels.length+" live now":"Arena + ranked duels"}</span></div>`;
  let ranked="";
- if(P.err&&!P.duels.length&&!P.recent.length)
+ if(P.err&&!P.duels.length)
   ranked=`<div class="pm-card pred-empty"><h3>Ranked duels unavailable</h3><p>${esc(P.err)}</p></div>`;
  else if(!P.at)
   ranked=`<div class="pm-card pred-empty"><h3>Loading ranked duels…</h3><p>Checking the ranked PvP server.</p></div>`;
@@ -14565,8 +14580,7 @@ function pdMainHTML(){
     <p>${P.queueCount>0?P.queueCount+" player"+(P.queueCount===1?" is":"s are")+" in the ranked queue — a duel will appear here as soon as matchmaking finishes."
       :"Nobody is in the ranked queue yet. When two players start a ranked duel, it appears here for predictions."}</p>
     <button class="pm-cta" data-lf-onclick="h212">Play ranked PvP ›</button></div>`;
- const recent=P.recent.length?`<div class="pred-sec"><b>RECENTLY FINISHED</b><span>Ranked duels</span></div>${P.recent.map(pdCardHTML).join("")}`:"";
- return `<div class="pm-main pd-list" data-lf-style="display:block">${head}${arenaCardHTML()}${ranked}${recent}</div>`;
+ return `<div class="pm-main pd-list" data-lf-style="display:block">${head}${arenaCardHTML()}${ranked}</div>`;
 }
 /* ================= TOURNAMENT PREDICTION (lf-pred-tournament-23des) =================
    Kontrak backend: GET /api/pred/tournament-duels -> {ok,holder,duels:[...]}
@@ -14597,7 +14611,7 @@ async function tdFetch(force){
   const r=await fetch("/api/pred/tournament-duels",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok||d.ok===false)throw new Error(d.error||"Tournament predictions unavailable");
-  T.duels=Array.isArray(d.duels)?d.duels:[];T.holder=!!d.holder;T.at=Date.now();T.err="";
+  T.duels=(Array.isArray(d.duels)?d.duels:[]).map(pdCleanDuel).filter(x=>String(x.status||"open").toLowerCase()==="open");T.holder=!!d.holder;T.at=Date.now();T.err="";
   if(!T._kindTouched&&!T.duels.some(x=>tdKind(x.kind)===T.kind)){
    const first=["aegis","gems","zkltc"].find(k=>T.duels.some(x=>tdKind(x.kind)===k));
    if(first)T.kind=first}
@@ -14628,19 +14642,20 @@ function tdStakeHTML(d){
  const holder=PRED.tourn.holder,lim=predLimits(false,holder);
  return `<div class="pm-custom">${predCurSegHTML(holder)}<input type="number" inputmode="numeric" min="${lim.min}" max="${lim.max}" step="1" value="${esc(String(PRED.tourn._raw||""))}" placeholder="Enter amount" aria-label="Custom stake amount in ${lim.label}" data-tourn-id="${esc(String(d.id))}" data-lf-oninput="h194" data-lf-args-input="${encodeURIComponent(JSON.stringify(["pdCustomInput(this)"]))}" data-lf-onkeydown="h195"><small>${lim.min.toLocaleString("en-US")}–${lim.max.toLocaleString("en-US")} ${lim.label}</small></div>`;
 }
-function tdCardHTML(d){
+function tdCardHTML(d0){
+ const d=pdCleanDuel(d0);
  const T=PRED.tourn,kind=tdKind(d.kind),meta=tdKindMeta(kind);
  const sel=T.sel[String(d.id)]||d.myPick||"p1",stake=T.stake,open=tdOpen(d);
  const p1=Number(d.poolP1)||0,p2=Number(d.poolP2)||0;
  const y=p1+p2>0?Math.max(1,Math.min(99,Math.round(p1/(p1+p2)*100))):50;
  const unit=d.poolUnit||meta.label;
- const player=(name,rp,right)=>`<div class="td-player ${right?"right":""}"><span class="pd-ava sm">${esc(pdInitials(name))}</span>
+ const player=(name,rp,right,avatar)=>`<div class="td-player ${right?"right":""}">${avatar?`<img class="pd-ava img sm" src="${esc(avatar)}" alt="">`:`<span class="pd-ava sm">${esc(pdInitials(name))}</span>`}
    <span class="td-pinfo"><b>${esc(name||"TBD")}</b><small>${rp!=null?Number(rp).toLocaleString("en-US")+" RP":"Ranked"}</small></span></div>`;
  return `<div class="pm-card td-card">
   <div class="td-head"><span class="td-badge ${meta.cls}"><img src="${meta.img}" alt="">${meta.label}</span>
    <b>${esc(tdRoundLabel(d))}</b><span class="td-sub">${open?"Winner advances":esc(String(d.status||"Closed"))}</span>
    <span class="lm-timer">${open&&d.closesAt?`<span data-countdown="${d.closesAt}" data-lockat="${d.closesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,d.closesAt-predServerNow()))}</span>`:open?"OPEN":"CLOSED"}</span></div>
-  <div class="td-versus">${player(d.p1Name,d.p1Rp,false)}<div class="pd-vs">VS</div>${player(d.p2Name,d.p2Rp,true)}</div>
+  <div class="td-versus">${player(d.p1Name,d.p1Rp,false,d.p1Avatar)}<div class="pd-vs">VS</div>${player(d.p2Name,d.p2Rp,true,d.p2Avatar)}</div>
   <span class="lm-poolbar2"><i data-lf-style="width:${y}%"></i></span>
   <div class="lm-yn">
    <button type="button" class="y ${sel==="p1"?"sel":""}" ${!open||d.myPick?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id),"p1"]))}">YES · ${esc(d.p1Name||"P1")} ${y}%</button>
@@ -14797,13 +14812,14 @@ function renderPredict(){
        :h.bonusCapped?" · holder bonus capped today":" · no holder bonus (no real profit or cap reached)"):"";
    const pay=(st==="won"||st==="refunded")&&((h.payoutToken||0)>0||(h.payoutGems||0)>0)
      ?` · +${predPayPlain(h)}${noOpp?" (no opposing pool — stake refunded)":h.bonusCapped?" (daily bonus cap)":""}${_bonusNote}`:_bonusNote;
-   const _lbl=String(h.label||h.pick||"").replace(/(\$[\d,]+\.\d{2})([^$]*)\1/g,"$1$2").replace(/Featured Duel/gi,"Arena Duel");
+   const _cleanTxt=t=>String(t||"").replace(/\b(matpekerja|gigpekerja|sampekerja|pvp_live_[ab]1|tim_[ab]696651|live_b384710|ryupvp47458)\b/gi,m=>pdDisplayName(m)).replace(/\b(uji|audit|pvp_live|tim_|live_|ryupvp|test|bot)[A-Za-z0-9_]*\b/gi,m=>pdDisplayName(m)).replace(/\b[A-Za-z]+pekerja\b/gi,m=>pdDisplayName(m));
+   const _lbl=_cleanTxt(String(h.label||h.pick||"").replace(/(\$[\d,]+\.\d{2})([^$]*)\1/g,"$1$2").replace(/Featured Duel/gi,"Arena Duel"));
    const _at=h.settledAt||h.at||h.createdAt||null;
    const _when=_at?new Date(_at).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})+" WIB":"";
    return `<div class="act-row">
     <span class="act-logo"><img src="assets/${h.unit==="aegis"?"coin-aegis.webp":"gems-logo.webp"}" alt=""></span>
     <span class="act-main"><b>${esc(actKind(h))} · ${esc(_lbl)}</b>
-     <small>Pick ${esc(h.pick||"")} · ${curAmt(h.unit,h.stake)}${esc(pay)}${_when?" · "+_when:""}</small></span>
+     <small>Pick ${esc(_cleanTxt(h.pick||""))} · ${curAmt(h.unit,h.stake)}${esc(pay)}${_when?" · "+_when:""}</small></span>
     <span class="act-status ${st==="won"?"win":st==="lost"?"lost":"open"}">${res}</span></div>`}).join("")
   :`<div class="pm-card pred-empty"><p>No recent Gems or $AEGIS prediction activity yet.</p></div>`}
   </div>
