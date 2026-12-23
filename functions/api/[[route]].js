@@ -1369,6 +1369,183 @@ async function escrowStep(db, listing, field, txParams, walletKind) {
   }
   return { pending: true };
 }
+/* ---------- CLAIM TO WALLET: prize zkLTC -> linked wallet ----------
+   lf-wallet-rapi-claim-23des (Bos 23 Des 23:46). Saldo hadiah
+   Tournament (economy.zkltc_micro, 1 micro = 0,000001 zkLTC)
+   ditarik PENUH persis saldo ke wallet terhubung pemilik akun,
+   dibayar transfer native testnet dari wallet signer server
+   (saldo gas testnet terkendali, bukan treasury Bos). Anti
+   dobel: lease per akun + debit atomik ber-marker dalam satu
+   batch dengan baris klaim; raw tx + hash deterministik dicatat
+   SEBELUM broadcast dan resume selalu memakai raw yang sama;
+   gagal definitif (pre-broadcast / receipt revert) = refund
+   atomik bersyarat status. Cap per klaim menjaga hot wallet. */
+const PRIZE_CLAIM_MAX_MICRO = 10000; // 0,01 zkLTC per klaim
+function prizeClaimPublic(r) {
+  if (!r) return null;
+  return { id: r.id, wallet: r.wallet,
+    amountMicro: r.amount_micro,
+    amount: fmtScaled(r.amount_wei, 18),
+    status: r.status, txHash: r.tx_hash || null,
+    createdAt: r.created_at, confirmedAt: r.confirmed_at || null };
+}
+async function prizeClaimRefund(db, claim, reason) {
+  // Kredit hanya bila klaim masih aktif; flip status sesudahnya
+  // dalam batch yang sama — dobel refund tidak mungkin.
+  const res = await db.batch([
+    db.prepare(`UPDATE economy
+      SET zkltc_micro = zkltc_micro + ?, zkltc_claim_marker = NULL
+      WHERE user_id = ? AND EXISTS (
+        SELECT 1 FROM zkltc_prize_claims
+        WHERE id = ? AND status IN ('pending','sent'))`)
+      .bind(claim.amount_micro, claim.user_id, claim.id),
+    db.prepare(`UPDATE zkltc_prize_claims
+      SET status = 'failed', error = ?, updated_at = ?
+      WHERE id = ? AND status IN ('pending','sent')`)
+      .bind(String(reason || "claim failed").slice(0, 200),
+        Date.now(), claim.id),
+  ]);
+  return !!(res[1] && res[1].meta && res[1].meta.changes === 1);
+}
+async function prizeClaimBroadcast(db, claim) {
+  const esc = await signerWallet();
+  if (!esc) throw new Error("Prize payout wallet is not configured yet.");
+  const owner = await leaseAcquire(db, "signer", 90000, 40);
+  if (!owner) throw new Error("Payout is busy — retry in a few seconds.");
+  try {
+    let raw = claim.raw_tx, txHash = claim.tx_hash;
+    if (!raw || !txHash) {
+      if (parseInt(await rpcCall("eth_chainId", []), 16) !== CHAIN_ID)
+        throw new Error("RPC is on the wrong chain.");
+      const valueWei = BigInt(claim.amount_wei);
+      await rpcCall("eth_call", [{ from: esc.address, to: claim.wallet,
+        value: "0x" + valueWei.toString(16) }, "latest"]);
+      let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
+      if (gasPrice < 1000000n) gasPrice = 1000000n;
+      if (gasPrice > 100000000000n) gasPrice = 100000000000n;
+      const bal = BigInt(await rpcCall("eth_getBalance",
+        [esc.address, "latest"]));
+      if (bal < valueWei + gasPrice * 21000n)
+        throw new Error("Payout wallet balance cannot cover prize + gas yet.");
+      const stored = await db.prepare(
+        "SELECT value FROM secrets WHERE key = 'market_signer_nonce'")
+        .first();
+      const nonce = Math.max(
+        Number(BigInt(await rpcCall("eth_getTransactionCount",
+          [esc.address, "pending"]))),
+        stored ? Number(stored.value) || 0 : 0);
+      raw = signLegacyTx(esc.key, { nonce, gasPrice, gasLimit: 21000,
+        to: claim.wallet, value: valueWei, data: "0x" });
+      txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
+      const cas = await db.prepare(`UPDATE zkltc_prize_claims
+        SET tx_hash = ?, raw_tx = ?, status = 'sent', updated_at = ?
+        WHERE id = ? AND tx_hash IS NULL AND status = 'pending'`)
+        .bind(txHash, raw, Date.now(), claim.id).run();
+      if (!cas.meta || cas.meta.changes !== 1) return { pending: true };
+      claim.tx_hash = txHash; claim.raw_tx = raw; claim.status = "sent";
+      await db.prepare(`INSERT INTO secrets (key, value, created_at)
+        VALUES ('market_signer_nonce', ?, ?)
+        ON CONFLICT(key) DO UPDATE SET
+          value = CAST(MAX(CAST(value AS INTEGER), ?) AS TEXT)`)
+        .bind(String(nonce + 1), Date.now(), nonce + 1).run();
+    }
+    if (!(await leaseHeartbeat(db, "signer", owner, 90000)))
+      return { pending: true, txHash };
+    try {
+      await rpcCall("eth_sendRawTransaction", [raw]);
+    } catch (e) {
+      const msg = String(e.rpcMessage || e.message || "");
+      if (/already known|already imported/i.test(msg)) return { txHash };
+      if (/nonce too low/i.test(msg)) {
+        const found = await rpcCall("eth_getTransactionByHash", [txHash])
+          .catch(() => null);
+        if (found) return { txHash };
+        // Nonce sudah dipakai tx signer lain; raw ini tidak akan
+        // pernah mine. Kosongkan hanya hash/raw persis ini.
+        await db.prepare(`UPDATE zkltc_prize_claims
+          SET tx_hash = NULL, raw_tx = NULL, status = 'pending',
+              updated_at = ?
+          WHERE id = ? AND tx_hash = ? AND status = 'sent'`)
+          .bind(Date.now(), claim.id, txHash).run();
+        claim.tx_hash = null; claim.raw_tx = null; claim.status = "pending";
+        return { retry: true };
+      }
+      if (/insufficient funds|invalid signature|gas too low/i.test(msg))
+        throw e;
+      const found = await rpcCall("eth_getTransactionByHash", [txHash])
+        .catch(() => null);
+      if (!found) return { pending: true, txHash };
+    }
+    return { txHash };
+  } finally {
+    await leaseRelease(db, "signer", owner);
+  }
+}
+async function prizeClaimAdvance(db, claim) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const fresh = await db.prepare(
+      "SELECT * FROM zkltc_prize_claims WHERE id = ?")
+      .bind(claim.id).first();
+    if (fresh) claim = fresh;
+    if (claim.status === "confirmed")
+      return { ok: true, claim };
+    if (claim.status === "failed")
+      return { failed: true, claim };
+    if (claim.tx_hash) {
+      const receipt = await waitReceipt(claim.tx_hash, 6);
+      if (receipt && receipt.status === "0x1") {
+        const upd = await db.prepare(`UPDATE zkltc_prize_claims
+          SET status = 'confirmed', confirmed_at = ?, updated_at = ?
+          WHERE id = ? AND status IN ('pending','sent')`)
+          .bind(Date.now(), Date.now(), claim.id).run();
+        if (upd.meta && upd.meta.changes === 1) {
+          await db.prepare(`UPDATE economy
+            SET zkltc_claim_marker = NULL
+            WHERE user_id = ? AND zkltc_claim_marker = ?`)
+            .bind(claim.user_id, claim.id).run().catch(() => null);
+          await ledger(db, claim.user_id, "zkltc_prize_claim_confirmed",
+            { claimId: claim.id, wallet: claim.wallet,
+              amountMicro: claim.amount_micro,
+              amount: fmtScaled(claim.amount_wei, 18),
+              txHash: claim.tx_hash });
+        }
+        claim = await db.prepare(
+          "SELECT * FROM zkltc_prize_claims WHERE id = ?")
+          .bind(claim.id).first() || claim;
+        return { ok: true, claim };
+      }
+      if (receipt && receipt.status !== "0x1") {
+        await prizeClaimRefund(db, claim, "payout tx failed on-chain");
+        claim = await db.prepare(
+          "SELECT * FROM zkltc_prize_claims WHERE id = ?")
+          .bind(claim.id).first() || claim;
+        return { failed: true, claim };
+      }
+      if (!claim.raw_tx) return { pending: true, claim };
+    }
+    let sent;
+    try {
+      sent = await prizeClaimBroadcast(db, claim);
+    } catch (e) {
+      // Gagal definitif sebelum broadcast: refund penuh.
+      if (!claim.tx_hash) {
+        await prizeClaimRefund(db, claim,
+          String((e && e.message) || e));
+        claim = await db.prepare(
+          "SELECT * FROM zkltc_prize_claims WHERE id = ?")
+          .bind(claim.id).first() || claim;
+        return { failed: true, claim, error: String((e && e.message) || e) };
+      }
+      return { pending: true, claim };
+    }
+    if (sent.retry) continue;
+    if (sent.pending && !sent.txHash) return { pending: true, claim };
+    const receipt = await waitReceipt(sent.txHash);
+    if (!receipt) return { pending: true, claim };
+    // Receipt ada: putaran berikutnya mengonfirmasi / refund.
+  }
+  return { pending: true, claim };
+}
 function nftMarketPublic(r, userId) {
   return { id: r.id, cardId: r.card_id, tokenId: r.token_id,
     contractAddress: r.contract_address,
@@ -3360,6 +3537,28 @@ const MIGRATIONS = [
      WHERE is_bot = 1
         OR user_id IS NULL
         OR (COALESCE(round_reached, 0) < 2 AND status != 'champion')`,
+  ]},
+  { version: 47, statements: [
+    // lf-wallet-rapi-claim-23des (Bos 23 Des 23:46): CLAIM TO
+    // WALLET — saldo hadiah zkLTC (economy.zkltc_micro) bisa
+    // ditarik ke wallet terhubung pemilik akun. Tabel klaim =
+    // ledger anti-dobel: debit atomik ber-marker, raw tx dicatat
+    // sebelum broadcast, resume memakai raw yang sama, gagal
+    // definitif = refund atomik. Aditif saja.
+    `CREATE TABLE IF NOT EXISTS zkltc_prize_claims (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
+      wallet TEXT NOT NULL, amount_micro INTEGER NOT NULL
+        CHECK (amount_micro > 0),
+      amount_wei TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      tx_hash TEXT, raw_tx TEXT, error TEXT,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      confirmed_at INTEGER)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_zkltc_prize_claim_tx
+     ON zkltc_prize_claims (tx_hash) WHERE tx_hash IS NOT NULL`,
+    `CREATE INDEX IF NOT EXISTS idx_zkltc_prize_claim_user
+     ON zkltc_prize_claims (user_id, status, created_at)`,
+    `ALTER TABLE economy ADD COLUMN zkltc_claim_marker TEXT`,
   ]},
 ];
 
@@ -15583,6 +15782,23 @@ export async function onRequest(context) {
       const body = await request.json().catch(() => ({}));
       if (!isAddress(body.address)) return json({ error: "Invalid wallet address." }, 400);
       const address = body.address.toLowerCase();
+      /* lf-wallet-tanpa-sandi-23des (Bos 23 Des 23:50): tanpa
+         password. Bind pertama / ganti address wajib email
+         terverifikasi (gate server, bila provider email aktif)
+         + sign nonce sekali pakai. Address yang sama dengan
+         yang sudah terikat tidak berubah, boleh sign ulang. */
+      const prevNonceWallet = await db.prepare(
+        "SELECT address FROM wallets WHERE user_id = ?").bind(user.id).first();
+      const sameAddress = prevNonceWallet &&
+        prevNonceWallet.address.toLowerCase() === address;
+      if (!sameAddress && !user.email_verified_at &&
+          emailProviderConfigured())
+        return json({ error: "Verify your email in Profile \u2192 Settings first \u2014 linking or changing your wallet needs a verified email. No password needed after that." }, 403);
+      const takenNonce = await db.prepare(
+        "SELECT user_id FROM wallets WHERE address = ? AND user_id != ?")
+        .bind(address, user.id).first();
+      if (takenNonce)
+        return json({ error: "That wallet is already linked to another account." }, 409);
       const nonce = randomHex(16);
       const expires = Date.now() + 10 * 60 * 1000;
       await db.prepare(`INSERT INTO wallet_nonces (user_id, address, nonce, expires_at)
@@ -15610,15 +15826,26 @@ export async function onRequest(context) {
         await recordFail(db, rateKey);
         return json({ error: "Link nonce expired. Connect the wallet again." }, 400);
       }
-      /* Step-up password untuk link/relink wallet. */
-      if (!(await verifyAccountPassword(db, user.id, body.password))) {
+      /* lf-wallet-tanpa-sandi-23des: TANPA password. Gate-nya
+         email terverifikasi untuk bind/ganti address (address
+         sama = tidak berubah), sign nonce sekali pakai di
+         bawah, dan address milik akun lain ditolak. */
+      const prevLinkWallet = await db.prepare(
+        "SELECT address FROM wallets WHERE user_id = ?").bind(user.id).first();
+      const sameLinkAddress = prevLinkWallet &&
+        prevLinkWallet.address.toLowerCase() === address;
+      if (!sameLinkAddress && !user.email_verified_at &&
+          emailProviderConfigured()) {
         await recordFail(db, rateKey);
-        return json({ error: "Enter your account password to link or change your wallet." }, 401);
+        return json({ error: "Verify your email in Profile \u2192 Settings first \u2014 linking or changing your wallet needs a verified email. No password needed after that." }, 403);
       }
       const message = `LiteForge Duel Arena: link this wallet to my game account.\n` +
         `Account: ${user.username}\nWallet: ${address}\nChain: ${CHAIN_ID}\nNonce: ${row.nonce}`;
       const recovered = recoverAddress(eip191Hash(enc.encode(message)), body.signature);
       if (!recovered || recovered.toLowerCase() !== address) {
+        // Nonce sekali pakai: sign gagal = nonce hangus, anti replay.
+        await db.prepare("DELETE FROM wallet_nonces WHERE user_id = ?")
+          .bind(user.id).run();
         await recordFail(db, rateKey);
         return json({ error: "Wallet signature does not match the address." }, 401);
       }
@@ -15647,6 +15874,131 @@ export async function onRequest(context) {
       return json({ wallet: { address, chainId: CHAIN_ID } });
     }
 
+
+    /* lf-wallet-rapi-claim-23des (Bos 23 Des 23:46): CLAIM TO
+       WALLET — prize zkLTC penuh persis saldo ke wallet terhubung
+       pemilik akun saja. Guard sama withdraw AEGIS: akun >=24 jam,
+       email terverifikasi (bila provider aktif), relink <24 jam
+       ditahan. POST idempoten: klaim aktif dilanjutkan, bukan
+       debit baru. GET = status klaim terakhir + saldo hadiah. */
+    if (route === "wallet/prize-claim" &&
+        (method === "GET" || method === "POST")) {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      await ensureEconomy(db, user);
+      const econRow = async () => db.prepare(
+        "SELECT zkltc_micro FROM economy WHERE user_id = ?")
+        .bind(user.id).first();
+      const latestClaim = async () => db.prepare(
+        `SELECT * FROM zkltc_prize_claims WHERE user_id = ?
+         ORDER BY created_at DESC LIMIT 1`).bind(user.id).first();
+      if (method === "GET") {
+        const econ = await econRow();
+        return json({ ok: true,
+          prizeMicro: (econ && econ.zkltc_micro) || 0,
+          prize: fmtScaled(BigInt((econ && econ.zkltc_micro) || 0) *
+            1000000000000n, 18),
+          claim: prizeClaimPublic(await latestClaim()) });
+      }
+      if (!(await claimRateSlot(db, `prizeclaim|${user.id}`, 30,
+          RATE_WINDOW_MS)))
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      const w = await linkedWallet(db, user.id);
+      if (!w || !isAddress(w.address))
+        return json({ error: "Connect your wallet first — prize is sent only to your linked wallet." }, 403);
+      if (accountAgeMs(user) < 86400000)
+        return json({ error: "New accounts can claim prize to wallet after 24 hours. Your prize balance is safe." }, 403);
+      if (!user.email_verified_at && emailProviderConfigured())
+        return json({ error: "Verify your email in Profile → Settings before claiming to wallet. Your prize balance is safe." }, 403);
+      const relink = await db.prepare(`SELECT created_at FROM claims
+        WHERE user_id = ? AND claim_key = 'wallet_relink_at'`)
+        .bind(user.id).first().catch(() => null);
+      if (relink && Date.now() - relink.created_at < 24 * 60 * 60 * 1000)
+        return json({ error: "Prize claims are held for 24 hours after changing your linked wallet." }, 403);
+      const lease = await leaseAcquire(db,
+        "prize-claim:" + user.id, 90000, 20);
+      if (!lease)
+        return json({ error: "Claim is already processing — wait a few seconds and tap again." }, 409);
+      try {
+        let claim = await db.prepare(
+          `SELECT * FROM zkltc_prize_claims
+           WHERE user_id = ? AND status IN ('pending','sent')
+           ORDER BY created_at DESC LIMIT 1`).bind(user.id).first();
+        if (!claim) {
+          const econ = await econRow();
+          const micro = (econ && econ.zkltc_micro) || 0;
+          if (!(micro > 0))
+            return json({ error: "No prize zkLTC balance to claim.",
+              prizeMicro: 0, claim: prizeClaimPublic(await latestClaim()) }, 400);
+          if (micro > PRIZE_CLAIM_MAX_MICRO)
+            return json({ error: "Prize balance is above the per-claim limit (" +
+              fmtScaled(BigInt(PRIZE_CLAIM_MAX_MICRO) * 1000000000000n, 18) +
+              " zkLTC). Your balance is safe — contact support." }, 400);
+          const signer = await signerWallet();
+          if (!signer)
+            return json({ error: "Prize payout is not configured yet. Your prize balance is safe." }, 503);
+          const amountWei = BigInt(micro) * 1000000000000n;
+          // Preflight saldo payout sebelum debit apa pun.
+          try {
+            let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
+            if (gasPrice < 1000000n) gasPrice = 1000000n;
+            if (gasPrice > 100000000000n) gasPrice = 100000000000n;
+            const bal = BigInt(await rpcCall("eth_getBalance",
+              [signer.address, "latest"]));
+            if (bal < amountWei + gasPrice * 21000n)
+              return json({ error: "Payout wallet cannot cover prize + gas yet. Your prize balance is safe — try again later." }, 503);
+          } catch (e) {
+            return json({ error: "Payout check failed — nothing was debited. Try again in a minute." }, 503);
+          }
+          const claimId = "pzclaim_" + randomHex(12);
+          const now = Date.now();
+          const wallet = w.address.toLowerCase();
+          // Debit penuh persis saldo + baris klaim satu batch atomik:
+          // insert hanya jalan bila marker debit klaim ini terpasang.
+          const res = await db.batch([
+            db.prepare(`UPDATE economy
+              SET zkltc_micro = zkltc_micro - ?, zkltc_claim_marker = ?
+              WHERE user_id = ? AND zkltc_micro = ?`)
+              .bind(micro, claimId, user.id, micro),
+            db.prepare(`INSERT INTO zkltc_prize_claims
+              (id, user_id, wallet, amount_micro, amount_wei, status,
+               created_at, updated_at)
+              SELECT ?, ?, ?, ?, ?, 'pending', ?, ?
+              WHERE EXISTS (SELECT 1 FROM economy
+                WHERE user_id = ? AND zkltc_claim_marker = ?)`)
+              .bind(claimId, user.id, wallet, micro,
+                amountWei.toString(), now, now, user.id, claimId),
+            db.prepare(`INSERT INTO transactions
+              (user_id, kind, detail, created_at)
+              SELECT ?, 'zkltc_prize_claim', ?, ?
+              WHERE EXISTS (SELECT 1 FROM zkltc_prize_claims
+                WHERE id = ?)`)
+              .bind(user.id, JSON.stringify({ claimId, wallet,
+                amountMicro: micro,
+                amount: fmtScaled(amountWei, 18) }), now, claimId),
+          ]);
+          if (!res[0].meta || res[0].meta.changes !== 1 ||
+              !res[1].meta || res[1].meta.changes !== 1)
+            return json({ error: "Prize balance changed — reopen Wallet and tap CLAIM again." }, 409);
+          claim = await db.prepare(
+            "SELECT * FROM zkltc_prize_claims WHERE id = ?")
+            .bind(claimId).first();
+        }
+        const out = await prizeClaimAdvance(db, claim);
+        const econ = await econRow();
+        const base = { ok: !!out.ok, pending: !!out.pending,
+          failed: !!out.failed,
+          prizeMicro: (econ && econ.zkltc_micro) || 0,
+          claim: prizeClaimPublic(out.claim),
+          state: await syncMirror(db, user) };
+        if (out.failed)
+          return json({ ...base, error: out.error ||
+            "Payout failed on-chain — your prize balance was refunded in full." }, 409);
+        return json(base, out.pending ? 202 : 200);
+      } finally {
+        await leaseRelease(db, "prize-claim:" + user.id, lease);
+      }
+    }
 
     /* lf-aegis-transfer-23des (Bos 23 Des 00:10): saldo AEGIS
        in-game transfer ke wallet terhubung supaya bisa Swap.

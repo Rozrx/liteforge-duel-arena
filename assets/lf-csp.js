@@ -320,6 +320,7 @@ h320:function(event,__a){cancelPlayerRentListing(''+__a[0]+'')},
 h321:function(event,__a){finishPlayerRentListing(''+__a[0]+'')},
 h322:function(event,__a){finishPlayerRentListing(''+__a[0]+'')},
 h323:function(event,__a){showLadderProfile(''+__a[0]+'',Number(__a[1]))},
+h324:function(event,__a){claimPrizeToWallet()},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){

@@ -16071,3 +16071,54 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-tournament .tourneyclaimrow small{color:#ffe9b8;font-size:12px;font-weight:700;text-align:center;line-height:1.35}
 #scr-tournament .tourneytabs button{position:relative}
 #scr-tournament .tourneyclaimdot{position:absolute;top:-7px;right:-5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#e63946;color:#fff;border:2px solid #fff;font-size:13px;font-style:normal;font-weight:1000;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+
+/* lf-wallet-rapi-23des (Bos 23 Des 23:46): Wallet persis preview
+   shots-wallet-rapi-preview-23des yang divonis Ok mantap. */
+#scr-wallet{position:relative;overflow:hidden}
+#scr-wallet::before{content:"";position:absolute;inset:0;background:url(home-olympus-v2.webp) center/cover;opacity:.45;pointer-events:none}
+#scr-wallet::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,6,20,.55),rgba(4,6,20,.88) 70%);pointer-events:none}
+#scr-wallet>*{position:relative;z-index:1}
+#scr-wallet .screentitle{text-align:center;font-size:30px;letter-spacing:3px;margin:14px 0 2px}
+#scr-wallet .sub{text-align:center;color:#b9c4ee;font-size:13px;margin:0 0 12px}
+#scr-wallet .walletwrap{padding:2px 16px 22px;max-width:640px}
+.wr-addr{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(13,20,48,.88);border:1px solid rgba(150,170,255,.35);border-radius:14px;padding:10px 14px;margin-bottom:10px}
+.wr-addr b{font-size:15px;letter-spacing:.5px;white-space:nowrap;color:#fff}
+.wr-addr span{color:#9fb0e8;font-size:12px;white-space:nowrap}
+.wr-copy{background:none;border:0;color:#ffd76a;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;padding:6px 2px;min-height:36px}
+.wr-bal{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.wr-bcard{background:rgba(13,20,48,.9);border:1px solid rgba(150,170,255,.35);border-radius:16px;padding:12px 14px;min-width:0}
+.wr-lab{display:flex;align-items:center;gap:7px;color:#b9c4ee;font-size:12px;font-weight:700;letter-spacing:1px}
+.wr-lab img{width:22px;height:22px;object-fit:contain}
+.wr-amt{font-size:21px;font-weight:800;margin-top:6px;white-space:nowrap;color:#fff}
+.wr-note{color:#8fa0d8;font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr-prize{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(90deg,rgba(80,58,4,.92),rgba(40,30,6,.92));border:1px solid #d9a93a;border-radius:16px;padding:11px 14px;margin-bottom:14px}
+.wr-prize-t{font-size:12px;color:#ffe1a0;font-weight:700;letter-spacing:1px;white-space:nowrap}
+.wr-prize-a{font-size:19px;font-weight:800;white-space:nowrap;color:#fff}
+.wr-claim{background:linear-gradient(180deg,#ffd76a,#e8a91c);color:#241a02;border:none;border-radius:12px;padding:11px 14px;font-weight:800;font-size:13px;white-space:nowrap;cursor:pointer;min-height:44px}
+.wr-claim:disabled{opacity:.65;cursor:wait}
+.wr-claimed{color:#9fe8b1;font-size:12.5px;font-weight:700;text-align:center;margin:0 0 14px}
+.wr-claimed a{color:#6fd3ff;text-decoration:none}
+.wr-err{color:#ffb3b3;font-size:12.5px;font-weight:700;text-align:center;margin:0 0 12px}
+.wr-sec{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+.wr-sec b{font-size:15px;letter-spacing:1px;color:#fff}
+.wr-sec span{color:#9fb0e8;font-size:12px}
+.wr-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+.wr-nft{background:rgba(13,20,48,.92);border:1px solid rgba(150,170,255,.35);border-radius:16px;padding:8px;height:232px;display:flex;flex-direction:column;box-sizing:border-box;min-width:0}
+.wr-nft img{width:100%;height:128px;object-fit:cover;object-position:top;border-radius:10px;display:block}
+.wr-nft-nm{font-size:12.5px;font-weight:800;line-height:1.25;margin-top:8px;height:32px;color:#fff;overflow:hidden}
+.wr-nft-tp{color:#c9a7ff;font-size:11px;line-height:1.3}
+.wr-nft-vw{margin-top:auto;color:#6fd3ff;font-size:10.5px;font-weight:700;white-space:nowrap;text-decoration:none}
+.wr-empty{color:#b9c4ee;font-size:13px;text-align:center;margin:0 0 14px;line-height:1.45}
+.wr-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.wr-btn{height:48px;border-radius:14px;border:1px solid rgba(150,170,255,.4);background:rgba(16,24,56,.92);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;cursor:pointer}
+.wr-btn img{width:20px;height:20px;object-fit:contain}
+.wr-btn:disabled{opacity:.65}
+.wr-disc{width:100%;height:48px;border-radius:14px;border:1px solid rgba(255,120,120,.45);background:rgba(50,14,22,.85);color:#ffb3b3;font-weight:800;font-size:14px;cursor:pointer}
+.wr-connect{width:100%;height:48px;border-radius:14px;border:none;background:linear-gradient(180deg,#ffd76a,#e8a91c);color:#241a02;font-weight:800;font-size:14px;letter-spacing:1px;cursor:pointer}
+@media(max-width:360px){
+ .wr-amt{font-size:18px}
+ .wr-prize-a{font-size:17px}
+ .wr-claim{padding:11px 10px;font-size:12px}
+ .wr-nft{height:218px}
+ .wr-nft img{height:116px}
+}

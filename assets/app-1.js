@@ -2255,10 +2255,10 @@ async function connectWallet(){
   }
   /* Link wallet to the game account: server nonce + personal_sign.
      This is a free signature only — never a seed phrase, never a payment. */
-  stage="confirm account password";
-  const lfPw=await lfPasswordPrompt("Link wallet",
-   "Enter your account password to link or change your wallet. Signing stays free — never a seed phrase, never a payment.");
-  if(!lfPw){toast("Wallet link cancelled.");return false}
+  /* lf-wallet-tanpa-sandi-23des (Bos 23 Des 23:50): tanpa
+     password. Bind/ganti address cukup email terverifikasi
+     (gate server) + sign sekali; address sama auto-connect
+     di atas tanpa sign/password. */
   stage="start wallet link";
   const nr=await fetch("/api/wallet/nonce",{method:"POST",headers:{"content-type":"application/json"},
    body:JSON.stringify({address:addr})});
@@ -2285,7 +2285,7 @@ async function connectWallet(){
   const msgHex="0x"+[...new TextEncoder().encode(nd.message)].map(b=>b.toString(16).padStart(2,"0")).join("");
   const signature=await window.ethereum.request({method:"personal_sign",params:[msgHex,signAddr]});
   const lr=await fetch("/api/wallet/link",{method:"POST",headers:{"content-type":"application/json"},
-   body:JSON.stringify({address:addr,signature,password:lfPw})});
+   body:JSON.stringify({address:addr,signature})});
   const ld=await lr.json().catch(()=>({}));
   if(!lr.ok){toast((ld.error||"Wallet link failed")+" — tap Connect Wallet to try again",6000);sfx("error");return false}
   S.wallet={addr,linked:true};sfx("confirm");
@@ -2450,47 +2450,145 @@ async function loadWalletChain(force){
  }
  paintWalletChain();
 }
-function walletChainHTML(){
- const w=S.wallet,lc=lfWalletChain;
- if(!w||!w.linked)return `<div class="wsec chain"><h3>⬡ On-Chain Wallet</h3>
-  <p class="wsub">Connect your wallet to see your zkLTC, $AEGIS and NFTs on LiteForge testnet.</p>
-  <button class="walletbtn" data-lf-style="width:100%" data-lf-onclick="h54">CONNECT WALLET</button></div>`;
- const bal=(v,unit)=>lc.loading?`<b>…</b>`
-  :v===null?`<b>—</b>`
-  :`<b>${fmtWeiExact(v)} <span class="unit">${unit}</span></b>`;
- const nftHTML=lc.loading?`<p class="wstatus">Loading your on-chain NFTs…</p>`
-  :lc.nfts===null?""
-  :lc.nfts.length?`<div class="wnfts">${lc.nfts.map(n=>{
-     const card=n.cardId&&CARDS[n.cardId];
-     return `<div class="wnft">${card?`<div role="button" aria-label="View NFT detail" data-lf-onclick="h55" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.cardId),String(Number(n.token)||0)]))}">${nftCardOrSlab(n.cardId,n.token)}</div>`:""}
-      <b>${card?esc(card.name):"NFT"}</b><small>${n.label} · #${n.token}</small>
-      ${exNft(n.contract,n.token)?`<a href="${exNft(n.contract,n.token)}" target="_blank" rel="noopener">View on explorer ↗</a>`:""}</div>`}).join("")}</div>`
-  :`<p class="wempty">No NFTs in this wallet yet. Mint one from Combine or the NFT Gacha in the Shop.</p>`;
- return `<div class="wsec chain"><h3>⬡ On-Chain Wallet</h3>
-  <p class="wsub">Real assets in your wallet on LitVM LiteForge testnet — separate from your in-game balances above.</p>
-  <div class="waddr"><code>${esc(w.addr)}</code>
-   <button class="wcopy" data-lf-onclick="h56">Copy</button></div>
-  <div class="wgrid">
-   <div class="wasset"><small>zkLTC Balance</small>${bal(lc.zkltc,"zkLTC")}
-    <span class="wnote">LiteForge testnet</span></div>
-   <div class="wasset"><small>${AEGIS_IC} $AEGIS On-Chain</small>${bal(lc.aegis,"AEGIS")}
-    <span class="wnote">In your wallet, not in game</span></div>
-  </div>
-  ${lc.error?`<p class="wstatus err">⚠ ${esc(lc.error)}</p>`
-   :lc.loading?`<p class="wstatus">Loading on-chain balances…</p>`:""}
-  <h4 data-lf-style="margin:16px 0 0;font-family:Cinzel,serif;letter-spacing:.8px;color:#fff">My On-Chain NFTs${lc.nfts?` — ${lc.nfts.length}`:""}</h4>
-  ${nftHTML}
-  <div class="wrow">
-   <button class="walletbtn ghost" data-lf-onclick="h57" ${lc.loading?"disabled":""}>↻ Refresh</button>
-   <button class="walletbtn ghost" data-lf-onclick="h52">${AEGIS_IC} Add $AEGIS to Wallet</button>
-   <button class="walletbtn ghost" data-lf-onclick="h58">Disconnect</button>
-  </div>
-  <p class="wstatus"><a href="${LF_CFG.explorerUrl}/address/${w.addr}" target="_blank" rel="noopener" data-lf-style="color:#7dd3fc">View wallet on LiteForge explorer ↗</a></p>
- </div>`;
+/* lf-wallet-rapi-23des (Bos 23 Des 23:46 vonis preview Ok
+   mantap): Wallet persis preview shots-wallet-rapi-preview-23des
+   — alamat linked server tampil pendek + Copy alamat penuh,
+   kartu saldo zkLTC hadiah + AEGIS in-game+wallet nyata,
+   bar hadiah emas CLAIM TO WALLET, grid NFT sama tinggi gambar
+   semua, tombol 48px radius 14. Arena tidak disentuh. */
+let lfPrizeClaim={busy:false,claim:null};
+function fmtPrizeZk(v){
+ const micro=Math.round((Number(v)||0)*1000000);
+ const whole=Math.floor(micro/1000000);
+ const frac=String(micro%1000000).padStart(6,"0").replace(/0+$/,"");
+ return whole+(frac?"."+frac:"");
 }
+function lfShortWallet(a){
+ return a?String(a).toLowerCase().slice(0,6)+"\u2026"+
+  String(a).toLowerCase().slice(-4):"";
+}
+function lfNftShortLabel(n){
+ const base=String(n.label||"NFT").replace(/\s*\([^)]*\)/g,"")
+  .replace(/\s*\u00b7\s*4x Gems/i,"").trim();
+ const fusion=/fusion/i.test(base);
+ return esc(base)+" \u00b7 #"+n.token+(fusion?"<br>4\u00d7 Gems":"");
+}
+function walletRapiHTML(){
+ const w=S.wallet,lc=lfWalletChain,linked=!!(w&&w.linked);
+ const prize=Number(S.zkltcBalance)||0;
+ const claim=lfPrizeClaim.claim;
+ const claimActive=claim&&(claim.status==="pending"||claim.status==="sent");
+ const aegisChain=linked&&lc.aegis!==null&&lc.aegis!==undefined
+  ?Number(lc.aegis)/1e18:null;
+ const aegisTotal=(Number(S.token)||0)+(aegisChain||0);
+ const zkNote=linked&&lc.zkltc!==null&&lc.zkltc!==undefined
+  ?"Prize \u00b7 wallet "+fmtWeiExact(lc.zkltc,4)
+  :"Prize balance";
+ const addrHTML=linked
+  ?`<div class="wr-addr"><div><b>${lfShortWallet(w.addr)}</b> <span>\u00b7 LitVM Testnet</span></div><button type="button" class="wr-copy" data-lf-onclick="h56">Copy \u29c9</button></div>`
+  :`<div class="wr-addr"><div><b>Not connected</b> <span>\u00b7 LitVM Testnet</span></div><button type="button" class="wr-copy" data-lf-onclick="h54">Connect</button></div>`;
+ const prizeHTML=(prize>0||claimActive)
+  ?`<div class="wr-prize"><div><div class="wr-prize-t">\u{1F3C6} TOURNAMENT PRIZE</div><div class="wr-prize-a">${claimActive&&prize<=0?esc(claim.amount):fmtPrizeZk(prize)} zkLTC</div></div><button type="button" class="wr-claim" data-lf-onclick="h324" ${lfPrizeClaim.busy?"disabled":""}>${lfPrizeClaim.busy?"SENDING\u2026":claimActive?"CHECK CLAIM":"CLAIM TO WALLET"}</button></div>`
+  :(claim&&claim.status==="confirmed"
+   ?`<p class="wr-claimed">\u2713 Claimed ${esc(claim.amount)} zkLTC to ${lfShortWallet(claim.wallet)}${claim.txHash?` \u00b7 <a href="${LF_CFG.explorerUrl}/tx/${esc(claim.txHash)}" target="_blank" rel="noopener">tx ${esc(claim.txHash.slice(0,6))}\u2026${esc(claim.txHash.slice(-4))} \u2197</a>`:""}</p>`
+   :"");
+ let nftHTML,count="";
+ if(!linked){
+  nftHTML=`<p class="wr-empty">Connect your wallet to see your NFTs on LitVM testnet.</p>`;
+ }else if(lc.loading||lc.nfts===null){
+  nftHTML=`<p class="wr-empty">${lc.error?esc(lc.error):"Loading your on-chain NFTs\u2026"}</p>`;
+ }else if(!lc.nfts.length){
+  count="0 cards";
+  nftHTML=`<p class="wr-empty">No NFTs in this wallet yet. Mint one from Combine or the NFT Gacha in the Shop.</p>`;
+ }else{
+  count=lc.nfts.length+(lc.nfts.length===1?" card":" cards");
+  nftHTML=`<div class="wr-grid">${lc.nfts.map(n=>{
+   const card=n.cardId&&CARDS[n.cardId];
+   const img=card?A+card.img+".webp":A+"aegis-watermark.webp";
+   return `<div class="wr-nft"><div role="button" aria-label="View NFT detail" data-lf-onclick="h55" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.cardId||""),String(Number(n.token)||0)]))}"><img src="${img}" alt="${card?esc(card.name):"NFT"}" loading="lazy" decoding="async"></div><div class="wr-nft-nm">${card?esc(card.name):"NFT"}</div><div class="wr-nft-tp">${lfNftShortLabel(n)}</div>${exNft(n.contract,n.token)?`<a class="wr-nft-vw" href="${exNft(n.contract,n.token)}" target="_blank" rel="noopener">View on explorer \u2197</a>`:`<span class="wr-nft-vw"></span>`}</div>`}).join("")}</div>`;
+ }
+ return `${addrHTML}
+  <div class="wr-bal">
+   <div class="wr-bcard"><div class="wr-lab"><img src="assets/coin-litvm.webp" alt="">zkLTC</div><div class="wr-amt">${fmtPrizeZk(prize)}</div><div class="wr-note">${zkNote}</div></div>
+   <div class="wr-bcard"><div class="wr-lab"><img src="assets/aegis-logo-256.png" alt="">AEGIS</div><div class="wr-amt">${fmtLedgerAegis(aegisTotal)}</div><div class="wr-note">In-game + wallet${linked&&aegisChain===null?" \u2026":""}</div></div>
+  </div>
+  ${prizeHTML}
+  ${lc.error&&linked?`<p class="wr-err">\u26a0 ${esc(lc.error)}</p>`:""}
+  <div class="wr-sec"><b>MY NFT</b><span>${count}</span></div>
+  ${nftHTML}
+  <div class="wr-btns">
+   <button type="button" class="wr-btn" data-lf-onclick="h57" ${lc.loading?"disabled":""}>\u21bb Refresh</button>
+   <button type="button" class="wr-btn" data-lf-onclick="h52"><img src="assets/aegis-logo-256.png" alt="">Add $AEGIS</button>
+  </div>
+  ${linked?`<button type="button" class="wr-disc" data-lf-onclick="h58">Disconnect</button>`
+   :`<button type="button" class="wr-connect" data-lf-onclick="h54">CONNECT WALLET</button>`}`;
+}
+function walletChainHTML(){return walletRapiHTML()}
 function paintWalletChain(){
- const el=document.getElementById("wallet-chain");
- if(el)el.innerHTML=walletChainHTML();
+ const el=document.getElementById("walletbody");
+ if(el)el.innerHTML=walletRapiHTML();
+}
+async function loadPrizeClaimStatus(){
+ if(typeof lfAuthed==="undefined"||!lfAuthed)return;
+ try{
+  const r=await fetch("/api/wallet/prize-claim");
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)return;
+  lfPrizeClaim.claim=d.claim||null;
+  if(typeof d.prizeMicro==="number")
+   S.zkltcBalance=d.prizeMicro/1000000;
+  paintWalletChain();
+ }catch(e){}
+}
+async function claimPrizeToWallet(){
+ if(lfPrizeClaim.busy)return;
+ if(lfGuestBlock("claim prize to wallet"))return;
+ if(!S.wallet||!S.wallet.linked){
+  const ok=await connectWallet();
+  if(ok){renderWallet();toast("Wallet linked \u2014 tap CLAIM TO WALLET again")}
+  return;
+ }
+ const claim=lfPrizeClaim.claim;
+ const active=claim&&(claim.status==="pending"||claim.status==="sent");
+ const amount=active?claim.amount:fmtPrizeZk(S.zkltcBalance);
+ if(!active&&!(Number(S.zkltcBalance)>0)){
+  toast("No prize zkLTC balance to claim");return;
+ }
+ if(!active&&!(await lfConfirm(
+   "Claim "+amount+" zkLTC to "+lfShortWallet(S.wallet.addr)+"?\n\n"+
+   "\u2022 Full Tournament prize balance \u00b7 LitVM testnet\n"+
+   "\u2022 Sent to your linked wallet, gas covered by the game\n"+
+   "\u2022 Prize balance becomes 0 \u00b7 cannot be undone",
+   "CLAIM "+amount+" zkLTC")))return;
+ lfPrizeClaim.busy=true;paintWalletChain();
+ try{
+  toast(active?"Checking your claim on-chain\u2026"
+   :"Sending "+amount+" zkLTC to your wallet\u2026",6000);
+  const r=await fetch("/api/wallet/prize-claim",{method:"POST",
+   signal:AbortSignal.timeout(60000),
+   headers:{"content-type":"application/json"},body:"{}"});
+  const d=await r.json().catch(()=>({}));
+  if(d.claim)lfPrizeClaim.claim=d.claim;
+  if(d.state)applyServerState(d.state);
+  if(r.ok&&d.ok){
+   sfx("confirm");
+   toast("\u{1F3C6} "+(d.claim?d.claim.amount:amount)+
+    " zkLTC claimed to "+lfShortWallet(S.wallet.addr)+
+    (d.claim&&d.claim.txHash?" \u00b7 tx "+
+     d.claim.txHash.slice(0,6)+"\u2026"+d.claim.txHash.slice(-4):""),8000);
+   lfWalletChain.at=0;loadWalletChain(true);
+  }else if(r.status===202||d.pending){
+   toast("Claim sent \u2014 confirming on-chain. Tap CHECK CLAIM in a moment; do not claim again.",8000);
+  }else{
+   sfx("error");
+   toast(d.error||"Claim failed \u2014 your prize balance is safe.",8000);
+  }
+ }catch(e){
+  toast("Claim status unknown \u2014 tap CHECK CLAIM, do not pay or claim twice.",8000);
+  loadPrizeClaimStatus();
+ }finally{
+  lfPrizeClaim.busy=false;renderWallet();
+ }
 }
 function copyWalletAddr(){
  const addr=S.wallet&&S.wallet.addr;if(!addr)return;
@@ -2503,10 +2601,10 @@ function fallbackCopy(text,done){
  const ta=document.createElement("textarea");ta.value=text;
  ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
  ta.select();try{document.execCommand("copy");done()}
- catch(e){toast("Copy failed — long-press the address to copy it")}
+ catch(e){toast("Copy failed \u2014 long-press the address to copy it")}
  ta.remove();
 }
-function refreshWallet(){sfx("click");loadWalletChain(true)}
+function refreshWallet(){sfx("click");loadWalletChain(true);loadPrizeClaimStatus()}
 /* lf-exchange-menu-22des (Bos 22 Des 23:34-23:35): deposit/withdraw
    saldo in-game DIHAPUS total. Dana di wallet pemain sendiri lewat
    Swap/Pool; saldo in-game lama tetap bisa dibelanjakan di game. */
@@ -2649,12 +2747,9 @@ function walletExchangeHTML(){
 }
 function renderWallet(){
  const el=document.getElementById("walletbody");if(!el)return;
- el.innerHTML=`<div id="wallet-ingame">${walletInGameHTML()}</div>
-  ${(S.zkltcBalance||0)>0?`<p class="wx-limit">Prize zkLTC balance: <b>${S.zkltcBalance} zkLTC</b> — spendable on Tournament entry + Premium Pack/Box.</p>`:""}
-  <button class="wx-primary" data-lf-style="width:100%;margin:10px 0" data-lf-onclick="h287">EXCHANGE · SWAP / POOL / COIN</button>
-  <div class="wx-sec">ON-CHAIN WALLET</div>
-  <div id="wallet-chain">${walletChainHTML()}</div>`;
+ el.innerHTML=walletRapiHTML();
  if(S.wallet&&S.wallet.linked)loadWalletChain(false);
+ loadPrizeClaimStatus();
 }
 /* lf-exchange-menu-22des (Bos 22 Des 23:35): satu menu Exchange,
    tab Swap | Pool | Coin/Gems. Wallet tinggal saldo + connect. */
