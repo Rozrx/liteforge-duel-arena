@@ -966,6 +966,7 @@ function publicConfig() {
       pvpDailyCap: PVP_DAILY_FULL, pvpPairDailyCap: PVP_PAIR_DAILY_FULL,
       pvpBotDailyCap: PVP_BOT_DAILY_FULL,
       tournamentBotHard: "lf-tournament-zkltc-king-bot-keras24des",
+      battleBgmVolume: "lf-musik-battle-nyaring-085-file-plus6db-24des",
       chapterRewards: CHAPTER_REWARDS, welcomeGems: WELCOME_GEMS,
       welcomeCoin: WELCOME_COIN, holderGrantAegis: HOLDER_AEGIS_GRANT_TENTHS / 10,
       reset: "00:00 WIB" },

@@ -513,8 +513,8 @@ function sfx(kind,big,activatedPopup){
 const BGM_STYLES={
  dark:{label:"LITEFORGE THEME",menu:"Soft home theme",duel:"Soft duel theme"}};
 /* lf-home-bgm-volume-slider: persen pilihan Bos, default 45%.
-   Hanya BGM Home/menu; BGM duel 0.45 (Bos 20 Des: kurang keras
-   di 0.25, dinaikkan tetap lembut, fade-in halus). */
+   Hanya BGM Home/menu; BGM battle 0.85 + file dinormalisasi +6dB
+   (Bos 24 Des: musik battle kurang nyaring; dulu file pelan + 0.45). */
 function homeBgmPct(){const n=Math.round(+S.homeBgmVolume);
  return isFinite(n)?Math.max(0,Math.min(100,n)):45}
 function homeBgmTarget(){return homeBgmPct()/100}
@@ -548,7 +548,7 @@ function setHomeBgmVolume(v,forceSave){
 function makeBgm(style){style="dark";S.bgmStyle="dark";
  /* Nama file baru anti-cache HP. */
  const pair={menu:new Audio("assets/audio/bgm-home-bos-soft-v2.mp3"),
-  duel:new Audio("assets/audio/bgm-duel-bos-soft.mp3")};
+  duel:new Audio("assets/audio/bgm-duel-bos-nyaring-v2.mp3")};
  pair.menu.preload="none";pair.duel.preload="none"; /* lf-hp-perf: BGM menu 1,7MB tidak diunduh sebelum sentuhan pertama (browser HP memang melarang bunyi sebelum itu) */Object.values(pair).forEach(a=>{a.loop=true;a.volume=0}); /* lf-bgm-first-touch; duel dimuat saat masuk duel saja */
  return pair;
 }
@@ -580,7 +580,7 @@ function bgmApply(explicit){
  bgmFade=setInterval(()=>{
   let done=true;stopOther();
   Object.entries(BGM).forEach(([k,a])=>{
-   const t=(on&&k===bgmWant)?(k==="duel"?.45:homeBgmTarget()):0; /* lf-home-bgm-volume-slider: Home ikut slider Bos, duel 0.45 */
+   const t=(on&&k===bgmWant)?(k==="duel"?.85:homeBgmTarget()):0; /* lf-musik-battle-nyaring24des: Home ikut slider Bos, battle 0.85 */
    if(Math.abs(a.volume-t)>.02){done=false;a.volume=Math.max(0,Math.min(1,a.volume+Math.sign(t-a.volume)*.03))}
    else{a.volume=t;if(t===0&&!a.paused)a.pause()}
   });
@@ -621,7 +621,7 @@ function unlockBgm(){
  const a=BGM[bgmWant];
  if(a&&a.paused){a.preload="auto";
   bgmStarted=true;
-  const startVol=bgmWant==="duel"?.18:Math.min(.22,homeBgmTarget()); /* duel masuk pelan lalu fade ke 0.45; Home tidak melampaui slider */
+  const startVol=bgmWant==="duel"?.35:Math.min(.22,homeBgmTarget()); /* battle masuk lalu fade ke 0.85; Home tidak melampaui slider */
   if(a.volume<startVol)a.volume=startVol;
   const pr=a.play();
   if(pr)pr.then(()=>bgmApply()).catch(()=>{bgmStarted=false});

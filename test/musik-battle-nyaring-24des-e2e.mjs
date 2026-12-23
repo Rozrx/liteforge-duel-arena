@@ -1,0 +1,23 @@
+import fs from 'node:fs';
+import {spawnSync} from 'node:child_process';
+let pass=0, fail=0;
+const ok=(name,cond)=>{console.log((cond?'PASS ':'FAIL ')+name); cond?pass++:fail++;};
+const app=fs.readFileSync('assets/app-1.js','utf8');
+const idx=fs.readFileSync('index.html','utf8');
+const route=fs.readFileSync('functions/api/[[route]].js','utf8');
+ok('file battle nyaring dipakai', app.includes('bgm-duel-bos-nyaring-v2.mp3'));
+ok('file lama tidak dipakai lagi', !app.includes('bgm-duel-bos-soft.mp3'));
+ok('volume battle target 0.85', app.includes('k==="duel"?.85'));
+ok('volume battle lama 0.45 hilang', !app.includes('k==="duel"?.45'));
+ok('fade masuk battle 0.35', app.includes('bgmWant==="duel"?.35'));
+ok('Home tetap ikut slider', app.includes('homeBgmTarget()') && app.includes('BGM.menu.volume=pct/100'));
+ok('cache-bust app-1 baru', idx.includes('app-1.js?v=musik-battle-nyaring24des'));
+ok('marker config live', route.includes('lf-musik-battle-nyaring-085-file-plus6db-24des'));
+function mean(f){const r=spawnSync('ffmpeg',['-hide_banner','-i',f,'-af','volumedetect','-f','null','-'],{encoding:'utf8'});const m=String(r.stderr||'').match(/mean_volume: (-?[\d.]+) dB/);return m?+m[1]:NaN}
+const before=mean('assets/audio/bgm-duel-bos-soft.mp3');
+const after=mean('assets/audio/bgm-duel-bos-nyaring-v2.mp3');
+console.log(`mean_volume lama ${before} dB -> baru ${after} dB`);
+ok('file baru minimal +5dB lebih nyaring', after-before>=5);
+ok('file baru ada dan >1MB', fs.statSync('assets/audio/bgm-duel-bos-nyaring-v2.mp3').size>1_000_000);
+console.log(`${pass}/${pass+fail} lulus`);
+process.exit(fail?1:0);
