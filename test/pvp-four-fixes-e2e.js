@@ -202,6 +202,13 @@ async function main() {
     state().players[bId].monsters[0].id === "hydra" &&
     state().players[aId].lp === 5000 && state().players[bId].lp === 5000 &&
     state().players[aId].grave === 2 && state().players[bId].grave === 2 && !state().pending);
+  /* lf-trap-chain-zona-23des: identitas instans Trap/Counter =
+     sisi pengaktif + stZone persis. Tanpa ini klien menebak Set
+     pertama dan kartu lain terlihat ikut kebuka. */
+  ck("chain: event Mirror/Seal/Decree membawa stZone persis",
+    state().events.filter(e => e.type === "trap").map(e => e.cardId + "@" + e.stZone).join(",") ===
+    "mirroraegis@0,sealfates@0,decreefate@1,mirroraegis@0",
+    JSON.stringify(state().events.filter(e => e.type === "trap")));
 
   seed(st => chainSetup(st));
   await act(A, { type: "attack", attacker: 0, target: 0 });
@@ -285,6 +292,10 @@ async function main() {
     r.status === 200 && !botState().pending &&
     botState().players[cId].monsters[0] === null &&
     botState().players[botId].grave === 2 && botState().players[cId].grave === 2);
+  ck("chain bot: event auto-Counter membawa stZone persis",
+    botState().events.filter(e => e.type === "trap")
+      .every(e => Number.isInteger(e.stZone)),
+    JSON.stringify(botState().events.filter(e => e.type === "trap")));
 
   /* bot penyerang Counter -> manusia defender dapat prompt countercounter */
   seedBot(st => {

@@ -10079,7 +10079,8 @@ function pvpCounterCounterGate(state, pend, attackerCounterZone) {
     } else {
       const ctr = def.st[ctrIdx]; pvpSendStToGrave(def, ctrIdx);
       pvpEvent(state, "trap", defenderId, ctr.id,
-        `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(atkCtr.id).name}! ${pvpCard(pend.trapId).name} resolves!`);
+        `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(atkCtr.id).name}! ${pvpCard(pend.trapId).name} resolves!`,
+        { fromSet: true, stZone: ctrIdx });
     }
     pvpApplyTrapEffect(state, pend);
     return true;
@@ -10089,7 +10090,8 @@ function pvpCounterCounterGate(state, pend, attackerCounterZone) {
     attackerCounterZone, cardId: atkCtr.id,
     ...pvpPendingFields(state, pend.turnRemaining) };
   pvpEvent(state, "trap", attackerId, atkCtr.id,
-    `Counter Trap ${pvpCard(atkCtr.id).name} springs! ${state.names[defenderId]} may Counter…`);
+    `Counter Trap ${pvpCard(atkCtr.id).name} springs! ${state.names[defenderId]} may Counter…`,
+    { fromSet: true, stZone: attackerCounterZone });
   return true;
 }
 /* Continue a pending attack after the responder chose (or timed out
@@ -10159,7 +10161,8 @@ function pvpResolvePending(state, activate) {
           (ctr.setTurn === undefined || ctr.setTurn < state.turnCount)) {
         pvpSendStToGrave(summoner, pend.counterZone);
         pvpEvent(state, "trap", pend.responderId, ctr.id,
-          `Counter Trap ${pvpCard(ctr.id).name} negates Veil of the Fallen Star! ${pvpCard(pend.summonedId).name}'s effects apply!`);
+          `Counter Trap ${pvpCard(ctr.id).name} negates Veil of the Fallen Star! ${pvpCard(pend.summonedId).name}'s effects apply!`,
+          { fromSet: true, stZone: pend.counterZone });
         pvpApplyAction(state, pend.responderId, pend.spellAction);
         return;
       }
@@ -10226,7 +10229,8 @@ function pvpResolvePending(state, activate) {
         pvpSendStToGrave(responder, pend.counterZone);
         pvpConsumeActivation(state, pend.activatorId, pend.spellAction);
         pvpEvent(state, "trap", pend.responderId, ctr.id,
-          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.cardId).name}! No Tribute effect this turn.`);
+          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.cardId).name}! No Tribute effect this turn.`,
+          { fromSet: true, stZone: pend.counterZone });
         return;
       }
     }
@@ -10262,7 +10266,8 @@ function pvpResolvePending(state, activate) {
         pvpSendStToGrave(responder, pend.counterZone);
         consumeActivator();
         pvpEvent(state, "trap", pend.responderId, ctr.id,
-          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.cardId).name}!`);
+          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.cardId).name}!`,
+          { fromSet: true, stZone: pend.counterZone });
         return;
       }
     }
@@ -10297,14 +10302,16 @@ function pvpResolvePending(state, activate) {
         pvpSendStToGrave(activator, pend.counterZone);
         pvpSendStToGrave(fcOwner, pend.fcZone);
         pvpEvent(state, "trap", pend.activatorId, ctr.id,
-          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.fcId).name}! The Field Spell resolves!`);
+          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.fcId).name}! The Field Spell resolves!`,
+          { fromSet: true, stZone: pend.counterZone });
         fieldResolves(); return;
       }
     }
     if (fc) pvpSendStToGrave(fcOwner, pend.fcZone);
     pvpSendToGrave(activator, pend.fieldId);
     pvpEvent(state, "trap", pend.fcOwnerId, pend.fcId,
-      `Counter Trap ${pvpCard(pend.fcId).name} negates the Field Spell ${pvpCard(pend.fieldId).name}!`);
+      `Counter Trap ${pvpCard(pend.fcId).name} negates the Field Spell ${pvpCard(pend.fieldId).name}!`,
+      { fromSet: true, stZone: pend.fcZone });
     return;
   }
   if (pend.stage === "fieldcounter") {
@@ -10326,7 +10333,8 @@ function pvpResolvePending(state, activate) {
             const c2 = activator.st[ctrIdx];
             pvpSendStToGrave(activator, ctrIdx);
             pvpEvent(state, "trap", pend.activatorId, c2.id,
-              `Counter Trap ${pvpCard(c2.id).name} negates ${pvpCard(ctr.id).name}! The Field Spell resolves!`);
+              `Counter Trap ${pvpCard(c2.id).name} negates ${pvpCard(ctr.id).name}! The Field Spell resolves!`,
+              { fromSet: true, stZone: ctrIdx });
           }
           pvpSetField(state, pend.activatorId, pend.fieldId);
           pvpEvent(state, "spell", pend.activatorId, pend.fieldId,
@@ -10343,13 +10351,15 @@ function pvpResolvePending(state, activate) {
           ...pvpPendingFields(state),
         };
         pvpEvent(state, "trap", pend.responderId, ctr.id,
-          `${state.names[pend.responderId]} activates ${pvpCard(ctr.id).name}! ${state.names[pend.activatorId]} may Counter…`);
+          `${state.names[pend.responderId]} activates ${pvpCard(ctr.id).name}! ${state.names[pend.activatorId]} may Counter…`,
+          { fromSet: true, stZone: pend.counterZone });
         return;
       }
       pvpSendStToGrave(responder, pend.counterZone);
       pvpSendToGrave(activator, pend.fieldId);
       pvpEvent(state, "trap", pend.responderId, ctr.id,
-        `Counter Trap ${pvpCard(ctr.id).name} negates the Field Spell ${pvpCard(pend.fieldId).name}!`);
+        `Counter Trap ${pvpCard(ctr.id).name} negates the Field Spell ${pvpCard(pend.fieldId).name}!`,
+        { fromSet: true, stZone: pend.counterZone });
       return;
     }
     pvpSetField(state, pend.activatorId, pend.fieldId);
@@ -10383,14 +10393,16 @@ function pvpResolvePending(state, activate) {
         pvpSendStToGrave(foe, pend.counterZone);
         consumeAttackerCounter();
         pvpEvent(state, "trap", pend.defenderId, ctr.id,
-          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.cardId).name}! ${pvpCard(pend.trapId).name} resolves!`);
+          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.cardId).name}! ${pvpCard(pend.trapId).name} resolves!`,
+          { fromSet: true, stZone: pend.counterZone });
         pvpApplyTrapEffect(state, pend);
         return;
       }
     }
     consumeAttackerCounter();
     pvpEvent(state, "trap", pend.attackerId, pend.cardId,
-      `Counter Trap ${pvpCard(pend.cardId).name} negates ${pvpCard(pend.trapId).name}! The attack continues!`);
+      `Counter Trap ${pvpCard(pend.cardId).name} negates ${pvpCard(pend.trapId).name}! The attack continues!`,
+      { fromSet: true, stZone: pend.attackerCounterZone });
     pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
     return;
   }
@@ -10415,13 +10427,15 @@ function pvpResolvePending(state, activate) {
       state.pending = { ...pend, stage: "counter", responderId: pend.attackerId,
         counterZone: ctrIdx, ...pvpPendingFields(state, pend.turnRemaining) };
       pvpEvent(state, "trap", pend.defenderId, pend.trapId,
-        `${pvpCard(pend.trapId).name} springs! ${state.names[pend.attackerId]} may Counter…`);
+        `${pvpCard(pend.trapId).name} springs! ${state.names[pend.attackerId]} may Counter…`,
+        { fromSet: true, stZone: pend.trapZone, targetZone: pend.attackerZone, targetMine: false });
       return;
     }
     if (af) { // bot attacker negates with Allfather automatically
       af.m.effTurn = state.turnCount;
       pvpEvent(state, "trap", pend.defenderId, pend.trapId,
-        `${pvpCard(pend.trapId).name} springs — but Allfather Storm King negates it! The attack continues!`);
+        `${pvpCard(pend.trapId).name} springs — but Allfather Storm King negates it! The attack continues!`,
+        { fromSet: true, stZone: pend.trapZone, targetZone: pend.attackerZone, targetMine: false, negatorId: "allfather" });
       pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
       return;
     }
@@ -10429,7 +10443,8 @@ function pvpResolvePending(state, activate) {
       if (pvpCounterCounterGate(state, pend, ctrIdx)) return;
       const ctr = me.st[ctrIdx]; pvpSendStToGrave(me, ctrIdx);
       pvpEvent(state, "trap", pend.defenderId, pend.trapId,
-        `${pvpCard(pend.trapId).name} springs — but Counter Trap ${pvpCard(ctr.id).name} negates it! The attack continues!`);
+        `${pvpCard(pend.trapId).name} springs — but Counter Trap ${pvpCard(ctr.id).name} negates it! The attack continues!`,
+        { fromSet: true, stZone: pend.trapZone, targetZone: pend.attackerZone, targetMine: false, negatorId: ctr.id, counterStZone: ctrIdx });
       pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
       return;
     }
@@ -10454,7 +10469,8 @@ function pvpResolvePending(state, activate) {
       if (pvpCounterCounterGate(state, pend, pend.counterZone)) return;
       pvpSendStToGrave(me, pend.counterZone);
       pvpEvent(state, "trap", pend.attackerId, ctr.id,
-        `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.trapId).name}! The attack continues!`);
+        `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.trapId).name}! The attack continues!`,
+        { fromSet: true, stZone: pend.counterZone });
       pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
       return;
     }
@@ -10626,7 +10642,8 @@ function pvpApplyActionInner(state, userId, action) {
         } else {
           const ctr = foe.st[ctrIdx]; pvpSendStToGrave(foe, ctrIdx);
           pvpEvent(state, "trap", foeId, ctr.id,
-            `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(s.id).name}!`);
+            `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(s.id).name}!`,
+            { fromSet: true, stZone: ctrIdx });
         }
         return null;
       }
@@ -10639,7 +10656,8 @@ function pvpApplyActionInner(state, userId, action) {
           ...pvpPendingFields(state),
         };
         pvpEvent(state, "trap", userId, s.id,
-          `${myName} activates ${pvpCard(s.id).name}! ${state.names[foeId]} may Counter…`);
+          `${myName} activates ${pvpCard(s.id).name}! ${state.names[foeId]} may Counter…`,
+          { fromSet: true, stZone: z });
         return null;
       }
     }
@@ -10647,7 +10665,8 @@ function pvpApplyActionInner(state, userId, action) {
     pvpSendStToGrave(me, z);
     pvpSendToGrave(foe, dead.id);
     pvpEvent(state, "trap", userId, s.id,
-      `Counter Trap ${pvpCard(s.id).name} destroys the Field Spell ${pvpCard(dead.id).name}!`);
+      `Counter Trap ${pvpCard(s.id).name} destroys the Field Spell ${pvpCard(dead.id).name}!`,
+      { fromSet: true, stZone: z });
     return null;
   }
   /* Set Quick-Play may activate proactively on the opponent's turn
@@ -10880,13 +10899,15 @@ function pvpApplyActionInner(state, userId, action) {
           ...pvpPendingFields(state),
         };
         pvpEvent(state, "trap", foeId, ctr.id,
-          `${state.names[foeId]} activates ${pvpCard(ctr.id).name}! You may Counter…`);
+          `${state.names[foeId]} activates ${pvpCard(ctr.id).name}! You may Counter…`,
+          { fromSet: true, stZone: ctrIdx });
         return null;
       }
       pvpSendStToGrave(foe, ctrIdx);
       pvpSendToGrave(me, h.id);
       pvpEvent(state, "trap", foeId, ctr.id,
-        `Counter Trap ${pvpCard(ctr.id).name} negates the Field Spell ${c.name}!`);
+        `Counter Trap ${pvpCard(ctr.id).name} negates the Field Spell ${c.name}!`,
+        { fromSet: true, stZone: ctrIdx });
       return null;
     }
     if (ctrIdx >= 0) {
@@ -11044,7 +11065,8 @@ function pvpApplyActionInner(state, userId, action) {
           } else {
             const ctr = foe.st[ctrIdx]; pvpSendStToGrave(foe, ctrIdx);
             pvpEvent(state, "trap", foeId, ctr.id,
-              `Counter Trap ${pvpCard(ctr.id).name} negates ${c.name}! No Tribute effect this turn.`);
+              `Counter Trap ${pvpCard(ctr.id).name} negates ${c.name}! No Tribute effect this turn.`,
+              { fromSet: true, stZone: ctrIdx });
           }
           return null;
         }

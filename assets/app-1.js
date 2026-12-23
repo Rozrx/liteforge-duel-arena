@@ -8824,8 +8824,16 @@ function lfSpellDescendTarget(id,opts){
  if(side!=="me"&&side!=="ai")side=null;
  if(!Number.isInteger(zone)||zone<0||zone>2)zone=null;
  if(side&&zone===null&&fromSet){
-  const z=D[side].st.findIndex(x=>x&&!x.continuous&&!x.equip);
-  if(z>=0)zone=z}
+  /* lf-trap-chain-zona-23des (Bos/Maysa16: Trap lawan aktif,
+     Trap lain ikut kebuka): event chain lama tidak membawa
+     stZone dan Set lawan disamarkan server, jadi zona TIDAK
+     boleh ditebak dari Set pertama yang tersisa — tebakan itu
+     membalik kartu lain (zona 0) padahal Trap aktif di zona 1.
+     Hanya kartu persis id ini di sisi pengaktif yang boleh
+     dibuka; selain itu popup saja. Event server baru membawa
+     stZone persis, jadi jalur normal tetap flip di meja. */
+  const z=D[side].st.findIndex(x=>x&&x.id===id&&!x.continuous&&!x.equip);
+  if(z>=0)zone=z;else return null}
  if(side&&zone!==null)return{side,zone,stay,fromSet};
  /* Zona yang sudah berisi kartu ini face-up (Equip/Continuous
     PvP, Continuous Set yang dibuka): turun ke zonanya sendiri. */
@@ -13121,12 +13129,21 @@ async function pvpTrapFx(ev,next,sim,view,opts){
  const _ctrMatch=(ev.msg||"").match(/Counter Trap (.+?) negates it/);
  const _ctrId=_ctrMatch?Object.keys(CARDS).find(k=>
   CARDS[k].fx==="counter"&&CARDS[k].name===_ctrMatch[1]):null;
- const _negCardId=_ctrId||(/Allfather Storm King negates it/.test(ev.msg||"")
+ const _negCardId=(ev.negatorId&&CARDS[ev.negatorId]?ev.negatorId:null)||
+  _ctrId||(/Allfather Storm King negates it/.test(ev.msg||"")
   ?"allfather":null);
  if(_negCardId){
-  await activationPopup(_negCardId,{activatorSide:attSide,
+  const _negPopupOpts={activatorSide:attSide,
    labelOverride:trap.name.toUpperCase()+" NEGATED",negated:true,
-   autoMsOverride:reducedMotion()?500:2800});
+   autoMsOverride:reducedMotion()?500:2800};
+  /* Zona Counter penyerang persis dari server: buka kartu itu
+     di mejanya sendiri, bukan Set lain. Event lama tanpa zona
+     tetap popup saja (tidak menebak). */
+  if(_negCardId!=="allfather"&&Number.isInteger(ev.counterStZone))
+   await spellCastFx(_negCardId,null,Object.assign(
+    {pvpEventSeq:ev.seq,side:attSide,zone:ev.counterStZone,
+     fromSet:true,deferFade:!!(opts&&opts.deferFade)},_negPopupOpts));
+  else await activationPopup(_negCardId,_negPopupOpts);
   return false; /* serangan lanjut di event attack berikutnya */}
  if(mayCounter||trap.fx==="counter")return false; /* chain belum resolve / Counter tampil saja — hasil di event berikutnya */
  if(countered||trap.fx==="weaken"||trap.fx==="boost"||trap.fx==="stkill"||trap.fx==="facedown"){
