@@ -16528,17 +16528,3 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-home .hAnav{padding-top:3px}
 }
 
-/* lf-home-panel-naik-duel-tetap-24des (koreksi Bos 24 Des 04:52:
-   4 panel Shop/Missions/Prediction/Leaderboard geser ke atas
-   sedikit karena mepet Story, DUEL tetap semula, panel jangan
-   di-revert): grid panel naik 5px, margin Story ditambah 5px
-   supaya Story tidak ikut naik dan jarak panel-Story melebar.
-   Arena mode dan DUEL tidak disentuh. */
-@media(max-width:767px){
- #scr-home .hAgrid{margin-top:2px}
- #scr-home .hAstory{margin-top:11px}
-}
-@media(max-width:767px) and (max-height:660px){
- #scr-home .hAgrid{margin-top:2px}
- #scr-home .hAstory{margin-top:8px}
-}

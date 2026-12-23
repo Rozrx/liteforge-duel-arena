@@ -1014,7 +1014,7 @@ function publicConfig() {
       auditMat4Fix: "lf-audit-mat-4fix-24des",
       tournamentTeksKolom: "lf-tournament-teks-kolom-24des",
       navBawahTeks: "lf-nav-bawah-teks-hilang-24des",
-      homePanelNaikDuelTetap: "lf-home-panel-naik-duel-tetap-24des",
+      homePanelSemula: "lf-home-panel-semula-24des",
       chapterRewards: CHAPTER_REWARDS, welcomeGems: WELCOME_GEMS,
       welcomeCoin: WELCOME_COIN, holderGrantAegis: HOLDER_AEGIS_GRANT_TENTHS / 10,
       reset: "00:00 WIB" },
