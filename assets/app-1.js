@@ -7495,8 +7495,15 @@ function lfPreloadDeckHolos(ids,decodeNow){
  else setTimeout(step,120);
 }
 function lfHoloNode(img,cls,small){
+ /* lf-kartu-sama-hancur-bersama-24des (Bos 24 Des: kartu sama
+    menyerang, animasinya cuma satu yang hancur): ghost penyerang
+    dan ghost target yang hancur dibuat SEBELUM overlay dipasang,
+    jadi keduanya belum isConnected dan lfPreloadHolo mengembalikan
+    elemen cache yang SAMA untuk img yang sama — satu node dipakai
+    dua peran, hologram target hilang sekejap tanpa fade. Selalu
+    clone: bitmap ter-decode dibagi, node-nya sendiri-sendiri. */
  const im=lfPreloadHolo(img,true,small)||new Image();
- const n=!im.isConnected?im:im.cloneNode();
+ const n=im.cloneNode();
  n.className=cls;n.removeAttribute("style");return n;
 }
 /* lf-holo-ghost-kotak-22des: ghost serangan/hancur memakai img
@@ -10685,7 +10692,11 @@ async function attackFx(o){
   const u=(t-0.45)/0.55;return 1-(0.85*(u*u*u-2*u*u+u)+(-2*u*u*u+3*u*u))};
  const ghostKf=[];const STEPS=48;
  for(let k=0;k<=STEPS;k++){const t=k/STEPS,r=reachAt(t);
-  const fade=attDestroyed&&t>0.56?Math.max(0,1-(t-0.56)/0.44):1;
+  /* lf-kartu-sama-hancur-bersama-24des: penyerang yang hancur
+     memudar sejak impact (0,45) selama 0,36 durasi — sama persis
+     dengan ghost target — bukan tetap utuh sampai 0,56 lalu
+     memudar sambil pulang. Dua-duanya hancur di titik benturan. */
+  const fade=attDestroyed&&t>0.45?Math.max(0,1-(t-0.45)/0.36):1;
   const drop=attDestroyed&&t>0.45?(t-0.45)*54:0;
   ghostKf.push({transform:`translate(${dx*reach*r}px,${dy*reach*r+drop}px) scale(${1+(phone?0.07:0.16)*(o.stay?0.25:1)*r}) rotate(${rot*r}deg)`,
    opacity:fade,offset:t})}
@@ -10758,7 +10769,7 @@ async function attackFx(o){
     :{duration:1,delay:tImpact,fill:"forwards"}));
   if(dg)dg.animate([
     {transform:"translate(0,0) scale(1)",opacity:1},
-    {transform:"translate(0,8px) scale(1.04)",opacity:.45,offset:.35},
+    {transform:"translate(0,8px) scale(1.04)",opacity:.68,offset:.5},
     {transform:"translate(0,34px) scale(1.18)",opacity:0}],
    {duration:Math.round(dur*0.36),delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"});
   shards.forEach(sh=>{
@@ -11943,8 +11954,14 @@ async function renderTournament(){
     ?`<p class="rankednote">Duelists fill empty seats at ${new Date(t.fillAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})} if the bracket is not full.</p>`:"";
    /* bracket MOBA + watermark per Tournament (Bos 23 Des):
       Gems watermark Gems, AEGIS logo AEGIS, zkLTC logo zkLTC */
+   /* lf-king-bracket-moba-watermark-24des (Bos: bracket King tidak
+      kayak lain, watermark mahkota tidak jelas): watermark King =
+      logo LitVM bermahkota kiriman Bos, jelas di pinggir kanan
+      panel. Dulu wmSrc dihitung tapi img-nya tidak dirender. */
    const wmSrc=kind==="aegis"?"assets/aegis-logo.png"
-    :(kind==="zkltc"||kind==="king")?"assets/coin-litvm.webp":"assets/gems-logo.webp";
+    :kind==="king"?"assets/king-litvm-mahkota.webp"
+    :kind==="zkltc"?"assets/coin-litvm.webp":"assets/gems-logo.webp";
+   const wmImg=`<img class="tbwm tbwm-${kind}" src="${wmSrc}" alt="" aria-hidden="true">`;
    const pRow=(m,name)=>{
     const win=!!(m&&m.winner&&name&&m.winner===name);
     const lose=!!(m&&m.winner&&name&&m.winner!==name);
@@ -11959,8 +11976,8 @@ async function renderTournament(){
      const need=kingDE?ms.length:(t.bracketSize||8)/Math.pow(2,r);
      while(ms.length<need)ms.push(null);
      const label=kingDE?kingStages.find(x=>x[0]===r)[1]:(r===1?"QUARTERFINAL":r===2?"SEMIFINAL":"FINAL");
-     return `<div class="tbround tb${r}"><h4>${label}</h4>${ms.slice(0,need).map(m=>
-      `<div class="tbmatch">${pRow(m,m&&m.a)}${pRow(m,m&&m.b)}</div>`).join("")}</div>`;
+     return `<div class="tbround tb${r}${kingDE?" tbking":""}"><h4>${label}</h4><div class="tbmatches">${ms.slice(0,need).map(m=>
+      `<div class="tbmatch">${pRow(m,m&&m.a)}${pRow(m,m&&m.b)}</div>`).join("")}</div></div>`;
     }).join("")}</div>
     <div class="tbchamp"><b>🏆 CHAMPION</b><span>${esc(t.champion||"Waiting Final")}</span></div>
    </div>`:"";
