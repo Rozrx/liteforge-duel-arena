@@ -1571,7 +1571,7 @@ function buildScreens(){
    </div></div></section>
  <section class="screen" id="scr-tournament">
    ${topbar(true)}<h2 class="screentitle">TOURNAMENT</h2>
-   <p class="sub">Bracket 8 · entry pool prizes · duelists fill empty seats after 2 minutes.</p>
+   <p class="sub">Gems/AEGIS/zkLTC bracket 8 · zkLTC pay entry, play instantly · ♛ King Duel 16 register first.</p>
    <div class="scroll"><div class="pvpwrap">
     <div id="tourneywrap"></div>
     <div class="pvpsteps"><span><b>1</b>Enter bracket</span><span><b>2</b>Win your duels</span><span><b>3</b>Claim the prize</span></div>
@@ -11896,7 +11896,7 @@ function showResult(html){
 function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gems · <span class="coinic">C</span> Coin +'+(r.coin||0)+((r.rp||0)!==0?" · ★ "+((r.rp||0)>0?"+":"")+r.rp+" RP":"")}
 /* ---- TOURNAMENT (Bos 22 Des 20:31): bracket 8 Gems + AEGIS ---- */
 let _tourneyTimer=null,_tourneyBusy=false,_tourneyKind="gems",_tourneySig="";
-function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":kind==="zkltc"?v+" zkLTC":'<span class="dia">◆</span> '+v+' Gems'}
+function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":(kind==="zkltc"||kind==="king")?v+" zkLTC":'<span class="dia">◆</span> '+v+' Gems'}
 async function renderTournament(){
  const wrap=$("#tourneywrap");if(!wrap)return;
  if(!lfAuthed){wrap.innerHTML=`<div class="pvpcard tourneycard">
@@ -11924,31 +11924,31 @@ async function renderTournament(){
   const _scrollTop=_scrEl?_scrEl.scrollTop:0,_winY=window.scrollY||0;
   /* tab atas Tournament (Bos 23 Des): GEMS/AEGIS/zkLTC, isi
      hanya tournament terpilih supaya tidak scroll ke bawah */
-  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"]].map(([k,logo,label])=>{
+  const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"],["king","assets/coin-litvm.webp","KING"]].map(([k,logo,label])=>{
    const pending=(T[k]&&T[k].myUnclaimedPrize&&T[k].myUnclaimedPrize.amount)||0;
    return `<button type="button" role="tab" data-tourney-tab="${k}" class="${_tourneyKind===k?"on":""}" aria-selected="${_tourneyKind===k}" aria-label="${label}${pending?" — prize waiting to claim":""}"><img class="tourneytablogo" src="${logo}" alt="" aria-hidden="true"><span>${label}</span>${pending?'<i class="tourneyclaimdot" aria-hidden="true">!</i>':""}</button>`}).join("")}</div>`;
   wrap.innerHTML=tabs+[_tourneyKind].map(kind=>{
-   const t=T[kind]||{};const cur=kind==="aegis"?"AEGIS":kind==="zkltc"?"zkLTC":"Gems";
+   const t=T[kind]||{};const cur=kind==="aegis"?"AEGIS":kind==="king"?"♛ King Duel":kind==="zkltc"?"zkLTC":"Gems";
    const statusTxt=t.status==="running"?"Bracket running"
     :t.status==="finished"?"Finished"+(t.champion?" · Champion "+esc(t.champion):"")
-    :"Open · "+(t.seatsTaken||0)+"/8 seats";
+    :"Open · "+(t.seatsTaken||0)+"/"+(t.bracketSize||8)+" seats";
    const fillTxt=t.status==="open"&&t.fillAt&&t.seatsTaken>0
     ?`<p class="rankednote">Duelists fill empty seats at ${new Date(t.fillAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})} if the bracket is not full.</p>`:"";
    /* bracket MOBA + watermark per Tournament (Bos 23 Des):
       Gems watermark Gems, AEGIS logo AEGIS, zkLTC logo zkLTC */
    const wmSrc=kind==="aegis"?"assets/aegis-logo.png"
-    :kind==="zkltc"?"assets/coin-litvm.webp":"assets/gems-logo.webp";
+    :(kind==="zkltc"||kind==="king")?"assets/coin-litvm.webp":"assets/gems-logo.webp";
    const pRow=(m,name)=>{
     const win=!!(m&&m.winner&&name&&m.winner===name);
     const lose=!!(m&&m.winner&&name&&m.winner!==name);
     const me=!!(name&&S.name&&name===S.name);
     return `<div class="tbp ${win?"win":lose?"lose":""}${me?" me":""}"><span>${esc(name||"TBD")}</span><b>${m&&m.winner?(win?"1":"0"):"–"}</b></div>`};
    const bracket=(t.matches||[]).length?`<div class="tbracketwrap">
-    <div class="tbracket">${[1,2,3].map(r=>{
+    <div class="tbracket">${((t.bracketSize||8)===16?[1,2,3,4]:[1,2,3]).map(r=>{
      const ms=(t.matches||[]).filter(m=>m.round===r);
-     const need=r===1?4:r===2?2:1;
+     const need=(t.bracketSize||8)/Math.pow(2,r);
      while(ms.length<need)ms.push(null);
-     const label=r===1?"QUARTERFINAL":r===2?"SEMIFINAL":"FINAL";
+     const label=(t.bracketSize||8)===16?(r===1?"ROUND OF 16":r===2?"QUARTERFINAL":r===3?"SEMIFINAL":"FINAL"):(r===1?"QUARTERFINAL":r===2?"SEMIFINAL":"FINAL");
      return `<div class="tbround tb${r}"><h4>${label}</h4>${ms.slice(0,need).map(m=>
       `<div class="tbmatch">${pRow(m,m&&m.a)}${pRow(m,m&&m.b)}</div>`).join("")}</div>`;
     }).join("")}</div>
@@ -11973,15 +11973,15 @@ async function renderTournament(){
       ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" disabled>PRIZE CLAIMED ✓ · ${tourneyPrizeText(kind,t.myEntry.prize)}</button></div>`:"");
    return `<div class="pvpcard tourneycard">
     <img class="tbwm tbwm-${kind}" src="${wmSrc}" alt="" aria-hidden="true">
-    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
-    <h3>🏆 ${cur} Tournament</h3>
-    <p>${statusTxt} · Single elimination, 8 duelists.</p>
-    <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b> · Semifinalists <b>${tourneyPrizeText(kind,(t.prizes||[])[2]||0)}</b> each</p>
-    <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${kind==="zkltc"?" · Pay 0.0001 zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
+    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="king"?"♛ KING DUEL · 16 · 0.001 zkLTC ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
+    <h3>${kind==="king"?"♛ King Duel":"🏆 "+cur+" Tournament"}</h3>
+    <p>${statusTxt} · Single elimination, ${t.bracketSize||8} duelists.</p>
+    <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b>${(t.prizes||[])[2]?` · Semifinalists <b>${tourneyPrizeText(kind,t.prizes[2])}</b> each`:""}</p>
+    <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${(kind==="zkltc"||kind==="king")?" · Pay "+(kind==="king"?"0.001":"0.0001")+" zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
     ${claimRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
-     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS'}</button>`:""}
+     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">${kind==="king"?"REGISTER · 0.001 zkLTC":"ENTER · "+(kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS')}</button>`:""}
     </div></div>`;
   }).join("");
   wrap.querySelectorAll("[data-tourney-tab]").forEach(btn=>
@@ -12001,7 +12001,7 @@ async function renderTournament(){
      const kind=btn.dataset.tourneyClaim,prize=btn.dataset.prize;
      const claimed=await pvpApi("/api/pvp/tournament/claim","POST",{kind});
      if(typeof lfSave==="function")await lfSave(true);
-     const bal=kind==="zkltc"?" Prize zkLTC balance: "+(S.zkltcBalance||0)+" zkLTC — usable for Tournament entry + Premium Pack/Box."
+     const bal=(kind==="zkltc"||kind==="king")?" Prize zkLTC balance: "+(S.zkltcBalance||0)+" zkLTC — usable for Tournament entry + Premium Pack/Box."
       :kind==="aegis"?" AEGIS balance: "+fmtLedgerAegis(S.token)+" AEGIS."
       :" Gems balance: "+(S.gems||0).toLocaleString("en-US")+" Gems.";
      btn.textContent="PRIZE CLAIMED ✓";
@@ -12029,26 +12029,29 @@ async function tourneyEnter(kind){
      (plain transfer ke treasury, server verifikasi, tx sekali
      pakai) bila saldo hadiah tidak cukup. Resume hash tersimpan
      supaya tidak bayar dua kali. */
-  if(kind==="zkltc"&&(S.zkltcBalance||0)<0.0001){
-   try{payTxHash=localStorage.getItem("lf_pending_tourney_zk")||null}catch(e){}
+  const entryZk=kind==="king"?0.001:0.0001;
+  const pendingKey="lf_pending_tourney_"+kind;
+  if((kind==="zkltc"||kind==="king")&&(S.zkltcBalance||0)<entryZk){
+   try{payTxHash=localStorage.getItem(pendingKey)||null}catch(e){}
    if(!payTxHash){
-    if(!(await lfEnsureLinkedWallet("enter the zkLTC Tournament")))return;
+    if(!(await lfEnsureLinkedWallet(kind==="king"?"register for King Duel":"enter the zkLTC Tournament")))return;
     await loadLfConfig();
     const treasury=LF_CFG.zkltcShop&&LF_CFG.zkltcShop.treasury;
     if(!/^0x[0-9a-fA-F]{40}$/.test(String(treasury||"")))
      throw new Error("Treasury unavailable — try again shortly");
-    if(!(await lfConfirm("Pay 0.0001 zkLTC Tournament entry from your linked wallet "+
+    if(!(await lfConfirm("Pay "+entryZk+" zkLTC "+(kind==="king"?"King Duel registration":"Tournament entry")+" from your linked wallet "+
       shortAddr(S.wallet.addr)+" to the game treasury "+shortAddr(treasury)+
       " on LiteForge testnet?\nPlain transfer · exact amount · never an approval. Entry is lost if you lose.",
-      "PAY 0.0001 zkLTC")))return;
+      "PAY "+entryZk+" zkLTC")))return;
     if(!window.ethereum)throw new Error("No wallet found here — open the game in your wallet browser");
     const acc=await window.ethereum.request({method:"eth_requestAccounts"});
     if(!acc||acc[0].toLowerCase()!==S.wallet.addr.toLowerCase())
      throw new Error("Switch your wallet to the linked address "+shortAddr(S.wallet.addr));
     await ensureLiteForgeChain();
     payTxHash=await window.ethereum.request({method:"eth_sendTransaction",params:[{
-     from:S.wallet.addr,to:treasury,value:"0x5af3107a4000"}]}); /* 0.0001 zkLTC */
-    try{localStorage.setItem("lf_pending_tourney_zk",payTxHash)}catch(e){}
+     from:S.wallet.addr,to:treasury,
+     value:"0x"+(BigInt(Math.round(entryZk*1000000))*1000000000000n).toString(16)}]});
+    try{localStorage.setItem(pendingKey,payTxHash)}catch(e){}
     toast("Entry payment sent — verifying on-chain, do not pay again…",6000);
    }
   }
@@ -12066,8 +12069,8 @@ async function tourneyEnter(kind){
    }
   }
   if(!d)throw lastErr||new Error("Entry verification pending — tap ENTER again, do not pay again");
-  try{localStorage.removeItem("lf_pending_tourney_zk")}catch(e){}
-  toast("Tournament seat #"+d.seat+" secured — bracket fills to 8, duelists take empty seats after 2 minutes.");
+  try{localStorage.removeItem(pendingKey)}catch(e){}
+  toast((kind==="king"?"King Duel registration":"Tournament seat")+" #"+d.seat+" secured — bracket fills, duelists take empty seats after 2 minutes.");
   if(typeof lfRefreshEcon==="function")lfRefreshEcon();
   await renderTournament();
  }catch(e){toast(e.message,6000);sfx("error")}
@@ -14317,6 +14320,9 @@ function lmCat(m){
  if(["XAU","XAG","WTI","BZ","NG","HG"].includes(m.asset))return "RWA";
  return "Stocks"}
 function lmCatSet(k){ /* handler h209 dipakai ulang: tab/kind tournament tanpa ubah lf-csp */
+ if(String(k).indexOf("champstake:")===0){PRED.tourn.champStake=Number(String(k).slice(11))||100;sfx("click");renderPredict();return}
+ if(String(k).indexOf("champ:")===0){PRED.tourn.champSel=Number(String(k).slice(6))||0;sfx("click");renderPredict();return}
+ if(k==="champbet"){champBet();return}
  if(String(k).indexOf("tab:")===0){predTab(String(k).slice(4));return}
  if(String(k).indexOf("tkind:")===0){PRED.tourn.kind=String(k).slice(6);PRED.tourn._kindTouched=true;sfx("click");renderPredict();return}
  PRED.live.cat=k;sfx("click");lmRenderKeepScroll()}
@@ -14943,19 +14949,22 @@ function pdMainHTML(){
    Kontrak backend: GET /api/pred/tournament-duels -> {ok,holder,duels:[...]}
    POST /api/pred/tournament-bet {duelId,pick:'p1'|'p2',stake,currency}.
    Stake/currency ikut pola Player Duels (Gems / $AEGIS holder). */
-PRED.tourn={duels:[],holder:false,at:0,loading:false,err:"",kind:"aegis",sel:{},stake:0,_raw:""};
+PRED.tourn={duels:[],holder:false,at:0,loading:false,err:"",kind:"aegis",sel:{},stake:0,_raw:"",champion:null,champSel:0,champStake:100,champBusy:false};
 function tdKind(k){k=String(k||"").toLowerCase();
- return k.indexOf("gem")>=0?"gems":k.indexOf("aegis")>=0?"aegis":(k.indexOf("zk")>=0||k.indexOf("ltc")>=0)?"zkltc":k}
+ return k.indexOf("king")>=0?"king":k.indexOf("gem")>=0?"gems":k.indexOf("aegis")>=0?"aegis":(k.indexOf("zk")>=0||k.indexOf("ltc")>=0)?"zkltc":k}
 function tdKindMeta(k){return {gems:{label:"Gems",img:"assets/gems-logo.webp",cls:"gems"},
  aegis:{label:"AEGIS",img:"assets/coin-aegis.webp",cls:"aegis"},
- zkltc:{label:"zkLTC",img:"assets/coin-litvm.webp",cls:"zk"}}[k]||{label:String(k||""),img:"assets/gems-logo.webp",cls:"gems"}}
-function tdRoundKey(r){r=String(r==null?"":r).toLowerCase();
+ zkltc:{label:"zkLTC",img:"assets/coin-litvm.webp",cls:"zk"},
+ king:{label:"♛ King",img:"assets/coin-litvm.webp",cls:"zk"}}[k]||{label:String(k||""),img:"assets/gems-logo.webp",cls:"gems"}}
+function tdRoundKey(r,kind){r=String(r==null?"":r).toLowerCase();
+ if(kind==="king"){if(r==="1")return "r16";if(r==="2")return "quarter";
+  if(r==="3")return "semi";if(r==="4")return "final"}
  if(r.indexOf("semi")>=0||r==="sf"||r==="2")return "semi";
  if(r.indexOf("quart")>=0||r==="qf"||r==="1")return "quarter";
  if(r.indexOf("final")>=0||r==="f"||r==="3")return "final";
  return r}
-function tdRoundLabel(d){const k=tdRoundKey(d.round),slot=d.slot!=null&&d.slot!==""?" "+d.slot:"";
- return (k==="quarter"?"Quarterfinal":k==="semi"?"Semifinal":k==="final"?"Final":String(d.round||"Match"))+slot}
+function tdRoundLabel(d){const k=tdRoundKey(d.round,tdKind(d.kind)),slot=d.slot!=null&&d.slot!==""?" "+d.slot:"";
+ return (k==="r16"?"Round of 16":k==="quarter"?"Quarterfinal":k==="semi"?"Semifinal":k==="final"?"Final":String(d.round||"Match"))+slot}
 function tdOpen(d){const st=String(d.status||"open").toLowerCase();
  if(["finished","resolved","closed","done","void","cancelled","canceled"].includes(st))return false;
  return !d.closesAt||predServerNow()<d.closesAt}
@@ -14968,7 +14977,7 @@ async function tdFetch(force){
   const r=await fetch("/api/pred/tournament-duels",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok||d.ok===false)throw new Error(d.error||"Tournament predictions unavailable");
-  T.duels=(Array.isArray(d.duels)?d.duels:[]).map(pdCleanDuel).filter(x=>String(x.status||"open").toLowerCase()==="open");T.holder=!!d.holder;T.at=Date.now();T.err="";
+  T.duels=(Array.isArray(d.duels)?d.duels:[]).map(pdCleanDuel).filter(x=>String(x.status||"open").toLowerCase()==="open");T.holder=!!d.holder;T.champion=d.champion||null;T.at=Date.now();T.err="";
   if(!T._kindTouched&&!T.duels.some(x=>tdKind(x.kind)===T.kind)){
    const first=["aegis","gems","zkltc"].find(k=>T.duels.some(x=>tdKind(x.kind)===k));
    if(first)T.kind=first}
@@ -15025,31 +15034,149 @@ function tdCardHTML(d0){
    :`<div class="pm-position">Betting closed for this match.</div>`}
  </div>`;
 }
+
+function champFmtMicro(v){return (Number(v||0)/1000000).toFixed(6).replace(/0+$/,"").replace(/\.$/,"")}
+function champCardHTML(){
+ const T=PRED.tourn,c=T.champion;
+ if(!c)return "";
+ const entries=Array.isArray(c.entries)?c.entries:[];
+ const sel=T.champSel||(c.myBet&&c.myBet.entryId)||(entries[0]&&entries[0].id)||0;
+ const selEntry=entries.find(e=>e.id===sel);
+ const open=!!c.bettingOpen&&!c.myBet&&!c.isParticipant;
+ const rows=entries.length?entries.map(e=>`<button type="button" class="champ-row ${e.id===sel?"sel":""}" ${open?"":"disabled"} data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify(["champ:"+e.id]))}">
+   <span class="champ-name"><b>${esc(e.name)}</b><small>${e.rp!=null?Number(e.rp).toLocaleString("en-US")+" RP":"Duelist"}${e.me?" · YOU":""}</small></span>
+   <span class="champ-pool"><b>${e.pct||0}%</b><small>${e.odds?e.odds+"x":"—"}</small></span>
+   <span class="champ-check">${e.id===sel?"✓":""}</span></button>`).join("")
+  :`<div class="pm-position">Registration open — ${c.seatsTaken||0}/16 seats filled. Champion prediction opens when King Duel is full, before it starts.</div>`;
+ const stakes=[100,500,1000].map(v=>`<button type="button" class="champ-stake ${T.champStake===v?"sel":""}" ${open?"":"disabled"} data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify(["champstake:"+v]))}">${champFmtMicro(v)} zkLTC</button>`).join("");
+ const status=c.myBet?`Your pick: <b>${esc(c.myBet.pickName||"")}</b> · ${champFmtMicro(c.myBet.stakeMicro)} zkLTC · ${esc(c.myBet.status)}${c.myBet.payoutMicro?" · payout "+champFmtMicro(c.myBet.payoutMicro)+" zkLTC":""}`
+  :c.isParticipant?"Participants cannot predict this bracket."
+  :c.bettingOpen?`Betting closes in <span data-countdown="${c.closesAt}" data-lockat="${c.closesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,c.closesAt-predServerNow()))}</span> · bracket starts after`
+  :c.status==="running"?"Bracket running — champion prediction closed."
+  :c.status==="finished"?"Champion: "+esc(c.champion||"—")
+  :"Opens when 16 King Duel seats are full, before the bracket starts.";
+ return `<div class="pm-card champ-card">
+  <div class="td-head"><span class="td-badge zk"><img src="assets/coin-litvm.webp" alt="">zkLTC</span>
+   <b>♛ PREDICT KING CHAMPION</b><span class="td-sub">16 · before start</span></div>
+  <div class="champ-rows">${rows}</div>
+  <div class="td-meta"><span>Pool <b>${champFmtMicro(c.poolMicro)} zkLTC</b> · ${c.bettors||0} predictors</span><span>fee 5% profit</span></div>
+  <div class="pm-position">${status}</div>
+  ${open?`<div class="champ-stakes">${stakes}</div>
+  <button class="pm-cta" ${T.champBusy||!selEntry?"disabled":""} data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify(["champbet"]))}">${T.champBusy?"SIGNING…":"SIGN & PREDICT · "+esc(selEntry?selEntry.name:"")+" · "+champFmtMicro(T.champStake)+" zkLTC"}</button>
+  <div class="lm-pool2">Sign message + pay stake from linked wallet · payout to prize zkLTC balance</div>`:""}
+ </div>`;
+}
+async function champBet(){
+ const T=PRED.tourn,c=T.champion;
+ if(T.champBusy||!c)return;
+ if(lfGuestBlock("use Prediction"))return;
+ const sel=T.champSel||(c.entries[0]&&c.entries[0].id);
+ const entry=(c.entries||[]).find(e=>e.id===sel);
+ if(!entry){toast("Pick a champion first");sfx("error");return}
+ if(!(await lfEnsureLinkedWallet("predict the King Duel champion")))return;
+ T.champBusy=true;renderPredict();
+ try{
+  await loadLfConfig();
+  const treasury=LF_CFG.zkltcShop&&LF_CFG.zkltcShop.treasury;
+  if(!/^0x[0-9a-fA-F]{40}$/.test(String(treasury||"")))
+   throw new Error("Treasury unavailable — try again shortly");
+  if(!window.ethereum)throw new Error("No wallet found here — open the game in your wallet browser");
+  const acc=await window.ethereum.request({method:"eth_requestAccounts"});
+  if(!acc||!acc[0]||acc[0].toLowerCase()!==S.wallet.addr.toLowerCase())
+   throw new Error("Switch your wallet to the linked address "+shortAddr(S.wallet.addr));
+  await ensureLiteForgeChain();
+  const stakeMicro=T.champStake,amount=champFmtMicro(stakeMicro);
+  let pending=null;
+  try{pending=JSON.parse(localStorage.getItem("lf_pending_champ_zk")||"null")}catch(e){}
+  const samePending=pending&&pending.tournamentId===c.tournamentId&&
+   pending.entryId===entry.id&&pending.stakeMicro===stakeMicro&&pending.payTxHash;
+  if(!samePending){
+   if(!(await lfConfirm("Predict "+entry.name+" as King Duel champion?\nStake "+amount+
+     " zkLTC from linked wallet "+shortAddr(S.wallet.addr)+" to treasury "+shortAddr(treasury)+
+     ".\nSign message + plain transfer · never an approval. Participants cannot predict.",
+     "SIGN & PAY "+amount+" zkLTC")))return;
+  }
+  const nr=await fetch("/api/pred/champion-nonce",{method:"POST",
+   headers:{"content-type":"application/json"},
+   body:JSON.stringify({tournamentId:c.tournamentId,entryId:entry.id,stakeMicro})});
+  const nd=await nr.json().catch(()=>({}));
+  if(!nr.ok)throw new Error(nd.error||"Could not start prediction sign");
+  if(typeof nd.message!=="string"||
+   !nd.message.startsWith("LiteForge Duel Arena: predict King Duel champion.\n")||
+   !nd.message.includes("\nChampion pick: "+entry.name+"\n")||
+   !nd.message.includes("\nStake: "+amount+" zkLTC\n")||
+   !nd.message.includes("\nWallet: "+S.wallet.addr.toLowerCase()+"\n")||
+   !nd.message.includes("\nChain: 4441\n")||
+   !/\nNonce: [0-9a-f]{32}$/.test(nd.message))
+   throw new Error("Prediction message failed the safety check — nothing was signed");
+  toast("Sign the champion prediction in MetaMask — "+entry.name+" · "+amount+" zkLTC",6000);
+  const msgHex="0x"+[...new TextEncoder().encode(nd.message)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  let signature=await window.ethereum.request({method:"personal_sign",params:[msgHex,acc[0]]});
+  let payTxHash=samePending?pending.payTxHash:null;
+  if(!payTxHash){
+   const value="0x"+(BigInt(stakeMicro)*1000000000000n).toString(16);
+   payTxHash=await window.ethereum.request({method:"eth_sendTransaction",params:[{
+    from:S.wallet.addr,to:treasury,value}]});
+   try{localStorage.setItem("lf_pending_champ_zk",JSON.stringify(
+    {tournamentId:c.tournamentId,entryId:entry.id,stakeMicro,payTxHash}))}catch(e){}
+   toast("Stake sent — verifying on-chain, do not pay again…",6000);
+  }
+  let d=null,lastErr=null;
+  for(let i=0;i<24;i++){
+   const r=await fetch("/api/pred/champion-bet",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({tournamentId:c.tournamentId,entryId:entry.id,
+     stakeMicro,signature,payTxHash})});
+   d=await r.json().catch(()=>({}));
+   if(r.ok&&d.ok)break;
+   lastErr=new Error(d.error||"Prediction verification pending");
+   if(!/confirm|not mined|RPC/i.test(lastErr.message))throw lastErr;
+   await new Promise(res=>setTimeout(res,2500));
+   /* signature nonce sekali pakai: verifikasi pending butuh sign baru */
+   const nr2=await fetch("/api/pred/champion-nonce",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({tournamentId:c.tournamentId,entryId:entry.id,stakeMicro})});
+   const nd2=await nr2.json().catch(()=>({}));
+   if(!nr2.ok)throw new Error(nd2.error||lastErr.message);
+   const hex2="0x"+[...new TextEncoder().encode(nd2.message)].map(b=>b.toString(16).padStart(2,"0")).join("");
+   signature=await window.ethereum.request({method:"personal_sign",params:[hex2,acc[0]]});
+  }
+  if(!d||!d.ok)throw lastErr||new Error("Prediction verification pending — tap again, do not pay again");
+  try{localStorage.removeItem("lf_pending_champ_zk")}catch(e){}
+  T.champion=d.champion||T.champion;
+  sfx("confirm");
+  toast("♛ Champion prediction placed: "+entry.name+" · "+amount+" zkLTC",7000);
+ }catch(e){
+  if(e&&e.code===4001)toast("Sign/payment rejected — no prediction placed.",6000);
+  else toast(e.message||"Champion prediction failed",7000);
+  sfx("error");
+ }finally{T.champBusy=false;tdFetch(true)}
+}
 function tdMainHTML(){
  tdFetch(false);
- const T=PRED.tourn,kinds=["gems","aegis","zkltc"];
+ const T=PRED.tourn,kinds=["gems","aegis","zkltc","king"];
  const counts={};kinds.forEach(k=>counts[k]=T.duels.filter(d=>tdKind(d.kind)===k).length);
  const liveKinds=kinds.filter(k=>counts[k]>0).length;
  const head=`<div class="pred-sec"><b>TOURNAMENT PREDICTIONS</b><span>${liveKinds?"● "+liveKinds+" bracket"+(liveKinds===1?"":"s")+" live":"Bracket duels"}</span></div>`;
  const types=`<div class="td-types">${kinds.map(k=>{const m=tdKindMeta(k);
   return `<button type="button" class="td-type ${T.kind===k?"on":""}" data-lf-onclick="h209" data-lf-args-click="${encodeURIComponent(JSON.stringify(["tkind:"+k]))}"><img src="${m.img}" alt="">${m.label}${counts[k]?`<small>${counts[k]}</small>`:""}</button>`}).join("")}</div>`;
  if(T.err&&!T.duels.length)
-  return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}
+  return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${T.kind==="king"?champCardHTML():""}
    <div class="pm-card pred-empty"><h3>Tournament predictions unavailable</h3><p>${esc(T.err)}</p></div></div>`;
  if(!T.at)
   return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}
    <div class="pm-card pred-empty"><h3>Loading tournament matches…</h3><p>Checking the bracket server.</p></div></div>`;
  const list=T.duels.filter(d=>tdKind(d.kind)===T.kind)
-   .sort((a,b)=>(tdOpen(b)-tdOpen(a))||({quarter:0,semi:1,final:2}[tdRoundKey(a.round)]??3)-({quarter:0,semi:1,final:2}[tdRoundKey(b.round)]??3)
+   .sort((a,b)=>(tdOpen(b)-tdOpen(a))||({r16:0,quarter:1,semi:2,final:3}[tdRoundKey(a.round,T.kind)]??4)-({r16:0,quarter:1,semi:2,final:3}[tdRoundKey(b.round,T.kind)]??4)
      ||(Number(a.slot)||0)-(Number(b.slot)||0)||(a.closesAt||0)-(b.closesAt||0));
  let bracket="";
  if(list.length){
-  const step=(key,label)=>{const ds=list.filter(d=>tdRoundKey(d.round)===key);
+  const step=(key,label)=>{const ds=list.filter(d=>tdRoundKey(d.round,T.kind)===key);
    const liveN=ds.filter(tdOpen).length;
    return `<div class="td-step ${liveN?"live":""}"><b>${label}</b><span>${ds.length?liveN?liveN+" live":ds.length+" match"+(ds.length===1?"":"es"):"Waiting"}</span></div>`};
-  const fin=list.find(d=>tdRoundKey(d.round)==="final");
+  const fin=list.find(d=>tdRoundKey(d.round,T.kind)==="final");
   bracket=`<div class="td-bracket">
-   <div class="td-bhead"><b>${tdKindMeta(T.kind).label} BRACKET · 8 PLAYERS</b><span>${list.length} match${list.length===1?"":"es"} listed</span></div>
+   <div class="td-bhead"><b>${tdKindMeta(T.kind).label} BRACKET · ${T.kind==="king"?16:8} PLAYERS</b><span>${list.length} match${list.length===1?"":"es"} listed</span></div>
    <div class="td-steps">${step("quarter","QUARTER")}<span class="td-arrow">›</span>${step("semi","SEMI")}<span class="td-arrow">›</span>${step("final","FINAL")}<span class="td-arrow">›</span>
     <div class="td-step champ"><b>♛ CHAMPION</b><span>${fin&&fin.entryLabel?"Entry "+esc(fin.entryLabel):"Takes pool"}</span></div></div></div>`;
  }
@@ -15057,7 +15184,8 @@ function tdMainHTML(){
   :`<div class="pm-card pred-empty"><h3>No tournament matches open for prediction yet</h3>
     <p>${T.duels.length?"No "+tdKindMeta(T.kind).label+" bracket matches right now — try another bracket above."
       :"When a tournament bracket starts, its matches appear here for predictions."}</p></div>`;
- return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${bracket}${cards}</div>`;
+ const champ=T.kind==="king"?champCardHTML():"";
+ return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${champ}${bracket}${cards}</div>`;
 }
 /* lf-pred-anti-kedip (Bos 20 Des): render polling Prediction TIDAK membangun
    ulang DOM. Node lama dipertahankan, hanya teks/atribut yang berubah yang

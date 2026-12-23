@@ -14465,7 +14465,7 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
 @media (max-width:380px){.tbracket{gap:11px}.tbp{font-size:11px;padding:6px 5px}.tbround h4{font-size:9px;letter-spacing:.2px}}
 
 /* tab atas Tournament (Bos 23 Des) */
-.tourneytabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 12px}
+.tourneytabs{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin:0 0 12px}
 .tourneytabs button{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px;border-radius:12px;border:1px solid #5269a8;background:#0a173d;color:#dbe7ff;font-weight:900;letter-spacing:.6px;font-size:14px;cursor:pointer}
 .tourneytablogo{width:22px;height:22px;flex:0 0 22px;object-fit:contain;border-radius:50%}
 .tourneytabs button.on{background:linear-gradient(180deg,#ffe27a,#f5b81e);color:#231600;border-color:#ffe27a;box-shadow:0 4px 16px rgba(245,184,30,.35)}
@@ -15553,7 +15553,7 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-predict .pd-betline .lm-curseg button{width:30px;height:36px}
 #scr-predict .pd-betline .pm-custom input{padding:0 6px}
 /* tournament */
-#scr-predict .td-types{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:8px}
+#scr-predict .td-types{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:7px;margin-bottom:8px}
 #scr-predict .td-type{height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(10,8,34,.86);border:1px solid rgba(120,130,255,.42);font-size:12px;font-weight:900;color:#dbe7ff}
 #scr-predict .td-type img{width:18px;height:18px;object-fit:contain}
 #scr-predict .td-type small{background:rgba(255,255,255,.14);border-radius:999px;padding:1px 6px;font-size:10px}
@@ -16371,3 +16371,18 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-pvp::before{display:none!important}
 @media(max-width:370px){#scr-deck .deckslot.locked{font-size:8.8px}}
 #scr-deck .deckslot.locked{font-size:8.8px;letter-spacing:-.6px;gap:2px;padding:0}
+/* Prediction champion zkLTC bracket 4 (Bos 24 Des) */
+#scr-predict .champ-card{margin-bottom:8px}
+#scr-predict .champ-rows{display:grid;gap:6px;margin-top:9px}
+#scr-predict .champ-row{display:grid;grid-template-columns:minmax(0,1fr) auto 22px;align-items:center;gap:8px;width:100%;min-height:44px;padding:7px 10px;border-radius:11px;background:rgba(12,10,38,.88);border:1px solid rgba(130,140,255,.38);color:#dbe7ff;text-align:left}
+#scr-predict .champ-row.sel{border-color:rgba(255,210,80,.85);background:linear-gradient(160deg,rgba(90,62,8,.72),rgba(20,14,44,.94));box-shadow:0 0 12px rgba(255,190,40,.22)}
+#scr-predict .champ-row:disabled{opacity:.75}
+#scr-predict .champ-name{min-width:0}
+#scr-predict .champ-name b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-predict .champ-name small,#scr-predict .champ-pool small{display:block;color:#aeb9d8;font-size:9.5px;margin-top:2px}
+#scr-predict .champ-pool{text-align:right}
+#scr-predict .champ-pool b{color:#ffd84d;font-size:12px}
+#scr-predict .champ-check{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:rgba(80,255,170,.16);color:#52ffa5;font-weight:900;font-size:12px}
+#scr-predict .champ-stakes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+#scr-predict .champ-stake{height:34px;border-radius:10px;background:rgba(10,8,34,.86);border:1px solid rgba(120,130,255,.42);color:#dbe7ff;font-size:11px;font-weight:900}
+#scr-predict .champ-stake.sel{background:linear-gradient(180deg,#ffe083,#f5ae19);color:#241300;border-color:#ffe9a3}

@@ -806,7 +806,7 @@ function publicConfig() {
     combineAegisCost: COMBINE_AEGIS_COST,
     combineOdds: COMBINE_ODDS,
     combinePityOdds: COMBINE_PITY_ODDS,
-    tourneyZkltcPrize24des: "lf-tourney-zkltc-prize-1000-500-250-24des",
+    tourneyZkltcPrize24des: "lf-king-duel16-pred-champion-zkltc8-langsung-24des",
     chainId: CHAIN_ID,
     chainIdHex: "0x" + CHAIN_ID.toString(16),
     chainName: "LitVM LiteForge",
@@ -3630,6 +3630,34 @@ const MIGRATIONS = [
     `CREATE INDEX IF NOT EXISTS idx_zkltc_prize_claim_user
      ON zkltc_prize_claims (user_id, status, created_at)`,
     `ALTER TABLE economy ADD COLUMN zkltc_claim_marker TEXT`,
+  ]},
+  { version: 49, statements: [
+    // lf-pred-champion-zkltc-24des (Bos 24 Des 00:52, koreksi
+    // 00:54): Tournament zkLTC biasa tetap 8 orang; King Duel
+    // terpisah 16 peserta daftar dulu, Prediction pilih champion
+    // sebelum bracket start stake zkLTC sign wallet.
+    // Bracket lama tetap ukuran 8 lewat bracket_size.
+    `ALTER TABLE tournaments ADD COLUMN bracket_size INTEGER NOT NULL DEFAULT 8`,
+    `ALTER TABLE tournaments ADD COLUMN prediction_closes_at INTEGER`,
+    `CREATE TABLE IF NOT EXISTS pred_champion_bets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tournament_id TEXT NOT NULL, user_id INTEGER NOT NULL,
+      entry_id INTEGER NOT NULL, stake_micro INTEGER NOT NULL
+        CHECK (stake_micro > 0),
+      wallet TEXT NOT NULL, pay_tx_hash TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      payout_micro INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL, settled_at INTEGER,
+      UNIQUE(tournament_id, user_id))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_pred_champion_pay_tx
+     ON pred_champion_bets (pay_tx_hash)`,
+    `CREATE INDEX IF NOT EXISTS idx_pred_champion_tourney
+     ON pred_champion_bets (tournament_id, status)`,
+    `CREATE TABLE IF NOT EXISTS pred_champion_nonces (
+      user_id INTEGER PRIMARY KEY, tournament_id TEXT NOT NULL,
+      entry_id INTEGER NOT NULL, stake_micro INTEGER NOT NULL,
+      wallet TEXT NOT NULL, nonce TEXT NOT NULL,
+      expires_at INTEGER NOT NULL)`,
   ]},
   { version: 48, statements: [
     // lf-claim-sign-24des (Bos 24 Des 00:21): claim prize wajib
@@ -12579,10 +12607,15 @@ async function pvpDuelPublic(db, match, userId) {
 const TOURNEY_FILL_MS = 120000;
 const TOURNEY_READY_MS = 300000;
 const TOURNEY_KINDS = {
-  gems: { entry: 100, field: "gems", label: "Gems" },
-  aegis: { entry: 50, field: "token_tenths", label: "AEGIS" }, // 5 AEGIS = 50 tenths
-  zkltc: { entry: 100, field: "zkltc_micro", label: "zkLTC" }, // 0,0001 zkLTC testnet ramah
+  gems: { entry: 100, field: "gems", label: "Gems", size: 8 },
+  aegis: { entry: 50, field: "token_tenths", label: "AEGIS", size: 8 }, // 5 AEGIS = 50 tenths
+  zkltc: { entry: 100, field: "zkltc_micro", label: "zkLTC", size: 8 }, // biasa 8 orang, entry 0,0001
+  king: { entry: 1000, field: "zkltc_micro", label: "King Duel", size: 16 }, // King Duel tinggi: 16 peserta daftar dulu, entry 0,001
 };
+function tourneySize(t) {
+  return (t && t.bracket_size) || TOURNEY_KINDS[t.kind].size || 8;
+}
+function tourneyFinalRound(t) { return Math.round(Math.log2(tourneySize(t))); }
 async function tourneyCurrent(db, kind) {
   return db.prepare(`SELECT * FROM tournaments WHERE kind = ?
     AND status IN ('open','running') ORDER BY created_at DESC LIMIT 1`)
@@ -12603,20 +12636,34 @@ function tourneyPrizeTiers(kind) {
      walau persona mengisi kursi. Kekurangan pool entry manusia
      disubsidi treasury (dicatat ledger tournament_subsidy). */
   if (kind === "gems") return [400, 200, 100, 100];
-  if (kind === "zkltc") return [1000, 500, 250, 250]; // micro zkLTC: Bos 24 Des champion 0,001 runner 0,0005 semi 0,00025, entry tetap 0,0001
+  if (kind === "king") return [10000, 5000, 2500, 2500]; // King Duel micro: champion 0,01 runner 0,005 semi 0,0025
+  if (kind === "zkltc") return [1000, 500, 250, 250]; // biasa micro: champion 0,001 runner 0,0005 semi 0,00025
   return [160, 80, 40, 40]; // tenths AEGIS: 16/8/4/4
 }
 async function tourneyStart(db, t) {
   const entries = await tourneyEntries(db, t.id);
-  if (entries.length < 8) return false;
+  const size = tourneySize(t);
+  if (entries.length < size) return false;
+  /* Prediction champion King Duel: peserta daftar dulu sampai
+     16 penuh, jendela pilih champion 2 menit sebelum start. */
+  if (t.kind === "king" && size === 16) {
+    if (!t.prediction_closes_at) {
+      const closes = Date.now() + 120000;
+      await db.prepare(`UPDATE tournaments SET prediction_closes_at = ?
+        WHERE id = ? AND status = 'open' AND prediction_closes_at IS NULL`)
+        .bind(closes, t.id).run();
+      return false;
+    }
+    if (Date.now() < t.prediction_closes_at) return false;
+  }
   const now = Date.now();
   const upd = await db.prepare(`UPDATE tournaments
     SET status = 'running', started_at = ?
     WHERE id = ? AND status = 'open'`).bind(now, t.id).run();
   if (!upd.meta || upd.meta.changes !== 1) return false;
   const bySeat = {}; entries.forEach((e) => { bySeat[e.seat] = e; });
-  const pairs = [[1, 8], [2, 7], [3, 6], [4, 5]];
-  for (let i = 0; i < 4; i++)
+  const pairs = Array.from({ length: size / 2 }, (_, i) => [i + 1, size - i]);
+  for (let i = 0; i < pairs.length; i++)
     await db.prepare(`INSERT OR IGNORE INTO tournament_matches
       (tournament_id, round, slot, entry_a, entry_b, status, ready_at, created_at)
       VALUES (?, 1, ?, ?, ?, 'pending', ?, ?)`)
@@ -12630,11 +12677,15 @@ async function tourneyFillAndStart(db, t) {
   const humans = entries.filter((e) => !e.is_bot);
   if (!humans.length) return;
   const oldest = Math.min(...humans.map((e) => e.created_at));
-  if (entries.length < 8 && Date.now() - oldest < TOURNEY_FILL_MS) return;
-  if (entries.length < 8) {
+  const size = tourneySize(t);
+  /* Bos 24 Des: zkLTC biasa tanpa daftar — bayar entry langsung
+     main, kursi kosong langsung diisi. King Duel daftar dulu. */
+  if (t.kind !== "zkltc" && entries.length < size &&
+      Date.now() - oldest < TOURNEY_FILL_MS) return;
+  if (entries.length < size) {
     const usedNames = new Set(entries.map((e) => personaGlobalName(e.name, !!e.is_bot)));
     let seat = entries.length;
-    while (seat < 8) {
+    while (seat < size) {
       const persona = personaForRp(250 + seat * 90, t.id + "|" + seat);
       if (usedNames.has(persona.name)) {
         persona.name = PERSONA_NAMES[(PERSONA_NAMES.indexOf(persona.name) + seat + 1) % PERSONA_NAMES.length];
@@ -12655,7 +12706,7 @@ async function tourneyFillAndStart(db, t) {
     }
     entries = await tourneyEntries(db, t.id);
   }
-  if (entries.length >= 8) await tourneyStart(db, t);
+  if (entries.length >= size) await tourneyStart(db, t);
 }
 function tourneyEntryDeck(e) {
   try {
@@ -12715,15 +12766,15 @@ async function tourneyTryCreateMatch(db, t, tm, a, b) {
   return match;
 }
 async function tourneyFinish(db, t, entries, matches) {
-  const final = matches.find((m) => m.round === 3 && m.status === "done");
+  const finalRound = tourneyFinalRound(t);
+  const final = matches.find((m) => m.round === finalRound && m.status === "done");
   if (!final) return;
   const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
   const rankIds = [final.winner_entry,
     final.entry_a === final.winner_entry ? final.entry_b : final.entry_a];
-  for (const m of matches.filter((x) => x.round === 2))
-    rankIds.push(m.entry_a === m.winner_entry ? m.entry_b : m.entry_a);
-  for (const m of matches.filter((x) => x.round === 1))
-    rankIds.push(m.entry_a === m.winner_entry ? m.entry_b : m.entry_a);
+  for (let r = finalRound - 1; r >= 1; r--)
+    for (const m of matches.filter((x) => x.round === r))
+      rankIds.push(m.entry_a === m.winner_entry ? m.entry_b : m.entry_a);
   const humansRanked = rankIds.map((id) => byId[id]).filter((e) => e && !e.is_bot);
   if (!humansRanked.length) return;
   const tiers = tourneyPrizeTiers(t.kind);
@@ -12732,7 +12783,7 @@ async function tourneyFinish(db, t, entries, matches) {
      Bos 23 Des 23:46: persona/bot yang menang tidak dibayar,
      tidak dibuatkan claim, tier-nya tidak digeser ke manusia
      di bawahnya. Hanya pemenang manusia yang masuk prizes. */
-  rankIds.slice(0, 4).forEach((id, i) => {
+  rankIds.slice(0, tiers.length).forEach((id, i) => {
     const e = byId[id];
     if (e && !e.is_bot) prizes.set(e.id, tiers[i]);
   });
@@ -12760,12 +12811,13 @@ async function tourneyFinish(db, t, entries, matches) {
         (user_id, kind, detail, created_at)
       SELECT ?, 'tournament_prize', ?, ? WHERE ${gate}`)
       .bind(e.user_id, JSON.stringify({ tournamentId: t.id, kind: t.kind,
-        amount: t.kind === "aegis" ? amount / 10 : t.kind === "zkltc" ? amount / 1000000 : amount,
+        amount: t.kind === "aegis" ? amount / 10 : (t.kind === "zkltc" || t.kind === "king") ? amount / 1000000 : amount,
         currency: t.kind, champion: entryId === final.winner_entry }),
         now, t.id, token));
   }
   const prizeTotal = [...prizes.values()].reduce((x, y) => x + y, 0);
   const humanPrizePool = t.kind === "gems" ? 100 * humansRanked.length
+    : t.kind === "king" ? 800 * humansRanked.length
     : t.kind === "zkltc" ? 80 * humansRanked.length
     : 40 * humansRanked.length;
   const subsidy = Math.max(0, prizeTotal - humanPrizePool);
@@ -12776,11 +12828,11 @@ async function tourneyFinish(db, t, entries, matches) {
       .bind(humansRanked[0].user_id, JSON.stringify({
         tournamentId: t.id, kind: t.kind,
         amount: t.kind === "aegis" ? subsidy / 10
-          : t.kind === "zkltc" ? subsidy / 1000000 : subsidy,
+          : (t.kind === "zkltc" || t.kind === "king") ? subsidy / 1000000 : subsidy,
         currency: t.kind, from: "treasury",
         humans: humansRanked.length }), now, t.id, token));
   }
-  if (t.kind === "zkltc") {
+  if (t.kind === "zkltc" || t.kind === "king") {
     /* Fee 20% zkLTC tetap di treasury (entry sudah on-chain ke
        treasury / saldo in-game); dicatat ledger, bukan dicetak. */
     stmts.push(db.prepare(`INSERT INTO transactions
@@ -12788,7 +12840,7 @@ async function tourneyFinish(db, t, entries, matches) {
       SELECT ?, 'tournament_fee', ?, ? WHERE ${gate}`)
       .bind(humansRanked[0].user_id, JSON.stringify({
         tournamentId: t.id, kind: t.kind,
-        feeZkltc: 20 * humansRanked.length / 1000000,
+        feeZkltc: (t.kind === "king" ? 200 : 20) * humansRanked.length / 1000000,
         currency: "zkltc", to: "treasury" }), now, t.id, token));
   }
   if (t.kind === "aegis") {
@@ -12803,7 +12855,10 @@ async function tourneyFinish(db, t, entries, matches) {
     stmts.push(...split2.stmts);
   }
   const results = await db.batch(stmts);
-  return results[0].meta && results[0].meta.changes === 1;
+  const finishedNow = results[0].meta && results[0].meta.changes === 1;
+  if (finishedNow && t.kind === "king")
+    await settleChampionBets(db, t.id, final.winner_entry).catch(() => {});
+  return finishedNow;
 }
 async function tourneyAdvanceOne(db, t) {
   if (t.status === "open") { await tourneyFillAndStart(db, t); }
@@ -12861,7 +12916,7 @@ async function tourneyAdvanceOne(db, t) {
       }
     }
     matches = await tourneyMatches(db, t.id);
-    for (const round of [1, 2]) {
+    for (let round = 1; round < tourneyFinalRound(fresh); round++) {
       const cur = matches.filter((m) => m.round === round);
       const next = matches.filter((m) => m.round === round + 1);
       if (cur.length && cur.every((m) => m.status === "done") &&
@@ -12876,7 +12931,7 @@ async function tourneyAdvanceOne(db, t) {
         changed = true;
       }
     }
-    const final = matches.find((m) => m.round === 3);
+    const final = matches.find((m) => m.round === tourneyFinalRound(fresh));
     if (final && final.status === "done") {
       await tourneyFinish(db, fresh, entries, matches);
       return;
@@ -12892,11 +12947,12 @@ async function tourneyAdvance(db) {
 }
 function tourneyDisplayAmount(kind, amount) {
   return kind === "aegis" ? amount / 10
-    : kind === "zkltc" ? amount / 1000000 : amount;
+    : (kind === "zkltc" || kind === "king") ? amount / 1000000 : amount;
 }
 async function tourneyUnclaimedPrizes(db, userId) {
   const out = { gems: { amount: 0, count: 0 },
-    aegis: { amount: 0, count: 0 }, zkltc: { amount: 0, count: 0 } };
+    aegis: { amount: 0, count: 0 }, zkltc: { amount: 0, count: 0 },
+    king: { amount: 0, count: 0 } };
   const rows = await db.prepare(`SELECT t.kind AS kind,
       COALESCE(SUM(e.prize_amount), 0) AS amount, COUNT(*) AS count
     FROM tournament_entries e
@@ -12921,15 +12977,18 @@ async function tourneyView(db, user) {
     if (!t) t = await db.prepare(`SELECT * FROM tournaments
       WHERE kind = ? ORDER BY created_at DESC LIMIT 1`).bind(kind).first();
     if (!t) { out[kind] = { kind, status: "open", entries: [], matches: [],
+      bracketSize: TOURNEY_KINDS[kind].size, predictionClosesAt: null,
       seatsTaken: 0, humans: 0, fillAt: null, champion: null, myMatchId: null,
       prizes: tourneyPrizeTiers(kind)
-        .map((v) => kind === "aegis" ? v / 10 : kind === "zkltc" ? v / 1000000 : v),
+        .map((v) => kind === "aegis" ? v / 10 : (kind === "zkltc" || kind === "king") ? v / 1000000 : v),
       prizeNote: kind === "aegis"
         ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · 20% fee to Holder Pool"
+        : kind === "king"
+        ? "16 duelists · register first · Champion 0.01 · Runner-up 0.005 zkLTC · predict champion before start"
         : kind === "zkltc"
-        ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · prize zkLTC balance (entry / Premium)"
+        ? "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC"
         : "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall",
-      myEntry: null, myUnclaimedPrize: unclaimed[kind], entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.0001 : 100 }; continue; }
+      myEntry: null, myUnclaimedPrize: unclaimed[kind], entryFee: kind === "aegis" ? 5 : kind === "king" ? 0.001 : kind === "zkltc" ? 0.0001 : 100 }; continue; }
     const entries = await tourneyEntries(db, t.id);
     const matches = await tourneyMatches(db, t.id);
     const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
@@ -12945,16 +13004,20 @@ async function tourneyView(db, user) {
       .map((e) => e.created_at)) : null;
     out[kind] = {
       kind, id: t.id, status: t.status,
-      entryFee: kind === "aegis" ? 5 : kind === "zkltc" ? 0.0001 : 100,
+      bracketSize: tourneySize(t),
+      predictionClosesAt: t.prediction_closes_at || null,
+      entryFee: kind === "aegis" ? 5 : kind === "king" ? 0.001 : kind === "zkltc" ? 0.0001 : 100,
       seatsTaken: entries.length, humans,
       fillAt: t.status === "open" && oldest
         ? oldest + TOURNEY_FILL_MS : null,
       prizes: tourneyPrizeTiers(kind)
-        .map((v) => kind === "aegis" ? v / 10 : kind === "zkltc" ? v / 1000000 : v),
+        .map((v) => kind === "aegis" ? v / 10 : (kind === "zkltc" || kind === "king") ? v / 1000000 : v),
       prizeNote: kind === "aegis"
         ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · 20% fee to Holder Pool"
+        : kind === "king"
+        ? "16 duelists · register first · Champion 0.01 · Runner-up 0.005 zkLTC · predict champion before start"
         : kind === "zkltc"
-        ? "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · prize zkLTC balance (entry / Premium)"
+        ? "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC"
         : "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall",
       entries: entries.map((e) => ({ seat: e.seat,
         name: personaGlobalName(e.name, !!e.is_bot),
@@ -12985,6 +13048,147 @@ async function tourneyView(db, user) {
     };
   }
   return out;
+}
+
+/* ---------- PREDICTION CHAMPION KING DUEL (Bos 24 Des) ----------
+   King Duel 16 peserta daftar dulu penuh -> jendela 2 menit pilih champion
+   sebelum bracket start. Stake zkLTC dibayar wallet terhubung ke
+   treasury (plain transfer, tx sekali pakai) + sign pesan wallet
+   terikat turnamen/pilihan/stake/nonce. Peserta bracket tidak bisa
+   predict (termasuk diri sendiri). Pool pari-mutuel stake asli,
+   fee 5% profit, pool satu sisi / tidak ada pemilih champion =
+   refund penuh. Payout masuk prize zkLTC balance (claim sign ke
+   wallet di menu Wallet). Persona champion: hadiah Tournament
+   persona tetap tidak dibayar; bettor yang memilihnya menang pool. */
+const PRED_CHAMPION_STAKES = [100, 500, 1000]; // micro zkLTC
+async function championTournament(db) {
+  await tourneyAdvance(db).catch(() => {});
+  let t = await tourneyCurrent(db, "king");
+  if (!t) t = await db.prepare(`SELECT * FROM tournaments
+    WHERE kind = 'king' ORDER BY created_at DESC LIMIT 1`).first();
+  return t;
+}
+async function championPublic(db, user) {
+  const t = await championTournament(db);
+  if (!t) return { status: "waiting", bracketSize: 16, entries: [],
+    poolMicro: 0, bettors: 0, closesAt: null, myBet: null,
+    isParticipant: false, stakes: PRED_CHAMPION_STAKES };
+  const entries = await tourneyEntries(db, t.id);
+  const bets = (await db.prepare(`SELECT * FROM pred_champion_bets
+    WHERE tournament_id = ?`).bind(t.id).all()).results || [];
+  const poolByEntry = {}; let poolMicro = 0;
+  for (const b of bets) {
+    poolByEntry[b.entry_id] = (poolByEntry[b.entry_id] || 0) + b.stake_micro;
+    poolMicro += b.stake_micro;
+  }
+  const mine = bets.find((b) => b.user_id === user.id) || null;
+  const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
+  return {
+    tournamentId: t.id, status: t.status,
+    bracketSize: tourneySize(t), seatsTaken: entries.length,
+    closesAt: t.prediction_closes_at || null,
+    bettingOpen: t.status === "open" && tourneySize(t) === 16 &&
+      entries.length >= 16 && !!t.prediction_closes_at &&
+      Date.now() < t.prediction_closes_at,
+    champion: byId[t.champion_entry]
+      ? personaGlobalName(byId[t.champion_entry].name, !!byId[t.champion_entry].is_bot) : null,
+    entries: entries.map((e) => {
+      const pool = poolByEntry[e.id] || 0;
+      const rp = tourneyEntryDeck(e).rp;
+      return { id: e.id, seat: e.seat,
+        name: personaGlobalName(e.name, !!e.is_bot),
+        rp: rp != null ? rp : null,
+        poolMicro: pool,
+        pct: poolMicro ? Math.round(pool / poolMicro * 100) : 0,
+        odds: pool ? Math.round(poolMicro / pool * 10) / 10 : null,
+        me: e.user_id === user.id };
+    }),
+    poolMicro, bettors: bets.length,
+    isParticipant: entries.some((e) => e.user_id === user.id),
+    stakes: PRED_CHAMPION_STAKES,
+    myBet: mine ? { entryId: mine.entry_id,
+      pickName: byId[mine.entry_id]
+        ? personaGlobalName(byId[mine.entry_id].name, !!byId[mine.entry_id].is_bot) : null,
+      stakeMicro: mine.stake_micro, status: mine.status,
+      payoutMicro: mine.payout_micro || 0,
+      payTxHash: mine.pay_tx_hash } : null,
+  };
+}
+async function settleChampionBets(db, tournamentId, championEntry) {
+  const bets = (await db.prepare(`SELECT * FROM pred_champion_bets
+    WHERE tournament_id = ? AND status = 'open'`)
+    .bind(tournamentId).all()).results || [];
+  if (!bets.length) return;
+  const total = bets.reduce((a, b) => a + b.stake_micro, 0);
+  const winPool = bets.filter((b) => b.entry_id === championEntry)
+    .reduce((a, b) => a + b.stake_micro, 0);
+  const losePool = total - winPool;
+  for (const b of bets) {
+    let payout = 0, status = "settled";
+    if (!winPool || !losePool) { payout = b.stake_micro; status = "refunded"; }
+    else if (b.entry_id === championEntry)
+      payout = b.stake_micro + Math.floor(
+        b.stake_micro / winPool * losePool * (100 - PRED_FEE_PCT) / 100);
+    const now = Date.now();
+    const stmts = [];
+    if (payout > 0) stmts.push(db.prepare(
+      `UPDATE economy SET zkltc_micro = zkltc_micro + ?, updated_at = ?
+       WHERE user_id = ? AND EXISTS (SELECT 1 FROM pred_champion_bets
+         WHERE id = ? AND status = 'open')`)
+      .bind(payout, now, b.user_id, b.id));
+    stmts.push(db.prepare(`UPDATE pred_champion_bets
+      SET status = ?, payout_micro = ?, settled_at = ?
+      WHERE id = ? AND status = 'open'`)
+      .bind(status, payout, now, b.id));
+    stmts.push(db.prepare(`INSERT INTO transactions
+      (user_id, kind, detail, created_at)
+      SELECT ?, 'pred_champion_settle', ?, ?
+      WHERE EXISTS (SELECT 1 FROM pred_champion_bets
+        WHERE id = ? AND settled_at = ?)`)
+      .bind(b.user_id, JSON.stringify({ tournamentId,
+        entryId: b.entry_id, championEntry,
+        stakeMicro: b.stake_micro, payoutMicro: payout,
+        status, feePct: PRED_FEE_PCT }), now, b.id, now));
+    await db.batch(stmts);
+  }
+}
+async function sweepChampionSettlements(db) {
+  const rows = (await db.prepare(`SELECT t.id, t.champion_entry
+    FROM tournaments t WHERE t.kind = 'king' AND t.status = 'finished'
+      AND t.champion_entry IS NOT NULL AND EXISTS (
+        SELECT 1 FROM pred_champion_bets b
+        WHERE b.tournament_id = t.id AND b.status = 'open')
+    LIMIT 10`).all()).results || [];
+  for (const r of rows)
+    await settleChampionBets(db, r.id, r.champion_entry).catch(() => {});
+}
+function championSignMessage(user, wallet, tournamentId, entryName, stakeMicro, nonce) {
+  const amount = fmtScaled(BigInt(stakeMicro) * 1000000000000n, 18);
+  return `LiteForge Duel Arena: predict King Duel champion.\n` +
+    `Account: ${user.username}\nTournament: ${tournamentId}\n` +
+    `Champion pick: ${entryName}\nStake: ${amount} zkLTC\n` +
+    `Wallet: ${wallet}\nChain: ${CHAIN_ID}\nNonce: ${nonce}`;
+}
+async function championBetContext(db, user, tournamentId, entryId, stakeMicro) {
+  if (!PRED_CHAMPION_STAKES.includes(stakeMicro))
+    return { error: "Stake must be 0.0001, 0.0005, or 0.001 zkLTC.", status: 400 };
+  const t = await db.prepare("SELECT * FROM tournaments WHERE id = ?")
+    .bind(tournamentId).first();
+  if (!t || t.kind !== "king" || tourneySize(t) !== 16)
+    return { error: "King Duel not found.", status: 404 };
+  const entries = await tourneyEntries(db, t.id);
+  const entry = entries.find((e) => e.id === entryId);
+  if (!entry) return { error: "Champion pick not in this bracket.", status: 400 };
+  if (entries.some((e) => e.user_id === user.id))
+    return { error: "Tournament participants cannot predict this bracket.", status: 403 };
+  if (t.status !== "open" || entries.length < 16 ||
+      !t.prediction_closes_at || Date.now() >= t.prediction_closes_at)
+    return { error: "Champion prediction is closed — bracket is starting.", status: 409 };
+  const existing = await db.prepare(`SELECT id FROM pred_champion_bets
+    WHERE tournament_id = ? AND user_id = ?`).bind(t.id, user.id).first();
+  if (existing)
+    return { error: "You already predicted this champion.", status: 409 };
+  return { t, entries, entry };
 }
 
 /* ---------- TOURNAMENT PREDICTION (Bos 23 Des, redesign Prediction) --
@@ -13197,6 +13401,7 @@ function tourneyEntryRp(e) {
 }
 function tourneyEntryLabel(kind) {
   return kind === "aegis" ? "5 AEGIS"
+    : kind === "king" ? "0.001 zkLTC"
     : kind === "zkltc" ? "0.0001 zkLTC" : "100 Gems";
 }
 async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine, market) {
@@ -13621,12 +13826,13 @@ async function pvpRoute(db, request, route, method) {
       return json({ error: "This bracket already started — wait for the next one." }, 409);
     if (!t) {
       const id = "tourney_" + kind + "_" + randomHex(8);
-      await db.prepare(`INSERT INTO tournaments (id, kind, status, created_at)
-        VALUES (?, ?, 'open', ?)`).bind(id, kind, Date.now()).run();
+      await db.prepare(`INSERT INTO tournaments
+        (id, kind, status, created_at, bracket_size)
+        VALUES (?, ?, 'open', ?, ?)`).bind(id, kind, Date.now(), spec.size).run();
       t = await db.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
     }
     const entries = await tourneyEntries(db, t.id);
-    if (entries.length >= 8)
+    if (entries.length >= tourneySize(t))
       return json({ error: "This bracket is full." }, 409);
     const seat = entries.length + 1;
     /* lf-exchange-menu-22des: entry zkLTC bayar langsung wallet
@@ -13635,7 +13841,7 @@ async function pvpRoute(db, request, route, method) {
        hadiah zkLTC tidak cukup. Saldo hadiah lama tetap dipakai
        lebih dulu, tidak hilang. */
     let paidDirect = false;
-    if (kind === "zkltc") {
+    if (kind === "zkltc" || kind === "king") {
       await ensureEconomy(db, user);
       const bal = await db.prepare(
         "SELECT zkltc_micro AS v FROM economy WHERE user_id = ?")
@@ -13644,13 +13850,13 @@ async function pvpRoute(db, request, route, method) {
         const payTxHash = typeof body.payTxHash === "string"
           ? body.payTxHash.trim().toLowerCase() : "";
         if (!/^0x[0-9a-f]{64}$/.test(payTxHash))
-          return json({ error: "Pay the 0.0001 zkLTC entry from your linked wallet first." }, 400);
+          return json({ error: "Pay the " + (spec.entry / 1000000) + " zkLTC entry from your linked wallet first." }, 400);
         const linked = await linkedWallet(db, user.id);
         if (!linked)
           return json({ error: "Connect and link your wallet first." }, 400);
         const v = await verifyPlainZkPayment({
           wallet: linked.address, treasury: TREASURY_ADDRESS,
-          price_wei: "100000000000000",
+          price_wei: (BigInt(spec.entry) * 1000000000000n).toString(),
           created_at: Date.now() - 30 * 60 * 1000 }, payTxHash);
         if (v.error) return json({ error: v.error, code: v.code }, v.status || 400);
         if (!(await claimPaymentTx(db, payTxHash, "tournament_entry",
@@ -13673,7 +13879,7 @@ async function pvpRoute(db, request, route, method) {
       AND EXISTS (SELECT 1 FROM tournaments WHERE id = '${t.id}'
         AND status = 'open')
       AND (SELECT COUNT(*) FROM tournament_entries
-        WHERE tournament_id = '${t.id}') < 8
+        WHERE tournament_id = '${t.id}') < ${tourneySize(t)}
       AND NOT EXISTS (SELECT 1 FROM tournament_entries e
         JOIN tournaments tt ON tt.id = e.tournament_id
         WHERE e.user_id = ${user.id}
@@ -13693,7 +13899,7 @@ async function pvpRoute(db, request, route, method) {
             now, now),
         gatedLedgerStmt(db, user.id, req, "tournament_entry",
           { tournamentId: t.id, kind,
-            amount: kind === "aegis" ? 5 : kind === "zkltc" ? 0.0001 : 100, currency: kind, seat }),
+            amount: kind === "aegis" ? 5 : (kind === "zkltc" || kind === "king") ? spec.entry / 1000000 : 100, currency: kind, seat }),
       ]);
     } catch (e) {
       await econRequestAbort(db, user.id, req);
@@ -13712,8 +13918,8 @@ async function pvpRoute(db, request, route, method) {
       if (!bal || bal.v < spec.entry)
         return json({ error: kind === "aegis"
           ? "Not enough AEGIS — entry is 5 AEGIS."
-          : kind === "zkltc"
-          ? "Not enough prize zkLTC balance — pay the 0.0001 zkLTC entry from your wallet."
+          : (kind === "zkltc" || kind === "king")
+          ? "Not enough prize zkLTC balance — pay the " + (spec.entry / 1000000) + " zkLTC entry from your wallet."
           : "Not enough Gems — entry is 100 Gems." }, 400);
       return json({ error: "Entry rejected — bracket full or seat already taken." }, 409);
     }
@@ -18879,6 +19085,7 @@ export async function onRequest(context) {
          supaya daftar yang tampil = keadaan server terbaru. */
       await tourneyAdvance(db).catch(() => {});
       await sweepTourneyDuelSettlements(db, null).catch(() => {});
+      await sweepChampionSettlements(db).catch(() => {});
       const holderInfo = await isNftHolderOnChain(db, user.id);
       const holder = predHolderPublic(holderInfo);
       return json({ ok: true, holder,
@@ -18889,7 +19096,117 @@ export async function onRequest(context) {
         betCurrency: holder.betCurrency,
         holderBonusCurrency: holder.holderBonusCurrency,
         feePct: PRED_FEE_PCT, serverTime: Date.now(),
+        champion: await championPublic(db, user),
         duels: await listTourneyDuels(db, user, holderInfo) });
+    }
+
+    if (route === "pred/champion-nonce" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      const body = await request.json().catch(() => ({}));
+      const tournamentId = String(body.tournamentId || "");
+      const entryId = Number(body.entryId) || 0;
+      const stakeMicro = Number(body.stakeMicro) || 0;
+      await tourneyAdvance(db).catch(() => {});
+      const ctx = await championBetContext(db, user, tournamentId, entryId, stakeMicro);
+      if (ctx.error) return json({ error: ctx.error }, ctx.status);
+      const w = await linkedWallet(db, user.id);
+      if (!w || !isAddress(w.address))
+        return json({ error: "Connect and link your wallet first." }, 403);
+      const wallet = w.address.toLowerCase();
+      const nonce = randomHex(16), expires = Date.now() + 10 * 60 * 1000;
+      await db.prepare(`INSERT INTO pred_champion_nonces
+        (user_id, tournament_id, entry_id, stake_micro, wallet, nonce, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET tournament_id = ?,
+          entry_id = ?, stake_micro = ?, wallet = ?, nonce = ?,
+          expires_at = ?`)
+        .bind(user.id, tournamentId, entryId, stakeMicro, wallet, nonce,
+          expires, tournamentId, entryId, stakeMicro, wallet, nonce, expires).run();
+      const entryName = personaGlobalName(ctx.entry.name, !!ctx.entry.is_bot);
+      return json({ ok: true, expiresAt: expires,
+        message: championSignMessage(user, wallet, tournamentId,
+          entryName, stakeMicro, nonce) });
+    }
+
+    if (route === "pred/champion-bet" && method === "POST") {
+      const user = await currentUser(db, request);
+      if (!user) return json({ error: "Not logged in." }, 401);
+      await ensureEconomy(db, user);
+      if (!(await claimRateSlot(db, `predchampion|${ip}|${user.id}`, 30,
+          RATE_WINDOW_MS)))
+        return json({ error: "Too many predictions. Try again in a few minutes." }, 429);
+      const body = await request.json().catch(() => ({}));
+      const tournamentId = String(body.tournamentId || "");
+      const entryId = Number(body.entryId) || 0;
+      const stakeMicro = Number(body.stakeMicro) || 0;
+      const payTxHash = typeof body.payTxHash === "string"
+        ? body.payTxHash.trim().toLowerCase() : "";
+      if (!/^0x[0-9a-f]{64}$/.test(payTxHash))
+        return json({ error: "Pay the zkLTC stake from your linked wallet first." }, 400);
+      await tourneyAdvance(db).catch(() => {});
+      const ctx = await championBetContext(db, user, tournamentId, entryId, stakeMicro);
+      if (ctx.error) return json({ error: ctx.error }, ctx.status);
+      const w = await linkedWallet(db, user.id);
+      if (!w || !isAddress(w.address))
+        return json({ error: "Connect and link your wallet first." }, 403);
+      const wallet = w.address.toLowerCase();
+      const nonceRow = await db.prepare(
+        "SELECT * FROM pred_champion_nonces WHERE user_id = ?")
+        .bind(user.id).first().catch(() => null);
+      if (!nonceRow || nonceRow.expires_at < Date.now() ||
+          nonceRow.tournament_id !== tournamentId ||
+          nonceRow.entry_id !== entryId ||
+          nonceRow.stake_micro !== stakeMicro ||
+          nonceRow.wallet !== wallet ||
+          typeof body.signature !== "string") {
+        if (nonceRow) await db.prepare(
+          "DELETE FROM pred_champion_nonces WHERE user_id = ?")
+          .bind(user.id).run().catch(() => null);
+        return json({ error: "Sign the champion prediction message in your wallet first." }, 403);
+      }
+      const entryName = personaGlobalName(ctx.entry.name, !!ctx.entry.is_bot);
+      const message = championSignMessage(user, wallet, tournamentId,
+        entryName, stakeMicro, nonceRow.nonce);
+      const recovered = recoverAddress(
+        eip191Hash(enc.encode(message)), body.signature);
+      await db.prepare("DELETE FROM pred_champion_nonces WHERE user_id = ?")
+        .bind(user.id).run().catch(() => null);
+      if (!recovered || recovered.toLowerCase() !== wallet)
+        return json({ error: "Wallet signature does not match the linked wallet." }, 401);
+      const v = await verifyPlainZkPayment({
+        wallet, treasury: TREASURY_ADDRESS,
+        price_wei: (BigInt(stakeMicro) * 1000000000000n).toString(),
+        created_at: Date.now() - 30 * 60 * 1000 }, payTxHash);
+      if (v.error) return json({ error: v.error, code: v.code }, v.status || 400);
+      if (!(await claimPaymentTx(db, payTxHash, "pred_champion_stake",
+            tournamentId + ":" + user.id, user.id)))
+        return json({ error: "That payment was already used for a prediction." }, 409);
+      /* Recheck jendela sesudah verifikasi on-chain. */
+      const ctx2 = await championBetContext(db, user, tournamentId, entryId, stakeMicro);
+      if (ctx2.error) return json({ error: ctx2.error }, ctx2.status);
+      const now = Date.now();
+      const ins = await db.prepare(`INSERT OR IGNORE INTO pred_champion_bets
+        (tournament_id, user_id, entry_id, stake_micro, wallet,
+         pay_tx_hash, status, created_at)
+        SELECT ?, ?, ?, ?, ?, ?, 'open', ?
+        WHERE EXISTS (SELECT 1 FROM tournaments
+          WHERE id = ? AND kind = 'king' AND status = 'open'
+            AND bracket_size = 16 AND prediction_closes_at > ?)
+          AND NOT EXISTS (SELECT 1 FROM tournament_entries
+            WHERE tournament_id = ? AND user_id = ?)`)
+        .bind(tournamentId, user.id, entryId, stakeMicro, wallet,
+          payTxHash, now, tournamentId, now, tournamentId, user.id).run();
+      if (!ins.meta || ins.meta.changes !== 1)
+        return json({ error: "Champion prediction closed or already placed." }, 409);
+      await db.prepare(`INSERT INTO transactions
+        (user_id, kind, detail, created_at) VALUES (?, 'pred_champion_bet', ?, ?)`)
+        .bind(user.id, JSON.stringify({ tournamentId, entryId,
+          pickName: entryName, stakeMicro, wallet, payTxHash }), now).run();
+      return json({ ok: true, tournamentId, entryId,
+        pickName: entryName, stakeMicro,
+        champion: await championPublic(db, user),
+        state: await syncMirror(db, user) });
     }
 
     if (route === "pred/tournament-bet" && method === "POST") {
