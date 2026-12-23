@@ -12,13 +12,13 @@ try{
  const cdp=(method,params={})=>new Promise(res=>{const id=++idc;pending.set(id,res);ws.send(JSON.stringify({id,method,params}))});
  await cdp("Page.enable");await cdp("Runtime.enable");await cdp("Network.enable");await cdp("Network.setCacheDisabled",{cacheDisabled:true});
  const ev=async expr=>{const r=await cdp("Runtime.evaluate",{expression:expr,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)return{err:JSON.stringify(r.result.exceptionDetails).slice(0,800)};return r.result.result.value};
- const shot=async name=>{const r=await cdp("Page.captureScreenshot",{format:"png"});fs.writeFileSync(path.join(shots,name),Buffer.from(r.result.data,"base64"))};
+ const shot=async name=>{const r=await cdp("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});fs.writeFileSync(path.join(shots,name),Buffer.from(r.result.data,"base64"))};
  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:2,mobile:true});
  await cdp("Page.navigate",{url:"http://localhost:8824/"});await sleep(5000);await ev(`(()=>{try{go("home")}catch(e){}return 1})()`);await sleep(1200);
  const cases=[["proc","Claim sent — confirming on-chain. Do not claim again.",6000],["ok","Claim berhasil — 0.00032 zkLTC masuk wallet ✓",6000],["err","Claim failed — try again in a moment.",6000],["ok","★ Prediction WON — BTC up? · payout 120 Gems",6000],["err","✕ Prediction lost — BTC up? · 50 Gems lost",6000],["proc","↩ Prediction refunded — BTC up? · stake returned 50 Gems",6000],["ok","◆ +100 Gems claimed",6000],["info","Music on",6000]];
  for(const [kind,msg,ms] of cases){
    await ev(`toast(${JSON.stringify(msg)},${ms})`);await sleep(700);
-   const m=await ev(`(()=>{const t=document.querySelector("#toast"),r=t.getBoundingClientRect(),cs=getComputedStyle(t);return{cls:t.className,w:Math.round(r.width),h:Math.round(r.height),left:Math.round(r.left),right:Math.round(r.right),radius:cs.borderRadius,bg:cs.backgroundImage,icon:!!t.querySelector(".tic svg"),close:!!t.querySelector(".tclose"),bar:!!t.querySelector(".tbar"),text:t.querySelector(".ttx")?.textContent,overflow:document.documentElement.scrollWidth>390}})()`);
+   const m=await ev(`(()=>{const t=document.querySelector("#toast"),r=t.getBoundingClientRect(),cs=getComputedStyle(t);return{cls:t.className,w:Math.round(r.width),h:Math.round(r.height),left:Math.round(r.left),right:Math.round(r.right),top:Math.round(r.top),bottom:Math.round(r.bottom),vh:innerHeight,radius:cs.borderRadius,bg:cs.backgroundImage,icon:!!t.querySelector(".tic svg"),close:!!t.querySelector(".tclose"),bar:!!t.querySelector(".tbar"),text:t.querySelector(".ttx")?.textContent,overflow:document.documentElement.scrollWidth>390,opacity:cs.opacity,vis:cs.visibility,display:cs.display,z:cs.zIndex,hit:document.elementFromPoint(195,708)?.id||document.elementFromPoint(195,708)?.className}})()`);
    console.log(kind,JSON.stringify(m));
    ck(kind+" class",m.cls.includes("t-"+kind),m.cls);
    ck(kind+" kecil 332x64",m.w===332&&m.h>=64&&m.h<=72,JSON.stringify(m));
