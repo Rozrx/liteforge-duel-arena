@@ -9614,6 +9614,56 @@ function pvpFinalizeReadingPauses(state, now, endingUserId = null) {
   }
   return shift;
 }
+/* lf-replay-pause-23des (Bos timeout karena tidak bisa summon):
+   deadline giliran ditahan selama klien memutar replay chain/
+   giliran lawan sampai klien siap. Sekali per giliran pemain,
+   maks 45 dtk, total 10 menit/match; end menggeser deadline
+   sebesar replay yang benar-benar dipakai. */
+const PVP_REPLAY_PAUSE_MS = 45000;
+const PVP_REPLAY_PAUSE_TOTAL_MS = 600000;
+function pvpReplayPauseShift(state, now = Date.now()) {
+  const rp = state.replayPause;
+  if (!rp) return 0;
+  return Math.max(0, Math.min(now - rp.startedAt, rp.capMs));
+}
+function pvpReplayPauseActive(state, now = Date.now()) {
+  const rp = state.replayPause;
+  return !!rp && now - rp.startedAt < rp.capMs;
+}
+function pvpFinalizeReplayPause(state, now = Date.now()) {
+  const rp = state.replayPause;
+  if (!rp) return 0;
+  const shift = pvpReplayPauseShift(state, now);
+  state.deadline = (state.deadline || now) + shift;
+  if (state.endTurnGrace && state.endTurnGrace.capAt)
+    state.endTurnGrace.capAt += shift;
+  if (state.endTurnIntent && state.endTurnIntent.graceUntil)
+    state.endTurnIntent.graceUntil += shift;
+  if (state.pending) {
+    if (state.pending.ackDeadline) state.pending.ackDeadline += shift;
+    if (state.pending.deadline) state.pending.deadline += shift;
+  }
+  state.replayPauseTotalMs = (state.replayPauseTotalMs || 0) + shift;
+  if (!Array.isArray(state.replayPauseUsed)) state.replayPauseUsed = [];
+  const key = rp.userId + ":" + rp.turnCount;
+  if (!state.replayPauseUsed.includes(key))
+    state.replayPauseUsed.push(key);
+  state.replayPauseUsed = state.replayPauseUsed.slice(-80);
+  delete state.replayPause;
+  return shift;
+}
+async function pvpLogRejected(db, match, userId, action, error, state) {
+  try {
+    await db.prepare(`INSERT INTO pvp_actions (match_id, user_id, action, version_after, created_at)
+      VALUES (?, ?, ?, ?, ?)`)
+      .bind(match.id, userId, JSON.stringify({ type: "rejected",
+        action: action || {}, error: String(error || "").slice(0, 160),
+        phase: state ? state.phase : null,
+        turnCount: state ? state.turnCount : null,
+        turnUser: state ? state.turnUser : null }),
+        match.version, Date.now()).run();
+  } catch (e) {}
+}
 /* Turn timer: expiry auto-passes; PVP_MAX_TIMEOUTS timeouts = forfeit.
    Runs on every poll/action so a disconnected player cannot stall a
    duel forever, and a reconnecting player finds the state intact. */
@@ -9657,6 +9707,11 @@ async function pvpApplyTimeout(db, match) {
       return match;
     }
     if (shift && !(await pvpPersist(db, match, state))) return match;
+  }
+  if (state.replayPause) {
+    if (pvpReplayPauseActive(state)) return match;
+    const _rshift = pvpFinalizeReplayPause(state, Date.now());
+    if (_rshift && !(await pvpPersist(db, match, state))) return match;
   }
   if (state.pending) {
     /* Deadline respons baru jalan sesudah prompt benar-benar tampil
@@ -9734,7 +9789,13 @@ function pvpView(match, userId) {
         ? { id: pvpFieldOf(state, userId).id, mine: true } : null,
     deadline: PVP_NO_TIMER_MODES.has(state.mode) ? null
       : state.deadline +
-        (match.status === "active" ? pvpReadingPauseShift(state) : 0),
+        (match.status === "active"
+          ? pvpReadingPauseShift(state) + pvpReplayPauseShift(state) : 0),
+    replayPause: match.status === "active" &&
+      pvpReplayPauseActive(state) ? {
+        mine: state.replayPause.userId === userId,
+        turnCount: state.replayPause.turnCount,
+      } : null,
     readingPause: match.status === "active" &&
       pvpReadingPauseActive(state) ? {
         mine: !!pvpReadingPauses(state)[userId],
@@ -9755,9 +9816,11 @@ function pvpView(match, userId) {
       id: state.pending.id, stage: state.pending.stage,
       mine: state.pending.responderId === userId,
       deadline: state.pending.deadline
-        ? state.pending.deadline + pvpReadingPauseShift(state) : null,
+        ? state.pending.deadline + pvpReadingPauseShift(state) +
+          pvpReplayPauseShift(state) : null,
       ackDeadline: state.pending.ackDeadline
-        ? state.pending.ackDeadline + pvpReadingPauseShift(state) : null,
+        ? state.pending.ackDeadline + pvpReadingPauseShift(state) +
+          pvpReplayPauseShift(state) : null,
       acked: !!state.pending.ackedAt,
       responseMs: PVP_RESPONSE_MS,
       trapId: state.pending.responderId === userId ? state.pending.trapId : null,
@@ -13354,6 +13417,63 @@ async function pvpRoute(db, request, route, method) {
     }
     return reply(true, true, capMs);
   }
+  if ((route === "pvp/replay-pause/start" ||
+       route === "pvp/replay-pause/end") && method === "POST") {
+    let match = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+      .bind(String(body.matchId || "")).first();
+    if (!match || (match.p1 !== user.id && match.p2 !== user.id))
+      return json({ error: "Match not found." }, 404);
+    match = await pvpApplyTimeout(db, match);
+    if (match.status !== "active")
+      return json({ ok: true, paused: false, serverNow: Date.now(),
+                    version: match.version });
+    const state = JSON.parse(match.state);
+    const reply = (paused) => json({ ok: true, paused,
+      deadline: state.deadline + pvpReadingPauseShift(state) +
+        pvpReplayPauseShift(state),
+      serverNow: Date.now(), version: match.version });
+    if (route === "pvp/replay-pause/end") {
+      if (!state.replayPause || state.replayPause.userId !== user.id)
+        return reply(false);
+      pvpFinalizeReplayPause(state, Date.now());
+      if (!(await pvpPersist(db, match, state))) {
+        const fresh = await db.prepare(
+          "SELECT * FROM pvp_matches WHERE id = ?").bind(match.id).first();
+        if (!fresh || fresh.status !== "active" ||
+            !JSON.parse(fresh.state).replayPause)
+          return json({ ok: true, paused: false, serverNow: Date.now(),
+                        version: fresh ? fresh.version : match.version });
+        return json({ error: "The duel state changed — refreshed.",
+                      view: pvpView(fresh, user.id) }, 409);
+      }
+      return reply(false);
+    }
+    const turnCount = Number(body.turnCount);
+    if (state.turnUser !== user.id || state.winner ||
+        turnCount !== state.turnCount) return reply(false);
+    if (state.replayPause && state.replayPause.userId === user.id &&
+        state.replayPause.turnCount === turnCount) return reply(true);
+    if (state.replayPause) pvpFinalizeReplayPause(state, Date.now());
+    const key = user.id + ":" + turnCount;
+    if ((state.replayPauseUsed || []).includes(key)) return reply(false);
+    const capMs = Math.min(PVP_REPLAY_PAUSE_MS,
+      PVP_REPLAY_PAUSE_TOTAL_MS - (state.replayPauseTotalMs || 0));
+    if (capMs <= 0) return reply(false);
+    state.replayPause = { userId: user.id, turnCount,
+                          startedAt: Date.now(), capMs };
+    if (!(await pvpPersist(db, match, state))) {
+      const fresh = await db.prepare(
+        "SELECT * FROM pvp_matches WHERE id = ?").bind(match.id).first();
+      const frp = fresh && fresh.status === "active"
+        ? JSON.parse(fresh.state).replayPause : null;
+      if (frp && frp.userId === user.id && frp.turnCount === turnCount)
+        return json({ ok: true, paused: true, serverNow: Date.now(),
+                      version: fresh.version });
+      return json({ error: "The duel state changed — refreshed.",
+                    view: fresh ? pvpView(fresh, user.id) : null }, 409);
+    }
+    return reply(true);
+  }
   if (route === "pvp/pending/ack" && method === "POST") {
     /* Prompt respons baru tampil di klien (sesudah antrean animasi):
        jam 30 detik dimulai SEKARANG, terikat batas ack+respons.
@@ -13543,6 +13663,16 @@ async function pvpRoute(db, request, route, method) {
     if (match.status !== "active")
       return json({ error: "This duel is already finished.", view: pvpView(match, user.id) }, 409);
     const state = JSON.parse(match.state);
+    if (state.replayPause && state.replayPause.userId === user.id) {
+      /* Aksi antrean pemain sendiri sampai: replay selesai,
+         deadline digeser dulu baru aksi dinilai. */
+      pvpFinalizeReplayPause(state, Date.now());
+      if (!(await pvpPersist(db, match, state)))
+        return json({ error: "The duel state changed — refreshed.",
+                      view: pvpView(await db.prepare(
+                        "SELECT * FROM pvp_matches WHERE id = ?")
+                        .bind(match.id).first(), user.id) }, 409);
+    }
     if (pvpReadingPauseActive(state) &&
         String((body.action || {}).type || "") !== "surrender")
       return json({ error: "A player is reading an activated card — wait for Close.",
@@ -13551,8 +13681,11 @@ async function pvpRoute(db, request, route, method) {
                       .eventSeq || null,
                     version: match.version,
                     view: pvpView(match, user.id) }, 409);
-    if (Number(body.version) !== match.version)
+    if (Number(body.version) !== match.version) {
+      await pvpLogRejected(db, match, user.id, body.action,
+        "version changed", state);
       return json({ error: "The duel state changed — refreshed.", view: pvpView(match, user.id) }, 409);
+    }
     /* Flag internal server (_afChecked/_counterChecked) tidak boleh
        datang dari klien: tanpa strip ini pemain bisa bypass prompt
        negasi Allfather/Counter dengan mengirim flag-nya sendiri. */
@@ -13560,7 +13693,10 @@ async function pvpRoute(db, request, route, method) {
     for (const [k, v] of Object.entries(body.action || {}))
       if (!k.startsWith("_")) clientAction[k] = v;
     const err = pvpApplyAction(state, user.id, clientAction);
-    if (err) return json({ error: err, view: pvpView(match, user.id) }, 400);
+    if (err) {
+      await pvpLogRejected(db, match, user.id, clientAction, err, state);
+      return json({ error: err, view: pvpView(match, user.id) }, 400);
+    }
     if (!(await pvpPersist(db, match, state)))
       return json({ error: "The duel state changed — refreshed.",
                     view: pvpView(await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")

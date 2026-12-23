@@ -8208,6 +8208,29 @@ function oathActive(side){return !!(D&&D[side]&&D[side].oathActiveTurn===duelTur
 function oathUsed(side){return !!(D&&D[side]&&D[side].oathUsedTurn===duelTurnSeq())}
 function tributeMonstersNeeded(c,side){const need=tributeNeeded(c);
  return need===2&&oathActive(side||"me")?1:need}
+/* lf-antre-summon-animasi-23des (Bos timeout karena tidak bisa
+   summon): tap summon/set saat replay animasi diantrekan, bukan
+   dibuang; dieksekusi begitu animasi selesai dan masih Main
+   Phase giliran sendiri. */
+let _lfQueuedHand=null;
+function lfQueueHandAction(kind,uid,pos){
+ if(!D||D.over)return false;
+ _lfQueuedHand={kind,uid,pos:pos||"atk",matchId:D.matchId||null,
+  turnCount:D.turnCount||D.turn||null,at:Date.now()};
+ toast(kind==="setTrap"?"Set queued — sends when the animation finishes…"
+  :"Summon queued — opens when the animation finishes…");
+ return true}
+function lfFlushQueuedHand(){
+ const q=_lfQueuedHand;if(!q)return;
+ if(!D||D.over||D.busy||(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy))return;
+ if(q.matchId&&D.matchId!==q.matchId){_lfQueuedHand=null;return}
+ if(Date.now()-q.at>45000){_lfQueuedHand=null;return}
+ if(!D.myTurn||D.phase!=="main"||D.pending){
+  if(D.phase==="battle")toast("Battle Phase — Summon/Set only during your Main Phase.");
+  _lfQueuedHand=null;return}
+ _lfQueuedHand=null;
+ if(q.kind==="setTrap")setTrap(q.uid);
+ else summonFromHand(q.uid,q.pos)}
 function handTap(i){
  if(!D||D.over)return;
  const h=D.me.hand[i];if(!h||!CARDS[h.id])return;
@@ -8223,7 +8246,15 @@ function handTap(i){
    showDetail(h.id,D.me.st.some(s=>!s)
     ?`<button class="actbtn" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${c.kind==="trap"?"SET TRAP":isQuickPlay(c)?"SET QUICK-PLAY":"SET CONTINUOUS SPELL"}</button><span class="nftnote">Animation is finishing — this Set is queued and will be sent automatically.</span>`
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Spell/Trap Zones are full</span>`);
-  }else toast("Animation is finishing — tap again in a moment.");
+  }else if(c.kind==="monster"&&!c.ritual&&D.myTurn&&D.phase==="main"&&!D.pending&&!D.summonUsed){
+   sfx("click");
+   const _need=tributeMonstersNeeded(c,"me"),_own=D.me.monsters.filter(Boolean).length;
+   showDetail(h.id,_need>_own
+    ?`<span data-lf-style="font-weight:800;color:#ffd28a">Lv.${c.lv} needs ${_need} Tribute${_need>1?"s":""} on your field (you have ${_own})</span>`
+    :`<button class="actbtn summonbtn" data-lf-onclick="h173" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${_need?"TRIBUTE SUMMON":"SUMMON"} · ATK</button><button class="actbtn blue" data-lf-onclick="h174" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SET · DEF</button><span class="nftnote">Animation is finishing — this Summon is queued and opens automatically.</span>`);
+  }else if(D.phase==="battle"&&(c.kind==="monster"||c.kind==="trap"))
+   toast("Battle Phase — Summon/Set only during your Main Phase.");
+  else toast("Animation is finishing — tap again in a moment.");
   return}
  if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
  if(D.pending){toast("Choose a spell target or cancel the spell first");return}
@@ -8291,6 +8322,7 @@ function handTap(i){
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Spell/Trap Zones are full</span>`;
   }
  }else if(D.phase==="battle"){
+  if(!isQuickPlay(c))toast("Battle Phase — Summon/Set only during your Main Phase.");
   acts=isQuickPlay(c)?`<button class="actbtn" data-lf-onclick="h177" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">ACTIVATE QUICK-PLAY</button><span class="nftnote">Quick-Play Spells may activate from hand on YOUR turn. To use one on your opponent's turn, Set it first.</span>`
 :`<span data-lf-style="font-weight:800;color:#ffd28a">Battle Phase — summons and Normal Spells wait for your next Main Phase. ${duelHint()}</span>`;
  }
@@ -8604,6 +8636,18 @@ async function pvpReadingPauseCall(kind,eventSeq,cardId){
   D.readingPause=kind!=="end"&&d&&d.paused
    ?{mine:!!d.mine,eventSeq}:null}
  return d}
+/* lf-replay-pause-23des: deadline ditahan selama replay chain/
+   giliran sampai klien siap (server maks 45 dtk/giliran). */
+async function pvpReplayPauseCall(kind,turnCount){
+ if(!PVP.matchId||!D||!D.pvpServer||D.matchId!==PVP.matchId)return null;
+ try{
+  const d=await pvpApi("/api/pvp/replay-pause/"+kind,"POST",
+   {matchId:PVP.matchId,turnCount});
+  if(d&&d.version&&d.version>PVP.version)PVP.version=d.version;
+  if(d&&d.serverNow)PVP.clockOffset=d.serverNow-Date.now();
+  if(D&&D.pvpServer&&D.matchId===PVP.matchId&&d&&d.deadline)
+   D.deadline=d.deadline;
+  return d}catch(e){return null}}
 /* lf-activation-queue-22des: popup aktivasi bersamaan (mis. Spell
    pemain + Trap lawan dari event server) dulu saling menimpa stage,
    popup pertama hilang dan promise-nya menggantung. Antrekan. */
@@ -9193,6 +9237,11 @@ function materialPicker(o){
  });
 }
 async function summonFromHand(uid,pos){
+ if(D&&!D.over&&D.myTurn&&D.phase==="battle"){
+  toast("Battle Phase — Summon only during your Main Phase.");sfx("error");return}
+ if(D&&(D.busy||(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy))&&
+    D.myTurn&&D.phase==="main"&&!D.pending&&!D.summonUsed){
+  closeDetail();lfQueueHandAction("summon",uid,pos);return}
  if(!D||D.busy||D.over||!D.myTurn||D.phase!=="main"||D.pending||D.summonUsed)return;
  const h=D.me.hand.find(x=>x.uid===uid);if(!h)return;
  const c=CARDS[h.id];if(!c||c.kind!=="monster"||c.ritual||c.fusion)return;
@@ -9350,9 +9399,10 @@ function setTrap(uidOrIndex){
  const h=D.me.hand[i];
  if(!h||!CARDS[h.id]||CARDS[h.id].fx==="handtrap"||!(CARDS[h.id].kind==="trap"||isQuickPlay(CARDS[h.id])||CARDS[h.id].continuous))return;
  if(!D.myTurn||D.phase!=="main"||D.pending){
-  toast(D.phase!=="main"?"Set Spell/Trap only during your Main Phase.":"Wait for your Main Phase to Set this card.");sfx("error");return}
+  toast(D.phase==="battle"?"Battle Phase — Set only during your Main Phase.":"Wait for your Main Phase to Set this card.");sfx("error");return}
+ if(D.busy||(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)){
+  closeDetail();lfQueueHandAction("setTrap",h.uid);return}
  if(D.pvpServer){closeDetail();pvpAction({type:"setTrap",handUid:h.uid});return}
- if(D.busy){toast("Animation is finishing — tap again in a moment.");return}
  const z=pickStSlot(D.me);
  if(z<0||D.me.st[z]){toast("Spell/Trap Zones are full (3/3) — your card stays in hand");sfx("error");return}
  closeDetail();D.me.hand.splice(i,1);D.me.st[z]={id:h.id,setTurn:(D.turnSeq||1)};
@@ -12298,6 +12348,11 @@ async function pvpApplyView(view,animate){
  if(!animate||!fresh.length){renderDuel();pvpTick()}
  if(animate&&fresh.length){
   PVP.busy=true;
+  const _replayPauseTurn=(view.status==="active"&&view.myTurn&&
+   fresh.some(e=>!e.mine))?view.turnCount:null;
+  if(_replayPauseTurn!==null)
+   await Promise.race([pvpReplayPauseCall("start",_replayPauseTurn),
+    sleep(1200)]);
   const sim=prevSnap;
   /* lf-bot-pacing-22des (Bos 22 Des 02:48 "bot nya kecepatan"):
      seluruh giliran bot server datang dalam satu view, event tanpa
@@ -12436,7 +12491,9 @@ async function pvpApplyView(view,animate){
      const fin=sd==="me"?_fin.meMons[i]:_fin.aiMons[i];
      if(!was||!fin||!was.id||fin.id!==was.id)return;
      if((was.faceup!==fin.faceup||was.pos!==fin.pos)&&
-        fresh.some(e=>e.type==="position"||(e.type==="spell"&&/face-down/i.test(e.msg||"")))){
+        fresh.some(e=>e.type==="position"||
+         ((e.type==="spell"||e.type==="trap")&&
+          /face-down|Defense Position/i.test(e.msg||"")))){
       const staged={...was};D[sd].monsters[i]=staged;
       _stagedFlip.push({sd,i,m:staged,fin:{...fin}})}});
     sim[sd].st.forEach((was,i)=>{
@@ -12591,7 +12648,10 @@ async function pvpApplyView(view,animate){
      ai:_fin.fields.ai?{..._fin.fields.ai}:null};renderDuel()}
    for(let k=_stagedFlip.length-1;k>=0;k--){
     const st=_stagedFlip[k];
-    if(ev.type==="spell"&&/face-down/i.test(ev.msg||"")){
+    if((ev.type==="spell"||ev.type==="trap"||ev.type==="position")&&
+       /face-down|Defense Position|switches to|flips/i.test(ev.msg||"")){
+     /* Hologram asli dipertahankan: monster yang sama berubah
+        posisi di zonanya, tidak hilang/diganti ghost. */
      if(D[st.sd].monsters[st.i]===st.m)D[st.sd].monsters[st.i]={...st.fin};
      _stagedFlip.splice(k,1);renderDuel()}}
    for(let k=_stagedSt.length-1;k>=0;k--){
@@ -12990,6 +13050,9 @@ async function pvpApplyView(view,animate){
     D.ai.st=_fin.aiSt.map(x=>x?{...x}:null);
     if(view.status==="finished")D.over=true;
    renderDuel();pvpTick()}
+   if(_replayPauseTurn!==null&&view.status==="active")
+    await pvpReplayPauseCall("end",_replayPauseTurn);
+   lfFlushQueuedHand();
    /* End Turn antrean menunggu jendela response selesai: menembak
       saat pending membuat server menolak dan antrean hilang. */
    if(window._pvpQueuedEnd===view.matchId&&view.status==="active"&&view.myTurn&&!view.pending){window._pvpQueuedEnd=null;pvpAction({type:"endTurn"})}}
