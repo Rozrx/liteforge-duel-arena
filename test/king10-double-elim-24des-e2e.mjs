@@ -67,6 +67,7 @@ let r=await bettorA.api("pvp/tournament/state","GET");
 let t=r.data.tournaments.king;
 ck("King bracketSize 10",t.bracketSize===10,JSON.stringify(t).slice(0,200));
 ck("King 10 penuh jendela prediction",t.status==="open"&&t.predictionClosesAt>now);
+ck("King penuh fillAt null (tidak ada teks fill lewat)",t.fillAt===null,JSON.stringify(t.fillAt));
 r=await bettorA.api("pred/tournament-duels","GET");
 ck("Prediction champion 10 pilihan bettingOpen",
   r.data.champion&&r.data.champion.bettingOpen===true&&r.data.champion.entries.length===10,
@@ -108,5 +109,21 @@ ck("hadiah tambahan King hanya manusia runner/semi/gugur",
   extra[0].aegis==={500:5,1000:10,2000:25}[extra[0].gems],JSON.stringify(extra));
 ck("prizeNote hadiah tambahan gugur tampil",
   (t.prizeNote||"").includes("eliminated +500 Gems +5 AEGIS each"),t.prizeNote);
+// Bos 24 Des 01:53: 10/10 belum mulai. Sesudah jendela Prediction
+// lewat, settle-sweep berkala harus men-start bracket King walau
+// tidak ada pemain membuka Tournament.
+sqlite.prepare(`INSERT INTO tournaments
+  (id,kind,status,created_at,bracket_size,prediction_closes_at)
+  VALUES('king10_sweep','king','open',?,10,?)`).run(now-1000,now-1000);
+for(let seat=1;seat<=10;seat++)
+  sqlite.prepare(`INSERT INTO tournament_entries
+    (tournament_id,user_id,name,seat,is_bot,status,created_at,last_seen)
+    VALUES('king10_sweep',?,?,?,?,'waiting',?,?)`)
+    .run(seat===1?runner.id:null,"sweep"+seat,seat,seat===1?0:1,now-1000,now);
+r=await bettorA.api("pred/settle-sweep","POST",{});
+const sweepT=sqlite.prepare("SELECT status FROM tournaments WHERE id='king10_sweep'").get();
+const sweepM=sqlite.prepare("SELECT COUNT(*) c FROM tournament_matches WHERE tournament_id='king10_sweep' AND round=1").get();
+ck("settle-sweep start King penuh sesudah window Prediction",
+  sweepT.status==="running"&&sweepM.c===5,JSON.stringify({sweepT,sweepM,r:r.data}));
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);

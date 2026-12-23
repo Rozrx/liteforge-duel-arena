@@ -823,6 +823,7 @@ function publicConfig() {
     tourneyGemsPlusOnly24des: "lf-tournament-gems-plus-gems-saja-24des",
     tourneyAegisMinPrize24des: "lf-tournament-aegis-minimum-16-8-4-subsidi-24des",
     prizeClaimContract24des: "lf-prize-claim-contract-24des",
+    kingStart24des: "lf-king-penuh-prediction-countdown-start24des",
     prizeClaim: { contract: PRIZE_CLAIM_CONTRACT,
       owner: NFT_V2_SAFE_ADDRESS, treasury: TREASURY_ADDRESS,
       signer: SIGNER_ADDRESS, maxPerClaim: "0.01",
@@ -13356,7 +13357,8 @@ async function tourneyView(db, user) {
       predictionClosesAt: t.prediction_closes_at || null,
       entryFee: kind === "aegis" ? 5 : kind === "king" ? 0.001 : kind === "zkltc" ? 0.0001 : 100,
       seatsTaken: entries.length, humans,
-      fillAt: t.status === "open" && oldest
+      fillAt: t.status === "open" && oldest &&
+          entries.length < tourneySize(t)
         ? oldest + TOURNEY_FILL_MS : null,
       prizes: tourneyPrizeTiers(kind, humans || 8)
         .map((v) => kind === "aegis" ? v / 10 : (kind === "zkltc" || kind === "king") ? v / 1000000 : v),
@@ -18886,6 +18888,11 @@ export async function onRequest(context) {
       const slot = await claimRateSlot(db, "pred-settle-sweep", 1, 40000);
       if (!slot) return json({ ok: true, skipped: "rate" });
       const t0 = Date.now();
+      /* King Duel penuh -> jendela Prediction champion 2 menit ->
+         bracket start tepat sesudahnya walau tidak ada pemain yang
+         membuka Tournament/Prediction (Bos 24 Des 01:53: 10/10
+         belum mulai). Sweep berkala menggerakkan bracket. */
+      await tourneyAdvance(db).catch(() => {});
       await resolveExpiredMarkets(db);
       await sweepArenaDuelSettlements(db, null).catch(() => {});
       /* Rantai market crypto tidak putus walau tidak ada pemain:

@@ -11932,10 +11932,14 @@ async function renderTournament(){
    return `<button type="button" role="tab" data-tourney-tab="${k}" class="${_tourneyKind===k?"on":""}" aria-selected="${_tourneyKind===k}" aria-label="${label}${pending?" — prize waiting to claim":""}"><img class="tourneytablogo" src="${logo}" alt="" aria-hidden="true"><span>${label}</span>${pending?'<i class="tourneyclaimdot" aria-hidden="true">!</i>':""}</button>`}).join("")}</div>`;
   wrap.innerHTML=tabs+[_tourneyKind].map(kind=>{
    const t=T[kind]||{};const cur=kind==="aegis"?"AEGIS":kind==="king"?"♛ King Duel":kind==="zkltc"?"zkLTC":"Gems";
+   const kingFull=kind==="king"&&t.status==="open"&&(t.seatsTaken||0)>=(t.bracketSize||10);
    const statusTxt=t.status==="running"?"Bracket running"
     :t.status==="finished"?"Finished"+(t.champion?" · Champion "+esc(t.champion):"")
+    :kingFull?"Full · "+(t.seatsTaken||0)+"/"+(t.bracketSize||10)+" seats · Prediction champion open"
     :"Open · "+(t.seatsTaken||0)+"/"+(t.bracketSize||8)+" seats";
-   const fillTxt=t.status==="open"&&t.fillAt&&t.seatsTaken>0
+   const fillTxt=kingFull&&t.predictionClosesAt
+    ?`<p class="rankednote">♛ 10/10 FULL — predict the champion in Prediction now. Bracket starts at ${new Date(t.predictionClosesAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})} (in ${Math.max(0,Math.ceil((t.predictionClosesAt-Date.now())/1000))}s).</p>`
+    :t.status==="open"&&t.fillAt&&t.seatsTaken>0&&(t.seatsTaken||0)<(t.bracketSize||8)
     ?`<p class="rankednote">Duelists fill empty seats at ${new Date(t.fillAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})} if the bracket is not full.</p>`:"";
    /* bracket MOBA + watermark per Tournament (Bos 23 Des):
       Gems watermark Gems, AEGIS logo AEGIS, zkLTC logo zkLTC */
