@@ -11998,19 +11998,28 @@ async function renderTournament(){
      ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="king">REGISTER · 0.001 zkLTC</button>`:""}
     </div></div>`;
    }
-   return `<div class="pvpcard tourneycard">
-    <img class="tbwm tbwm-${kind}" src="${wmSrc}" alt="" aria-hidden="true">
-    <span class="tourneybadge">${kind==="aegis"?"5 AEGIS ENTRY":kind==="zkltc"?"0.0001 zkLTC ENTRY":"100 GEMS ENTRY"}</span>
-    <h3>${"🏆 "+cur+" Tournament"}</h3>
-    <p>${statusTxt} · Single elimination, ${t.bracketSize||8} duelists.</p>
-    <p class="tourneyprizes">Champion <b>${tourneyPrizeText(kind,(t.prizes||[])[0]||0)}</b> · Runner-up <b>${tourneyPrizeText(kind,(t.prizes||[])[1]||0)}</b>${(t.prizes||[])[2]?` · Semifinalists <b>${tourneyPrizeText(kind,t.prizes[2])}</b> each`:""}</p>
-    ${(t.extraGems||[]).length?`<p class="tourneyprizes">+ Gems all human positions · Champion <b><span class="dia">◆</span> ${t.extraGems[0]}</b> · Runner-up <b><span class="dia">◆</span> ${t.extraGems[1]}</b> · Semifinalists <b><span class="dia">◆</span> ${t.extraGems[2]}</b> each · Eliminated <b><span class="dia">◆</span> ${t.extraGems[t.extraGems.length-1]}</b> each</p>`:""}
-    ${kind==="gems"?`<p class="rankednote">Entry pool now: <b>${tourneyPrizeText(kind,t.prizePool||0)}</b> from ${t.humansPaid||0} paid human duelist${(t.humansPaid||0)===1?"":"s"} · prizes grow as more humans enter</p>`:kind==="aegis"?`<p class="rankednote">Guaranteed minimum prizes 16 / 8 / 4 AEGIS even with few humans · shortfall subsidized</p>`:""}
-    <p class="rankednote">${esc(t.prizeNote||"")}${kind!=="gems"?" · Account must be 24h+ old":""}${kind==="zkltc"?" · Pay 0.0001 zkLTC from your wallet"+((S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""):""} · Entry is lost if you lose · No-show = loss</p>
+   /* Semua Tournament logo besar kayak King (Bos 24 Des) */
+   const heroLogo=kind==="aegis"?"assets/aegis-logo-hero.webp":kind==="zkltc"?"assets/coin-litvm.webp":"assets/gems-logo.webp";
+   const eg=t.extraGems||[];
+   const pbox=(label,i)=>`<div class="kingprize"><small>${label}</small><b>${tourneyPrizeText(kind,(t.prizes||[])[i]||0)}</b>${eg[i]?`<span>+${Number(eg[i]).toLocaleString("en-US")} Gems</span>`:""}</div>`;
+   return `<div class="pvpcard tourneycard kingcard">
+    <div class="kinghero">
+     <img class="kinglogo tourneyherologo" src="${heroLogo}" alt="${cur} Tournament">
+     <div class="kingherotxt">
+      <span class="tourneybadge">${t.bracketSize||8} DUELISTS · SINGLE ELIM</span>
+      <h3>${cur} Tournament</h3>
+      <p>${statusTxt}</p>
+      <p class="kingentry">Entry <b>${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":"100 Gems"}</b>${kind==="zkltc"?" · pay & play instantly":""}</p>
+     </div>
+    </div>
+    <div class="kingprizes">${pbox("CHAMPION",0)}${pbox("RUNNER-UP",1)}${pbox("SEMIFINAL",2)}</div>
+    ${eg.length?`<p class="kingnote">Eliminated: <b>+${Number(eg[eg.length-1]).toLocaleString("en-US")} Gems</b> each · bonus Gems all human positions</p>`:""}
+    ${kind==="gems"?`<p class="kingnote">Entry pool now: <b>${tourneyPrizeText(kind,t.prizePool||0)}</b> from ${t.humansPaid||0} paid human${(t.humansPaid||0)===1?"":"s"} · prizes grow as more humans enter</p>`:kind==="aegis"?`<p class="kingnote">Guaranteed minimum 16 / 8 / 4 AEGIS · shortfall subsidized</p>`:`<p class="kingnote">Guaranteed prizes · pay entry from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""}</p>`}
+    <p class="kingnote dim">Account 24h+ · entry lost if you lose · no-show = loss</p>
     ${claimRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
-     ${t.myMatchId?`<button class="claimbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
-     ${canEnter?`<button class="claimbtn ${kind==="aegis"?"":"blue"}" data-tourney-enter="${kind}">${"ENTER · "+(kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":'<span class="dia">◆</span> 100 GEMS')}</button>`:""}
+     ${t.myMatchId?`<button class="claimbtn kingbtn" data-tourney-match="${esc(t.myMatchId)}">ENTER TOURNAMENT DUEL</button>`:""}
+     ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":"100 GEMS"}</button>`:""}
     </div></div>`;
   }).join("");
   wrap.querySelectorAll("[data-tourney-tab]").forEach(btn=>

@@ -16427,3 +16427,7 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-tournament .kingherotxt h3{font-size:19px}
  #scr-tournament .kingprize b{font-size:13px}
 }
+
+/* Semua Tournament logo besar kayak King (Bos 24 Des) */
+#scr-tournament .tourneyherologo{width:104px;height:104px;object-fit:contain}
+@media(max-width:370px){#scr-tournament .tourneyherologo{width:88px;height:88px}}
