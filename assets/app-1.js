@@ -2331,7 +2331,7 @@ function walletPanelHTML(){
     :`<button class="walletbtn" data-lf-onclick="h53">CONNECT WALLET</button>`}
   </div></div>
   <div class="wchips">
-   <span>Combine ${LF_CFG.combineRequired??"…"} UR · ${LF_CFG.combineOdds??"…"}%</span>
+   <span>Combine ${LF_CFG.combineRequired??"…"} UR · ${(LF_CFG.combinePityOdds||[50,75,100]).join("% → ")}% pity</span>
    <span>Box ${NFT_BOX_PRICE} zkLTC · 100%</span>
    <span>Single ${NFT_PACK_PRICE} · ${NFT_PACK_ODDS}%</span>
    <span>Direct ${NFT_DIRECT_PRICE} · ${NFT_DIRECT_ODDS}%</span>
@@ -5020,21 +5020,25 @@ function combineHTML(){
  const req=LF_CFG.combineRequired,cost=LF_CFG.combineCost,odds=LF_CFG.combineOdds;
  const aegisCost=LF_CFG.combineAegisCost??5;
  if(!req)return `<div class="combinepanel"><h3>◈ Combine → NFT</h3><p>Loading combine rules from the server…</p></div>`;
+ const pityOdds=LF_CFG.combinePityOdds||[50,75,100];
  const urs=Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR");
  const rows=urs.map(id=>{
   const have=S.owned[id]||0,mintReady=(LF_CFG.urCards||[]).includes(id),ready=mintReady&&have>=req&&S.coin>=cost&&S.token>=aegisCost;
+  const pity=(S.combinePity&&S.combinePity[id])||null;
+  const cardOdds=pity?pity.nextOdds:odds;
+  const pityTxt=pity?(pity.fails>=2?` · <b>Pity 2/2 · GUARANTEED</b>`:` · <b>Pity ${pity.fails}/2</b>`):"";
   return `<div class="combinerow">
    <img src="${A}${CARDS[id].img}.webp" alt="${CARDS[id].name}">
    <div class="cbinfo"><b>${CARDS[id].name}</b>
-    <small>${PACKS[CARDS[id].pack].name} · copies&nbsp;${Math.min(have,req)}/${req}${have>req?" (+"+(have-req)+" spare)":""}</small>
+    <small>${PACKS[CARDS[id].pack].name} · copies&nbsp;${Math.min(have,req)}/${req}${have>req?" (+"+(have-req)+" spare)":""}${pityTxt}</small>
     <div class="cbbar"><i data-lf-style="width:${Math.min(100,have/req*100)}%"></i></div></div>
-   <button class="combinebtn" ${ready?"":"disabled"} data-lf-onclick="h116" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${mintReady?`COMBINE<br><span class="coinic">C</span> ${cost}&nbsp;Coin + ${AEGIS_IC} ${aegisCost}&nbsp;AEGIS<br>${odds}% chance`:"COMBINE"}</button>
+   <button class="combinebtn" ${ready?"":"disabled"} data-lf-onclick="h116" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${mintReady?`COMBINE<br><span class="coinic">C</span> ${cost}&nbsp;Coin + ${AEGIS_IC} ${aegisCost}&nbsp;AEGIS<br>${cardOdds}% chance`:"COMBINE"}</button>
   </div>`}).join("");
  const w=S.wallet;
  return `<div class="combinepanel">
   <h3>◈ Combine ${req} copies → NFT</h3>
-  <p class="cbsum"><b>${req}× same UR</b> + <b><span class="coinic">C</span> ${cost}</b> + <b>${AEGIS_IC} ${aegisCost}</b> · <b>${odds}%</b> chance</p>
-  <p class="cbnote">Fail = cards + Coin + AEGIS gone.</p>
+  <p class="cbsum"><b>${req}× same UR</b> + <b><span class="coinic">C</span> ${cost}</b> + <b>${AEGIS_IC} ${aegisCost}</b> · <b>${pityOdds.join("% → ")}%</b> pity</p>
+  <p class="cbnote">Fail = cards + Coin + AEGIS gone, pity naik per kartu: gagal 1× ${pityOdds[1]}%, gagal 2× combine ke-3 dijamin ${pityOdds[2]}%.</p>
   <p class="cbmeta"><span>Balance <b><span class="coinic">C</span> ${S.coin.toLocaleString("en-US")} · ${AEGIS_IC} ${fmtLedgerAegis(S.token)}</b></span>${w&&w.linked?`<span>Wallet <b>${shortAddr(w.addr)}</b> · gas only</span>`:`<span>Wallet required</span>`}</p>
   ${w&&w.linked?"":`<p><button class="walletbtn" data-lf-onclick="h117">Connect Wallet</button></p>`}
   ${pendingVoucherHTML()}<div class="cbgrid">${rows}</div></div>`;
@@ -5226,7 +5230,7 @@ async function combineNft(id){
   applyServerState(d.state);
   if(!d.success){
    sfx("error");renderCollection();updateHomeBadges();
-   toast("Combine FAILED — "+req+" copies, "+cost+" Coin and "+aegisCost+" AEGIS burned. "+LF_CFG.combineOdds+"% is brutal, Duelist.");
+   toast("Combine FAILED — "+req+" copies, "+cost+" Coin and "+aegisCost+" AEGIS burned."+(d.pity?(" Pity "+d.pity.failsAfter+"/2 — next combine "+CARDS[id].name+" "+d.pity.nextOdds+"%"+(d.pity.nextOdds>=100?" GUARANTEED":"")+"."):""));
    return;
   }
   const v=d.voucher;

@@ -57,11 +57,13 @@ const LOGIN_KNOWN_IP_MS = 90 * 24 * 60 * 60 * 1000;
 const COMBINE_REQUIRED = 10;
 /* Premium economy (Bos 20 Des 2026): premium goods cost Coin + AEGIS
    together (never either/or); ordinary goods stay Coin-only.
-   Combine: 50 Coin + 5 AEGIS, 35% odds (was 75 Coin / 25%). */
+   Combine: 50 Coin + 5 AEGIS. Pity (Bos 23 Des): 50% -> gagal 1x
+   75% -> gagal 2x combine ke-3 100% dijamin, per akun per kartu. */
 const COMBINE_COST = 50;      // Coin per combine attempt
 const COMBINE_AEGIS_COST = 5; // AEGIS per combine attempt
 const COMBINE_AEGIS_COST_TENTHS = COMBINE_AEGIS_COST * 10;
-const COMBINE_ODDS = 35;       // % success chance, rolled server-side
+const COMBINE_ODDS = 50;       // % success chance attempt 1, server-side
+const COMBINE_PITY_ODDS = [50, 75, 100]; // index = fails beruntun kartu itu
 /* lf-holder-pool-season (Bos 20 Des 21:43): fee AEGIS Prediction +
    Marketplace + AEGIS Shop/Combine dibagi tiga — 20% burn selamanya,
    60% treasury (kembali ke ecosystem pool), 20% holder pool Season 1
@@ -803,6 +805,7 @@ function publicConfig() {
     combineCost: COMBINE_COST,
     combineAegisCost: COMBINE_AEGIS_COST,
     combineOdds: COMBINE_ODDS,
+    combinePityOdds: COMBINE_PITY_ODDS,
     chainId: CHAIN_ID,
     chainIdHex: "0x" + CHAIN_ID.toString(16),
     chainName: "LitVM LiteForge",
@@ -3292,6 +3295,30 @@ const MIGRATIONS = [
     `DROP TABLE IF EXISTS pvp_reward_payments`,
     `ALTER TABLE pvp_reward_payments_v42 RENAME TO pvp_reward_payments`,
   ]},
+  { version: 43, statements: [
+    // lf-combine-pity-23des (Bos 23 Des): pity combine UR per akun
+    // per kartu. fails = gagal beruntun kartu itu (0/1/2); odds
+    // berikutnya 50/75/100%. Backfill dari ledger: gagal sesudah
+    // sukses terakhir kartu yang sama, maks 2 — kegagalan lama
+    // pemain (termasuk Bos) langsung terhitung.
+    `CREATE TABLE IF NOT EXISTS combine_pity (
+      user_id INTEGER NOT NULL, card_id TEXT NOT NULL,
+      fails INTEGER NOT NULL DEFAULT 0 CHECK (fails >= 0 AND fails <= 2),
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, card_id))`,
+    `INSERT OR IGNORE INTO combine_pity (user_id, card_id, fails, updated_at)
+     SELECT t.user_id, json_extract(t.detail, '$.cardId'),
+       MIN(2, COUNT(*)), MAX(t.created_at)
+     FROM transactions t
+     WHERE t.kind = 'combine_fail'
+       AND json_extract(t.detail, '$.cardId') IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM transactions x
+         WHERE x.user_id = t.user_id AND x.kind = 'combine_success'
+           AND json_extract(x.detail, '$.cardId') =
+               json_extract(t.detail, '$.cardId')
+           AND x.id > t.id)
+     GROUP BY t.user_id, json_extract(t.detail, '$.cardId')`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -5277,6 +5304,17 @@ async function syncMirror(db, user) {
     state.gachaPity = { counter: pityCounter, limit: PITY_LIMIT,
       remaining: Math.max(0, PITY_LIMIT - pityCounter), due: pityCounter >= PITY_LIMIT };
   } catch (e) { state.gachaPity = { counter: 0, limit: PITY_LIMIT, remaining: PITY_LIMIT, due: false }; }
+  try {
+    const cpRows = await db.prepare(
+      "SELECT card_id, fails FROM combine_pity WHERE user_id = ? AND fails > 0")
+      .bind(user.id).all();
+    state.combinePity = {};
+    for (const r of cpRows.results || []) {
+      const f = Math.min(2, Math.max(0, r.fails | 0));
+      if (f > 0) state.combinePity[r.card_id] =
+        { fails: f, nextOdds: COMBINE_PITY_ODDS[f] };
+    }
+  } catch (e) { state.combinePity = state.combinePity || {}; }
   state.missions = await missionsMirror(db, user.id);
   // Mat pad: Home menampilkan cap reward duel hari ini.
   try {
@@ -15760,12 +15798,23 @@ export async function onRequest(context) {
       }
       let plan = req.plan;
       if (!plan) {
+        const pityRow = await db.prepare(
+          "SELECT fails FROM combine_pity WHERE user_id = ? AND card_id = ?")
+          .bind(user.id, cardId).first();
+        const failsBefore = Math.min(2, Math.max(0, pityRow ? pityRow.fails | 0 : 0));
+        const odds = COMBINE_PITY_ODDS[failsBefore];
         const roll = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * 100;
-        plan = { success: roll < COMBINE_ODDS,
+        const success = roll < odds;
+        plan = { success, odds, pityFailsBefore: failsBefore,
+          pityFailsAfter: success ? 0 : Math.min(2, failsBefore + 1),
           nonce: BigInt("0x" + randomHex(16)).toString(10),
           expiry: Math.floor(Date.now() / 1000) + 7 * 86400 }; // paid: 7 days to mint, resume via mint/pending
         await econRequestPlan(db, user.id, req, plan);
       }
+      const planOdds = plan.odds ?? COMBINE_ODDS;
+      const pityBefore = Math.min(2, Math.max(0, plan.pityFailsBefore | 0));
+      const pityAfter = plan.pityFailsAfter ??
+        (plan.success ? 0 : Math.min(2, pityBefore + 1));
       const contractAddress = NFT_V2_CONTRACT_ADDRESS;
       let voucher = null;
       if (plan.success) {
@@ -15781,7 +15830,10 @@ export async function onRequest(context) {
         "shop-combine:" + user.id + ":" + req.id, gate);
       const result = { success: plan.success, voucher: null,
         combineRequired: COMBINE_REQUIRED, combineCost: COMBINE_COST,
-        combineAegisCost: COMBINE_AEGIS_COST, combineOdds: COMBINE_ODDS,
+        combineAegisCost: COMBINE_AEGIS_COST, combineOdds: planOdds,
+        combinePityOdds: COMBINE_PITY_ODDS,
+        pity: { failsBefore: pityBefore, failsAfter: pityAfter,
+          nextOdds: COMBINE_PITY_ODDS[pityAfter] },
         aegisBurned: split.burnedTenths / 10,
         aegisTreasury: split.treasuryTenths / 10,
         aegisHolderPool: split.holderTenths / 10 };
@@ -15791,7 +15843,14 @@ export async function onRequest(context) {
               AND card_id = '${cardId}' AND qty >= ${COMBINE_REQUIRED})
            AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
               AND coin >= ${COMBINE_COST}
-              AND token_tenths >= ${COMBINE_AEGIS_COST_TENTHS})`),
+              AND token_tenths >= ${COMBINE_AEGIS_COST_TENTHS})
+           AND ${pityBefore === 0
+             ? `NOT EXISTS (SELECT 1 FROM combine_pity
+                  WHERE user_id = ${user.id} AND card_id = '${cardId}'
+                    AND fails > 0)`
+             : `EXISTS (SELECT 1 FROM combine_pity
+                  WHERE user_id = ${user.id} AND card_id = '${cardId}'
+                    AND fails = ${pityBefore})`}`),
         db.prepare(`UPDATE cards_owned SET qty = qty - ?
           WHERE user_id = ? AND card_id = ? AND qty >= ? AND ${gate}`)
           .bind(COMBINE_REQUIRED, user.id, cardId, COMBINE_REQUIRED),
@@ -15801,6 +15860,11 @@ export async function onRequest(context) {
           .bind(COMBINE_COST, COMBINE_AEGIS_COST_TENTHS, Date.now(), user.id,
             COMBINE_COST, COMBINE_AEGIS_COST_TENTHS),
         ...split.stmts,
+        db.prepare(`INSERT INTO combine_pity (user_id, card_id, fails, updated_at)
+          SELECT ?, ?, ?, ? WHERE ${gate}
+          ON CONFLICT(user_id, card_id) DO UPDATE
+            SET fails = excluded.fails, updated_at = excluded.updated_at`)
+          .bind(user.id, cardId, pityAfter, Date.now()),
       ];
       if (plan.success)
         stmts.push(db.prepare(`INSERT INTO mint_vouchers
@@ -15814,7 +15878,8 @@ export async function onRequest(context) {
           aegis: COMBINE_AEGIS_COST, aegisBurned: split.burnedTenths / 10,
           aegisTreasury: split.treasuryTenths / 10,
           aegisHolderPool: split.holderTenths / 10,
-          holderPoolSeason: HOLDER_POOL_SEASON, odds: COMBINE_ODDS,
+          holderPoolSeason: HOLDER_POOL_SEASON, odds: planOdds,
+          pityFailsBefore: pityBefore, pityFailsAfter: pityAfter,
           contract: contractAddress }));
       const voucherStmtIdx = plan.success ? stmts.length - 2 : -1;
       const ledgerStmtIdx = stmts.length - 1;
@@ -15828,7 +15893,8 @@ export async function onRequest(context) {
          insert mint_vouchers, dan ledger benar-benar terjadi.
          Gagal satu saja = tanpa voucher, baris request dibersihkan
          supaya replay tidak bisa mengeluarkan voucher yatim. */
-      if (!ch(1) || !ch(2) || !ch(ledgerStmtIdx) ||
+      const pityStmtIdx = 3 + split.stmts.length;
+      if (!ch(1) || !ch(2) || !ch(pityStmtIdx) || !ch(ledgerStmtIdx) ||
           (plan.success && !ch(voucherStmtIdx))) {
         await db.prepare(`DELETE FROM econ_requests
           WHERE user_id = ? AND request_id = ?`).bind(user.id, req.id)
