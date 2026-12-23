@@ -11837,7 +11837,7 @@ function pvpQueueTick(){
   if(sec>=10){casualBotFallback();return}
   pvpStatus("Searching for a duelist… "+sec+"s","wait");
   const _st=$("#matchstatus"),_sub=$("#matchsub"),_fill=$("#matchfill");
-  if(_st)_st.innerHTML='Searching for a duelist<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
+  if(_st)_st.innerHTML='Searching for opponent<span class="mdots"><i>.</i><i>.</i><i>.</i></span>';
   if(_sub)_sub.textContent="Casual · searching for a duelist · "+sec+"s";
   if(_fill)_fill.style.width=Math.min(92,12+sec*8)+"%";
   return;
