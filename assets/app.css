@@ -15798,3 +15798,37 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #result .lf-result-final .actbtn{min-height:43px}
  #result .lf-result-final .actbtn.ghost{min-height:38px}
 }
+
+/* lf-result-reward-tengah-23des (Bos 23 Des 20:36): reward
+   Gems/Coin/EXP tidak di tengah. Sebabnya kelas .gem global
+   (margin-left:auto + padding pill topbar) ikut mengenai item
+   reward Gems/Chapter bonus, menggeser seluruh grup ke kanan.
+   Netralkan khusus popup hasil; item sama lebar, ikon+angka+
+   label tepat tengah, grup tepat tengah HP/pad/laptop. */
+#result .lf-result-final .resrewards{
+ width:100%;margin-left:auto;margin-right:auto;padding:0;
+ justify-content:center;align-items:flex-start;gap:24px}
+#result .lf-result-final .resreward{
+ flex:0 0 72px;width:72px;min-width:72px;margin:0!important;
+ padding:0!important;align-items:center;text-align:center}
+#result .lf-result-final .resrewardicon,
+#result .lf-result-final .resreward b,
+#result .lf-result-final .resreward small{
+ width:100%;margin-left:0;margin-right:0;text-align:center}
+#result .lf-result-final .resrewardicon{justify-items:center}
+#result .lf-result-final .resreward small{white-space:nowrap}
+@media(max-width:560px){
+ #result .lf-result-final .resrewards{gap:14px}
+ #result .lf-result-final .resreward{
+  flex-basis:64px;width:64px;min-width:64px}
+ #result .lf-result-final .resreward small{font-size:10px}
+}
+@media(min-width:768px){
+ #result .lf-result-final .resrewards{gap:40px}
+ #result .lf-result-final .resreward{
+  flex-basis:84px;width:84px;min-width:84px}
+ /* Story 4 reward (Chapter bonus) tetap satu baris tengah */
+ #result .lf-result-final .resrewards:has(.resreward:nth-child(4)){gap:24px}
+ #result .lf-result-final .resrewards:has(.resreward:nth-child(4)) .resreward{
+  flex-basis:72px;width:72px;min-width:72px}
+}
