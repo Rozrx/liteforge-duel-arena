@@ -825,6 +825,7 @@ function publicConfig() {
     prizeClaimContract24des: "lf-prize-claim-contract-24des",
     kingStart24des: "lf-king-penuh-prediction-countdown-start24des",
     kingEnterTimeout24des: "lf-king-enter-duel-anti-signal-timeout24des",
+    kingBracketEnter24des: "lf-king-bracket-moba-watermark-mahkota-enter-selalu-24des",
     prizeClaim: { contract: PRIZE_CLAIM_CONTRACT,
       owner: NFT_V2_SAFE_ADDRESS, treasury: TREASURY_ADDRESS,
       signer: SIGNER_ADDRESS, maxPerClaim: "0.01",
@@ -13248,7 +13249,18 @@ async function tourneyAdvanceOne(db, t) {
         }
         continue;
       }
-      const created = await tourneyTryCreateMatch(db, fresh, tm, a, b);
+      let created = await tourneyTryCreateMatch(db, fresh, tm, a, b);
+      if (!created) {
+        /* lf-king-enter-selalu-24des (Bos: hidup seat 1 tapi tidak
+           ada tombol ENTER duel berikutnya): pembuatan match bisa
+           gagal karena klaim match aktif lama yang state-nya sudah
+           selesai. Bersihkan lewat pvpActiveMatch lalu coba sekali
+           lagi, supaya match berikutnya benar-benar siap dimasuki. */
+        for (const e of [a, b])
+          if (!e.is_bot && e.user_id)
+            await pvpActiveMatch(db, e.user_id).catch(() => null);
+        created = await tourneyTryCreateMatch(db, fresh, tm, a, b);
+      }
       if (created) { changed = true; continue; }
       /* Tidak bisa mulai: pemain sibuk duel lain. Lewat batas
          ready = tidak hadir = kalah. */
@@ -13350,6 +13362,7 @@ async function tourneyView(db, user) {
     if (!t) { out[kind] = { kind, status: "open", entries: [], matches: [],
       bracketSize: TOURNEY_KINDS[kind].size, predictionClosesAt: null,
       seatsTaken: 0, humans: 0, fillAt: null, champion: null, myMatchId: null,
+      myNextMatch: null, myWaitingOpponent: false,
       prizes: tourneyPrizeTiers(kind)
         .map((v) => kind === "aegis" ? v / 10 : (kind === "zkltc" || kind === "king") ? v / 1000000 : v),
       extraGems: tourneyExtraGems(kind),
@@ -13362,11 +13375,29 @@ async function tourneyView(db, user) {
     const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
     const humans = entries.filter((e) => !e.is_bot).length;
     const my = entries.find((e) => e.user_id === user.id) || null;
-    let myMatchId = null;
+    let myMatchId = null, myNextMatch = null, myWaitingOpponent = false;
     if (my && t.status === "running") {
-      const tm = matches.find((m) => m.status === "active" &&
-        (m.entry_a === my.id || m.entry_b === my.id));
-      if (tm) myMatchId = tm.match_id;
+      /* lf-king-enter-selalu-24des: match berikutnya yang siap
+         (active) ATAU sedang disiapkan (pending, pasangan sudah
+         ketemu) selalu dilaporkan ke klien, jadi tombol ENTER
+         selalu tampil saat giliran Bos — tidak hilang hanya
+         karena match_id belum terbit. Hidup tapi pasangan stage
+         berikutnya belum ketemu = myWaitingOpponent, klien
+         menampilkan bar menunggu, bukan kosong. */
+      const tm = matches
+        .filter((m) => (m.status === "active" || m.status === "pending") &&
+          m.entry_a && m.entry_b &&
+          (m.entry_a === my.id || m.entry_b === my.id))
+        .sort((x, y) => x.round - y.round || x.slot - y.slot)[0];
+      if (tm) {
+        myMatchId = tm.match_id || null;
+        const opp = byId[tm.entry_a === my.id ? tm.entry_b : tm.entry_a];
+        myNextMatch = { matchId: tm.match_id || null, status: tm.status,
+          round: tm.round, ready: !!tm.match_id,
+          opponent: opp ? personaGlobalName(opp.name, !!opp.is_bot) : null };
+      } else if (my.status !== "eliminated" && my.status !== "champion") {
+        myWaitingOpponent = true;
+      }
     }
     const oldest = humans ? Math.min(...entries.filter((e) => !e.is_bot)
       .map((e) => e.created_at)) : null;
@@ -13410,7 +13441,8 @@ async function tourneyView(db, user) {
         prize: (!my.is_bot &&
           ((my.round_reached || 0) >= 2 || my.status === "champion"))
           ? tourneyDisplayAmount(kind, my.prize_amount || 0) : 0 } : null,
-      myMatchId, myUnclaimedPrize: unclaimed[kind],
+      myMatchId, myNextMatch, myWaitingOpponent,
+      myUnclaimedPrize: unclaimed[kind],
     };
   }
   return out;
