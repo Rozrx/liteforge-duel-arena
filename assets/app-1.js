@@ -865,11 +865,19 @@ const NFT_BORDER_IDS=["hydra","fenrir","cerberus","zeus","odin","poseidon","aure
 function nftBorderOwned(id){return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&n.id===id)}
 function activeProfileBorder(){return NFT_BORDER_IDS.includes(S.profileBorder)&&nftBorderOwned(S.profileBorder)?S.profileBorder:""}
 const BORDER_FX={hydra:"#5ee86e",fenrir:"#9fdcff",cerberus:"#ff8a3d",zeus:"#ffd94d",odin:"#bfe3ff",poseidon:"#38e1ff",aurelion:"#ffe9a8",voidragon:"#c084fc",voltragon:"#ffe94d",aegisprime:"#ffc456",voidreaper:"#67e8f9",stormtitan:"#7dd3fc",typhon:"#8be86e",allfather:"#ffd94d",eclipsedragon:"#d8b4fe",omegaforge:"#ffb340"};
-function profileBorderHTML(){const id=activeProfileBorder();if(!id)return"";
+function profileBorderOverlayHTML(id){if(!NFT_BORDER_IDS.includes(id))return"";
  const c=BORDER_FX[id]||"#ffc456";
  return `<span class="profborderwrap" data-lf-style="--bfx:${c}" aria-hidden="true"><i class="bfxglow"></i><img class="profborder" src="${A}border-${id}.webp" alt=""><span class="bfxparts">${"<i></i>".repeat(6)}</span></span>`}
+function profileBorderHTML(){return profileBorderOverlayHTML(activeProfileBorder())}
+/* lf-avatar-sinkron-23des: satu tampilan avatar+border NFT+frame
+   kosmetik untuk popup Ranking, daftar Ranking, HUD PvP. */
+function avatarFrameHTML(src,border,frame,imgCls){
+ const fr=["frame-silver","frame-gold","frame-prismatic"].includes(frame)?" "+frame:"";
+ return `<span class="lf-ava-wrap${border?" hasborder":""}${fr}"><img class="${imgCls}" src="${esc(src)}" alt="" data-lf-onerror="h142">${profileBorderOverlayHTML(border)}</span>`}
 function syncHomeBorder(){const b=document.querySelector("#scr-home .homeava");if(!b)return;
  b.classList.toggle("hasborder",!!activeProfileBorder());
+ b.classList.remove("frame-silver","frame-gold","frame-prismatic");
+ if(typeof myCosmetic==="function"&&myCosmetic("frame"))b.classList.add(myCosmetic("frame"));
  const old=b.querySelector(".profborderwrap");if(old)old.remove();
  const html=profileBorderHTML();if(html)b.insertAdjacentHTML("beforeend",html);
  const img=b.querySelector("img.pava");if(img&&S.avatar)img.src=S.avatar}
@@ -1089,7 +1097,7 @@ const LADDER=[
 let _lbReal=null,_lbAt=0;
 function ladderRows(){
  const bots=LADDER.map(x=>({...x,me:false,bot:true}));
- const real=(_lbReal||[]).map(x=>({name:x.name,username:x.username||x.name,rp:x.rp,wins:x.wins,losses:x.losses,img:null,me:(x.username||x.name).toLowerCase()===String(S.username||S.name).toLowerCase()||x.name.toLowerCase()===String(S.name).toLowerCase(),bot:false}));
+ const real=(_lbReal||[]).map(x=>({name:x.name,username:x.username||x.name,rp:x.rp,wins:x.wins,losses:x.losses,img:null,avatar:x.avatar||null,border:x.border||null,frame:x.frame||null,me:(x.username||x.name).toLowerCase()===String(S.username||S.name).toLowerCase()||x.name.toLowerCase()===String(S.name).toLowerCase(),bot:false}));
  const rows=real.length?real.concat(bots):bots.concat([{name:S.name,rp:S.rp,img:null,me:true}]);
  if(real.length&&!rows.some(x=>x.me))rows.push({name:S.name,rp:S.rp,img:null,me:true});
  return rows.sort((a,b)=>b.rp-a.rp||(a.me?-1:1));
@@ -1126,7 +1134,7 @@ function renderRank(){
    const xt=tierOf(x.rp);
    return `<div class="lrow ${x.me?"me":""} ${i<3?"top"+(i+1):""}" ${x.bot?"":`role="button" tabindex="0" title="View profile" data-lf-onclick="h9" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.name)]))}"`} data-lf-style="animation-delay:${(Math.min(i,10)*.05).toFixed(2)}s">
     <div class="lpos">${i+1}</div>
-    <img class="lava" src="${x.me?esc(S.avatar):x.img?A+x.img+".webp":A+"zeus.webp"}" alt="">
+    ${avatarFrameHTML(x.me?S.avatar:(pvpCleanAvatar(x.avatar)||(x.img?A+x.img+".webp":A+"hero.webp")),x.me?activeProfileBorder():x.border,x.me?myCosmetic("frame"):x.frame,"lava")}
     <div class="lbody"><b>${esc(x.name)}${x.me?" (You)":""}</b>
      <span class="tierchip" data-lf-style="--tc:${xt.color}">${tierLogo(xt,15)}${xt.name.toUpperCase()}</span></div>
     <div class="lrp"><b>${x.rp.toLocaleString("en-US")}</b><small>RP</small></div></div>`;
@@ -1424,7 +1432,7 @@ function buildScreens(){
         tombol DUEL besar tetap). Story strip ringkas,
         Collection/Burn/Fusion di Cards, Wallet di Profile. -->
    <div class="hAtop">
-    <button class="homeava${activeProfileBorder()?" hasborder":""}" data-lf-onclick="h15" aria-label="Profile"><img class="pava" src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</button>
+    <button class="homeava${activeProfileBorder()?" hasborder":""}${typeof myCosmetic==="function"&&myCosmetic("frame")?" "+myCosmetic("frame"):""}" data-lf-onclick="h15" aria-label="Profile"><img class="pava" src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</button>
     <span class="hAident"><b class="pname">${esc(S.name)}</b><small>Lv <span id="homelevel-num">${lfLvlText()}</span> · <span id="sub-rank"></span></small></span>
     <span class="hApill" title="Coin ${S.coin.toLocaleString("en-US")}"><img src="assets/coin-logo.webp" alt=""><b class="coinnum hAcoinnum">${lfHomeNum(S.coin)}</b></span>
     <span class="hApill" title="Gems ${S.gems.toLocaleString("en-US")}"><img src="assets/gems-logo.webp" alt=""><b class="gemnum hAgemnum">${lfHomeNum(S.gems)}</b><button class="gemplus" data-lf-onclick="h16" aria-label="Get Gems">+</button></span>
@@ -7609,7 +7617,7 @@ function hudHTML(side){
  const mid=me?`<span data-lf-style="flex:1"></span><div class="phases" aria-label="Turn ${lfDispTurnSeq()}, ${D.phase} phase"><span>DP</span><span class="${D.phase==="main"?"on":""}">MP</span><span class="${D.phase==="battle"?"on":""}">BP</span><span>EP</span></div>`
   :`<span class="opp-hand" aria-label="Opponent hand: ${D.ai.hand.length} cards">${D.ai.hand.map(()=>backHTML("","ai")).join("")}</span>`;
  return `<div class="hud ${me?"me":""}${(me?myCosmetic("frame"):foeCosmetic("frame"))?" "+(me?myCosmetic("frame"):foeCosmetic("frame")):""}" ${!me?'data-lf-onclick="h163"':""}>
-  <img class="hava" data-lf-av="${me?"me":"ai"}" alt="" decoding="async">
+  <span class="lf-ava-wrap lf-hava-wrap${(me?activeProfileBorder():(D.foe&&D.foe.border))?" hasborder":""}"><img class="hava" data-lf-av="${me?"me":"ai"}" alt="" decoding="async">${profileBorderOverlayHTML(me?activeProfileBorder():(D.foe&&D.foe.border))}</span>
   <div class="hid"><div class="hname" ${!me&&D.pvpServer?`role="button" tabindex="0" title="View profile" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(D.foe.name)]))}"`:""}>${me?esc(S.name.toUpperCase()):esc(D.foe.name.toUpperCase())}</div><div class="hsub">${me?`TURN ${lfDispTurnSeq()} · DUELIST<span class="lf-pad-only"> · ${D.over?"DUEL FINISHED":D.myTurn?"YOUR TURN":esc(D.foe.name.toUpperCase())+" TURN"}</span>`:esc(D.foe.title.toUpperCase())+(D.foe.style?`<span class="lf-pad-only"> · ${esc(D.foe.style.toUpperCase())}</span>`:"")}</div></div>
   ${mid}
   <div class="lp"><small>LIFE POINTS</small><b>${Math.max(0,p.lp)}</b>
@@ -11485,7 +11493,7 @@ function checkEnd(){
    rankUp:tierAfter!==tierBefore?tierAfter:null,
    rankLine:claimErr?"Reward not credited: "+esc(claimErr)
     :(chap?"Story duel · no RP":"Casual duel · no RP")
-     +" "+tierLogo(tierAfter,16)+" "+tierAfter.name+" · Rank #"+myRankPos(),
+     +" "+tierLogo(tierAfter,16)+" "+tierAfter.name+" · Arena Ladder #"+myRankPos()+" (incl. BOT)",
    note:capNote?esc(capNote):"",
    acts});
   setBgm("menu");$("#result").classList.add("on");sfx(win?"win":"lose");
@@ -11505,8 +11513,9 @@ const PVP={matchId:null,version:0,lastEventSeq:0,queueTimer:null,pollTimer:null,
 function pvpStatus(msg,cls){const b=$("#pvpstatus"),t=$("#pvpstatustext");
  if(b)b.className="pvpstatus"+(cls?" "+cls:"");if(t)t.textContent=msg}
 function pvpCleanAvatar(a){
- if(typeof a!=="string")return null;
- if(/^assets\/[a-z0-9-]+\.webp$/.test(a))return a;
+ if(typeof a!=="string"||a.length>220000)return null;
+ if(/^assets\/[A-Za-z0-9._/-]+$/.test(a))return a;
+ if(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(a))return a;
  return null}
 async function pvpApi(path,method,body){
  const r=await fetch(path,{method:method||"GET",
@@ -11521,7 +11530,7 @@ function renderPvp(){
  el.style.setProperty("--tc",t.color);
  el.innerHTML=`<div class="rankemblem">${tierLogo(t,54)}</div>
   <div class="rhbody"><div class="rhtier">${esc(t.name.toUpperCase())}</div>
-  <div class="rhsub">${esc(S.name)} · ${S.rp.toLocaleString("en-US")} RP · Rank #${myRankPos()} · ${S.wins}W / ${S.losses}L</div></div>`;
+  <div class="rhsub">${esc(S.name)} · ${S.rp.toLocaleString("en-US")} RP · Arena Ladder #${myRankPos()} (incl. BOT) · ${S.wins}W / ${S.losses}L</div></div>`;
  pvpLoadHistory();pvpCheckActive();
  const duelCode=new URLSearchParams(location.search).get("duel");
  if(duelCode){
@@ -11551,7 +11560,7 @@ function resultHTML(o){
 }
 function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gems · <span class="coinic">C</span> Coin +'+(r.coin||0)+((r.rp||0)>0?" · ★ +"+r.rp+" RP":"")}
 /* ---- TOURNAMENT (Bos 22 Des 20:31): bracket 8 Gems + AEGIS ---- */
-let _tourneyTimer=null,_tourneyBusy=false,_tourneyKind="gems";
+let _tourneyTimer=null,_tourneyBusy=false,_tourneyKind="gems",_tourneySig="";
 function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":kind==="zkltc"?v+" zkLTC":'<span class="dia">◆</span> '+v+' Gems'}
 async function renderTournament(){
  const wrap=$("#tourneywrap");if(!wrap)return;
@@ -11561,6 +11570,23 @@ async function renderTournament(){
  try{
   const d=await pvpApi("/api/pvp/tournament/state");
   const T=d.tournaments||{};
+  /* lf-tournament-kedip-23des (Bos: kedip-kedip): polling 5 detik
+     dulu membangun ulang DOM panel+bracket walau data sama, animasi
+     risein restart dari opacity 0 = kedip. Data sama = jangan
+     sentuh DOM sama sekali; tab/scroll/gambar tetap. */
+  const sig=JSON.stringify([_tourneyKind,T,S.name,S.zkltcBalance||0]);
+  if(sig===_tourneySig&&wrap.querySelector(".tourneycard")){
+   if(_tourneyTimer)clearInterval(_tourneyTimer);
+   _tourneyTimer=setInterval(()=>{
+    const scr=$("#scr-tournament");
+    if(!scr||!scr.classList.contains("on")){clearInterval(_tourneyTimer);_tourneyTimer=null;return}
+    renderTournament();
+   },5000);
+   return;
+  }
+  _tourneySig=sig;
+  const _scrEl=$("#scr-tournament");
+  const _scrollTop=_scrEl?_scrEl.scrollTop:0,_winY=window.scrollY||0;
   /* tab atas Tournament (Bos 23 Des): GEMS/AEGIS/zkLTC, isi
      hanya tournament terpilih supaya tidak scroll ke bawah */
   const tabs=`<div class="tourneytabs" role="tablist">${[["gems","assets/gems-logo.webp","GEMS"],["aegis","assets/aegis-logo.png","AEGIS"],["zkltc","assets/coin-litvm.webp","zkLTC"]].map(([k,logo,label])=>
@@ -11619,6 +11645,8 @@ async function renderTournament(){
    btn.addEventListener("click",()=>tourneyEnter(btn.dataset.tourneyEnter)));
   wrap.querySelectorAll("[data-tourney-match]").forEach(btn=>
    btn.addEventListener("click",tourneyEnterMatch));
+  if(_scrEl&&_scrEl.scrollTop!==_scrollTop)_scrEl.scrollTop=_scrollTop;
+  if((window.scrollY||0)!==_winY)window.scrollTo(0,_winY);
  }catch(e){/* transient: keep last bracket */}
  if(_tourneyTimer)clearInterval(_tourneyTimer);
  _tourneyTimer=setInterval(()=>{
@@ -12146,7 +12174,8 @@ async function pvpApplyView(view,animate){
     deadline:view.deadline,readingPause:view.readingPause||null,pendingTrap:view.pending||null,logHist:(view.events||[]).filter(e=>e.seq<=(PVP.lastEventSeq||0)).map(e=>e.msg).filter(Boolean),firstTurn:view.firstTurn,turnCount:view.turnCount,
     foe:{mat:view.foe.mat||FOE_MATS[view.foe.name]||null,cosmetics:view.foe.cosmetics||null,name:view.foe.name,isBot:!!view.foe.isBot,
      title:(view.foe.isBot&&view.mode==="bot"?(view.foe.title||"Normal Duelist")+" · Instant (no RP)":view.foe.title)||(view.foe.isBot?"Normal · Server Duelist (no RP)":view.mode==="private"?"Private Duel":view.mode==="casual"?"Casual Duelist":"Ranked Duelist"),
-     style:view.foe.style||null,img:view.foe.img||"hades",avatar:null}};
+     style:view.foe.style||null,img:view.foe.img||"hades",
+     avatar:view.foe.avatar||null,border:view.foe.border||null}};
  ["me","ai"].forEach(sd=>{let _tn=0;D[sd].monsters.forEach((m,z)=>{
    if(!m||m.id!=="embertoken")return;
    const prev=prevSnap&&prevSnap[sd].monsters[z];
@@ -14688,7 +14717,7 @@ function renderProfile(){
    <div class="profava${activeProfileBorder()?" hasborder":""}${myCosmetic("frame")?" "+myCosmetic("frame"):""}"><img src="${esc(S.avatar)}" alt="">${profileBorderHTML()}</div>
    <div class="profinfo"><div class="pn">${esc(S.name)}</div>
     <span class="proftitle">${tierLogo(t,19)} ${t.name.toUpperCase()} DUELIST</span>
-    <div class="profmeta">Rank <b>${lfStatsPending()?"—":"#"+myRankPos()}</b> · <b>${lfRpText()} RP</b> · Lv. ${lfLvlText()}</div></div>
+    <div class="profmeta">Ladder <b>${lfStatsPending()?"—":"#"+myRankPos()}</b> incl. BOT · <b>${lfRpText()} RP</b> · Lv. ${lfLvlText()}</div></div>
   </div>
   <div class="profxp"><div class="xprow"><span>LEVEL ${lfLvlText()}</span><span>${lfStatsPending()?"syncing…":playerXPInLevel()+" / 1000 XP"}</span></div>
    <div class="xpbar"><i data-lf-style="width:${Math.round(playerXPInLevel()/10)}%"></i></div></div>
@@ -14755,7 +14784,7 @@ function renderProfile(){
   :`<button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h231">Connect Wallet</button>`}</div>`;
  }else if(S.profTab==="progress"){
   body=stats+`<div class="panel"><h3>Ranking — ${t.name} · ${S.rp.toLocaleString("en-US")} RP</h3>
-  <p>Rank #${myRankPos()} on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat +10 RP. Casual, Story and Instant duels earn no RP.</p>
+  <p>Arena Ladder #${myRankPos()} (incl. BOT) on the Season 1 Arena Ladder. Ranked victory +40 RP, ranked defeat +10 RP. Casual, Story and Instant duels earn no RP.</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h29">View Ranking</button></div>
  <div class="panel"><h3>Daily Missions — ${claimed}/${MISSIONS.length} claimed</h3>
   <p>Finish today's missions and claim Gems, plus a <span class="dia">◆</span> ${MISSION_BONUS} bonus chest for claiming them all.</p>
@@ -14846,7 +14875,7 @@ function renderProfile(){
     ?`You are an NFT holder: stake <b>$AEGIS</b> (balance ${AEGIS_IC} ${fmtLedgerAegis(S.token)} $AEGIS) — win token back + profit plus a Gems bonus from real profit (${predBonusMult()}x the smaller of stake and profit).`
     :`Without an NFT, stake Gems (50–500) and win Gems. NFT holders stake $AEGIS and win token + Gems 2x (Fusion NFT 4x).`}</p>
   <button class="bigbtn" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h28">Play Predictions</button></div>
- <div class="panel"><h3>${t.name} · Rank #${myRankPos()} · ${S.rp.toLocaleString("en-US")} RP</h3>
+ <div class="panel"><h3>${t.name} · Arena Ladder #${myRankPos()} (incl. BOT) · ${S.rp.toLocaleString("en-US")} RP</h3>
   <p>Missions ${claimed}/${MISSIONS.length} claimed · Story ${Math.min(S.story,CHAPTERS.length)}/${CHAPTERS.length} chapters · <span class="dia">◆</span> ${S.gems.toLocaleString("en-US")} Gems.</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h249">View Progress</button></div>`;
  }

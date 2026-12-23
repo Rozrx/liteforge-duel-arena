@@ -27,10 +27,10 @@ async function showPublicProfile(name){
    <div class="lf-profbg-top"><span>${bg.name}</span><span>PROFILE BACKGROUND</span></div>
    <div class="lf-profbg-body">
     <div class="pubprof-head lf-profbg-ident">
-     <img class="pubprof-ava${p.border?" bordered":""}" src="${esc(avaSrc)}" alt="" data-lf-onerror="h142">
+     ${avatarFrameHTML(avaSrc,p.border,p.frame,"pubprof-ava")}
      <div><h3>${esc(p.username)}</h3>
-      <div class="pubprof-sub">Level ${p.level} · Rank #${p.rank} · ${tierLogo(t,15)} ${t.name}<br>
-      <span class="lf-profbg-rp">${p.rp.toLocaleString("en-US")} RP</span> · player rank (no BOT)${p.wallet?" · Wallet "+esc(p.wallet):""}</div></div></div>
+      <div class="pubprof-sub">Level ${p.level} · Player Rank #${p.rank} (no BOT) · ${tierLogo(t,15)} ${t.name}<br>
+      <span class="lf-profbg-rp">${p.rp.toLocaleString("en-US")} RP</span>${p.wallet?" · Wallet "+esc(p.wallet):""}</div></div></div>
     <div class="lf-profbg-stats">
      <div><b>${p.wins}</b><small>Wins</small></div>
      <div><b>${p.losses}</b><small>Losses</small></div>
@@ -47,10 +47,10 @@ async function showPublicProfile(name){
   </div>`;return}
   ov.innerHTML=`<div class="pubprof" role="dialog" aria-label="Player profile ${esc(p.username)}">
    <div class="pubprof-head">
-    <img class="pubprof-ava${p.border?" bordered":""}" src="${esc(pvpCleanAvatar(p.avatar)||(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar||"")&&p.avatar.length<=220000?p.avatar:"assets/hero.webp"))}" alt="" data-lf-onerror="h142">
+    ${avatarFrameHTML(avaSrc,p.border,p.frame,"pubprof-ava")}
     <div><h3>${esc(p.username)}</h3>
-     <div class="pubprof-sub">Level ${p.level} · Rank #${p.rank} · ${tierLogo(t,15)} ${t.name}<br>
-     ${p.rp.toLocaleString("en-US")} RP · player rank (no BOT)${p.wallet?" · Wallet "+esc(p.wallet):""}</div></div></div>
+     <div class="pubprof-sub">Level ${p.level} · Player Rank #${p.rank} (no BOT) · ${tierLogo(t,15)} ${t.name}<br>
+     ${p.rp.toLocaleString("en-US")} RP${p.wallet?" · Wallet "+esc(p.wallet):""}</div></div></div>
    <div class="pubprof-grid">
     <div class="pubprof-stat"><b>${p.wins}</b><small>Wins</small></div>
     <div class="pubprof-stat"><b>${p.losses}</b><small>Losses</small></div>

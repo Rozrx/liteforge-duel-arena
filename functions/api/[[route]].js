@@ -3802,6 +3802,32 @@ const COSMETICS = {
   "profilebg-dragonforge": { cat: "profilebg", price: 400 },
   "profilebg-celestial": { cat: "profilebg", price: 600 },
 };
+/* lf-avatar-sinkron-23des (Bos: profil popup tidak sinkron):
+   satu sumber kebenaran avatar + border NFT + frame kosmetik dari
+   server untuk Profile, popup Ranking, daftar Ranking, Home, PvP.
+   Avatar upload (data URI) ikut dikirim — dulu profil publik hanya
+   menerima assets/ sehingga avatar upload jatuh ke hero.webp. */
+const PROFILE_BORDER_IDS = ["hydra", "fenrir", "cerberus", "zeus", "odin",
+  "poseidon", "aurelion", "voidragon", "voltragon", "aegisprime",
+  "voidreaper", "stormtitan", "typhon", "allfather", "eclipsedragon",
+  "omegaforge"];
+function publicAvatarValue(v, cap) {
+  if (typeof v !== "string" || v.length > (cap || 220000)) return null;
+  if (/^assets\/[A-Za-z0-9._/-]+$/.test(v)) return v;
+  if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return v;
+  return null;
+}
+async function avatarEquipped(db, userId) {
+  if (!userId || userId <= 0) return { avatar: null, border: null };
+  try {
+    const row = await db.prepare("SELECT state FROM users WHERE id = ?")
+      .bind(userId).first();
+    const st = JSON.parse((row && row.state) || "{}");
+    return { avatar: publicAvatarValue(st.avatar),
+      border: PROFILE_BORDER_IDS.includes(st.profileBorder)
+        ? st.profileBorder : null };
+  } catch (e) { return { avatar: null, border: null }; }
+}
 /* lf-emote-duel-22des (Bos 22 Des 20:09): emote teks/simbol
    LiteForge, tanpa emoji hati. Kirim maks 1 per 5 detik. */
 /* lf-emote-naga-23des: emot naga baru; id lama tetap diterima
@@ -8547,6 +8573,8 @@ async function pvpCreateMatch(db, a, b, mode, opts) {
             [b.userId]: await playmatEquipped(db, b.userId) },
     cosmetics: { [a.userId]: await cosmeticEquipped(db, a.userId),
                  [b.userId]: await cosmeticEquipped(db, b.userId) },
+    avatars: { [a.userId]: await avatarEquipped(db, a.userId),
+               [b.userId]: await avatarEquipped(db, b.userId) },
   };
   const id = "pvp_" + randomHex(10);
   /* Satu match aktif per user, klaim atomik (audit 21 Des): bersihkan
@@ -9345,6 +9373,9 @@ function pvpView(match, userId) {
     me: {
       mat: (state.mats || {})[userId] || null,
       cosmetics: cosmeticView((state.cosmetics || {})[userId]),
+      avatar: publicAvatarValue(((state.avatars || {})[userId] || {}).avatar),
+      border: PROFILE_BORDER_IDS.includes(((state.avatars || {})[userId] || {}).border)
+        ? state.avatars[userId].border : null,
       lp: Math.max(0, me.lp || 0), /* lf-pred-lp-clamp: LP finished tidak negatif di respons */
       hand: me.hand, deckCount: me.deck.length, grave: me.grave,
       graveCards: [...me.graveCards], banished: [...(me.banished||[])],
@@ -9366,6 +9397,9 @@ function pvpView(match, userId) {
     foe: {
       mat: (state.foeMeta || {}).mat || (state.mats || {})[foeId] || null,
       cosmetics: cosmeticView((state.cosmetics || {})[foeId]),
+      avatar: publicAvatarValue(((state.avatars || {})[foeId] || {}).avatar),
+      border: PROFILE_BORDER_IDS.includes(((state.avatars || {})[foeId] || {}).border)
+        ? state.avatars[foeId].border : null,
       name: pvpDisplayName(state.names[foeId], match.id), isBot: foeId === PVP_BOT_ID,
       title: ((state.foeMeta || {}).title || "").replace(/\s*·\s*BOT\b/gi, " Duelist") || null,
       img: (state.foeMeta || {}).img || null,
@@ -13206,9 +13240,7 @@ export async function onRequest(context) {
       // Profile border permanen di akun server: hanya border NFT yang
       // benar-benar dimiliki (daftar NFT server), atau kosong (None).
       if (typeof client.profileBorder === "string") {
-        const borderIds = ["hydra","fenrir","cerberus","zeus","odin","poseidon",
-          "aurelion","voidragon","voltragon","aegisprime","voidreaper",
-          "stormtitan","typhon","allfather","eclipsedragon","omegaforge"];
+        const borderIds = PROFILE_BORDER_IDS;
         const ownedBorder = (serverState.nfts || []).some((n) => n && n.id === client.profileBorder);
         if (client.profileBorder === "" ||
             (borderIds.includes(client.profileBorder) && ownedBorder))
@@ -16280,12 +16312,22 @@ export async function onRequest(context) {
     if (route === "leaderboard" && method === "GET") {
       const rows = await db.prepare(
         `SELECT u.username AS username,
-                json_extract(u.state, '$.name') AS disp, e.rp, e.wins, e.losses
+                json_extract(u.state, '$.name') AS disp,
+                json_extract(u.state, '$.avatar') AS avatar,
+                json_extract(u.state, '$.profileBorder') AS border,
+                (SELECT item_id FROM cosmetics_owned c
+                  WHERE c.user_id = u.id AND c.equipped = 1
+                    AND c.item_id LIKE 'frame-%' LIMIT 1) AS frame,
+                e.rp, e.wins, e.losses
          FROM economy e JOIN users u ON u.id = e.user_id
-         ORDER BY e.rp DESC, e.wins DESC LIMIT 25`).all();
+         ORDER BY e.rp DESC, e.wins DESC LIMIT 25`).all().catch(() => ({ results: [] }));
       return json({ players: (rows.results || []).map((r) => ({
         name: /^[A-Za-z0-9_]{3,16}$/.test(String(r.disp || ""))
           ? r.disp : r.username, username: r.username,
+        avatar: publicAvatarValue(r.avatar, 90000),
+        border: PROFILE_BORDER_IDS.includes(r.border) ? r.border : null,
+        frame: COSMETICS[r.frame] && COSMETICS[r.frame].cat === "frame"
+          ? r.frame : null,
         rp: r.rp, wins: r.wins, losses: r.losses })) });
     }
 
@@ -16304,13 +16346,8 @@ export async function onRequest(context) {
       if (!row) return json({ error: "Player not found." }, 404);
       let st = {};
       try { st = JSON.parse(row.state || "{}"); } catch (e) { st = {}; }
-      const avatar = (typeof st.avatar === "string" &&
-        st.avatar.startsWith("assets/") && st.avatar.length <= 200)
-        ? st.avatar : "assets/hero.webp";
-      const borderIds = ["hydra", "fenrir", "cerberus", "zeus", "odin",
-        "poseidon", "hades", "aurelion", "vexalith", "aegisprime",
-        "voidreaper", "typhon", "allfather", "eclipsedragon", "omegaforge"];
-      const border = borderIds.includes(st.profileBorder)
+      const avatar = publicAvatarValue(st.avatar) || "assets/hero.webp";
+      const border = PROFILE_BORDER_IDS.includes(st.profileBorder)
         ? st.profileBorder : null;
       const wins = row.wins || 0, losses = row.losses || 0;
       const rp = row.rp || 0, story = row.story || 0;
@@ -16357,10 +16394,11 @@ export async function onRequest(context) {
         showcase = nftList.find((n) => n.fusion) || nftList[0];
       const addr = walletRow && walletRow.address
         ? String(walletRow.address) : null;
-      const profileBackground =
-        (await cosmeticState(db, row.id)).equipped.profilebg || null;
+      const equippedCos = (await cosmeticState(db, row.id)).equipped;
+      const profileBackground = equippedCos.profilebg || null;
+      const frame = equippedCos.frame || null;
       return json({ profile: {
-        username: row.username, avatar, border, profileBackground,
+        username: row.username, avatar, border, frame, profileBackground,
         level: 1 + Math.floor(xp / 1000), xpInLevel: xp % 1000,
         rp, rank: (rankRow ? rankRow.ahead : 0) + 1,
         wins, losses,

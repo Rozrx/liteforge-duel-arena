@@ -14607,3 +14607,81 @@ body.fx-low .lf-profbg-fx i,body.fx-low .lf-profbg-fx::after{animation-duration:
 .lf-item-main .cosgrid .cosprev.profbgprev{height:128px}
 @media(min-width:768px){.pubprof.lf-profbg{width:min(360px,calc(100vw - 80px));
  height:min(540px,calc(100dvh - 140px))}}
+
+/* lf-profile-backgrounds-focal-kaca-23des (Bos: kepala kepotong +
+   kotak hitam terlalu besar): focal point per tema/konteks, panel
+   identitas kaca gelap tipis ringkas. Ukuran kartu/harga/font tetap. */
+.lf-profbg-art{opacity:.96}
+.lf-profbg-shade{background:linear-gradient(180deg,rgba(3,6,16,.34),transparent 30%,transparent 52%,rgba(3,6,16,.72) 92%)}
+.lf-profbg.olympus .lf-profbg-art{background-position:50% 42%;transform-origin:50% 42%}
+.lf-profbg.dragonforge .lf-profbg-art{background-position:50% 18%;transform-origin:50% 18%}
+.lf-profbg.celestial .lf-profbg-art{background-position:50% 20%;transform-origin:50% 20%}
+/* profil sendiri landscape: subjek utama di strip atas, di atas panel */
+.profbanner.lf-profbg{padding-top:72px}
+.profbanner.lf-profbg.olympus .lf-profbg-art{background-position:50% 60%}
+.profbanner.lf-profbg.dragonforge .lf-profbg-art{background-position:50% 15%}
+.profbanner.lf-profbg.celestial .lf-profbg-art{background-position:50% 27%}
+.profbanner.lf-profbg .af-in{margin:0 10px 10px;padding:12px 14px 11px;border-radius:16px;
+ background:rgba(8,14,32,.34)!important;border:1px solid rgba(255,215,150,.38);
+ backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+ box-shadow:inset 0 1px 0 rgba(255,240,210,.14)}
+.profbanner.lf-profbg .pn,.profbanner.lf-profbg .profmeta,
+.profbanner.lf-profbg .profxp .xprow{text-shadow:0 2px 8px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.8)}
+.profbanner.lf-profbg .proftitle{margin-top:5px;background:rgba(8,14,32,.34)}
+.profbanner.lf-profbg .profmeta{margin-top:5px;color:#eef3ff}
+.profbanner.lf-profbg .profxp{margin-top:9px}
+.profbanner.lf-profbg .profxp .xpbar{background:rgba(5,10,26,.48)}
+.profbanner.lf-profbg .profgear{background:rgba(8,14,32,.38);border-color:rgba(255,215,150,.38)}
+/* popup Ranking portrait */
+.pubprof.lf-profbg.olympus .lf-profbg-art{background-position:50% 44%}
+.pubprof.lf-profbg.dragonforge .lf-profbg-art{background-position:50% 18%}
+.pubprof.lf-profbg.celestial .lf-profbg-art{background-position:50% 15%}
+.lf-profbg-ident{padding:9px 11px;background:rgba(8,14,32,.34);
+ border-color:rgba(255,215,150,.38);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+ box-shadow:inset 0 1px 0 rgba(255,240,210,.14)}
+.lf-profbg-ident h3,.lf-profbg-ident .pubprof-sub{text-shadow:0 2px 8px rgba(0,0,0,.85)}
+.lf-profbg-rp{background:rgba(8,14,32,.36)}
+.lf-profbg-stats{padding:7px 2px;background:rgba(8,14,32,.32);
+ border-color:rgba(255,215,150,.34);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.lf-profbg-show{background:rgba(8,14,32,.34);border-color:rgba(255,215,150,.34)}
+.pubprof.lf-profbg .lf-profbg-close{background:rgba(8,14,32,.42)}
+/* preview toko landscape kecil */
+.profbgprev.olympus .lf-profbg-art{background-position:50% 56%}
+.profbgprev.dragonforge .lf-profbg-art{background-position:50% 14%}
+.profbgprev.celestial .lf-profbg-art{background-position:50% 25%}
+
+/* lf-avatar-sinkron-23des: wrapper avatar+border NFT+frame kosmetik
+   popup Ranking, daftar Ranking, HUD PvP, Home. */
+.lf-ava-wrap{position:relative;display:inline-flex;flex:none;line-height:0}
+.lf-ava-wrap>img:first-child{display:block}
+.lf-ava-wrap.hasborder>img:first-child{border-color:transparent!important}
+.lf-ava-wrap.frame-silver>img:first-child{box-shadow:0 0 0 3px #cfd8e3}
+.lf-ava-wrap.frame-gold>img:first-child{box-shadow:0 0 0 3px #e8c15a,0 0 14px rgba(232,193,90,.5)}
+.lf-ava-wrap.frame-prismatic>img:first-child{box-shadow:0 0 0 3px #c084fc,0 0 16px rgba(77,150,255,.55)}
+.lf-ava-wrap .profborderwrap{inset:-17%;width:134%;height:134%}
+.lf-hava-wrap{align-self:center}
+#scr-home .homeava.frame-silver>img:first-child{box-shadow:0 0 0 3px #cfd8e3}
+#scr-home .homeava.frame-gold>img:first-child{box-shadow:0 0 0 3px #e8c15a,0 0 14px rgba(232,193,90,.5)}
+#scr-home .homeava.frame-prismatic>img:first-child{box-shadow:0 0 0 3px #c084fc,0 0 16px rgba(77,150,255,.55)}
+
+/* lf-tournament-panel-solid-23des (Bos: panel besar Tournament
+   terlalu transparan, teks bertabrakan artwork+watermark):
+   panel utama solid navy, watermark kecil redup di belakang,
+   chip pemain solid, kotak bracket tetap solid. Tab/garis tetap. */
+#scr-tournament .tourneycard{background:linear-gradient(180deg,#0a173d,#071228);
+ border:1px solid rgba(255,215,150,.45);
+ box-shadow:0 14px 34px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,240,210,.10)}
+#scr-tournament .tourneycard p{color:#eaf2ff}
+#scr-tournament .tourneycard .rankednote{color:#c9dcf8}
+#scr-tournament .tourneyprizes{color:#ffe9b8!important}
+#scr-tournament .tourneybadge{background:#12245c}
+#scr-tournament .tourneyentries span{background:#12245c;border-color:rgba(140,180,255,.55);color:#eaf2ff}
+#scr-tournament .tourneyentries span.me{background:#3a2b08;border-color:#ffd28a;color:#ffe9b8}
+#scr-tournament .tbwm{width:min(210px,58%);opacity:.07}
+#scr-tournament .tbmatch{background:#0a173d}
+#scr-tournament .tbchamp{background:linear-gradient(180deg,#2a1f08,#171106)}
+
+/* lf-tournament-kedip-23des: panel Tournament tanpa animasi masuk
+   berulang; data sama tidak rerender (JS), data berubah pun tidak
+   kedip. Watermark/garis/tab tidak diubah. */
+#scr-tournament .tourneycard{animation:none}
