@@ -147,13 +147,13 @@ for(const kind of ["gems","aegis","zkltc"]){
   ck(`persona ${kind} tidak dibayar di DB`,
     botPrize.amount===0&&botPrize.paid===0,JSON.stringify(botPrize));
 }
-ck("manusia runner Gems claim 200 walau persona champion",
-  r.data.tournaments.gems.myUnclaimedPrize.amount===200&&
-  r.data.tournaments.gems.myEntry.prize===200,
+ck("manusia runner Gems claim 25 pool 1 manusia walau persona champion",
+  r.data.tournaments.gems.myUnclaimedPrize.amount===25&&
+  r.data.tournaments.gems.myEntry.prize===25,
   JSON.stringify(r.data.tournaments.gems.myUnclaimedPrize));
-ck("manusia semifinal AEGIS claim 4 walau persona champion/runner",
-  r.data.tournaments.aegis.myUnclaimedPrize.amount===4&&
-  r.data.tournaments.aegis.myEntry.prize===4,
+ck("manusia semifinal AEGIS claim 0,5 pool 1 manusia walau persona champion/runner",
+  r.data.tournaments.aegis.myUnclaimedPrize.amount===0.5&&
+  r.data.tournaments.aegis.myEntry.prize===0.5,
   JSON.stringify(r.data.tournaments.aegis.myUnclaimedPrize));
 ck("manusia kalah quarter zkLTC tidak ada claim/prize",
   r.data.tournaments.zkltc.myUnclaimedPrize.amount===0&&
@@ -162,9 +162,9 @@ ck("manusia kalah quarter zkLTC tidak ada claim/prize",
 const balPersona=sqlite.prepare(
   "SELECT gems,token_tenths,zkltc_micro FROM economy WHERE user_id=?").get(uid);
 ck("saldo hanya manusia pemenang yang naik",
-  balPersona.gems===1600&&balPersona.token_tenths===1040&&
+  balPersona.gems===1425&&balPersona.token_tenths===1035&&
   balPersona.zkltc_micro===1000,JSON.stringify(balPersona));
-for(const [kind,amount] of [["gems",200],["aegis",4],["zkltc",0]]){
+for(const [kind,amount] of [["gems",25],["aegis",0.5],["zkltc",0]]){
   r=await api("pvp/tournament/claim","POST",{kind});
   ck(`claim persona-champion ${kind} ${amount}`,
     r.status===200&&r.data.claimed===amount,

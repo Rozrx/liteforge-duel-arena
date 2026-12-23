@@ -45,8 +45,8 @@ async function makeUser(name){
 const viewer=await makeUser("plusviewer");
 const now=Date.now();
 const expected={
-  gems:{extra:[200,100,50,50,25,25,25,25],main:[400,200,100]},
-  aegis:{extra:[500,300,200,200,100,100,100,100],main:[16,8,4]},
+  gems:{extra:[200,100,50,50,25,25,25,25],main:[200,100,50]},
+  aegis:{extra:[500,300,200,200,100,100,100,100],main:[8,4,2]},
   zkltc:{extra:[500,300,200,200,100,100,100,100],main:[0.001,0.0005,0.00025]},
   king:{extra:[3000,2000,1000,1000,500,500,500,500,500,500],main:[0.01,0.005,0.0025]},
 };
@@ -114,11 +114,18 @@ for(const kind of ["gems","aegis","zkltc"]){
     after.semi.gems-before.semi.gems===mainGems[2]+expected[kind].extra[2]&&
     after.quarter.gems-before.quarter.gems===expected[kind].extra[7],
     JSON.stringify({before,after}));
+  if(kind==="gems")
+    ck("gems +AEGIS kecil 5/3/2/gugur1",
+      after.champ.token_tenths-before.champ.token_tenths===50&&
+      after.runner.token_tenths-before.runner.token_tenths===30&&
+      after.semi.token_tenths-before.semi.token_tenths===20&&
+      after.quarter.token_tenths-before.quarter.token_tenths===10,
+      JSON.stringify({before,after}));
   if(kind==="aegis")
-    ck("aegis hadiah utama tetap 16/8/4",
-      after.champ.token_tenths-before.champ.token_tenths===160&&
-      after.runner.token_tenths-before.runner.token_tenths===80&&
-      after.semi.token_tenths-before.semi.token_tenths===40);
+    ck("aegis hadiah utama pool 4 manusia 8/4/2",
+      after.champ.token_tenths-before.champ.token_tenths===80&&
+      after.runner.token_tenths-before.runner.token_tenths===40&&
+      after.semi.token_tenths-before.semi.token_tenths===20);
   if(kind==="zkltc")
     ck("zkltc hadiah utama tetap 0,001/0,0005/0,00025",
       after.champ.zkltc_micro-before.champ.zkltc_micro===1000&&
@@ -133,9 +140,15 @@ ck("king extraGems 10 posisi total 10000",
   JSON.stringify(r.data.tournaments.king.extraGems)===JSON.stringify(expected.king.extra)&&
   expected.king.extra.reduce((a,b)=>a+b,0)===10000,
   JSON.stringify(r.data.tournaments.king.extraGems));
+const subsidies=sqlite.prepare(`SELECT detail FROM transactions
+  WHERE kind='tournament_subsidy'`).all().map(x=>JSON.parse(x.detail));
+ck("gems/aegis tanpa subsidi hadiah utama, zkltc subsidi",
+  !subsidies.some(x=>x.kind==="gems"||x.kind==="aegis")&&
+  subsidies.some(x=>x.kind==="zkltc"),JSON.stringify(subsidies));
 const cfg=await viewer.api("config","GET");
-ck("config marker plus gems",
-  cfg.data.tourneyExtraGems24des==="lf-tournament-semua-plus-gems-24des",
+ck("config marker plus gems + pool entry",
+  cfg.data.tourneyExtraGems24des==="lf-tournament-semua-plus-gems-24des"&&
+  cfg.data.tourneyPoolEntry24des==="lf-tournament-gems-aegis-pool-entry-zkltc-subsidi-24des",
   JSON.stringify(cfg.data).slice(0,200));
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);

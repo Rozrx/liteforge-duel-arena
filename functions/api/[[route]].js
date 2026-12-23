@@ -808,6 +808,7 @@ function publicConfig() {
     combinePityOdds: COMBINE_PITY_ODDS,
     tourneyZkltcPrize24des: "lf-king-duel10-gems10000-dibagi-24des",
     tourneyExtraGems24des: "lf-tournament-semua-plus-gems-24des",
+    tourneyPoolEntry24des: "lf-tournament-gems-aegis-pool-entry-zkltc-subsidi-24des",
     chainId: CHAIN_ID,
     chainIdHex: "0x" + CHAIN_ID.toString(16),
     chainName: "LitVM LiteForge",
@@ -12650,23 +12651,42 @@ function tourneyExtraGems(kind) {
   if (kind === "gems") return [200, 100, 50, 50, 25, 25, 25, 25];
   return [500, 300, 200, 200, 100, 100, 100, 100]; // AEGIS + zkLTC
 }
+function tourneyExtraAegisTenths(kind) {
+  /* AEGIS tambahan kecil: Tournament Gems semua posisi manusia
+     champion 5 / runner 3 / semi 2 / gugur 1. King tetap
+     50/25/10/gugur 5. Bot tidak dibayar. */
+  if (kind === "king") return [500, 250, 100, 100, 50, 50, 50, 50, 50, 50];
+  if (kind === "gems") return [50, 30, 20, 20, 10, 10, 10, 10];
+  return [0, 0, 0, 0, 0, 0, 0, 0];
+}
 function tourneyPrizeNote(kind) {
   if (kind === "king")
     return "10 duelists · double elimination · register first · Champion 0.01 zkLTC +3000 Gems +50 AEGIS · Runner-up 0.005 +2000 +25 · Semifinalists 0.0025 +1000 +10 each · eliminated +500 Gems +5 AEGIS each · 10,000 Gems total · predict champion before start";
   if (kind === "aegis")
-    return "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · 20% fee to Holder Pool · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
+    return "Prizes from the human entry pool only · 5 AEGIS entry · 20% fee to Holder Pool · net pool split Champion 50% · Runner-up 25% · Semifinalists 12.5% each · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
   if (kind === "zkltc")
     return "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
-  return "Full prizes guaranteed as if 8 duelists paid · treasury covers any shortfall · +Gems every human position: Champion +200 · Runner-up +100 · Semifinalists +50 each · eliminated +25 each";
+  return "Prizes from the human entry pool only · 100 Gems entry · pool split Champion 50% · Runner-up 25% · Semifinalists 12.5% each · +Gems every human position: Champion +200 · Runner-up +100 · Semifinalists +50 each · eliminated +25 each · +AEGIS Champion +5 · Runner-up +3 · Semifinalists +2 each · eliminated +1 each";
 }
-function tourneyPrizeTiers(kind) {
-  /* Bos 23 Des: hadiah DIJAMIN PENUH seolah 8 manusia bayar,
-     walau persona mengisi kursi. Kekurangan pool entry manusia
-     disubsidi treasury (dicatat ledger tournament_subsidy). */
-  if (kind === "gems") return [400, 200, 100, 100];
-  if (kind === "king") return [10000, 5000, 2500, 2500]; // King Duel micro: champion 0,01 runner 0,005 semi 0,0025
-  if (kind === "zkltc") return [1000, 500, 250, 250]; // biasa micro: champion 0,001 runner 0,0005 semi 0,00025
-  return [160, 80, 40, 40]; // tenths AEGIS: 16/8/4/4
+function tourneyPrizeTiers(kind, humans = 8) {
+  /* Bos 24 Des 01:20: Gems/AEGIS hadiah utama dari pool
+     taruhan entry manusia saja, tidak disubsidi. zkLTC biasa
+     + King tetap hadiah dijamin subsidi treasury.
+     Gems pool 100/manusia split 50/25/12,5/12,5.
+     AEGIS entry 5, fee 20%, net pool 4/manusia split sama. */
+  const h = Math.max(0, Math.min(8, humans || 0));
+  if (kind === "gems") {
+    const semi = Math.floor(12.5 * h);
+    return [50 * h, 25 * h, semi, semi];
+  }
+  if (kind === "king") return [10000, 5000, 2500, 2500];
+  if (kind === "zkltc") return [1000, 500, 250, 250];
+  return [20 * h, 10 * h, 5 * h, 5 * h]; // tenths AEGIS net pool
+}
+function tourneyPrizePool(kind, humans = 8) {
+  if (kind === "gems") return 100 * humans;
+  if (kind === "aegis") return 4 * humans; // net sesudah fee 20%
+  return null; // zkLTC/King subsidi treasury, bukan pool entry
 }
 async function tourneyStart(db, t) {
   const entries = await tourneyEntries(db, t.id);
@@ -12870,7 +12890,7 @@ async function tourneyFinish(db, t, entries, matches) {
   }
   const humansRanked = rankIds.map((id) => byId[id]).filter((e) => e && !e.is_bot);
   if (!humansRanked.length) return;
-  const tiers = tourneyPrizeTiers(t.kind);
+  const tiers = tourneyPrizeTiers(t.kind, humansRanked.length);
   const prizes = new Map();
   /* Hadiah per posisi akhir sebenarnya: champion/runner/semi.
      Bos 23 Des 23:46: persona/bot yang menang tidak dibayar,
@@ -12913,13 +12933,13 @@ async function tourneyFinish(db, t, entries, matches) {
      King juga +AEGIS. Bot/persona tidak dibayar apa pun. */
   {
     const extraGems = tourneyExtraGems(t.kind);
-    const kingAegis = [500, 250, 100, 100];
+    const extraAegis = tourneyExtraAegisTenths(t.kind);
     rankIds.forEach((id, i) => {
       const e = byId[id];
       if (!e || e.is_bot || !e.user_id) return;
       const gems = extraGems[i] || extraGems[extraGems.length - 1];
-      const aegisTenths = t.kind === "king"
-        ? (kingAegis[i] || 50) : 0;
+      const aegisTenths = extraAegis[i] ||
+        extraAegis[extraAegis.length - 1] || 0;
       stmts.push(db.prepare(`UPDATE economy
         SET gems = gems + ?, token_tenths = token_tenths + ?,
             updated_at = ?
@@ -13125,6 +13145,8 @@ async function tourneyView(db, user) {
       prizes: tourneyPrizeTiers(kind)
         .map((v) => kind === "aegis" ? v / 10 : (kind === "zkltc" || kind === "king") ? v / 1000000 : v),
       extraGems: tourneyExtraGems(kind),
+      extraAegis: tourneyExtraAegisTenths(kind).map((v) => v / 10),
+      prizePool: tourneyPrizePool(kind, 8), humansPaid: 0,
       prizeNote: tourneyPrizeNote(kind),
       myEntry: null, myUnclaimedPrize: unclaimed[kind], entryFee: kind === "aegis" ? 5 : kind === "king" ? 0.001 : kind === "zkltc" ? 0.0001 : 100 }; continue; }
     const entries = await tourneyEntries(db, t.id);
@@ -13148,9 +13170,11 @@ async function tourneyView(db, user) {
       seatsTaken: entries.length, humans,
       fillAt: t.status === "open" && oldest
         ? oldest + TOURNEY_FILL_MS : null,
-      prizes: tourneyPrizeTiers(kind)
+      prizes: tourneyPrizeTiers(kind, humans || 8)
         .map((v) => kind === "aegis" ? v / 10 : (kind === "zkltc" || kind === "king") ? v / 1000000 : v),
       extraGems: tourneyExtraGems(kind),
+      extraAegis: tourneyExtraAegisTenths(kind).map((v) => v / 10),
+      prizePool: tourneyPrizePool(kind, humans), humansPaid: humans,
       prizeNote: tourneyPrizeNote(kind),
       entries: entries.map((e) => ({ seat: e.seat,
         name: personaGlobalName(e.name, !!e.is_bot),
