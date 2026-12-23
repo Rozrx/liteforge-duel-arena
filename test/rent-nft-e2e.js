@@ -137,11 +137,12 @@ async function main() {
 
   r = await A("nft-rent/rent", "POST",
     { cardId: "eclipsedragon", days: 1, requestId: "rent-eclipse-1d" });
-  ck("sewa Fusion Eclipse 1 hari 25, tier fusion + Extra Deck unlock",
+  ck("sewa Fusion Eclipse 1 hari 25, tier nft (bukan Fusion, Bos 23 Des) + Extra Deck unlock",
     r.status === 200 && r.data.price === 25 &&
-    r.data.state.holderTier === "fusion" &&
+    r.data.state.holderTier === "nft" &&
     r.data.state.fusionUnlocked.includes("eclipsedragon") &&
-    r.data.state.exchangeToday.tier === "fusion",
+    r.data.state.exchangeToday.tier === "nft" &&
+    r.data.bonusMult === 2 && r.data.bonusDailyCap === 500,
     JSON.stringify(r.data.state && {
       tier: r.data.state.holderTier,
       fusionUnlocked: r.data.state.fusionUnlocked,
@@ -157,11 +158,15 @@ async function main() {
     JSON.stringify(r.data.holderPool.me));
 
   sql.prepare("UPDATE economy SET token_tenths=100 WHERE user_id=?").run(uid);
+  /* Perpanjangan Hydra 30 hari (150) saldo 100: saldo kurang.
+     Kartu ketiga sekarang kena batas 2/akun duluan (23 Des). */
+  const rentRowsBefore = sql.prepare(
+    "SELECT COUNT(*) n FROM nft_rentals").get().n;
   r = await A("nft-rent/rent", "POST",
-    { cardId: "omegaforge", days: 30, requestId: "rent-insufficient" });
+    { cardId: "hydra", days: 30, requestId: "rent-insufficient" });
   ck("saldo kurang ditolak, tidak ada rental/debit",
     r.status === 400 && bal(uid) === 100 &&
-    !sql.prepare("SELECT 1 x FROM nft_rentals WHERE card_id='omegaforge'").get());
+    sql.prepare("SELECT COUNT(*) n FROM nft_rentals").get().n === rentRowsBefore);
 
   sql.prepare("UPDATE nft_rentals SET starts_at=?, expires_at=? WHERE user_id=?")
     .run(Date.now() - 10000, Date.now() - 1000, uid);

@@ -4427,7 +4427,7 @@ function lfRewardsCapsHTML(){
   ${row("Ranked / Casual PvP","max 15/day · pair max 3","Win 100 + 3 Coin + 40 RP ranked · lose 30 + 1 + 10 RP ranked")}
   ${row("Instant duel","max 5 rewarded/day","Win 50 Gems + 2 Coin · lose 15 + 0 · no RP")}
   ${row("Daily missions",used(r&&r.missionGemsClaimed,300)+" Gems claimed","6 missions 200 Gems + chest 100 Gems / 10 Coin")}
-  ${row("Prediction holder bonus",bonusCap?used(r&&r.predBonusUsed,bonusCap)+" Gems":"NFT/rental only","UR NFT 2x cap 1,000/day · Fusion 4x cap 2,000/day · bonus from real profit (smaller of stake/profit); no opposing pool = no bonus")}
+  ${row("Prediction holder bonus",bonusCap?used(r&&r.predBonusUsed,bonusCap)+" Gems":"NFT/rental only","UR NFT 2x cap 1,000/day · Fusion 4x cap 2,000/day · Rental 2x cap 500/day · bonus from real profit (smaller of stake/profit); no opposing pool = no bonus")}
   ${row("Free Coin",used(r&&r.freeCoinUsed,freeCoinCap)+" Coin","Duel + mission chest + legacy Prediction bonus; Exchange &amp; AEGIS sell do not use this cap")}
   ${row("Exchange Gems",used(r&&r.exchangeGemsUsed,cap.gems)+" Gems","20 Gems = 1 Coin · 10% fee included, no extra charge")}
   ${row("Buy AEGIS",used(r&&r.buyAegisUsed,cap.buyAegis)+" AEGIS","50 Coin = 8 AEGIS · smaller amounts round Coin up")}
@@ -6248,7 +6248,7 @@ async function renderNftRent(){
    <span class="mktqtybadge">1 NFT</span>${price===rentLowest?`<span class="mktlowbadge">LOWEST</span>`:""}
    <div data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${nftCardOrSlab(id,0)}</div>
    <div class="mktseller rentname">${esc(CARDS[id].name.split(",")[0])}</div>
-   <div class="rentbenefit">${fusion?"4x Gems · Fusion unlock":"2x Gems · NFT tier"}</div>
+   <div class="rentbenefit">${fusion?"2x Gems · Fusion unlock":"2x Gems · NFT tier"}</div>
    ${exp?`<div class="rentactive">✓ RENTED · ${rentLeftLabel(exp)}<br>until ${new Date(exp).toLocaleString()}</div>`:""}
    <button class="mktbtn rentbtn ${can?"sell":"cant"}" ${NFTRENT.busy||!can?"disabled":""}
     ${can?`data-lf-onclick="h150" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}"`:`aria-label="Not enough AEGIS to rent ${esc(CARDS[id].name)}"`}>${can?(exp?"EXTEND":"RENT")+" "+days+"D · "+price+" AEGIS":"NEED "+Math.ceil(price-Number(S.token||0))+" MORE AEGIS"}</button>
@@ -6260,8 +6260,10 @@ async function renderNftRent(){
  const rentLowest=rentIds.length?rentPrice(rentIds[0],days):null;
  mktSetBody(`
   <div class="rentnote"><b>◈ Rent NFT — all 16 NFTs from treasury escrow.</b>
-   Pick <b>1, 7, or 30 days</b>. Ordinary NFT gives NFT holder tier + <b>2x</b> Prediction Gems bonus.
-   Fusion NFT gives Fusion tier + <b>4x</b> bonus and unlocks that Fusion Summon.
+   Pick <b>1, 7, or 30 days</b>. Any rental gives NFT holder tier + <b>2x</b> Prediction Gems bonus
+   (rental bonus cap <b>500 Gems/day</b> — owned Fusion NFT keeps 4x / 2,000).
+   Fusion rental also unlocks that Fusion Summon. Limit: <b>2 active rentals per account</b>,
+   <b>10 renters per NFT</b>.
    The NFT stays in treasury escrow: rental is utility only, not ownership, and cannot be sold, burned, or counted in Holder Pool.
    Renting the same NFT again extends from its current expiry. Payment split: <b>20% burn · 60% treasury · 20% Holder Pool</b>.
    <br>Your AEGIS: <b>${fmtLedgerAegis(S.token)}</b>${Object.keys(mine).length?` · <span class="rentmine">${Object.keys(mine).length} active rental${Object.keys(mine).length===1?"":"s"}</span>`:""}</div>
@@ -6283,7 +6285,7 @@ async function rentNft(id){
  const exp=rentMineMap()[id];
  if(!(await lfConfirm((exp?"Extend ":"Rent ")+CARDS[id].name+" NFT for "+days+" day"+(days===1?"":"s")+"?\n\n"+
   "• Price: "+price+" AEGIS from your in-game balance\n"+
-  "• Benefit: "+(fusion?"Fusion tier · 4x Prediction Gems · Fusion Summon unlock":"NFT tier · 2x Prediction Gems")+"\n"+
+  "• Benefit: "+(fusion?"NFT tier · 2x Prediction Gems (cap 500/day) · Fusion Summon unlock":"NFT tier · 2x Prediction Gems (cap 500/day)")+"\n"+
   "• NFT stays in treasury escrow — utility only, not ownership\n"+
   "• Cannot sell, burn, or count it in Holder Pool\n"+
   (exp?"• New time extends from "+new Date(exp).toLocaleString()+"\n":"")+
@@ -13480,7 +13482,7 @@ function pmTradeHTML(o){
   <p class="pm-terms">${cur==="aegis"
     ?"NFT/rental holder staking $AEGIS. Win = token back + profit, plus a Gems bonus from real profit: "+predBonusMult()+"x the smaller of stake and profit (daily cap applies). A rental must stay active until the market closes/settles."
     :holder?"NFT/rental holder staking Gems. Win = stake back + profit in Gems. The "+predBonusMult()+"x Gems bonus applies only to $AEGIS stakes — tap the $AEGIS logo to switch."
-    :o.ai?"Free player: AI Duel stake Gems (50–100), wins pay Gems. Holder Gems bonus cap: UR NFT 1,000 Gems/day · Fusion NFT 2,000/day.":"Free player: stake Gems (50–500), wins pay Gems. Exchange Gems to Coin for premium cards. NFT/rental holders can also stake $AEGIS and win token + profit plus a Gems bonus from real profit (2x, Fusion NFT 4x)."}</p>
+    :o.ai?"Free player: AI Duel stake Gems (50–100), wins pay Gems. Holder Gems bonus cap: UR NFT 1,000 Gems/day · Fusion NFT 2,000/day · Rental 500/day.":"Free player: stake Gems (50–500), wins pay Gems. Exchange Gems to Coin for premium cards. NFT/rental holders can also stake $AEGIS and win token + profit plus a Gems bonus from real profit (2x, owned Fusion NFT 4x, rental cap 500/day)."}</p>
  </aside>`;
 }
 function predSelM(s){PRED.selM=s;sfx("click");renderPredict()}
@@ -14104,7 +14106,7 @@ function pdCardHTML(d){
   <div class="pm-crumb"><span class="tag">Player Duel</span><span class="tag">Ranked PvP · real players</span>
    <span class="ends">${status}</span></div>
   <div class="pm-q"><div><h3>${esc(d.p1Name)} vs ${esc(d.p2Name)} — who wins?</h3>
-   <p>Turn ${d.turnCount}${finished?"":" · "+esc(d.turnName||"")+" to move"} · pari-mutuel pool · 5% fee (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool). Free stake Gems; NFT/rental holders choose Gems or $AEGIS (bonus Gems 2x/4x only on $AEGIS). Participants cannot bet on their own duel.</p></div>
+   <p>Turn ${d.turnCount}${finished?"":" · "+esc(d.turnName||"")+" to move"} · pari-mutuel pool · 5% fee (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool). Free stake Gems; NFT/rental holders choose Gems or $AEGIS (bonus Gems 2x, owned Fusion 4x, rental cap 500/day, only on $AEGIS). Participants cannot bet on their own duel.</p></div>
    <div class="pm-chance">${pmChanceRing(d.yesPct,"#e8a51c")}</div></div>
   <div class="pm-outcomes">${side("p1",d.p1Name,d.lp1,d.yesPct,d.pool.gemsP1||0,d.pool.aegisP1||0)}${side("p2",d.p2Name,d.lp2,d.noPct,d.pool.gemsP2||0,d.pool.aegisP2||0)}</div>
   ${mine?`<div class="pm-position">Your position: <b>${esc(mine.pick==="p1"?d.p1Name:d.p2Name)}</b> ${curAmt(betCur(mine),mine.stake)} · ${mine.status}${finished&&(mine.payoutGems>0||mine.payoutCoin>0||mine.payoutToken>0)?" · payout "+[mine.payoutToken>0?curAmt("aegis",mine.payoutToken):"",mine.payoutGems>0?curAmt("gems",mine.payoutGems):"",mine.payoutCoin>0?curAmt("coin",mine.payoutCoin):""].filter(Boolean).join(" + "):""}</div>`:""}

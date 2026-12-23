@@ -247,12 +247,20 @@ const NFT_MARKET_ZKLTC_MAX_WEI = 10000000000000000000n; // 10 zkLTC
    untuk sewa — 12 UR biasa + 4 Fusion, bukan hanya 4. Ini lisensi
    utilitas treasury/escrow: NFT tidak berpindah ke wallet penyewa,
    tidak bisa dijual/dibakar/dipakai Holder Pool, hanya manfaat
-   holder sementara (biasa 2x, Fusion 4x + Fusion Summon kartu itu)
-   selama durasi. Harga AEGIS in-game, debit atomik + split revenue
+   holder sementara di BAWAH holder asli (Bos 23 Des: bonus sewa
+   maks 2x walau Fusion, cap bonus 500 Gems/hari, tier exchange
+   maks NFT; Fusion Summon kartu itu tetap terbuka) selama durasi.
+   Jumlah dibatasi: maks 2 kartu sewa aktif/akun dan maks 10
+   penyewa/kartu supaya inventaris treasury tidak encer.
+   Harga AEGIS in-game, debit atomik + split revenue
    Marketplace 20 burn / 60 treasury / 20 Holder Pool. Sewa kartu
    yang sama memperpanjang dari expiry aktif, tidak tumpang tindih. */
 const NFT_RENT_CARDS = [...ALL_UR_CARDS, ...FUSION_CARDS];
 const NFT_RENT_DURATIONS = [1, 7, 30];
+const NFT_RENT_BONUS_MULT = 2;            // sewa Fusion pun maks 2x (holder Fusion asli 4x)
+const NFT_RENT_BONUS_DAILY_CAP = 500;     // cap bonus Gems sewa/hari (biasa 1.000, Fusion asli 2.000)
+const NFT_RENT_MAX_ACTIVE_PER_USER = 2;   // kartu sewa berbeda aktif maks/akun
+const NFT_RENT_MAX_RENTERS_PER_CARD = 10; // penyewa berbeda maks/kartu
 const NFT_RENT_PRICE_TENTHS = {
   ordinary: { 1: 100, 7: 500, 30: 1500 },   // 10 / 50 / 150 AEGIS
   fusion:   { 1: 250, 7: 1250, 30: 4000 },  // 25 / 125 / 400 AEGIS
@@ -820,8 +828,11 @@ function publicConfig() {
                 fusion: { 1: 25, 7: 125, 30: 400 } },
       currency: "aegis", custody: "treasury escrow",
       ownership: "rental utility only — NFT stays in treasury escrow",
-      benefits: { ordinary: "NFT holder tier + 2x Prediction Gems bonus",
-                  fusion: "Fusion holder tier + 4x Prediction Gems bonus + Fusion Summon unlock" },
+      benefits: { ordinary: "NFT holder tier + 2x Prediction Gems bonus (cap 500/day)",
+                  fusion: "NFT holder tier + 2x Prediction Gems bonus (cap 500/day) + Fusion Summon unlock" },
+      bonusMult: NFT_RENT_BONUS_MULT, bonusDailyCap: NFT_RENT_BONUS_DAILY_CAP,
+      maxActivePerUser: NFT_RENT_MAX_ACTIVE_PER_USER,
+      maxRentersPerCard: NFT_RENT_MAX_RENTERS_PER_CARD,
       holderPoolWeight: 0, splitPct: FEE_SPLIT_PCT },
     nftGacha: { treasury: TREASURY_ADDRESS, series: Object.keys(NFT_GACHA_SERIES),
       box: { price: NFT_GACHA.box.price, odds: NFT_GACHA.box.odds, cards: NFT_GACHA.box.cards,
@@ -4616,6 +4627,7 @@ async function syncMirror(db, user) {
      supaya pembeli NFT sekunder tidak terkunci tampilan Free dan
      penjual tidak ditolak server. Cache 60 detik per isolate. */
   state.nftRentals = await activeNftRentals(db, user.id);
+  let ownedTierForCap = state.nfts.length ? "nft" : "free";
   try {
     const nowMs = Date.now();
     const rentalSig = state.nftRentals.map((r) =>
@@ -4625,13 +4637,16 @@ async function syncMirror(db, user) {
         nowMs - cached.at < 60000) state.holderTier = cached.tier;
     else {
       const info = await isNftHolderOnChain(db, user.id);
+      ownedTierForCap = info.ownedFusion ? "fusion"
+        : info.ownedHolder ? "nft" : "free";
       state.holderTier = info.fusion ? "fusion" : info.holder ? "nft" : "free";
       HOLDER_TIER_CACHE.set(user.id,
         { tier: state.holderTier, at: nowMs, rentalSig });
     }
   } catch (e) {
-    state.holderTier = state.nftRentals.some((r) => r.fusion) ? "fusion"
-      : state.nftRentals.length || state.nfts.length ? "nft" : "free";
+    /* Sewa tidak pernah memberi tier Fusion (Bos 23 Des). */
+    state.holderTier = state.nftRentals.length || state.nfts.length
+      ? "nft" : "free";
   }
   /* lf-exchange-4000-sekali (Bos 20 Des): sisa cap Exchange hari ini
      dikirim ke UI supaya input max = sisa nyata (Fusion segar 4.000),
@@ -4659,8 +4674,11 @@ async function syncMirror(db, user) {
       sellAegisRemaining: Math.max(0, (caps.sellAegisTenths - sellUsedTenths) / 10) };
     /* lf-rewards-caps-panel: pemakaian cap hari ini (WIB) dari counter
        server yang sama dengan penegakan cap; panel tidak menebak. */
-    const bonusCap = state.holderTier === "fusion"
-      ? PRED_FUSION_BONUS_DAILY_CAP : PRED_HOLDER_BONUS_DAILY_CAP;
+    const bonusCap = ownedTierForCap === "fusion"
+      ? PRED_FUSION_BONUS_DAILY_CAP
+      : ownedTierForCap === "nft" ? PRED_HOLDER_BONUS_DAILY_CAP
+      : state.nftRentals.length ? NFT_RENT_BONUS_DAILY_CAP
+      : PRED_HOLDER_BONUS_DAILY_CAP;
     const missionClaimed = state.missions && state.missions.claimed || {};
     const missionGemsClaimed = MISSIONS_DEF.reduce((a, d) =>
       a + (missionClaimed[d.id] ? d.reward : 0), 0) +
@@ -4877,11 +4895,10 @@ function predBonusSnapshot(holderInfo, closeAt) {
   const ownedMult = holderInfo.ownedFusion ? FUSION_BONUS_MULT
     : holderInfo.ownedHolder ? PRED_BONUS_MULT : 0;
   const rentals = holderInfo.rentals || [];
-  const rentalMult = holderInfo.rentedFusion ? FUSION_BONUS_MULT
-    : holderInfo.rented ? PRED_BONUS_MULT : 0;
+  /* Sewa maks 2x walau Fusion (Bos 23 Des); 4x hanya Fusion asli. */
+  const rentalMult = holderInfo.rented ? NFT_RENT_BONUS_MULT : 0;
   const rentalExp = rentalMult
-    ? Math.max(0, ...rentals.filter((r) => rentalMult < FUSION_BONUS_MULT || r.fusion)
-        .map((r) => r.expiresAt || 0)) : 0;
+    ? Math.max(0, ...rentals.map((r) => r.expiresAt || 0)) : 0;
   if (rentalMult > ownedMult && rentalExp >= (closeAt || 0))
     return { mult: rentalMult, ownedMult, source: "rental", rentalExpiresAt: rentalExp };
   if (ownedMult > 0)
@@ -4900,6 +4917,23 @@ function predEffectiveBonusMult(row, settleRefAt) {
       (row.rental_expires_at || 0) < (settleRefAt || 0))
     return row.owned_bonus_mult || 0;
   return row.bonus_mult || 0;
+}
+/* Cap bonus harian menurut sumber snapshot: sewa baru 500, holder
+   biasa 1.000, Fusion asli 2.000. Bet sewa lama ber-snapshot 4x
+   (sebelum 23 Des) grandfather cap Fusion seperti dijanjikan saat
+   bet dipasang. */
+function predBonusDailyCap(row, bonusMult) {
+  if (row && row.bonus_source === "rental" &&
+      bonusMult <= NFT_RENT_BONUS_MULT) return NFT_RENT_BONUS_DAILY_CAP;
+  return bonusMult === FUSION_BONUS_MULT
+    ? PRED_FUSION_BONUS_DAILY_CAP : PRED_HOLDER_BONUS_DAILY_CAP;
+}
+function predBonusFreeCoinCap(row, bonusMult) {
+  if (row && row.bonus_source === "rental" &&
+      bonusMult <= NFT_RENT_BONUS_MULT)
+    return EXCHANGE_TIER_CAPS.nft.freeCoin;
+  return exchangeTierCaps({ holder: true,
+    fusion: bonusMult === FUSION_BONUS_MULT }).freeCoin;
 }
 async function predOpenAegisStake(db, userId) {
   const a = await db.prepare(`SELECT COALESCE(SUM(stake),0) AS s
@@ -5838,10 +5872,10 @@ async function settleMarketPositions(db, market) {
             (payoutTenths - p.stake * 10) / 10, p.created_at);
           if ((p.bonus_currency || "gems") === "coin")
             payoutCoin = await freeCoinCapped(db, p.user_id, rawBonus,
-              exchangeTierCaps({ holder: true, fusion: bonusMult === FUSION_BONUS_MULT }).freeCoin);
+              predBonusFreeCoinCap(p, bonusMult));
           else
             payoutGems = await holderBonusGemsCapped(db, p.user_id, rawBonus,
-              bonusMult === FUSION_BONUS_MULT ? PRED_FUSION_BONUS_DAILY_CAP : PRED_HOLDER_BONUS_DAILY_CAP);
+              predBonusDailyCap(p, bonusMult));
         }
       }
       plan = { won, oneSided: !!oneSided, payoutGems, payoutCoin, payoutTenths, predFeeTenths,
@@ -6089,7 +6123,10 @@ const HOLDER_TIER_CACHE = new Map();
 async function isNftHolderOnChain(db, userId) {
   const rental = await nftRentalInfo(db, userId);
   const mergeRental = (info) => {
-    const fusion = !!(info.fusion || rental.fusion);
+    /* Sewa memberi tier NFT saja, tidak pernah Fusion (Bos 23 Des):
+       cap exchange/transfer sewa Fusion = tier NFT, bonus maks 2x.
+       Fusion Summon unlock sewa tetap lewat fusionExtraForUser. */
+    const fusion = !!info.fusion;
     const holder = !!(info.holder || rental.holder);
     return { ...info, holder, fusion,
       ownedHolder: !!info.holder, ownedFusion: !!info.fusion,
@@ -12789,9 +12826,9 @@ export async function onRequest(context) {
       let counts = {};
       try {
         const rows = await db.prepare(
-          `SELECT card_id, COUNT(*) AS n FROM nft_rentals
-           WHERE starts_at <= ? AND expires_at > ? GROUP BY card_id`)
-          .bind(now, now).all();
+          `SELECT card_id, COUNT(DISTINCT user_id) AS n FROM nft_rentals
+           WHERE expires_at > ? GROUP BY card_id`)
+          .bind(now).all();
         for (const r of rows.results || []) counts[r.card_id] = r.n;
       } catch (e) {}
       return json({ ok: true, serverTime: now,
@@ -12800,6 +12837,9 @@ export async function onRequest(context) {
           cardId, fusion: FUSION_CARDS.includes(cardId),
           contractAddress: contractForCard(cardId),
           activeRentals: counts[cardId] || 0,
+          maxRenters: NFT_RENT_MAX_RENTERS_PER_CARD,
+          rentSlotsLeft: Math.max(0,
+            NFT_RENT_MAX_RENTERS_PER_CARD - (counts[cardId] || 0)),
           prices: Object.fromEntries(NFT_RENT_DURATIONS.map((days) =>
             [days, nftRentPriceTenths(cardId, days) / 10])) })),
         mine: user ? await activeNftRentals(db, user.id, now) : [] });
@@ -12853,6 +12893,32 @@ export async function onRequest(context) {
         await econRequestAbort(db, user.id, req);
         return json({ error: "Rental for this NFT is already extended to the 90-day limit." }, 409);
       }
+      /* Batas jumlah sewa (Bos 23 Des): maks 2 kartu berbeda
+         aktif/akun, maks 10 penyewa berbeda/kartu. Perpanjangan
+         kartu yang sudah disewa akun ini selalu boleh. Gate atomik
+         yang sama dipasang di batch di bawah anti-race. */
+      const alreadyRenting = !!(existing && existing.expiry);
+      if (!alreadyRenting) {
+        const mine = await db.prepare(
+          `SELECT COUNT(DISTINCT card_id) AS n FROM nft_rentals
+           WHERE user_id = ? AND expires_at > ?`)
+          .bind(user.id, now).first().catch(() => null);
+        if (mine && mine.n >= NFT_RENT_MAX_ACTIVE_PER_USER) {
+          await econRequestAbort(db, user.id, req);
+          return json({ error: "Rental limit reached: max " +
+            NFT_RENT_MAX_ACTIVE_PER_USER +
+            " active rented NFTs per account. Wait for one to expire." }, 409);
+        }
+        const renters = await db.prepare(
+          `SELECT COUNT(DISTINCT user_id) AS n FROM nft_rentals
+           WHERE card_id = ? AND expires_at > ?`)
+          .bind(cardId, now).first().catch(() => null);
+        if (renters && renters.n >= NFT_RENT_MAX_RENTERS_PER_CARD) {
+          await econRequestAbort(db, user.id, req);
+          return json({ error: "All " + NFT_RENT_MAX_RENTERS_PER_CARD +
+            " rental slots for this NFT are taken. Try another NFT or wait for a slot to expire." }, 409);
+        }
+      }
       const econ = await db.prepare(
         "SELECT token_tenths FROM economy WHERE user_id = ?")
         .bind(user.id).first();
@@ -12863,6 +12929,8 @@ export async function onRequest(context) {
       const rentalId = "rent-" + randomHex(10);
       const split = feeSplitAmounts(priceTenths);
       const result = { ok: true, cardId, fusion, days,
+        bonusMult: NFT_RENT_BONUS_MULT,
+        bonusDailyCap: NFT_RENT_BONUS_DAILY_CAP,
         price: priceTenths / 10,
         aegisBurned: split.burnedTenths / 10,
         aegisTreasury: split.treasuryTenths / 10,
@@ -12872,8 +12940,18 @@ export async function onRequest(context) {
         WHERE id = '${rentalId}' AND user_id = ${user.id})`;
       const fee = feeSplitStmts(db, priceTenths, "marketplace",
         "rent:" + rentalId, rentalGate);
+      const rentLimitGate = `(EXISTS (SELECT 1 FROM nft_rentals
+            WHERE user_id = ${user.id} AND card_id = '${cardId}'
+              AND expires_at > ${now})
+          OR ((SELECT COUNT(DISTINCT card_id) FROM nft_rentals
+                WHERE user_id = ${user.id} AND expires_at > ${now})
+              < ${NFT_RENT_MAX_ACTIVE_PER_USER}
+            AND (SELECT COUNT(DISTINCT user_id) FROM nft_rentals
+                WHERE card_id = '${cardId}' AND expires_at > ${now})
+              < ${NFT_RENT_MAX_RENTERS_PER_CARD}))`;
       const donePrereq = `EXISTS (SELECT 1 FROM economy
           WHERE user_id = ${user.id} AND token_tenths >= ${priceTenths})
+        AND ${rentLimitGate}
         AND MAX(${now}, COALESCE((SELECT MAX(expires_at) FROM nft_rentals
           WHERE user_id = ${user.id} AND card_id = '${cardId}'
             AND expires_at > ${now}), ${now}))
@@ -12890,6 +12968,7 @@ export async function onRequest(context) {
               WHERE user_id = ? AND card_id = ? AND expires_at > ?), ?)) + ?,
             ?, ?
           WHERE ${gate}
+            AND ${rentLimitGate}
             AND EXISTS (SELECT 1 FROM economy
               WHERE user_id = ? AND token_tenths >= ?)
             AND MAX(?, COALESCE((SELECT MAX(expires_at) FROM nft_rentals
@@ -17782,10 +17861,10 @@ export async function onRequest(context) {
                 payout.token - bet.stake, bet.created_at);
               if ((bet.bonus_currency || "gems") === "coin")
                 payout.coin = await freeCoinCapped(db, user.id, rawBonus,
-                exchangeTierCaps({ holder: true, fusion: bonusMult === FUSION_BONUS_MULT }).freeCoin);
+                predBonusFreeCoinCap(bet, bonusMult));
               else
                 payout.gems = await holderBonusGemsCapped(db, user.id, rawBonus,
-                  bonusMult === FUSION_BONUS_MULT ? PRED_FUSION_BONUS_DAILY_CAP : PRED_HOLDER_BONUS_DAILY_CAP);
+                  predBonusDailyCap(bet, bonusMult));
             }
             planBonus = { gems: (bet.bonus_currency || "gems") === "coin" ? 0 : payout.gems,
               coin: (bet.bonus_currency || "gems") === "coin" ? payout.coin : 0 };
