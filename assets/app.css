@@ -15666,6 +15666,28 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-predict .act-status{font-size:9px;padding:4px 6px}
 }
 
+/* lf-exchange-jarak-23des (Bos 23 Des 19:27): panel/tombol Exchange
+   tidak mentok pinggir, ada jarak aman kiri-kanan dan antar panel,
+   teks Daily cap/Amount/Sell tidak terpotong HP390/360. */
+#scr-exchange{overflow-x:clip}
+#scr-exchange .walletwrap{padding-left:16px;padding-right:16px;
+ display:flex;flex-direction:column;gap:12px}
+#scr-exchange .walletwrap>*{min-width:0;max-width:100%}
+#scr-exchange .wx-card,#scr-exchange .lf-liq{padding:16px}
+#scr-exchange .wx-seg{gap:6px;padding:6px}
+#scr-exchange .wx-seg button{padding:10px 4px}
+#scr-exchange .wx-rate{flex-wrap:wrap;gap:4px 12px}
+#scr-exchange .wx-rate span{text-align:left;flex:1 1 auto}
+#scr-exchange .wx-limit,#scr-exchange .wx-err{overflow-wrap:break-word}
+#scr-exchange .wx-labrow{flex-wrap:wrap;gap:4px 12px}
+#scr-exchange .wx-out{flex:1 1 auto}
+#scr-exchange .wx-zk{flex-wrap:wrap}
+#scr-exchange .wx-zk b{white-space:normal;text-align:right}
+@media(max-width:380px){
+ #scr-exchange .walletwrap{padding-left:14px;padding-right:14px;gap:11px}
+ #scr-exchange .wx-card,#scr-exchange .lf-liq{padding:14px}
+}
+
 /* lf-cards-premium23des: Cards redesign premium (Bos 23 Des) */
 #scr-collection{background:radial-gradient(120% 70% at 50% 0%,#2a1052,#04081a 65%)!important}
 #scr-collection .coltabs{display:flex;flex-wrap:nowrap!important;gap:5px;margin:0 14px 10px;padding:5px;width:auto;max-width:calc(100% - 28px);background:rgba(10,5,28,.82);border:1px solid rgba(150,115,255,.5);border-radius:16px;box-shadow:0 0 16px rgba(90,50,220,.25),inset 0 1px 0 rgba(255,255,255,.07)}
