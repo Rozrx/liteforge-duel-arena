@@ -93,6 +93,102 @@ ck("claim quarter ditolak nol",r.status===200&&r.data.claimed===0&&r.data.count=
 r=await api("pvp/tournament/claim","POST",{kind:"aegis"});
 ck("claim semifinal AEGIS 4",r.status===200&&r.data.claimed===4&&r.data.count===1,JSON.stringify(r.data).slice(0,200));
 
+/* Bos 23 Des 23:46: persona/bot menang tidak dibayar, tidak ada
+   claim untuk persona. Claim hanya pemenang manusia posisi
+   champion/runner/semifinalis di semua Tournament. */
+const seedPersonaBracket=(kind,humanRank)=>{
+  const tid=`persona_${kind}_champion`;
+  sqlite.prepare(`INSERT INTO tournaments(id,kind,status,created_at,started_at)
+    VALUES(?,?,'running',?,?)`).run(tid,kind,now-1000,now-1000);
+  const rankNames=["kai.exe","matteor","hanayoon","camiller",
+    "clarav","jihok","yui.moon","renjiro"];
+  rankNames[humanRank]="claimbos";
+  const ids=rankNames.map((name,i)=>{
+    const human=name==="claimbos";
+    const info=sqlite.prepare(`INSERT INTO tournament_entries
+      (tournament_id,user_id,name,seat,is_bot,status,round_reached,
+       prize_amount,prize_paid,created_at,last_seen)
+      VALUES(?,?,?,?,?,?,?,?,0,?,?)`).run(tid,human?uid:null,name,i+1,
+        human?0:1,i===0?"alive":"eliminated",i<2?3:i<4?2:1,0,now-1000,now-1000);
+    return Number(info.lastInsertRowid);
+  });
+  const match=(round,slot,a,b,winner)=>sqlite.prepare(
+    `INSERT INTO tournament_matches
+      (tournament_id,round,slot,entry_a,entry_b,winner_entry,status,
+       ready_at,created_at,finished_at)
+     VALUES(?,?,?,?,?,?,'done',?,?,?)`)
+    .run(tid,round,slot,ids[a],ids[b],ids[winner],now-1000,now-1000,now-900);
+  match(3,1,0,1,0);                 // persona champion, rank1 runner
+  match(2,1,0,2,0); match(2,2,1,3,1); // rank2/3 semifinalis
+  match(1,1,0,4,0); match(1,2,2,5,2);
+  match(1,3,1,6,1); match(1,4,3,7,3); // rank4-7 kalah quarter
+  return tid;
+};
+sqlite.prepare(`DELETE FROM tournament_entries WHERE tournament_id IN
+  ('old_gems_open_100000','old_aegis_running_100000')`).run();
+sqlite.prepare(`DELETE FROM tournaments WHERE id IN
+  ('old_gems_open_100000','old_aegis_running_100000')`).run();
+const personaTids={
+  gems:seedPersonaBracket("gems",1),   // manusia runner-up
+  aegis:seedPersonaBracket("aegis",2), // manusia semifinalis
+  zkltc:seedPersonaBracket("zkltc",4), // manusia kalah quarter
+};
+r=await api("pvp/tournament/state","GET");
+for(const kind of ["gems","aegis","zkltc"]){
+  const t=r.data.tournaments[kind];
+  ck(`persona champion ${kind} bracket finished`,
+    t.status==="finished"&&t.champion!=="claimbos",JSON.stringify(t).slice(0,240));
+  ck(`persona ${kind} prize tampilan semua nol`,
+    t.entries.filter(e=>!e.me).every(e=>e.prize===0),
+    JSON.stringify(t.entries));
+  const botPrize=sqlite.prepare(`SELECT COALESCE(SUM(prize_amount),0) AS amount,
+      COALESCE(SUM(prize_paid),0) AS paid FROM tournament_entries
+      WHERE tournament_id=? AND is_bot=1`).get(personaTids[kind]);
+  ck(`persona ${kind} tidak dibayar di DB`,
+    botPrize.amount===0&&botPrize.paid===0,JSON.stringify(botPrize));
+}
+ck("manusia runner Gems claim 200 walau persona champion",
+  r.data.tournaments.gems.myUnclaimedPrize.amount===200&&
+  r.data.tournaments.gems.myEntry.prize===200,
+  JSON.stringify(r.data.tournaments.gems.myUnclaimedPrize));
+ck("manusia semifinal AEGIS claim 4 walau persona champion/runner",
+  r.data.tournaments.aegis.myUnclaimedPrize.amount===4&&
+  r.data.tournaments.aegis.myEntry.prize===4,
+  JSON.stringify(r.data.tournaments.aegis.myUnclaimedPrize));
+ck("manusia kalah quarter zkLTC tidak ada claim/prize",
+  r.data.tournaments.zkltc.myUnclaimedPrize.amount===0&&
+  r.data.tournaments.zkltc.myEntry.prize===0,
+  JSON.stringify(r.data.tournaments.zkltc));
+const balPersona=sqlite.prepare(
+  "SELECT gems,token_tenths,zkltc_micro FROM economy WHERE user_id=?").get(uid);
+ck("saldo hanya manusia pemenang yang naik",
+  balPersona.gems===1200&&balPersona.token_tenths===1040&&
+  balPersona.zkltc_micro===1000,JSON.stringify(balPersona));
+for(const [kind,amount] of [["gems",200],["aegis",4],["zkltc",0]]){
+  r=await api("pvp/tournament/claim","POST",{kind});
+  ck(`claim persona-champion ${kind} ${amount}`,
+    r.status===200&&r.data.claimed===amount,
+    JSON.stringify(r.data).slice(0,240));
+}
+/* Sisa data lama persona/quarter berprize tidak boleh tampil
+   atau bisa diclaim lagi. */
+sqlite.prepare(`UPDATE tournament_entries
+  SET prize_amount=999,prize_paid=1,prize_claimed_at=NULL
+  WHERE tournament_id=? AND is_bot=1`).run(personaTids.zkltc);
+sqlite.prepare(`UPDATE tournament_entries
+  SET prize_amount=80,prize_paid=1,prize_claimed_at=NULL
+  WHERE tournament_id=? AND user_id=?`).run(personaTids.zkltc,uid);
+r=await api("pvp/tournament/state","GET");
+ck("sisa prize lama persona/quarter zkLTC tidak tampil",
+  r.data.tournaments.zkltc.myUnclaimedPrize.amount===0&&
+  r.data.tournaments.zkltc.myEntry.prize===0&&
+  r.data.tournaments.zkltc.entries.every(e=>e.prize===0),
+  JSON.stringify(r.data.tournaments.zkltc).slice(0,400));
+r=await api("pvp/tournament/claim","POST",{kind:"zkltc"});
+ck("sisa prize lama persona/quarter zkLTC tidak bisa claim",
+  r.status===200&&r.data.claimed===0&&r.data.count===0,
+  JSON.stringify(r.data).slice(0,240));
+
 /* ---------- UI HP390 ---------- */
 const shots=path.join(root,"shots-tournament-claim-semua-23des");
 fs.mkdirSync(shots,{recursive:true});
@@ -195,6 +291,36 @@ try{
   ck("sesudah claim zkLTC tombol aktif hilang, tanda sisa 2",
     after.dots===2&&after.claimButtons===0&&after.text.includes("PRIZE CLAIMED"),
     JSON.stringify(after).slice(0,400));
+  /* Persona champion + manusia kalah quarter: tidak ada tombol,
+     tanda tab, PRIZE CLAIMED, atau teks prize di semua tab. */
+  const noClaim=await ev(`(async()=>{
+    const M=(round,a,b,winner)=>({round,a,b,winner:winner||null});
+    const full=[M(1,"kai.exe","rozrx","kai.exe"),M(1,"matteor","clarav","matteor"),
+      M(1,"hanayoon","jihok","hanayoon"),M(1,"camiller","yui.moon","camiller"),
+      M(2,"kai.exe","matteor","kai.exe"),M(2,"hanayoon","camiller","camiller"),
+      M(3,"kai.exe","camiller","kai.exe")];
+    for(const kind of ["gems","aegis","zkltc"]){
+      window.__claimState.tournaments[kind]={
+        status:"finished",seatsTaken:8,
+        prizes:kind==="gems"?[400,200,100]:kind==="aegis"?[16,8,4]:[0.00032,0.00016,0.00008],
+        prizeNote:"Full prizes guaranteed",champion:"kai.exe",entries:[],
+        matches:full,myEntry:{seat:2,status:"eliminated",roundReached:1,prize:100},
+        myUnclaimedPrize:{amount:0,count:0}};
+    }
+    const out={};
+    for(const kind of ["gems","aegis","zkltc"]){
+      _tourneyKind=kind;_tourneySig="";await renderTournament();
+      await new Promise(r=>setTimeout(r,500));
+      const text=document.querySelector("#tourneywrap").innerText;
+      out[kind]={dots:document.querySelectorAll(".tourneyclaimdot").length,
+        buttons:document.querySelectorAll("[data-tourney-claim],.tourneyclaimrow").length,
+        claimed:text.includes("PRIZE CLAIMED"),prizeText:text.includes("prize +")};
+    }
+    return out})()`);
+  ck("UI persona champion/kalah quarter tidak ada claim semua tab",
+    ["gems","aegis","zkltc"].every(k=>noClaim[k].dots===0&&
+      noClaim[k].buttons===0&&!noClaim[k].claimed&&!noClaim[k].prizeText),
+    JSON.stringify(noClaim));
 }finally{chrome.kill();if(server)server.kill()}
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);

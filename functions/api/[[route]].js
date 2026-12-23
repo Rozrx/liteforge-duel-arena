@@ -3345,6 +3345,22 @@ const MIGRATIONS = [
        AND COALESCE(round_reached, 0) < 2
        AND status != 'champion'`,
   ]},
+  { version: 46, statements: [
+    // lf-tournament-persona-tanpa-claim-23des (Bos 23 Des 23:46):
+    // persona/bot yang menang TIDAK dibayar dan tidak ada tampilan
+    // claim untuknya. Claim hanya pemenang manusia posisi
+    // champion/runner-up/semifinalis di Gems, AEGIS, dan zkLTC.
+    // Bersihkan sisa prize_amount lama persona + kalah quarter
+    // supaya API/UI tidak lagi menampilkannya sebagai hadiah.
+    // Saldo manusia yang sudah terkredit aturan lama tidak ditarik.
+    `UPDATE tournament_entries
+     SET prize_amount = 0, prize_paid = 0,
+         prize_claimed_at = COALESCE(prize_claimed_at,
+           CAST(strftime('%s','now') AS INTEGER) * 1000)
+     WHERE is_bot = 1
+        OR user_id IS NULL
+        OR (COALESCE(round_reached, 0) < 2 AND status != 'champion')`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -12434,8 +12450,9 @@ async function tourneyFinish(db, t, entries, matches) {
   const tiers = tourneyPrizeTiers(t.kind);
   const prizes = new Map();
   /* Hadiah per posisi akhir sebenarnya: champion/runner/semi.
-     Persona yang menempati posisi itu tidak menerima apa pun,
-     tier-nya tidak digeser ke manusia di bawahnya. */
+     Bos 23 Des 23:46: persona/bot yang menang tidak dibayar,
+     tidak dibuatkan claim, tier-nya tidak digeser ke manusia
+     di bawahnya. Hanya pemenang manusia yang masuk prizes. */
   rankIds.slice(0, 4).forEach((id, i) => {
     const e = byId[id];
     if (e && !e.is_bot) prizes.set(e.id, tiers[i]);
@@ -12605,7 +12622,7 @@ async function tourneyUnclaimedPrizes(db, userId) {
       COALESCE(SUM(e.prize_amount), 0) AS amount, COUNT(*) AS count
     FROM tournament_entries e
     JOIN tournaments t ON t.id = e.tournament_id
-    WHERE e.user_id = ? AND e.prize_paid = 1
+    WHERE e.user_id = ? AND e.is_bot = 0 AND e.prize_paid = 1
       AND e.prize_amount > 0 AND e.prize_claimed_at IS NULL
       AND (COALESCE(e.round_reached, 0) >= 2 OR e.status = 'champion')
     GROUP BY t.kind`).bind(userId).all();
@@ -12666,15 +12683,25 @@ async function tourneyView(db, user) {
         profile: personaGlobalProfile(tourneyEntryDeck(e).profile, !!e.is_bot) ||
           (e.is_bot ? personaProfile(personaGlobalName(e.name, true), 300) : null),
         status: e.status, me: e.user_id === user.id,
-        prize: kind === "aegis" ? e.prize_amount / 10 : kind === "zkltc" ? e.prize_amount / 1000000 : e.prize_amount })),
+        roundReached: e.round_reached || 0,
+        /* Persona/bot dan kalah quarter tidak pernah ditampilkan
+           punya prize/claim, walau ada sisa data lama. */
+        prize: (!e.is_bot && e.user_id &&
+          ((e.round_reached || 0) >= 2 || e.status === "champion"))
+          ? tourneyDisplayAmount(kind, e.prize_amount || 0) : 0 })),
       matches: matches.map((m) => ({ round: m.round, slot: m.slot,
         a: byId[m.entry_a] ? personaGlobalName(byId[m.entry_a].name, !!byId[m.entry_a].is_bot) : null,
         b: byId[m.entry_b] ? personaGlobalName(byId[m.entry_b].name, !!byId[m.entry_b].is_bot) : null,
         winner: byId[m.winner_entry] ? personaGlobalName(byId[m.winner_entry].name, !!byId[m.winner_entry].is_bot) : null,
         status: m.status })),
       champion: byId[t.champion_entry] ? personaGlobalName(byId[t.champion_entry].name, !!byId[t.champion_entry].is_bot) : null,
-      myEntry: my ? { seat: my.seat, status: my.status, prizePaid: !!my.prize_paid,
-        prize: kind === "aegis" ? my.prize_amount / 10 : kind === "zkltc" ? my.prize_amount / 1000000 : my.prize_amount } : null,
+      myEntry: my ? { seat: my.seat, status: my.status,
+        roundReached: my.round_reached || 0,
+        prizePaid: !!my.prize_paid && !my.is_bot &&
+          ((my.round_reached || 0) >= 2 || my.status === "champion"),
+        prize: (!my.is_bot &&
+          ((my.round_reached || 0) >= 2 || my.status === "champion"))
+          ? tourneyDisplayAmount(kind, my.prize_amount || 0) : 0 } : null,
       myMatchId, myUnclaimedPrize: unclaimed[kind],
     };
   }
@@ -13263,7 +13290,8 @@ async function pvpRoute(db, request, route, method) {
     const now = Date.now(), token = randomHex(12);
     const upd = await db.prepare(`UPDATE tournament_entries
       SET prize_claimed_at = ?, prize_claim_token = ?
-      WHERE user_id = ? AND prize_paid = 1 AND prize_amount > 0
+      WHERE user_id = ? AND is_bot = 0
+        AND prize_paid = 1 AND prize_amount > 0
         AND prize_claimed_at IS NULL
         AND (COALESCE(round_reached, 0) >= 2 OR status = 'champion')
         AND tournament_id IN

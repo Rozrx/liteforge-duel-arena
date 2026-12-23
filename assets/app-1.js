@@ -11768,15 +11768,20 @@ async function renderTournament(){
    </div>`:"";
    const rounds=bracket;
    const canEnter=!t.myEntry&&(t.status==="open"||t.status==="finished");
+   /* Bos 23 Des 23:46: claim/prize hanya pemenang manusia
+      champion/runner/semifinalis. Persona menang tidak dibayar
+      dan tidak ada tampilan claim; kalah quarter juga tidak. */
+   const myPrizeEligible=!!(t.myEntry&&t.myEntry.prize>0&&
+    ((t.myEntry.roundReached||0)>=2||t.myEntry.status==="champion"));
    const myTxt=t.myEntry
-    ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(t.myEntry.status)}${t.myEntry.prize?" · prize +"+tourneyPrizeText(kind,t.myEntry.prize):""}</p>`:"";
+    ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(t.myEntry.status)}${myPrizeEligible?" · prize +"+tourneyPrizeText(kind,t.myEntry.prize):""}</p>`:"";
    /* Bos 23 Des 23:38: CLAIM PRIZE jelas di SEMUA Tournament.
       Hadiah belum-claim tetap tampil walau bracket ini sudah
       open/running lagi; hadiah lama tidak hilang dari layar. */
    const unclaimed=t.myUnclaimedPrize||{amount:0,count:0};
    const claimRow=unclaimed.amount>0
     ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" data-tourney-claim="${kind}" data-prize="${unclaimed.amount}">🏆 CLAIM PRIZE · ${tourneyPrizeText(kind,unclaimed.amount)}</button><small>${unclaimed.count>1?unclaimed.count+" tournament prizes waiting · ":""}Prize already credited — tap to claim and confirm your balance.</small></div>`
-    :(t.status==="finished"&&t.myEntry&&t.myEntry.prize>0
+    :(t.status==="finished"&&myPrizeEligible
       ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" disabled>PRIZE CLAIMED ✓ · ${tourneyPrizeText(kind,t.myEntry.prize)}</button></div>`:"");
    return `<div class="pvpcard tourneycard">
     <img class="tbwm tbwm-${kind}" src="${wmSrc}" alt="" aria-hidden="true">
