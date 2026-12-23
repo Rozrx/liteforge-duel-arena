@@ -151,9 +151,9 @@ async function main() {
   ck("Tournament hanya match open tampil, done disembunyikan",
     r.status === 200 && tduels.length === 1 && tduels[0].id === openTm &&
     tduels[0].status === "open", JSON.stringify(r.data).slice(0, 400));
-  ck("tim_a/tim_b tampil LarasWening/RaniPuspita + avatar",
-    tduels[0] && tduels[0].p1Name === "LarasWening" &&
-    tduels[0].p2Name === "RaniPuspita" &&
+  ck("tim_a/tim_b tampil YuiAmano/SeoYeon + avatar",
+    tduels[0] && tduels[0].p1Name === "YuiAmano" &&
+    tduels[0].p2Name === "SeoYeon" &&
     !!tduels[0].p1Avatar && !!tduels[0].p2Avatar,
     JSON.stringify(tduels[0]).slice(0, 300));
   ck("tidak ada nama tes di respons Tournament",
@@ -179,8 +179,8 @@ async function main() {
   const hist = (r.data.state && r.data.state.predHist) || [];
   const act = hist.find((x) => x.kind === "Player Duel");
   ck("Activity riwayat tetap ada dengan alias natural",
-    !!act && act.label === "LarasWening vs ArkaPradana" &&
-    act.pick === "LarasWening" && act.status === "won",
+    !!act && act.label === "YuiAmano vs ArkaPradana" &&
+    act.pick === "YuiAmano" && act.status === "won",
     JSON.stringify(act).slice(0, 300));
   ck("tidak ada nama tes di Activity",
     !BAD.test(JSON.stringify(hist)), JSON.stringify(hist).slice(0, 300));

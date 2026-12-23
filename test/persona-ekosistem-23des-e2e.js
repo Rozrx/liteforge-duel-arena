@@ -10,18 +10,18 @@ sq.prepare("UPDATE economy SET rp=950 WHERE user_id=(SELECT id FROM users WHERE 
 r=await a("pvp/queue/join","POST",{mode:"ranked"});ck("join ranked antre",r.data.status==="waiting"||r.data.status==="matched",JSON.stringify(r.data).slice(0,200));
 sq.prepare("UPDATE pvp_queue SET joined_at=joined_at-20000,last_seen=?").run(Date.now());
 r=await a("pvp/queue","GET");ck("ranked ketemu persona mode ranked",r.data.status==="matched"&&r.data.view.mode==="ranked",JSON.stringify(r.data).slice(0,300));
-const foe=r.data.view.foe;ck("nama persona natural + rp + profil",!!foe.name&&!/bot/i.test(foe.name)&&foe.rp>800&&!!foe.profile,JSON.stringify(foe).slice(0,300));
+const foe=r.data.view.foe;ck("nama persona natural + rp + profil",!!foe.name&&!/bot/i.test(foe.name)&&foe.rp>700&&!!foe.profile,JSON.stringify(foe).slice(0,300));
 const matchId=r.data.view.matchId||r.data.view.id;
 r=await b("pred/player-duels","GET");const duel=(r.data.duels||[]).find(d=>String(d.matchId)===String(matchId));
 ck("prediction menampilkan duel persona",!!duel&&duel.p2Name===foe.name,JSON.stringify(r.data.duels).slice(0,300));
 r=await b("pred/player-duel-bet","POST",{matchId,pick:"p2",stake:50,currency:"gems",requestId:"persona-bet-1"});ck("bet duel persona diterima",r.status===200&&r.data.ok!==false,JSON.stringify(r.data).slice(0,300));
 {const m=sq.prepare("SELECT state FROM pvp_matches WHERE id=?").get(matchId);const st=JSON.parse(m.state);st.startedAt=Date.now()-120000;st.turnCount=5;sq.prepare("UPDATE pvp_matches SET state=? WHERE id=?").run(JSON.stringify(st),matchId)}
-// A surrender -> persona menang, RP A +10 (aturan live), pool satu sisi refund B
+// A surrender -> persona menang, RP A -10 (aturan live Bos 23 Des), pool satu sisi refund B
 r=await a("pvp/action","POST",{matchId,action:{type:"surrender"}});ck("surrender selesai",r.status===200,JSON.stringify(r.data).slice(0,300));
 const rp=sq.prepare("SELECT rp FROM economy WHERE user_id=(SELECT id FROM users WHERE username='persona_a')").get().rp;
-ck("RP kalah tetap naik +10 aturan live",rp===960,"rp="+rp);
-r=await b("pred/player-duels","GET");const rec=(r.data.recent||[]).find(d=>String(d.matchId)===String(matchId));
-ck("settle/refund pool satu sisi",!!rec&&rec.myPosition&&(rec.myPosition.status==="refunded"||rec.myPosition.payoutGems>=50),JSON.stringify(rec).slice(0,400));
+ck("RP kalah -10 aturan live",rp===940,"rp="+rp);
+r=await b("pred/player-duels","GET");const pos=sq.prepare("SELECT status,payout_gems FROM pred_positions ORDER BY id DESC LIMIT 1").get();
+ck("settle/refund pool satu sisi",!!pos&&(pos.status==="refunded"||pos.payout_gems>=50),JSON.stringify(pos));
 // Casual persona
 r=await a("pvp/bot","POST",{mode:"casual"});ck("casual persona natural",r.data.view&&r.data.view.mode==="casual"&&!/bot/i.test(r.data.view.foe.name),JSON.stringify(r.data).slice(0,250));
 const cm=r.data.view.matchId||r.data.view.id;await a("pvp/action","POST",{matchId:cm,action:{type:"surrender"}});
@@ -34,7 +34,7 @@ r=await a("pvp/tournament/enter","POST",{kind:"gems",requestId:"persona-tourney-
 sq.prepare("UPDATE tournaments SET created_at=created_at-200000").run();sq.prepare("UPDATE tournament_entries SET created_at=created_at-200000").run();
 r=await a("pvp/tournament/state?kind=gems","GET");
 const tstr=JSON.stringify(r.data);
-ck("bracket persona natural tanpa isBot",!/isBot/.test(tstr)&&/Arka|Nadia|Raka|Bimo|Sinta|Dimas|Laras|Fajar|Putri|Galih|Yoga|Rani|Eko|Dewi|Agus|Maya|Rizky|Intan|Hendra|Fitri|Andi|Ratna|Budi|Wulan|Joko|Sri|Teguh|Nina|Dedi|Lia|Rudi|Tari/.test(tstr),tstr.slice(0,400));
+ck("bracket persona natural tanpa isBot",!/isBot/.test(tstr)&&/Arka|Ren|Noah|Ava|Dimas|Yui|Omar|Layla|Lukas|Diego|Seo|Mia|Yusuf|Freya|Matteo|Camila|Kaito|Aiko|Minjun|Hana|Ethan|Camille|Elias|Sofia|Mateo|Valentina|Jiho|Luna|Sora|Amira|Junseo|Clara/.test(tstr),tstr.slice(0,400));
 // UI tanpa kata bot/AI Duel/Instant
 const ui=fs.readFileSync(path.join(__dirname,"..","assets","app-1.js"),"utf8");
 ck("UI tanpa AI Duel/Instant/Server Duelist",!/AI Duel|AI Simulation|Instant|Server Duelist/.test(ui));

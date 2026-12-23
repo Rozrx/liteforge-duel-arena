@@ -3853,25 +3853,43 @@ const PROFILE_BORDER_IDS = ["hydra", "fenrir", "cerberus", "zeus", "odin",
    wins/losses, ekonomi, dan akun asli tidak diubah. Wallet akun
    persona tidak ditampilkan (tidak dikarang). */
 const LB_ALIAS = {
-  matpekerja: "ArkaPradana", ujimat_a90212: "NadiaKirana",
-  ujiryuecon: "RakaMahesa", sampekerja: "BimoAditya",
-  gigpekerja: "SintaMaharani", pvp_live_b1: "DimasForge",
-  tim_a696651: "LarasWening", pvp_live_a1: "FajarNugraha",
-  tim_b905100: "PutriAzzahra", live_b384710: "GalihPrasetyo",
-  ryupvp47458: "YogaSaputra", tim_b696651: "RaniPuspita",
-  auditmay66123: "MayaAnggraini", ujiryuecon2: "IlhamRamadhan",
-  ujiryuauth3490: "DewiLestari", ujirestor9620: "AndreWijaya",
-  ujipoles08999: "TaniaPermata", ujipred_a104511: "BagasKurnia",
-  ujipred_b104511: "CitraAyuning",
+  matpekerja: "ArkaPradana", ujimat_a90212: "ClaraVoss",
+  ujiryuecon: "RenTakashi", sampekerja: "NoahKade",
+  gigpekerja: "AvaSinclair", pvp_live_b1: "DimasForge",
+  tim_a696651: "YuiAmano", pvp_live_a1: "OmarHaddad",
+  tim_b905100: "LaylaNasser", live_b384710: "LukasWeber",
+  ryupvp47458: "DiegoAlvarez", tim_b696651: "SeoYeon",
+  auditmay66123: "MiaHolloway", ujiryuecon2: "YusufKarim",
+  ujiryuauth3490: "FreyaLind", ujirestor9620: "MatteoRossi",
+  ujipoles08999: "CamilaRojas", ujipred_a104511: "KaitoMori",
+  ujipred_b104511: "AikoTanaka",
 };
-const LB_ALIAS_POOL = ["ArkaPradana","NadiaKirana","RakaMahesa",
-  "BimoAditya","SintaMaharani","DimasForge","LarasWening",
-  "FajarNugraha","PutriAzzahra","GalihPrasetyo","YogaSaputra",
-  "RaniPuspita","MayaAnggraini","IlhamRamadhan","DewiLestari",
-  "AndreWijaya","TaniaPermata","BagasKurnia","CitraAyuning",
-  "RizkyFauzan","AyuKartika","HendraGunawan","FitriHandayani",
-  "EkoPurnomo","IntanSari","WahyuHidayat","RatnaDewi","AgusSalim",
-  "MegaWulandari","BayuSegara","DianPertiwi","RianArdiansyah"];
+const LB_ALIAS_POOL = [
+  "ArkaPradana", "RenTakashi", "NoahKade", "AvaSinclair",
+  "DimasForge", "YuiAmano", "OmarHaddad", "LaylaNasser",
+  "LukasWeber", "DiegoAlvarez", "SeoYeon", "MiaHolloway",
+  "YusufKarim", "FreyaLind", "MatteoRossi", "CamilaRojas",
+  "KaitoMori", "AikoTanaka", "MinjunPark", "HanaYoon",
+  "EthanVale", "CamilleRoux", "EliasBerg", "SofiaNovak",
+  "MateoSilva", "ValentinaCruz", "JihoKim", "LunaMarsh",
+  "SoraNakamura", "AmiraSaleh", "JunseoLee", "ClaraVoss"];
+/* lf-persona-global-23des (Bos 23 Des 19:55): nama persona
+   campuran global, terutama leaderboard tidak dominan Indonesia.
+   Pool 32 hanya 2 Indonesia (ArkaPradana, DimasForge); sisanya
+   Inggris/Jepang/Korea/Eropa/Amerika Latin/Timur Tengah.
+   Nama persona lama yang sudah tersimpan dipetakan hanya bila
+   konteksnya memang persona, nama pemain asli tidak diganti. */
+const LEGACY_PERSONA_NAME = { NadiaKirana: "ClaraVoss", RakaMahesa: "RenTakashi", BimoAditya: "NoahKade", SintaMaharani: "AvaSinclair", LarasWening: "YuiAmano", FajarNugraha: "OmarHaddad", PutriAzzahra: "LaylaNasser", GalihPrasetyo: "LukasWeber", YogaSaputra: "DiegoAlvarez", RaniPuspita: "SeoYeon", MayaAnggraini: "MiaHolloway", IlhamRamadhan: "YusufKarim", DewiLestari: "FreyaLind", AndreWijaya: "MatteoRossi", TaniaPermata: "CamilaRojas", BagasKurnia: "KaitoMori", CitraAyuning: "AikoTanaka", RizkyFauzan: "MinjunPark", AyuKartika: "HanaYoon", HendraGunawan: "EthanVale", FitriHandayani: "CamilleRoux", EkoPurnomo: "EliasBerg", IntanSari: "SofiaNovak", WahyuHidayat: "MateoSilva", RatnaDewi: "ValentinaCruz", AgusSalim: "JihoKim", MegaWulandari: "LunaMarsh", BayuSegara: "SoraNakamura", DianPertiwi: "AmiraSaleh", RianArdiansyah: "JunseoLee" };
+function personaGlobalName(name, isPersona) {
+  const raw = String(name || "Player");
+  return isPersona && LEGACY_PERSONA_NAME[raw]
+    ? LEGACY_PERSONA_NAME[raw] : raw;
+}
+function personaGlobalProfile(profile, isPersona) {
+  if (!profile || typeof profile !== "object") return profile || null;
+  return { ...profile,
+    name: personaGlobalName(profile.name, isPersona) };
+}
 function lbHash(str) { let h = 2166136261;
   for (const c of String(str)) { h ^= c.charCodeAt(0);
     h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -3931,9 +3949,10 @@ async function avatarEquipped(db, userId) {
 /* lf-pred-natural-23des (Bos 23 Des 19:44): Prediction memakai
    alias natural yang sama persis dengan Ranking untuk akun
    tes/internal. Nama pemain asli tidak diganti. */
-function predDisplayName(name) {
+function predDisplayName(name, isPersona) {
   const persona = lbPersona(name);
-  return persona ? persona.name : String(name || "Player");
+  if (persona) return persona.name;
+  return personaGlobalName(name, !!isPersona);
 }
 async function predDisplayAvatar(db, userId, name, fallback) {
   const persona = lbPersona(name);
@@ -4516,7 +4535,7 @@ const PRED_EVENTS_DEF = [
   { chance: 29, horizon: "season" },
 ];
 const PRED_FIGHTER_ODDS = [1.6, 2.3, 1.55, 2.4, 1.7, 2.15];
-const PRED_FIGHTER_NAMES = ["RakaMahesa", "GalihPrasetyo", "NadiaKirana", "FajarNugraha", "SintaMaharani", "BayuSegara"];
+const PRED_FIGHTER_NAMES = ["RenTakashi", "LukasWeber", "ClaraVoss", "OmarHaddad", "AvaSinclair", "SoraNakamura"];
 /* lf-ur-market-hapus-22des (Bos 22 Des 20:57): kartu UR DIHAPUS dari
    marketplace kartu sama sekali (anti farming NFT; mengganti rencana
    UR 600). Hanya SR/R yang bisa di-listing/dibeli. Harga tetap:
@@ -5094,12 +5113,15 @@ async function predictionActivity(db, userId) {
       const isDuelLike = isPvp || isTourney;
       const pickName = isDuelLike
         ? predDisplayName(r.pick === "yes"
-            ? (meta.p1Name || "Player 1") : (meta.p2Name || "Player 2"))
+            ? (meta.p1Name || "Player 1") : (meta.p2Name || "Player 2"),
+            r.pick === "yes"
+              ? (meta.p1 === -1 || meta.p1UserId == null && isTourney)
+              : (meta.p2 === -1 || meta.p2UserId == null && isTourney))
         : r.market_kind === "football"
           ? (r.pick === "yes" ? "YES" : "NO")
           : (r.pick === "yes" ? "UP" : "DOWN");
       const label = isDuelLike
-        ? `${predDisplayName(meta.p1Name || "Player 1")} vs ${predDisplayName(meta.p2Name || "Player 2")}`
+        ? `${predDisplayName(meta.p1Name || "Player 1", meta.p1 === -1 || meta.p1UserId == null && isTourney)} vs ${predDisplayName(meta.p2Name || "Player 2", meta.p2 === -1 || meta.p2UserId == null && isTourney)}`
         : String(r.question || r.asset || "Live Market").slice(0, 90);
       const payoutToken0 = (r.payout_token_tenths || 0) / 10;
       const stakeReturned = r.status === "settled" &&
@@ -8079,10 +8101,10 @@ const PVP_DAILY_FULL = 15;
 const PVP_BOT_ID = -1;
 /* lf-nama-acak-tanpa-bot-22des (Bos): nama lawan instan acak dari
    roster duelist, tanpa kata Bot di tampilan mana pun. */
-const PVP_BOT_NAMES = ["Veyra","Bram","Seraphine","Theron","Kaida","Nerys","Rook","Vex"];
-function pvpDisplayName(name, seed) {
+const PVP_BOT_NAMES = ["IngridVale","CalebStone","EleanorHart","FelixBrandt","KenjiSato","SeoMina","RafaelCosta","TariqAziz"];
+function pvpDisplayName(name, seed, isPersona) {
   const n = String(name || "");
-  if (!/\bbot\b/i.test(n)) return n;
+  if (!/\bbot\b/i.test(n)) return personaGlobalName(n, !!isPersona);
   let h = 0; const key = String(seed || n);
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
   return PVP_BOT_NAMES[h % PVP_BOT_NAMES.length];
@@ -8210,7 +8232,7 @@ const FUSION_PACK = FUSION_SERIES;
 const PVP_BOT_EXTRA = ["allfather", "eclipsedragon"]; // named UR + Lv.4 materials are in PVP_BOT_DECK
 /* lf-server-casual-story: roster/deck Casual BOT + Story persis klien lama,
    kini hanya server yang memilih lawan, mengocok, dan menjalankan AI. */
-const CASUAL_BOTS = [{"name":"Veyra","title":"Mythic Duelist","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Bram","title":"Mythic Duelist","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"Seraphine","title":"Pantheon Duelist","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","nectargods","mirroraegis","chainshades","banishomen","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"Theron","title":"Pantheon Duelist","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","banishomen","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"Kaida","title":"Dragonforge Duelist","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","counterfielddragon","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"Nerys","title":"Dragonforge Duelist","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"Rook","title":"Mecha Duelist","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"Vex","title":"Mecha Duelist","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]}];
+const CASUAL_BOTS = [{"name":"IngridVale","title":"Mythic Duelist","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"CalebStone","title":"Mythic Duelist","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"EleanorHart","title":"Pantheon Duelist","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","nectargods","mirroraegis","chainshades","banishomen","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"FelixBrandt","title":"Pantheon Duelist","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","banishomen","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"KenjiSato","title":"Dragonforge Duelist","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","counterfielddragon","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"SeoMina","title":"Dragonforge Duelist","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","fallingstarcurse","shatterthechain","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"RafaelCosta","title":"Mecha Duelist","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"TariqAziz","title":"Mecha Duelist","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]}];
 const STORY_BOTS = [{"name":"Bram","style":"Gatekeeper Defense","mat":"forge","title":"Gatekeeper of Ashes","img":"griffin","lp":5000,"storyIdx":0,"deck":["griffin","griffin","harpy","flipwoodtrickster","gravelanternwisp","fieldmyth","counterfieldmyth","pegasus","pegasus","callancestors","minotaur","sphinx","amaterasu","amaterasu","amaterasu","anubis","ares","ambrosia","nectargods","shattersnare","webarachne","webarachne","curselabyrinth","wratholympus","banishomen","sealfates","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Nyxara","style":"Weaver Control","mat":"cosmic","title":"the Weaver","img":"medusa","lp":5500,"storyIdx":1,"deck":["medusa","harpy","harpy","harpy","fieldmyth","minotaur","minotaur","sphinx","griffin","pegasus","pegasus","callancestors","cerberus","athena","mirrormedusa","webarachne","webarachne","curselabyrinth","sealfates","shattersnare","wratholympus","ambrosia","banishomen","nectargods","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Dorian","style":"Houndmaster Ritual","mat":"cosmic","title":"Houndmaster of Hades","img":"cerberus-v2","lp":6000,"storyIdx":2,"deck":["cerberus","fenrir","ritelabyrinth","medusa","minotaur","minotaur","harpy","harpy","fieldmyth","sphinx","griffin","ares","artemis","mirrormedusa","sealfates","wratholympus","shattersnare","ambrosia","banishomen","curselabyrinth","webarachne","oracledelphi","pegasus","callancestors","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Seraphine","style":"Olympus Ritual","mat":"marble","title":"Herald of the Storm","img":"athena-v2","lp":6000,"storyIdx":3,"deck":["athena","ares","ares","artemis","veilfallenstar","anubis","amaterasu","fieldgods","counterfieldgods","poseidon","zeus","blessingathena","divinethunderbolt","nectargods","ambrosia","mirroraegis","chainshades","cursetartarus","decreefate","banishomen","wratholympus","harpy","pegasus","pegasus","pyrewing","pyrewing","emberwhelp","emberwhelp","pyrejet","moonlitshackles"]},{"name":"Veyra","style":"Labyrinth Control","mat":"cosmic","title":"Queen of the Labyrinth","img":"hades","lp":6500,"storyIdx":4,"deck":["hades","odin","ritepantheon","poseidon","zeus","cerberus","medusa","athena","ares","veilfallenstar","artemis","anubis","divinethunderbolt","banishomen","blessingathena","mirroraegis","decreefate","chainshades","cursetartarus","nectargods","harpy","fieldgods","pegasus","pegasus","amaterasu","amaterasu","pyrewing","moonlitshackles","emberwhelp","emberwhelp"]},{"name":"Fenrir","style":"World Wolf Ritual","mat":"cosmic","title":"the World Wolf","img":"fenrir-v2","lp":7000,"storyIdx":5,"deck":["fenrir","veilfallenstar","ritelabyrinth","ritelabyrinth","hydra","cerberus","medusa","hades","zeus","odin","ritepantheon","poseidon","athena","ares","mirrormedusa","mirroraegis","sealfates","wratholympus","divinethunderbolt","decreefate","harpy","fieldmyth","pegasus","callancestors","amaterasu","amaterasu","pyrewing","oathdoubleoffering","emberwhelp","emberwhelp"]}];
 
 /* lf-persona-ecosystem-23des (Bos): lawan pengisi tampil sebagai
@@ -8219,13 +8241,15 @@ const STORY_BOTS = [{"name":"Bram","style":"Gatekeeper Defense","mat":"forge","t
    menguras pool manusia. Kekuatan naik mengikuti RP: deck lebih
    rapi + Extra Deck lengkap di tier tinggi, otak tetap hanya membaca
    papan publik (tidak membaca hand/deck/Set pemain). */
-const PERSONA_NAMES = ["ArkaPradana","NadiaKirana","RakaMahesa","BimoAditya",
-  "SintaMaharani","DimasForge","LarasWening","FajarNugraha","PutriAzzahra",
-  "GalihPrasetyo","YogaSaputra","RaniPuspita","MayaAnggraini","IlhamRamadhan",
-  "DewiLestari","AndreWijaya","TaniaPermata","BagasKurnia","CitraAyuning",
-  "RizkyFauzan","AyuKartika","HendraGunawan","FitriHandayani","EkoPurnomo",
-  "IntanSari","WahyuHidayat","RatnaDewi","AgusSalim","MegaWulandari",
-  "BayuSegara","DianPertiwi","RianArdiansyah"];
+const PERSONA_NAMES = [
+  "ArkaPradana", "RenTakashi", "NoahKade", "AvaSinclair",
+  "DimasForge", "YuiAmano", "OmarHaddad", "LaylaNasser",
+  "LukasWeber", "DiegoAlvarez", "SeoYeon", "MiaHolloway",
+  "YusufKarim", "FreyaLind", "MatteoRossi", "CamilaRojas",
+  "KaitoMori", "AikoTanaka", "MinjunPark", "HanaYoon",
+  "EthanVale", "CamilleRoux", "EliasBerg", "SofiaNovak",
+  "MateoSilva", "ValentinaCruz", "JihoKim", "LunaMarsh",
+  "SoraNakamura", "AmiraSaleh", "JunseoLee", "ClaraVoss"];
 function personaProfile(name, rp) {
   const h = lbHash(name), h2 = lbHash(name + "#p2"), h3 = lbHash(name + "#p3");
   const avatars = ["assets/artemis.webp","assets/zeus.webp","assets/athena-v2.webp",
@@ -9522,7 +9546,13 @@ function pvpView(match, userId) {
     serverNow: Date.now(),
     emotes: { mine: (state.emotes || {})[userId] || null,
       foe: (state.emotes || {})[foeId] || null },
-    log: state.log, events: state.events.map((e) => ({ ...e, mine: e.by === userId })),
+    log: foeId === PVP_BOT_ID && LEGACY_PERSONA_NAME[state.names[foeId]]
+      ? String(state.log || "").split(state.names[foeId])
+          .join(LEGACY_PERSONA_NAME[state.names[foeId]]) : state.log,
+    events: state.events.map((e) => ({ ...e, mine: e.by === userId,
+      msg: foeId === PVP_BOT_ID && LEGACY_PERSONA_NAME[state.names[foeId]] && e.msg
+        ? String(e.msg).split(state.names[foeId])
+            .join(LEGACY_PERSONA_NAME[state.names[foeId]]) : e.msg })),
     pending: match.status === "active" && state.pending ? {
       id: state.pending.id, stage: state.pending.stage,
       mine: state.pending.responderId === userId,
@@ -9615,12 +9645,12 @@ function pvpView(match, userId) {
       avatar: publicAvatarValue(((state.avatars || {})[foeId] || {}).avatar),
       border: PROFILE_BORDER_IDS.includes(((state.avatars || {})[foeId] || {}).border)
         ? state.avatars[foeId].border : null,
-      name: pvpDisplayName(state.names[foeId], match.id), isBot: foeId === PVP_BOT_ID,
+      name: pvpDisplayName(state.names[foeId], match.id, foeId === PVP_BOT_ID), isBot: foeId === PVP_BOT_ID,
       title: ((state.foeMeta || {}).title || "").replace(/\s*·\s*BOT\b/gi, " Duelist") || null,
       img: (state.foeMeta || {}).img || null,
       style: (state.foeMeta || {}).style || null,
       rp: (state.foeMeta || {}).rp ?? null,
-      profile: (state.foeMeta || {}).profile || null,
+      profile: personaGlobalProfile((state.foeMeta || {}).profile, foeId === PVP_BOT_ID),
       lp: Math.max(0, foe.lp || 0), handCount: foe.hand.length,
       deckCount: foe.deck.length, grave: foe.grave,
       graveCards: [...foe.graveCards], banished: [...(foe.banished||[])],
@@ -11760,8 +11790,8 @@ async function ensurePvpDuelMarket(db, match, state) {
   const existing = await db.prepare("SELECT * FROM pred_markets WHERE id = ?")
     .bind(id).first();
   if (existing) return existing;
-  const p1Name = predDisplayName(state.names[match.p1] || "Player 1");
-  const p2Name = predDisplayName(state.names[match.p2] || "Player 2");
+  const p1Name = predDisplayName(state.names[match.p1] || "Player 1", match.p1 === PVP_BOT_ID);
+  const p2Name = predDisplayName(state.names[match.p2] || "Player 2", match.p2 === PVP_BOT_ID);
   const meta = { label: "Player Duel", matchId: match.id,
     p1: match.p1, p2: match.p2, p1Name, p2Name, mode: "ranked" };
   await db.prepare(`INSERT OR IGNORE INTO pred_markets
@@ -11835,23 +11865,23 @@ async function pvpDuelPublic(db, match, userId) {
       ? state.persona.profile && state.persona.profile.avatar : null);
   return {
     matchId: match.id, marketId: market.id,
-    p1Name: predDisplayName(state.names[match.p1]),
-    p2Name: predDisplayName(state.names[match.p2]),
+    p1Name: predDisplayName(state.names[match.p1], match.p1 === PVP_BOT_ID),
+    p2Name: predDisplayName(state.names[match.p2], match.p2 === PVP_BOT_ID),
     p1Avatar, p2Avatar,
     p1Rp: state.persona && match.p1 === PVP_BOT_ID ? state.persona.rp
       : (rpById[match.p1] != null ? rpById[match.p1] : null),
     p2Rp: state.persona && match.p2 === PVP_BOT_ID ? state.persona.rp
       : (rpById[match.p2] != null ? rpById[match.p2] : null),
-    p2Profile: state.persona && match.p2 === PVP_BOT_ID ? state.persona.profile : null,
+    p2Profile: state.persona && match.p2 === PVP_BOT_ID ? personaGlobalProfile(state.persona.profile, true) : null,
     lp1: Math.max(0, state.players[match.p1] ? state.players[match.p1].lp : 0),
     lp2: Math.max(0, state.players[match.p2] ? state.players[match.p2].lp : 0), /* lf-mat12-lp */
     turnCount: state.turnCount || 1,
-    turnName: state.names[state.turnUser] ? predDisplayName(state.names[state.turnUser]) : null,
+    turnName: state.names[state.turnUser] ? predDisplayName(state.names[state.turnUser], state.turnUser === PVP_BOT_ID) : null,
     status: match.status, bettingOpen: betting.open,
     closeReason: betting.reason,
     betClosesAt: match.created_at + PRED_PVP_BET_WINDOW_MS,
     startedAt: match.created_at, finishedAt: match.finished_at || null,
-    winnerName: match.winner ? predDisplayName(state.names[match.winner]) : null,
+    winnerName: match.winner ? predDisplayName(state.names[match.winner], match.winner === PVP_BOT_ID) : null,
     endReason: state.endReason || null,
     marketStatus: market.status, result: market.result,
     pool: { gemsP1: pool.gemsYes, gemsP2: pool.gemsNo,
@@ -11941,12 +11971,14 @@ async function tourneyFillAndStart(db, t) {
   const oldest = Math.min(...humans.map((e) => e.created_at));
   if (entries.length < 8 && Date.now() - oldest < TOURNEY_FILL_MS) return;
   if (entries.length < 8) {
-    const usedNames = new Set(entries.map((e) => e.name));
+    const usedNames = new Set(entries.map((e) => personaGlobalName(e.name, !!e.is_bot)));
     let seat = entries.length;
     while (seat < 8) {
       const persona = personaForRp(250 + seat * 90, t.id + "|" + seat);
-      if (usedNames.has(persona.name)) persona.name =
-        PERSONA_NAMES[(PERSONA_NAMES.indexOf(persona.name) + seat + 1) % PERSONA_NAMES.length];
+      if (usedNames.has(persona.name)) {
+        persona.name = PERSONA_NAMES[(PERSONA_NAMES.indexOf(persona.name) + seat + 1) % PERSONA_NAMES.length];
+        persona.profile = { ...persona.profile, name: persona.name };
+      }
       usedNames.add(persona.name);
       seat++;
       await db.prepare(`INSERT OR IGNORE INTO tournament_entries
@@ -11997,14 +12029,16 @@ async function tourneyTryCreateMatch(db, t, tm, a, b) {
   const mk = (e) => {
     const d = tourneyEntryDeck(e);
     return { userId: e.is_bot ? PVP_BOT_ID : e.user_id,
-      username: e.name, deck: d.deck, extra: d.extra,
+      username: personaGlobalName(e.name, !!e.is_bot),
+      deck: d.deck, extra: d.extra,
       antiBrick: !!e.is_bot };
   };
   const botEntry = a.is_bot ? a : b.is_bot ? b : null;
   const opts = botEntry ? { foeMeta: (() => { const d = tourneyEntryDeck(botEntry);
     return { title: d.title || "Tournament Duelist", img: d.img, mat: d.mat,
       style: d.style, rp: d.rp, tier: d.tier,
-      profile: d.profile || personaProfile(botEntry.name, d.rp || 300) }; })() } : {};
+      profile: personaGlobalProfile(d.profile, true) ||
+        personaProfile(personaGlobalName(botEntry.name, true), d.rp || 300) }; })() } : {};
   const match = await pvpCreateMatch(db, mk(a), mk(b), "tournament", opts);
   if (!match) return null;
   let st = null;
@@ -12221,18 +12255,19 @@ async function tourneyView(db, user) {
         : kind === "zkltc"
         ? "20% fee to treasury · prizes paid as prize zkLTC balance (entry / Premium)"
         : "Prizes come from the entry pool — nothing is minted",
-      entries: entries.map((e) => ({ seat: e.seat, name: e.name,
+      entries: entries.map((e) => ({ seat: e.seat,
+        name: personaGlobalName(e.name, !!e.is_bot),
         rp: tourneyEntryDeck(e).rp,
-        profile: tourneyEntryDeck(e).profile ||
-          (e.is_bot ? personaProfile(e.name, 300) : null),
+        profile: personaGlobalProfile(tourneyEntryDeck(e).profile, !!e.is_bot) ||
+          (e.is_bot ? personaProfile(personaGlobalName(e.name, true), 300) : null),
         status: e.status, me: e.user_id === user.id,
         prize: kind === "aegis" ? e.prize_amount / 10 : kind === "zkltc" ? e.prize_amount / 1000000 : e.prize_amount })),
       matches: matches.map((m) => ({ round: m.round, slot: m.slot,
-        a: byId[m.entry_a] ? byId[m.entry_a].name : null,
-        b: byId[m.entry_b] ? byId[m.entry_b].name : null,
-        winner: byId[m.winner_entry] ? byId[m.winner_entry].name : null,
+        a: byId[m.entry_a] ? personaGlobalName(byId[m.entry_a].name, !!byId[m.entry_a].is_bot) : null,
+        b: byId[m.entry_b] ? personaGlobalName(byId[m.entry_b].name, !!byId[m.entry_b].is_bot) : null,
+        winner: byId[m.winner_entry] ? personaGlobalName(byId[m.winner_entry].name, !!byId[m.winner_entry].is_bot) : null,
         status: m.status })),
-      champion: byId[t.champion_entry] ? byId[t.champion_entry].name : null,
+      champion: byId[t.champion_entry] ? personaGlobalName(byId[t.champion_entry].name, !!byId[t.champion_entry].is_bot) : null,
       myEntry: my ? { seat: my.seat, status: my.status,
         prize: kind === "aegis" ? my.prize_amount / 10 : kind === "zkltc" ? my.prize_amount / 1000000 : my.prize_amount } : null,
       myMatchId,
@@ -12354,7 +12389,7 @@ async function ensureTourneyDuelMarket(db, ctx) {
   const meta = { label: "Tournament", tournamentId: tm.tournament_id,
     tournamentMatchId: tm.id, tourneyKind: tm.tourney_kind,
     round: tm.round, slot: tm.slot,
-    p1Name: predDisplayName(a.name), p2Name: predDisplayName(b.name),
+    p1Name: predDisplayName(a.name, !!a.is_bot), p2Name: predDisplayName(b.name, !!b.is_bot),
     p1Entry: a.id, p2Entry: b.id,
     p1UserId: a.user_id || null, p2UserId: b.user_id || null };
   await db.prepare(`INSERT OR IGNORE INTO pred_markets
@@ -12362,7 +12397,7 @@ async function ensureTourneyDuelMarket(db, ctx) {
      status, source, meta, created_at)
     VALUES (?, 'tourney_duel', 'TOURNEY', ?, NULL, NULL, ?, ?, 'open',
             'LiteForge Tournament server', ?, ?)`)
-    .bind(id, `Will ${predDisplayName(a.name)} beat ${predDisplayName(b.name)}?`,
+    .bind(id, `Will ${predDisplayName(a.name, !!a.is_bot)} beat ${predDisplayName(b.name, !!b.is_bot)}?`,
       tm.ready_at || tm.created_at, closesAt,
       JSON.stringify(meta), Date.now()).run();
   return db.prepare("SELECT * FROM pred_markets WHERE id = ?").bind(id).first();
@@ -12466,8 +12501,8 @@ async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine) {
   const poolUnit = mine ? mine.currency
     : (holderInfo && holderInfo.holder ? "aegis" : "gems");
   const winnerName = tm.status === "done"
-    ? (tm.winner_entry === a.id ? predDisplayName(a.name)
-      : tm.winner_entry === b.id ? predDisplayName(b.name) : null) : null;
+    ? (tm.winner_entry === a.id ? predDisplayName(a.name, !!a.is_bot)
+      : tm.winner_entry === b.id ? predDisplayName(b.name, !!b.is_bot) : null) : null;
   const aDeck = tourneyEntryDeck(a), bDeck = tourneyEntryDeck(b);
   const p1Avatar = await predDisplayAvatar(db, a.user_id, a.name,
     aDeck.profile && aDeck.profile.avatar);
@@ -12476,7 +12511,7 @@ async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine) {
   return {
     id: tm.id, kind: tm.tourney_kind,
     round: tm.round, slot: tm.slot,
-    p1Name: predDisplayName(a.name), p2Name: predDisplayName(b.name),
+    p1Name: predDisplayName(a.name, !!a.is_bot), p2Name: predDisplayName(b.name, !!b.is_bot),
     p1Avatar, p2Avatar,
     p1Rp: tourneyEntryRp(a), p2Rp: tourneyEntryRp(b),
     status: betting.status,
@@ -13317,7 +13352,7 @@ async function pvpRoute(db, request, route, method) {
       const state = JSON.parse(m.state);
       const foeId = state.order.find((id) => id !== user.id);
       return {
-        matchId: m.id, opponent: pvpDisplayName(state.names[foeId], m.id),
+        matchId: m.id, opponent: pvpDisplayName(state.names[foeId], m.id, foeId === PVP_BOT_ID),
         mode: state.mode || "ranked",
         win: m.winner === user.id, endReason: state.endReason,
         turns: state.turnCount, finishedAt: m.finished_at,
@@ -16917,7 +16952,8 @@ export async function onRequest(context) {
        TIDAK PERNAH email/password/saldo Coin-Gems-AEGIS/state mentah.
        Wallet hanya dipendekkan. Tamu boleh melihat. */
     if (route === "profile" && method === "GET") {
-      const uname = String(new URL(request.url).searchParams.get("u") || "");
+      const unameRaw = String(new URL(request.url).searchParams.get("u") || "");
+      const uname = LEGACY_PERSONA_NAME[unameRaw] || unameRaw;
       if (PERSONA_NAMES.includes(uname)) {
         const prof = personaProfile(uname, 300 + (lbHash(uname) % 700));
         return json({ profile: { username: uname, avatar: prof.avatar,
@@ -17464,7 +17500,7 @@ export async function onRequest(context) {
           snap.ownedMult, snap.rentalExpiresAt, Date.now()));
       stmts.push(gatedLedgerStmt(db, user.id, req, "pred_pvp_bet",
         { marketId: market.id, matchId: match.id, pick: pickSide,
-          pickName: predDisplayName(pickSide === "p1" ? state.names[match.p1] : state.names[match.p2]),
+          pickName: predDisplayName(pickSide === "p1" ? state.names[match.p1] : state.names[match.p2], (pickSide === "p1" ? match.p1 : match.p2) === PVP_BOT_ID),
           stake, holder, fusion: !!holderInfo.fusion,
           bonusMult: snap.mult, bonusSource: snap.source,
           rentalExpiresAt: snap.rentalExpiresAt,

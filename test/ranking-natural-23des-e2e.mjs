@@ -70,7 +70,7 @@ try{
       hasReal:text.includes("jamalfriedman"),
       avatarKinds:avatars.size,
       order:rows.slice(0,3).map(r=>r.innerText.replace(/\\s+/g," "))};
-    // tap profil ladder teratas (Veyra)
+    // tap profil ladder teratas (IngridVale)
     rows[0].click();await new Promise(r=>setTimeout(r,500));
     let pop=document.querySelector(".pubprof");
     result.ladderPopup=pop?pop.innerText.replace(/\\s+/g," ").slice(0,360):"";
@@ -90,7 +90,7 @@ try{
   ck("nama alias natural + pemain asli tetap",out.hasAlias&&out.hasReal);
   ck("avatar beragam",out.avatarKinds>=8,"kinds="+out.avatarKinds);
   ck("popup ladder lengkap tanpa wallet/label",
-    out.ladderPopup.includes("Veyra")&&out.ladderPopup.includes("2,840 RP")&&
+    out.ladderPopup.includes("IngridVale")&&out.ladderPopup.includes("2,840 RP")&&
     out.ladderPopup.includes("Showcase")&&!/BOT|Wallet/.test(out.ladderPopup),out.ladderPopup);
   ck("popup alias lengkap",out.aliasPopup.includes("DimasForge")&&
     out.aliasPopup.includes("40 RP")&&!/BOT|pvp_live/.test(out.aliasPopup),out.aliasPopup);

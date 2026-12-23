@@ -1094,18 +1094,18 @@ function tierLogo(t,size){
    menyebar wajar, avatar/border/background/showcase/collection
    beda-beda, semua bisa ditap, tanpa label apa pun. */
 const LADDER=[
- {name:"Veyra",rp:2840,img:"hades",level:41,wins:212,losses:98,border:"eclipsedragon",bg:"profilebg-celestial",collection:92,nft:4,fusion:2,showcase:{cardId:"eclipsedragon",tokenId:7,fusion:true}},
- {name:"Kaelith",rp:2310,img:"fenrir-v2",level:38,wins:186,losses:104,border:"fenrir",bg:"profilebg-dragonforge",collection:88,nft:3,fusion:1,showcase:{cardId:"fenrir",tokenId:23,fusion:false}},
- {name:"Seraphine",rp:1985,img:"athena-v2",level:35,wins:164,losses:91,border:"aurelion",bg:"profilebg-olympus",collection:85,nft:2,fusion:1,showcase:{cardId:"athena",tokenId:41,fusion:false}},
- {name:"Dorian",rp:1640,img:"cerberus-v2",level:33,wins:149,losses:97,border:"cerberus",bg:null,collection:79,nft:2,fusion:0,showcase:{cardId:"cerberus",tokenId:58,fusion:false}},
- {name:"Nyxara",rp:1395,img:"medusa",level:31,wins:138,losses:88,border:"voidreaper",bg:"profilebg-dragonforge",collection:76,nft:1,fusion:0,showcase:{cardId:"medusa",tokenId:66,fusion:false}},
- {name:"Theron",rp:1120,img:"minotaur-v2",level:29,wins:121,losses:83,border:null,bg:null,collection:71,nft:1,fusion:0,showcase:{cardId:"ares",tokenId:84,fusion:false}},
- {name:"Isolde",rp:905,img:"artemis",level:27,wins:104,losses:79,border:"poseidon",bg:"profilebg-olympus",collection:68,nft:2,fusion:1,showcase:{cardId:"artemis",tokenId:92,fusion:false}},
- {name:"Bram",rp:720,img:"griffin",level:25,wins:96,losses:74,border:null,bg:null,collection:63,nft:0,fusion:0,showcase:null},
- {name:"Selene",rp:540,img:"pegasus-v10",level:22,wins:81,losses:69,border:"hydra",bg:"profilebg-celestial",collection:57,nft:1,fusion:0,showcase:{cardId:"zeus",tokenId:117,fusion:false}},
- {name:"Orin",rp:385,img:"sphinx",level:19,wins:64,losses:58,border:null,bg:null,collection:49,nft:0,fusion:0,showcase:null},
- {name:"Mira",rp:240,img:"harpy",level:16,wins:47,losses:44,border:"stormtitan",bg:null,collection:42,nft:1,fusion:0,showcase:{cardId:"harpy",tokenId:143,fusion:false}},
- {name:"Jax",rp:130,img:"ares",level:13,wins:35,losses:39,border:null,bg:"profilebg-olympus",collection:36,nft:0,fusion:0,showcase:null}
+ {name:"IngridVale",rp:2840,img:"hades",level:41,wins:212,losses:98,border:"eclipsedragon",bg:"profilebg-celestial",collection:92,nft:4,fusion:2,showcase:{cardId:"eclipsedragon",tokenId:7,fusion:true}},
+ {name:"KenjiSato",rp:2310,img:"fenrir-v2",level:38,wins:186,losses:104,border:"fenrir",bg:"profilebg-dragonforge",collection:88,nft:3,fusion:1,showcase:{cardId:"fenrir",tokenId:23,fusion:false}},
+ {name:"EleanorHart",rp:1985,img:"athena-v2",level:35,wins:164,losses:91,border:"aurelion",bg:"profilebg-olympus",collection:85,nft:2,fusion:1,showcase:{cardId:"athena",tokenId:41,fusion:false}},
+ {name:"RafaelCosta",rp:1640,img:"cerberus-v2",level:33,wins:149,losses:97,border:"cerberus",bg:null,collection:79,nft:2,fusion:0,showcase:{cardId:"cerberus",tokenId:58,fusion:false}},
+ {name:"SeoMina",rp:1395,img:"medusa",level:31,wins:138,losses:88,border:"voidreaper",bg:"profilebg-dragonforge",collection:76,nft:1,fusion:0,showcase:{cardId:"medusa",tokenId:66,fusion:false}},
+ {name:"FelixBrandt",rp:1120,img:"minotaur-v2",level:29,wins:121,losses:83,border:null,bg:null,collection:71,nft:1,fusion:0,showcase:{cardId:"ares",tokenId:84,fusion:false}},
+ {name:"AmelieLaurent",rp:905,img:"artemis",level:27,wins:104,losses:79,border:"poseidon",bg:"profilebg-olympus",collection:68,nft:2,fusion:1,showcase:{cardId:"artemis",tokenId:92,fusion:false}},
+ {name:"CalebStone",rp:720,img:"griffin",level:25,wins:96,losses:74,border:null,bg:null,collection:63,nft:0,fusion:0,showcase:null},
+ {name:"YunaKang",rp:540,img:"pegasus-v10",level:22,wins:81,losses:69,border:"hydra",bg:"profilebg-celestial",collection:57,nft:1,fusion:0,showcase:{cardId:"zeus",tokenId:117,fusion:false}},
+ {name:"TariqAziz",rp:385,img:"sphinx",level:19,wins:64,losses:58,border:null,bg:null,collection:49,nft:0,fusion:0,showcase:null},
+ {name:"LuciaMendez",rp:240,img:"harpy",level:16,wins:47,losses:44,border:"stormtitan",bg:null,collection:42,nft:1,fusion:0,showcase:{cardId:"harpy",tokenId:143,fusion:false}},
+ {name:"RyanCole",rp:130,img:"ares",level:13,wins:35,losses:39,border:null,bg:"profilebg-olympus",collection:36,nft:0,fusion:0,showcase:null}
 ];
 let _lbReal=null,_lbAt=0;
 function ladderRows(){
@@ -1290,7 +1290,7 @@ async function serverBotDuel(body){
  }catch(e){pvpQueueUi(false);toast(e.message);sfx("error")}
  finally{if(_ownStart)PVP._startBusy=false}
 }
-function foeName(){return D&&D.foe?D.foe.name:"Veyra"}
+function foeName(){return D&&D.foe?D.foe.name:"IngridVale"}
 /* lf-home-panel-watermark-23des (Bos 23 Des 04:18 ok preview):
    panel Home Shop/Missions/Prediction/Leaderboard watermark sesuai
    isi. Harga Prediction dari market live asli (bukan contoh preview),
@@ -4271,7 +4271,7 @@ const PLAYMATS={
  marble:{name:"Marble Temple",price:500,img:"assets/mat-marble.webp",sub:"Dark marble, gold veins, temple of the gods"},
  forge:{name:"Dragon Forge",price:800,img:"assets/mat-forge.webp",sub:"Volcanic obsidian, lava cracks, dragon carvings"},
  cosmic:{name:"Cosmic Void",price:1200,img:"assets/mat-cosmic.webp",sub:"Nebula void, glowing magic circle"}};
-const FOE_MATS={Veyra:"forge",Fenrir:"cosmic",Seraphine:"marble",Nyxara:"cosmic",Bram:"forge",Dorian:"cosmic"};
+const FOE_MATS={Veyra:"forge",Fenrir:"cosmic",Seraphine:"marble",Nyxara:"cosmic",Bram:"forge",Dorian:"cosmic",IngridVale:"cosmic",CalebStone:"forge",EleanorHart:"marble",FelixBrandt:"forge",KenjiSato:"forge",SeoMina:"cosmic",RafaelCosta:"marble",TariqAziz:"cosmic"};
 function myMat(){return (S.playmats&&S.playmats.equipped)||null}
 function foeMat(){return (D&&D.foe&&D.foe.mat)||null}
 function matHalfHTML(side){
@@ -6930,21 +6930,21 @@ const AI_DECK={harpy:2,pegasus:3,amaterasu:2,pyrewing:2,emberwhelp:2,pyrejet:1,g
    semua lawan muncul dulu sebelum kantong diisi ulang, dan lawan yang
    sama tidak pernah muncul dua duel berturut-turut. */
 const CASUAL_AI=[
- {name:"Veyra",title:"Mythic Duelist",style:"Labyrinth Control",img:"hades",mat:"cosmic",
+ {name:"IngridVale",title:"Mythic Duelist",style:"Labyrinth Control",img:"hades",mat:"cosmic",
   deck:{harpy:1,flipwoodtrickster:1,gravelanternwisp:1,pegasus:2,callancestors:1,griffin:3,fieldmyth:1,counterfieldmyth:1,sphinx:1,minotaur:1,medusa:1,cerberus:1,hydra:1,fenrir:1,ritelabyrinth:1,wratholympus:1,ambrosia:1,mirrormedusa:1,webarachne:1,curselabyrinth:1,shattersnare:1,amaterasu:2,pyrewing:2,emberwhelp:2}},
- {name:"Bram",title:"Mythic Duelist",style:"Marble Defense",img:"griffin",mat:"forge",
+ {name:"CalebStone",title:"Mythic Duelist",style:"Marble Defense",img:"griffin",mat:"forge",
   deck:{harpy:2,pegasus:2,callancestors:1,griffin:2,gravelanternwisp:1,sphinx:2,fieldmyth:1,counterfieldmyth:1,minotaur:2,medusa:1,cerberus:1,hydra:1,ambrosia:1,mirrormedusa:1,sealfates:1,webarachne:3,curselabyrinth:1,shattersnare:1,amaterasu:2,emberwhelp:2,pyrewing:1}},
- {name:"Seraphine",title:"Pantheon Duelist",style:"Olympus Ritual",img:"athena-v2",mat:"marble",
+ {name:"EleanorHart",title:"Pantheon Duelist",style:"Olympus Ritual",img:"athena-v2",mat:"marble",
   deck:{amaterasu:2,artemis:2,veilfallenstar:1,anubis:1,fieldgods:1,counterfieldgods:1,athena:2,ares:2,hades:1,poseidon:1,zeus:1,odin:1,ritepantheon:1,divinethunderbolt:1,blessingathena:1,nectargods:1,mirroraegis:1,chainshades:1,banishomen:1,harpy:1,pegasus:2,pyrewing:1,moonlitshackles:1,eternalbanner:1,emberwhelp:1}},
- {name:"Theron",title:"Pantheon Duelist",style:"War Rush",img:"zeus-v2",mat:"forge",
+ {name:"FelixBrandt",title:"Pantheon Duelist",style:"War Rush",img:"zeus-v2",mat:"forge",
   deck:{amaterasu:2,artemis:2,veilfallenstar:1,ares:2,fieldgods:1,counterfieldgods:1,athena:1,anubis:1,hades:1,poseidon:1,zeus:1,divinethunderbolt:2,blessingathena:2,nectargods:1,mirroraegis:1,cursetartarus:1,banishomen:1,harpy:2,griffin:2,pyrewing:1,moonlitshackles:1,eternalbanner:1,emberwhelp:1}},
- {name:"Kaida",title:"Dragonforge Duelist",style:"Dawn Ritual",img:"aurelion",mat:"forge",
+ {name:"KenjiSato",title:"Dragonforge Duelist",style:"Dawn Ritual",img:"aurelion",mat:"forge",
   deck:{emberwhelp:2,pyrewing:2,dunefang:1,piercingwarhorn:1,fielddragon:1,counterfielddragon:2,thornwyrm:1,nerion:1,twinemberservants:1,aurorawing:1,voltragon:1,voidragon:1,aurelion:1,riteofdawn:1,dragonfirejudgment:1,scaleancients:1,calldragonwood:1,mirrordragonglass:1,lotussnare:1,fallingstarcurse:1,shatterthechain:1,harpy:1,oathdoubleoffering:1,pegasus:2,amaterasu:2}},
- {name:"Nerys",title:"Dragonforge Duelist",style:"Void Control",img:"voidragon-v2",mat:"cosmic",
+ {name:"SeoMina",title:"Dragonforge Duelist",style:"Void Control",img:"voidragon-v2",mat:"cosmic",
   deck:{emberwhelp:2,pyrewing:2,piercingwarhorn:1,dunefang:2,fielddragon:1,thornwyrm:2,nerion:1,twinemberservants:1,aurorawing:2,voltragon:1,voidragon:1,dragonfirejudgment:2,scaleancients:1,mirrordragonglass:1,voidscaledecree:1,lotussnare:2,fallingstarcurse:1,shatterthechain:1,harpy:1,oathdoubleoffering:1,amaterasu:2,pegasus:1}},
- {name:"Rook",title:"Mecha Duelist",style:"Forgeheart Ritual",img:"aegisprime",mat:"marble",
+ {name:"RafaelCosta",title:"Mecha Duelist",style:"Forgeheart Ritual",img:"aegisprime",mat:"marble",
   deck:{emberbot:2,pyrejet:2,fieldmecha:1,counterfieldmecha:2,dunestriker:2,sealedtome:1,thornmech:1,hydrojuggernaut:1,mirrorbackgolem:1,prismara:1,stormtitan:1,voidreaper:1,aegisprime:1,riteofforge:1,orbitaljudgment:1,titanplating:1,callforge:1,mirrormech:1,magnetsnare:1,orbitalcurse:1,shattercircuit:1,harpy:2,amaterasu:2,pegasus:1}},
- {name:"Vex",title:"Mecha Duelist",style:"Eclipse Control",img:"voidreaper",mat:"cosmic",
+ {name:"TariqAziz",title:"Mecha Duelist",style:"Eclipse Control",img:"voidreaper",mat:"cosmic",
   deck:{emberbot:2,pyrejet:2,sealedtome:1,dunestriker:2,fieldmecha:1,thornmech:2,hydrojuggernaut:1,mirrorbackgolem:1,prismara:2,stormtitan:1,voidreaper:1,orbitaljudgment:2,titanplating:1,mirrormech:1,voidcircuitdecree:1,magnetsnare:2,orbitalcurse:1,shattercircuit:1,harpy:2,amaterasu:2,pegasus:1}}];
 let lfCasualLast=null;
 function pickCasualAI(){
@@ -7041,7 +7041,7 @@ function beginDuel(cfg){
  const _meFirst=Math.random()<0.5;
  D={fields:{me:null,ai:null},me:newPlayer(myDeck,null,fusionUnlockedIds()),
     ai:newPlayer(cfg.deck||AI_DECK,cfg.lp,cfg.extra||fusionForDeck(cfg.deck||AI_DECK)),turn:1,turnSeq:1,phase:"main",myTurn:_meFirst,summonUsed:false,attacker:null,pending:null,busy:false,over:false,justSet:null,trapFx:null,aiStage:0,aiStageTurn:0,aiSetsDone:0,aiSummoned:false,aiSafe:true,log:_meFirst?"Coin flip — you go first. Your move, Duelist.":"Coin flip — opponent goes first.",
-    foe:Object.assign({mat:FOE_MATS[(cfg.foe||{}).name||"Veyra"]||"forge"},cfg.foe||{name:"Veyra",title:"Normal Duelist",img:"hades"}),story:(cfg.story===undefined?null:cfg.story),
+    foe:Object.assign({mat:FOE_MATS[(cfg.foe||{}).name||"IngridVale"]||"forge"},cfg.foe||{name:"IngridVale",title:"Normal Duelist",img:"hades"}),story:(cfg.story===undefined?null:cfg.story),
     pvp:!!cfg.pvp,pvpHost:!!cfg.pvpHost,mode:cfg.mode||(cfg.story!==undefined&&cfg.story!==null?"story":"casual")};
  for(let i=0;i<4;i++){drawCard(D.me);drawCard(D.ai)}
  lfPreloadDeckHolos([...D.me.hand.map(h=>h.id),
@@ -13391,12 +13391,12 @@ async function pvpShowResult(view){
 /* Arena duelists for the Arena Duel SIMULATION (not real players/esports).
    Names are fictional AI personas; odds are the arena duel odds. */
 const PRED_FIGHTERS=[
- {name:"RakaMahesa",img:"zeus-v2",odds:1.6},
- {name:"GalihPrasetyo",img:"hades",odds:2.3},
- {name:"NadiaKirana",img:"athena-v2",odds:1.55},
- {name:"FajarNugraha",img:"fenrir-v2",odds:2.4},
- {name:"SintaMaharani",img:"medusa",odds:1.7},
- {name:"BayuSegara",img:"poseidon",odds:2.15}];
+ {name:"RenTakashi",img:"zeus-v2",odds:1.6},
+ {name:"LukasWeber",img:"hades",odds:2.3},
+ {name:"ClaraVoss",img:"athena-v2",odds:1.55},
+ {name:"OmarHaddad",img:"fenrir-v2",odds:2.4},
+ {name:"AvaSinclair",img:"medusa",odds:1.7},
+ {name:"SoraNakamura",img:"poseidon",odds:2.15}];
 /* Polymarket-style GLOBAL event markets: BTC, ETH, stocks, football.
    Real timers: each market ends at its real-world deadline (daily close,
    US market close, end of week, next match weekend, season end).
@@ -14485,8 +14485,8 @@ async function pdBet(matchId){
 }
 /* lf-pred-natural-23des: alias klien sama dengan Ranking,
    jaga payload lama tidak menampilkan nama tes. */
-const PD_ALIAS={matpekerja:"ArkaPradana",gigpekerja:"SintaMaharani",sampekerja:"BimoAditya",pvp_live_b1:"DimasForge",pvp_live_a1:"FajarNugraha",tim_a696651:"LarasWening",tim_b696651:"RaniPuspita",live_b384710:"GalihPrasetyo",ryupvp47458:"YogaSaputra"};
-const PD_ALIAS_POOL=["ArkaPradana","NadiaKirana","RakaMahesa","BimoAditya","SintaMaharani","DimasForge","LarasWening","FajarNugraha","PutriAzzahra","GalihPrasetyo","YogaSaputra","RaniPuspita","MayaAnggraini","IlhamRamadhan","DewiLestari","AndreWijaya","TaniaPermata","BagasKurnia","CitraAyuning","RizkyFauzan","AyuKartika","HendraGunawan","FitriHandayani","EkoPurnomo","IntanSari","WahyuHidayat","RatnaDewi","AgusSalim","MegaWulandari","BayuSegara","DianPertiwi","RianArdiansyah"];
+const PD_ALIAS={matpekerja:"ArkaPradana",gigpekerja:"AvaSinclair",sampekerja:"NoahKade",pvp_live_b1:"DimasForge",pvp_live_a1:"OmarHaddad",tim_a696651:"YuiAmano",tim_b696651:"SeoYeon",live_b384710:"LukasWeber",ryupvp47458:"DiegoAlvarez"};
+const PD_ALIAS_POOL=["ArkaPradana","RenTakashi","NoahKade","AvaSinclair","DimasForge","YuiAmano","OmarHaddad","LaylaNasser","LukasWeber","DiegoAlvarez","SeoYeon","MiaHolloway","YusufKarim","FreyaLind","MatteoRossi","CamilaRojas","KaitoMori","AikoTanaka","MinjunPark","HanaYoon","EthanVale","CamilleRoux","EliasBerg","SofiaNovak","MateoSilva","ValentinaCruz","JihoKim","LunaMarsh","SoraNakamura","AmiraSaleh","JunseoLee","ClaraVoss"];
 function pdDisplayName(name){const raw=String(name||"Player"),u=raw.toLowerCase();
  if(PD_ALIAS[u])return PD_ALIAS[u];
  if(/^(uji|audit|pvp_live|tim_|live_|ryupvp|test|bot)/.test(u)||/pekerja$/.test(u)){
