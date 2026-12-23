@@ -16122,3 +16122,59 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  .wr-nft{height:218px}
  .wr-nft img{height:116px}
 }
+
+/* lf-toast-halus-24des (Bos 24 Des 00:04 Ok mantap): semua toast
+   kecil halus premium persis preview shots-toast-halus-preview-24des. */
+#toast{width:min(332px,92vw)!important;max-width:min(332px,92vw)!important;min-height:64px;box-sizing:border-box;
+ display:flex;align-items:center;gap:12px;padding:10px 38px 15px 14px!important;border-radius:20px!important;
+ text-align:left;overflow:hidden;pointer-events:none;
+ background:linear-gradient(180deg,#182244,#090e20)!important;
+ border:1px solid rgba(255,255,255,.22)!important;
+ box-shadow:0 18px 38px rgba(0,0,0,.55),0 4px 14px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18)!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ transform:translate(-50%,16px) scale(.965);opacity:0;
+ transition:opacity .28s ease,transform .5s cubic-bezier(.22,1.2,.36,1)!important}
+#toast::before{content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(90deg,var(--tglow,rgba(125,211,252,.18)),transparent 55%),linear-gradient(180deg,rgba(255,255,255,.10),transparent 50%)}
+#toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#toast .tic{position:relative;z-index:1;flex:none;width:34px;height:34px;border-radius:50%!important;display:grid;place-items:center;
+ color:#bae6fd;background:radial-gradient(circle at 32% 26%,rgba(125,211,252,.45),#0a1838 72%)!important;
+ border:1px solid rgba(186,230,253,.65)!important;
+ box-shadow:0 0 16px var(--tglow,rgba(125,211,252,.35)),inset 0 1px 0 rgba(255,255,255,.35)!important}
+#toast .tic svg{width:18px;height:18px;display:block}
+#toast .ttx{position:relative;z-index:1;flex:1;min-width:0;font-size:13px!important;font-weight:650;line-height:1.35!important;
+ color:#f6f9ff!important;overflow-wrap:anywhere;word-break:break-word;
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#toast .tclose{position:absolute;top:11px;right:12px;z-index:2;width:18px;height:18px;border-radius:50%;
+ display:grid;place-items:center;background:rgba(255,255,255,.08);color:rgba(220,232,255,.75);
+ font-size:13px;line-height:1;font-weight:600}
+#toast .ttrack{position:absolute;left:60px;right:18px;bottom:8px;height:3px;border-radius:99px;background:rgba(255,255,255,.12)}
+#toast .tbar{position:absolute;left:60px;right:18px;bottom:8px;width:auto;height:3px;border-radius:99px;
+ transform-origin:left;background:linear-gradient(90deg,#7dd3fc,#e0f2fe)!important;
+ box-shadow:0 0 8px var(--tglow,rgba(125,211,252,.5));animation:lfTbar linear forwards}
+#toast.t-proc{--tglow:rgba(245,183,73,.42);border-color:rgba(255,220,150,.55)!important}
+#toast.t-proc .tic{color:#ffe1a0;background:radial-gradient(circle at 32% 26%,rgba(245,183,73,.55),#3a2806 72%)!important;border-color:rgba(255,220,150,.75)!important}
+#toast.t-proc .tic svg{animation:lfToastSpin .9s linear infinite}
+#toast.t-proc .tbar{background:linear-gradient(90deg,#f5b749,#ffdc96)!important}
+#toast.t-warn{--tglow:rgba(245,183,73,.42);border-color:rgba(255,220,150,.55)!important}
+#toast.t-warn .tic{color:#ffe1a0;background:radial-gradient(circle at 32% 26%,rgba(245,183,73,.55),#3a2806 72%)!important;border-color:rgba(255,220,150,.75)!important}
+#toast.t-warn .tbar{background:linear-gradient(90deg,#f5b749,#ffdc96)!important}
+#toast.t-ok{--tglow:rgba(64,224,168,.42);border-color:rgba(170,255,222,.5)!important}
+#toast.t-ok .tic{color:#c8ffe9;background:radial-gradient(circle at 32% 26%,rgba(64,224,168,.55),#063426 72%)!important;border-color:rgba(170,255,222,.75)!important}
+#toast.t-ok .tbar{background:linear-gradient(90deg,#40e0a8,#aaffde)!important}
+#toast.t-err{--tglow:rgba(255,110,110,.42);border-color:rgba(255,190,190,.5)!important}
+#toast.t-err .tic{color:#ffd7d7;background:radial-gradient(circle at 32% 26%,rgba(255,110,110,.55),#3e0e12 72%)!important;border-color:rgba(255,190,190,.75)!important}
+#toast.t-err .tbar{background:linear-gradient(90deg,#ff6e6e,#ffbebe)!important}
+@keyframes lfToastSpin{to{transform:rotate(360deg)}}
+@media(max-width:360px){#toast{gap:10px;padding-left:12px!important}#toast .ttrack,#toast .tbar{left:56px}}
+
+/* lf-notif-inline-halus-24des: status/error inline semua menu ikut
+   kecil halus, bukan hanya toast melayang. */
+.wx-err,.autherr,.lm-err,.wr-err,.mktstatus,.pvpstatus,.mpstatus{
+ border-radius:14px!important;padding:8px 11px!important;font-size:12.5px!important;line-height:1.4!important;
+ background:linear-gradient(180deg,rgba(24,34,68,.96),rgba(9,14,32,.96))!important;
+ border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 22px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);
+ overflow-wrap:anywhere;word-break:break-word}
+.wx-err.ok{border-color:rgba(170,255,222,.5)}
+.wx-err.bad,.autherr,.wr-err{border-color:rgba(255,190,190,.5)}
+.wx-err.info{border-color:rgba(255,220,150,.5)}

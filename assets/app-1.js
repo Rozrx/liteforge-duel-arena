@@ -196,6 +196,7 @@ const $=s=>document.querySelector(s), app=$("#app");
 const LF_ICONS={
  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>',
  err:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ proc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/></svg>',
  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.8 20h18.4Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg>',
  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r=".7" fill="currentColor"/></svg>',
  coin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M15.4 8.6a4.6 4.6 0 1 0 0 6.8"/></svg>',
@@ -209,14 +210,16 @@ const LF_ICONS={
 /* lf-status-global-23des (aturan Bos seluruh game): transaksi
    berhasil hijau, failed merah, hash/status tidak tembus batas. */
 function lfToastKind(m){const x=String(m).toLowerCase();
- if(/not enough|need |failed|fail|rejected|cancelled|canceled|reverted|error|could not|cannot|can't|invalid|full \(|blocked|insufficient|expired|denied|mismatch|wrong|unavailable|went wrong/.test(x))return"err";
- if(/burn|permanent|careful|warning|again to|surrender|do not|don't|locked|first to unlock|clear chapter|still confirming|processing|waiting|verifying/.test(x))return"warn";
- if(/✓|confirmed|done|success|claimed|sold|won|connected|linked|copied|updated|saved|minted|complete|\+|added|removed|exchanged|bought|purchased|earned|unlocked|ready|transferred|received|credited|listed|equipped|created|verified|approved/.test(x))return"ok";
+ if(/prediction lost|\blost\b|not enough|need |failed|fail|rejected|cancelled|canceled|reverted|error|could not|cannot|can't|invalid|full \(|blocked|insufficient|expired|denied|mismatch|wrong|unavailable|went wrong/.test(x))return"err";
+ if(/still confirming|confirming on-chain|processing|waiting|verifying|claim sent|transaction sent|opening in|loading/.test(x))return"proc";
+ if(/burn|permanent|careful|warning|again to|surrender|do not|don't|locked|first to unlock|clear chapter/.test(x))return"warn";
+ if(/refunded|stake returned/.test(x))return"proc";
+ if(/✓|confirmed|done|success|claimed|sold|\bwon\b|connected|linked|copied|updated|saved|minted|complete|\+|added|removed|exchanged|bought|purchased|earned|unlocked|ready|transferred|received|credited|listed|equipped|created|verified|approved/.test(x))return"ok";
  return"info"}
-function toast(m,ms){const t=$("#toast");if(!t)return;m=String(m);if(/Cannot read properties|TypeError|ReferenceError|is not a function|Failed to fetch/i.test(m))m="Something went wrong — please try again.";m=m.replace(/<img[^>]*>/gi,"").replace(/<[^>]+>/g,"").replace(/0x[0-9a-fA-F]{40,}/g,h=>h.slice(0,6)+"…"+h.slice(-4));const dur=Math.min(ms||2400,8000),kind=lfToastKind(m); /* lf-pred-notif-fix: toast teks polos, kode ikon tidak bocor */
+function toast(m,ms,forceKind){const t=$("#toast");if(!t)return;m=String(m);if(/Cannot read properties|TypeError|ReferenceError|is not a function|Failed to fetch/i.test(m))m="Something went wrong — please try again.";m=m.replace(/<img[^>]*>/gi,"").replace(/<[^>]+>/g,"").replace(/0x[0-9a-fA-F]{40,}/g,h=>h.slice(0,6)+"…"+h.slice(-4));const dur=Math.min(ms||2400,8000),kind=["ok","err","warn","proc","info"].includes(forceKind)?forceKind:lfToastKind(m); /* lf-pred-notif-fix: toast teks polos, kode ikon tidak bocor */
  const tok=t._tok=(t._tok||0)+1;t._until=Date.now()+dur;
  t.className="";void t.offsetWidth;
- t.innerHTML='<span class="tic">'+LF_ICONS[kind]+'</span><span class="ttx"></span><span class="tbar" data-lf-style="animation-duration:'+dur+'ms"></span>';
+ t.innerHTML='<span class="tic">'+LF_ICONS[kind]+'</span><span class="ttx"></span><span class="tclose" aria-hidden="true">×</span><span class="ttrack"></span><span class="tbar" data-lf-style="animation-duration:'+dur+'ms"></span>';
  const tx=t.querySelector(".ttx");tx.textContent="";
  String(m).split("◆").forEach((part,i)=>{if(i){const ic=document.createElement("span");ic.className="dia";ic.textContent="◆";tx.appendChild(ic)}tx.appendChild(document.createTextNode(part))});
  t.classList.add("on","t-"+kind);t.onclick=()=>toastClear();
@@ -14611,9 +14614,9 @@ async function lmFetch(force){
      seen.push(p.id);changed=true;
      try{localStorage.setItem("lf_pred_seen",JSON.stringify(seen.slice(-80)))}catch(e){}
      const pay=predPayPlain(p);
-     if(m.result==="void")toast("↩ Prediction refunded — "+m.question+" · stake returned "+(pay||predStakePlain(p)),7000);
-     else if(p.pick===m.result)toast("★ Prediction WON — "+m.question+" · payout "+(pay||"credited"),7000);
-     else toast("✕ Prediction lost — "+m.question+" · "+predStakePlain(p)+" lost",7000);
+     if(m.result==="void")toast("↩ Prediction refunded — "+m.question+" · stake returned "+(pay||predStakePlain(p)),7000,"proc");
+     else if(p.pick===m.result)toast("★ Prediction WON — "+m.question+" · payout "+(pay||"credited"),7000,"ok");
+     else toast("✕ Prediction lost — "+m.question+" · "+predStakePlain(p)+" lost",7000,"err");
      refreshServerState(null,true); /* saldo ikut kredit server */
     }
    }
