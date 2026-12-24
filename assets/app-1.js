@@ -154,7 +154,7 @@ const CARDS={
  neosilverchainchampion:{name:"Neo Silverchain Champion",kind:"monster",fusion:true,lv:9,atk:3400,def:3000,attr:"LIGHT",ac:"#2f7bff",type:"Character / Fusion / Effect",rar:"FUSION",img:"litvm-neochampion",desc:"Contact Fusion: 1 UR LITVM Mascot + 2 Level 4 monsters. Shuffle the materials into the Deck. Cannot attack the turn it is Summoned. Once per turn: negate an opponent Spell/Trap activation. Returns to the Extra Deck at the End Phase of the next turn.",pack:"litvm",fx:"fusionnegate",materials:["silverchainsovereign","voidcircuitphantom","stormcointitan"]},
 };
 const PACKS={
- litvm:{name:"LITVM Mascot",tag:"SERIES 05 · LITVM MASCOT",img:"litvm-sovereign",chase:"silverchainsovereign",acc:"#2f7bff",desc:"Silverchain Sovereign, Void Circuit Phantom and Stormcoin Titan. 24 cards plus the Neo Silverchain Champion Fusion chase, with Ritual Summon, Neo Contact Relay, Counter Traps and a Hand Trap."},
+ litvm:{name:"LITVM Mascot",tag:"SERIES 05 · LITVM MASCOT",img:"litvm-sovereign-revamp-pack",chase:"silverchainsovereign",acc:"#2f7bff",desc:"Silverchain Sovereign, Void Circuit Phantom and Stormcoin Titan. 24 cards plus the Neo Silverchain Champion Fusion chase, with Ritual Summon, Neo Contact Relay, Counter Traps and a Hand Trap."},
  myth:{name:"Mythic Legends",tag:"SERIES 01 · MYTHOLOGY MONSTERS",img:"hydra",chase:"fenrir",acc:"#2ee6c8",desc:"Hydra, Fenrir, Medusa and the beasts of legend. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
  gods:{name:"Pantheon of Gods",tag:"SERIES 02 · GOD MONSTERS",img:"zeus-v2",chase:"zeus",acc:"#ffc94d",desc:"Zeus, Odin, Poseidon and the gods themselves. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
  dragon:{name:"Dragonforge Ascendant",tag:"SERIES 03 · DRAGON MONSTERS",img:"aurelion",chase:"aurelion",acc:"#ff7a2f",desc:"Aurelion, Vexalith, Voltragon and the dragons of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. Dragon UR mint as LFDRAGON NFT."},
@@ -739,6 +739,7 @@ function artFxHTML(id){
 }
 function fusionFrameFile(id){return id==="typhon"?"typhon-v2":id} /* lf-typhon-seram (Bos 21 Des 06:19 ok mantap): frame Fusion Typhon pose seram, template sama persis */
 function fusionFrameSrc(id){return id==="neosilverchainchampion"?A+"litvm-frame-neochampion.webp?v=revamp025c-25des0551":A+"fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram"}
+function cardFaceSrc(id){const c=CARDS[id];if(!c)return A+"aegis-watermark.webp";if(c.pack==="litvm")return "assets/card-sm/litvm-frame-"+c.img.slice(6)+".webp?v=revamp025c-25des0551";if(c.fusion)return "assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram";return A+"card-sm/"+c.img+".webp"} /* lf-combine-gambar-revamp-25des (Bos: "Di combine juga belom update gambar nya"): thumbnail wajah kartu di Combine/Burn/Wallet NFT/Deck tray/material picker/trap prompt/profil showcase wajib frame revamp yang sama dengan kartu, bukan artwork lama c.img; seri lain tetap thumbnail artwork-nya. */
 function cardHTML(id,opt){
  const c=CARDS[id],nft=!!(opt&&opt.nft),small=!!(opt&&opt.small),eager=!!(opt&&opt.eager);
  /* lf-duel-perf2: kartu kecil di arena (mini/tangan/Field) memakai
@@ -1443,7 +1444,7 @@ function heroShow(i,anim){
  if(!el.dataset.slides){
   el.dataset.slides="1";
   el.innerHTML=HERO_CARDS.map((id,k)=>{const c=CARDS[id];
-   return `<div class="heroslide"><img src="${A}${c.img}.webp" alt="${esc(c.name)}" loading="${k<2?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
+   return `<div class="heroslide"><img src="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k<2?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
    +`<span class="herodots" id="herodots" aria-hidden="true">${HERO_CARDS.map(()=>"<i></i>").join("")}</span>`;
  }
  el.querySelectorAll(".heroslide").forEach((sl,k)=>sl.classList.toggle("on",k===heroIdx));
@@ -2575,7 +2576,7 @@ function walletRapiHTML(){
   count=lc.nfts.length+(lc.nfts.length===1?" card":" cards");
   nftHTML=`<div class="wr-grid">${lc.nfts.map(n=>{
    const card=n.cardId&&CARDS[n.cardId];
-   const img=card?A+card.img+".webp":A+"aegis-watermark.webp";
+   const img=card?cardFaceSrc(n.cardId):A+"aegis-watermark.webp";
    return `<div class="wr-nft"><div role="button" aria-label="View NFT detail" data-lf-onclick="h55" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.cardId||""),String(Number(n.token)||0)]))}"><img src="${img}" alt="${card?esc(card.name):"NFT"}" loading="lazy" decoding="async"></div><div class="wr-nft-nm">${card?esc(card.name):"NFT"}</div><div class="wr-nft-tp">${lfNftShortLabel(n)}</div>${exNft(n.contract,n.token)?`<a class="wr-nft-vw" href="${exNft(n.contract,n.token)}" target="_blank" rel="noopener">View on explorer \u2197</a>`:`<span class="wr-nft-vw"></span>`}</div>`}).join("")}</div>`;
  }
  return `${addrHTML}
@@ -5255,7 +5256,7 @@ function pendingVoucherHTML(){
  return `<div class="panel" data-lf-style="border-color:#ffd75e"><h3>◈ NFT mint waiting</h3>
   <p>You already paid for ${LF_PENDING_VOUCHERS.length} NFT mint${LF_PENDING_VOUCHERS.length>1?"s":""} — finish minting (free, testnet gas only). Vouchers renew automatically.</p>
   ${LF_PENDING_VOUCHERS.map(v=>`<div class="combinerow">
-   <img src="${A}${CARDS[v.cardId]?CARDS[v.cardId].img:"hero"}.webp" alt="">
+   <img src="${CARDS[v.cardId]?cardFaceSrc(v.cardId):A+"hero.webp"}" alt="" loading="lazy" decoding="async">
    <div class="cbinfo"><b>${CARDS[v.cardId]?CARDS[v.cardId].name:v.cardId} NFT</b>
    <small>${v.legacyMinted?"Already minted on legacy contract — refresh Collection, then migrate to v2":"Voucher ready · wallet "+shortAddr(v.to)}</small></div>
    ${v.legacyMinted?"":`<button class="combinebtn" data-lf-onclick="h115" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(v.id)]))}">MINT NFT</button>`}</div>`).join("")}</div>`;
@@ -5283,7 +5284,7 @@ function combineHTML(){
   const cardOdds=pity?pity.nextOdds:odds;
   const pityTxt=pity?(pity.fails>=2?` · <b>Pity 2/2 · GUARANTEED</b>`:` · <b>Pity ${pity.fails}/2</b>`):"";
   return `<div class="combinerow">
-   <img src="${A}${CARDS[id].img}.webp" alt="${CARDS[id].name}">
+   <img src="${cardFaceSrc(id)}" alt="${CARDS[id].name}" loading="lazy" decoding="async">
    <div class="cbinfo"><b>${CARDS[id].name}</b>
     <small>${PACKS[CARDS[id].pack].name} · copies&nbsp;${Math.min(have,req)}/${req}${have>req?" (+"+(have-req)+" spare)":""}${pityTxt}</small>
     <div class="cbbar"><i data-lf-style="width:${Math.min(100,have/req*100)}%"></i></div></div>
@@ -5558,7 +5559,7 @@ function burnMenuHTML(){
   UR copies also feed Combine (${LF_CFG.combineRequired??10} copies → NFT chance) — burn them only if you are sure.
   Daily cap: <b><span class="dia">◆</span> ${d.dailyCap.toLocaleString("en-US")} Gems/day</b> · used today <b>${burnUsedToday.toLocaleString("en-US")}</b> · left today <b>${burnLeftToday.toLocaleString("en-US")} Gems</b> — excess beyond today's remaining cap stays in your collection for tomorrow.</p>
   ${d.rows.length?`<button class="burnallbtn" data-lf-onclick="h118">🔥 BURN EXCESS → UP TO +<span class="dia">◆</span> ${Math.min(d.totalGems,burnLeftToday).toLocaleString("en-US")} GEMS TODAY</button>`
-   +'<div class="cbgrid">'+d.rows.map(r=>`<div class="burnrow"><img src="${A}${CARDS[r.id].img}.webp" alt="">
+   +'<div class="cbgrid">'+d.rows.map(r=>`<div class="burnrow"><img src="${cardFaceSrc(r.id)}" alt="" loading="lazy" decoding="async">
      <div class="cbinfo"><b>${CARDS[r.id].name}</b>
      <small>${r.rar} · ×${r.have} owned · ${r.excess} excess</small></div>
      <label class="burnqty">Qty<input id="burnqty-${r.id}" type="number" inputmode="numeric" min="1" max="${r.excess}" step="1" value="${r.excess}" aria-label="Quantity to burn of ${CARDS[r.id].name}"></label>
@@ -6049,7 +6050,7 @@ function renderDeck(){
   <div class="deckstatus ${ready?"ready":""}">${status}</div>
   <div class="traygrid">${trayIds.length?trayIds.map(id=>{const c=CARDS[id];return `
    <button class="traycard ${c.rar.toLowerCase()}" data-lf-onclick="h125" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="${c.name}, ${S.deck[id]} in deck">
-    <img src="${A}${c.img}.webp" alt="${c.name}" loading="lazy">
+    <img src="${cardFaceSrc(id)}" alt="${c.name}" loading="lazy" decoding="async">
     ${S.deck[id]>1?`<span class="tx">×${S.deck[id]}</span>`:""}
     <span class="tatk">${c.kind==="monster"?"ATK "+c.atk:c.rar}</span></button>`}).join("")
    :`<div class="trayempty">Your deck is empty.<br>Press <b>AUTO BUILD</b> below — instant ready deck!</div>`}
@@ -6339,13 +6340,13 @@ async function renderMyListings(){
     </div>`).join("")}</div>`
    :`<div class="panel" data-lf-style="margin:0"><h3>No live card listings</h3><p>Sell a card in <b>SELL CARDS</b> — it will appear here until it sells.</p></div>`}
   ${soldCards.length?`<div class="decksec">SOLD CARDS</div><div class="nftmkt-hist">${soldCards.map(h=>`
-    <div class="nftmkt-row"><img src="${A}${CARDS[h.card]?CARDS[h.card].img:"hero"}.webp" alt="">
+    <div class="nftmkt-row"><img src="${CARDS[h.card]?cardFaceSrc(h.card):A+"hero.webp"}" alt="" loading="lazy" decoding="async">
      <div class="hn"><b>${esc(CARDS[h.card]?CARDS[h.card].name:h.card)} — <span class="dia">◆</span> ${Number(h.price).toLocaleString("en-US")} Gems</b>
       <small>Sold${h.buyer?" to "+esc(h.buyer):""}${h.soldAt?" · "+new Date(h.soldAt).toLocaleString():""} · fee <span class="dia">◆</span> ${Number(h.fee??mktFee(h.price))} burned · you got <span class="dia">◆</span> ${Number(h.sellerNet??mktNet(h.price))} Gems</small></div>
      <span class="st sold">sold</span></div>`).join("")}</div>`:""}
   <div class="decksec">MY NFT LISTINGS <small>${nftMine.length}</small></div>
   ${nftMine.length?`<div class="nftmkt-hist">${nftMine.map(h=>`
-    <div class="nftmkt-row"><img src="${A}${CARDS[h.cardId]?CARDS[h.cardId].img:"hero"}.webp" alt="" loading="eager" data-lf-onerror="h142">
+    <div class="nftmkt-row"><img src="${CARDS[h.cardId]?cardFaceSrc(h.cardId):A+"hero.webp"}" alt="" loading="lazy" decoding="async" data-lf-onerror="h142">
      <div class="hn"><b>${esc(CARDS[h.cardId]?CARDS[h.cardId].name:h.cardId)} #${h.tokenId} · ${nftPriceLabel(h)}</b>
       <small>${h.status.replace(/_/g," ")}${h.status==="sold"?" · seller got "+h.sellerNet+" "+(h.currency==="aegis"?"AEGIS":"zkLTC"):""}</small></div>
      <span class="st ${h.status}">${h.status.replace(/_/g," ")}</span></div>`).join("")}</div>`
@@ -6509,7 +6510,7 @@ async function renderNftMarket(){
     :`<button class="mktbtn sell" data-lf-onclick="h146" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}">BUY NFT</button>`}
   </div>`;
  const histRow=h=>!CARDS[h.cardId]?"":`<div class="nftmkt-row">
-   <img src="${A}${CARDS[h.cardId]?CARDS[h.cardId].img:"hero"}.webp" alt="" loading="eager" data-lf-onerror="h142">
+   <img src="${CARDS[h.cardId]?cardFaceSrc(h.cardId):A+"hero.webp"}" alt="" loading="lazy" decoding="async" data-lf-onerror="h142">
    <div class="hn"><b>${esc(CARDS[h.cardId]?CARDS[h.cardId].name:h.cardId)} #${h.tokenId} · ${nftPriceLabel(h)}</b>
     <small>${h.role==="seller"?"You sold":"You bought"} · ${nftContractLabel(h)}${
      h.status==="sold"?` · fee ${h.fee} · seller got ${h.sellerNet} ${h.currency==="aegis"?"AEGIS":"zkLTC"}`:""}${
@@ -6535,7 +6536,7 @@ async function renderNftMarket(){
      <p>When a duelist lists a UR or Fusion NFT it appears here. Be first — sell one from your Collection.</p></div>`}
   ${mine.length?`<div class="decksec">MY LISTINGS <small>cancel anytime before it sells</small></div>
    <div class="nftmkt-hist">${mine.map(h=>`<div class="nftmkt-row">
-    <img src="${A}${CARDS[h.cardId]?CARDS[h.cardId].img:"hero"}.webp" alt="" loading="eager" data-lf-onerror="h142">
+    <img src="${CARDS[h.cardId]?cardFaceSrc(h.cardId):A+"hero.webp"}" alt="" loading="lazy" decoding="async" data-lf-onerror="h142">
     <div class="hn"><b>${esc(CARDS[h.cardId]?CARDS[h.cardId].name:h.cardId)} #${h.tokenId} · ${nftPriceLabel(h)}</b>
      <small>${h.status==="awaiting_escrow"?"Waiting for your contract listing — finish listing to go live"
       :h.status==="reserved"?"A buyer reserved it and is paying"
@@ -9545,7 +9546,7 @@ function materialPicker(o){
    <h3>${esc(o.title)}</h3><p class="mpsub">${esc(o.sub)}</p>
    <div class="matgrid">${o.candidates.map(c=>{const card=CARDS[c.id];
     return `<button type="button" class="matcand${sel.has(c.key)?" sel":""}" data-key="${esc(c.key)}">
-     <span class="mpcheck">✓</span><img src="${A}${card.img}.webp" alt=""
+     <span class="mpcheck">✓</span><img src="${cardFaceSrc(c.id)}" alt=""
       data-lf-onerror="h142">
      <span class="mpname">${esc(card.name.split(",")[0])}</span>
      <span class="mpmeta">Lv.${card.lv} · ${esc(c.meta)}</span></button>`}).join("")}</div>
@@ -11166,7 +11167,7 @@ function trapPrompt(cardId,attackerName,counter,options,fieldName,promptText,goL
   const el=document.createElement("div");el.className="trapprompt";
   el.innerHTML=`<h3>${headLabel||(counter?"⚡ Negate?":"⚡ Activate a response?")}</h3><p>${promptText||(fieldName?"Negate the Field Spell <b>"+esc(fieldName)+"</b>?":counter?"Negate <b>"+esc(attackerName)+"</b>?":"<b>"+esc(attackerName)+"</b> is attacking")}</p>`
    +`<div class="tpopts">`+opts.map((o,i)=>{const c=CARDS[o.id];
-     return `<button class="tpopt" data-i="${i}"><img src="${A}${o.img||c.img}.webp" alt="" data-lf-onerror="h142"><span class="tptx"><b class="tpname">${esc(o.label||c.name)}</b><small class="tpeff">${esc(o.desc||shortFx(c.desc))}</small></span><span class="tpgo">${goText||goLabel||"ACTIVATE"}</span></button>`}).join("")+`</div>`
+     return `<button class="tpopt" data-i="${i}"><img src="${o.img?A+o.img+".webp":cardFaceSrc(o.id)}" alt="" data-lf-onerror="h142"><span class="tptx"><b class="tpname">${esc(o.label||c.name)}</b><small class="tpeff">${esc(o.desc||shortFx(c.desc))}</small></span><span class="tpgo">${goText||goLabel||"ACTIVATE"}</span></button>`}).join("")+`</div>`
    +`<div class="tpbar"><i></i></div><div class="tprow"><button class="tpskip">${skipText||(goLabel?"CANCEL":"SKIP — HOLD ALL")}</button></div>`;
   document.body.appendChild(el);sfx("trap");
   const bar=el.querySelector(".tpbar i");const t0=Date.now(),LIMIT=_deadline?Math.max(800,_deadline-t0):30000;let done=false;
