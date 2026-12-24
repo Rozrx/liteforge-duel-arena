@@ -100,6 +100,15 @@ const NFT_V2_SAFE_ADDRESS = "0x2c7a661d9BE4C55965Ad293bB0036cb1cc00c92c";
    test/nft-seri-otomatis-24des.js gagal bila ada seri ber-UR di
    CARD_POOL/PACKS yang belum terdaftar NFT-nya. */
 const NFT_LITVM_CONTRACT_ADDRESS = "0x57C306a529725E14854a52ef4F53d1BF5588c0bd"; // LFLITVM, owner Safe, cap 300
+/* lf-neo-fusion-nft-25des (Bos dev testnet): Neo tidak muat di
+   LFNFT/LFLITVM/LFFUSION yang immutable, jadi instance
+   LiteForgeNFTv2 sendiri khusus Neo Silverchain Champion,
+   cap voucher 10 (sama Fusion lain), owner Safe, signer server.
+   Forge Neo tetap BELUM dibuka untuk pemain; kontrak ini hanya
+   wadah NFT-nya. Alamat = CREATE signer nonce 6, diverifikasi
+   endpoint dev sekali pakai sebelum voucher terbit. */
+const NFT_NEO_FUSION_CONTRACT_ADDRESS = "0x020Ee5AD8BA4ee1033dC82e50135c0c160129032"; // LFLITVMF, owner Safe, cap 10
+const NFT_NEO_FUSION_NAME = "LiteForge LITVM Fusion NFT";
 const UR_CARDS = ["hydra", "fenrir", "cerberus", "zeus", "odin", "poseidon"];
 const DRAGON_CARDS = ["aurelion", "voidragon", "voltragon"];
 const MECHA_CARDS = ["aegisprime", "voidreaper", "stormtitan"];
@@ -178,12 +187,15 @@ function nftSeriesOfCard(cardId) {
   return null;
 }
 function contractForCard(cardId) {
+  if (cardId === "neosilverchainchampion")
+    return NFT_NEO_FUSION_CONTRACT_ADDRESS;
   const series = nftSeriesOfCard(cardId);
   return series ? NFT_SERIES_REGISTRY[series].contract
     : NFT_V2_CONTRACT_ADDRESS; // Fusion + fallback lama
 }
 function nftContractName(contract) {
   const c = canonicalNftContract(contract);
+  if (c === NFT_NEO_FUSION_CONTRACT_ADDRESS) return NFT_NEO_FUSION_NAME;
   for (const reg of Object.values(NFT_SERIES_REGISTRY))
     if (reg.contract === c) return reg.name;
   return "LiteForge Duel Arena NFT";
@@ -197,7 +209,7 @@ function legacyContractForCard(cardId) {
 const LEGACY_NFT_CONTRACTS = [CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
   MECHA_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS];
 const NFT_CONTRACTS = [...LEGACY_NFT_CONTRACTS, NFT_V2_CONTRACT_ADDRESS,
-  NFT_LITVM_CONTRACT_ADDRESS];
+  NFT_LITVM_CONTRACT_ADDRESS, NFT_NEO_FUSION_CONTRACT_ADDRESS];
 function isLegacyNftContract(addr) {
   return LEGACY_NFT_CONTRACTS.some(
     (c) => c.toLowerCase() === String(addr || "").toLowerCase());
@@ -205,6 +217,8 @@ function isLegacyNftContract(addr) {
 function cardValidOnContract(cardId, contract) {
   const c = canonicalNftContract(contract);
   if (!c) return false;
+  if (c === NFT_NEO_FUSION_CONTRACT_ADDRESS)
+    return cardId === "neosilverchainchampion";
   if (c === NFT_LITVM_CONTRACT_ADDRESS)
     return LITVM_CARDS.includes(cardId);
   if (c === NFT_V2_CONTRACT_ADDRESS)
@@ -951,6 +965,8 @@ function publicConfig() {
     fusionContractAddress: FUSION_CONTRACT_ADDRESS,
     nftV2ContractAddress: NFT_V2_CONTRACT_ADDRESS,
     nftLitvmContractAddress: NFT_LITVM_CONTRACT_ADDRESS,
+    nftNeoFusionContractAddress: NFT_NEO_FUSION_CONTRACT_ADDRESS,
+    neoFusionNft25des: "lf-neo-fusion-nft-25des",
     nftLitvm24des: "lf-nft-litvm-24des",
     nftSeriesRegistry: Object.fromEntries(
       Object.entries(NFT_SERIES_REGISTRY).map(([series, reg]) =>
@@ -958,7 +974,7 @@ function publicConfig() {
     nftV2SafeAddress: NFT_V2_SAFE_ADDRESS,
     nftV2_22des: "lf-nft-v2-22des",
     legacyMintFrozen: true, nftV2CapGate22des: "lf-nft-v2-cap-gate-22des",
-    nftContracts: { v1: CONTRACT_ADDRESS, dragon: DRAGON_CONTRACT_ADDRESS, mecha: MECHA_CONTRACT_ADDRESS, fusion: FUSION_CONTRACT_ADDRESS, v2: NFT_V2_CONTRACT_ADDRESS, litvm: NFT_LITVM_CONTRACT_ADDRESS },
+    nftContracts: { v1: CONTRACT_ADDRESS, dragon: DRAGON_CONTRACT_ADDRESS, mecha: MECHA_CONTRACT_ADDRESS, fusion: FUSION_CONTRACT_ADDRESS, v2: NFT_V2_CONTRACT_ADDRESS, litvm: NFT_LITVM_CONTRACT_ADDRESS, neoFusion: NFT_NEO_FUSION_CONTRACT_ADDRESS },
     urCards: ALL_UR_CARDS,
     fusionCombine: { cost: FUSION_COMBINE_COST, currency: "aegis",
       aegisCost: FUSION_COMBINE_COST, odds: FUSION_COMBINE_ODDS,
@@ -5720,8 +5736,8 @@ async function fusionNftUnlocked(db, userId) {
               COALESCE(v.contract_address, ?) AS contract_address
        FROM mint_vouchers v
        WHERE v.user_id = ? AND v.status = 'confirmed'
-         AND v.card_id IN ('typhon','allfather','eclipsedragon','omegaforge')
-         AND lower(COALESCE(v.contract_address, ?)) IN (lower(?), lower(?))
+         AND v.card_id IN ('typhon','allfather','eclipsedragon','omegaforge','neosilverchainchampion')
+         AND lower(COALESCE(v.contract_address, ?)) IN (lower(?), lower(?), lower(?))
          AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
            WHERE lower(b.contract_address) =
                    lower(COALESCE(v.contract_address, ?))
@@ -5745,6 +5761,7 @@ async function fusionNftUnlocked(db, userId) {
              AND p.status IN ('open','rent_pending','rented'))`)
       .bind(FUSION_CONTRACT_ADDRESS, userId, FUSION_CONTRACT_ADDRESS,
         FUSION_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS,
+        NFT_NEO_FUSION_CONTRACT_ADDRESS,
         FUSION_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS,
         FUSION_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS).all();
     const recs = (rows.results || []).filter((r) => FUSION_CARDS.includes(r.card_id));
@@ -7982,7 +7999,7 @@ async function isNftHolderOnChain(db, userId) {
     const outs = await Promise.allSettled(
       [FUSION_CONTRACT_ADDRESS, CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
        MECHA_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS,
-       NFT_LITVM_CONTRACT_ADDRESS]
+       NFT_LITVM_CONTRACT_ADDRESS, NFT_NEO_FUSION_CONTRACT_ADDRESS]
         .map((to) => rpcCall("eth_call", [{ to, data }, "latest"])));
     /* lf-rpc-null-holder (22 Des): fulfilled BUKAN berarti terjawab —
        result bisa null/"0x"/""/garbage/tanpa result. BigInt(null)
@@ -7993,9 +8010,10 @@ async function isNftHolderOnChain(db, userId) {
     const bal = outs.map((o) => o.status === "fulfilled" &&
       typeof o.value === "string" && /^0x[0-9a-fA-F]+$/.test(o.value)
       ? BigInt(o.value) > 0n : null);
-    let fusion = bal[0];
-    let ordinary = bal.slice(1).some((v) => v === true) ? true
-      : bal.slice(1).every((v) => v === false) ? false : null;
+    let fusion = bal[0] === true || bal[6] === true ? true
+      : bal[0] === false && bal[6] === false ? false : null;
+    let ordinary = bal.slice(1, 6).some((v) => v === true) ? true
+      : bal.slice(1, 6).every((v) => v === false) ? false : null;
     const cacheInfo = (info) => { HOLDER_TIER_CACHE.set(ck, { at: Date.now(), info }); return info; };
     if (fusion === true)
       return mergeRental(cacheInfo({ holder: true, fusion: true, via: "onchain" }));
@@ -8130,6 +8148,9 @@ async function holderPoolMyWeight(db, userId) {
       const out = await rpcCall("eth_call",
         [{ to: FUSION_CONTRACT_ADDRESS, data }, "latest"]);
       fusion = balOf(out);
+      const neoOut = await rpcCall("eth_call",
+        [{ to: NFT_NEO_FUSION_CONTRACT_ADDRESS, data }, "latest"]);
+      fusion += balOf(neoOut);
       // v2: classify by confirmed record + ownerOf (balanceOf mixes
       // UR and Fusion in one contract).
       const v2rows = await db.prepare(
@@ -18126,6 +18147,134 @@ export async function onRequest(context) {
         "SELECT * FROM fusion_combine_orders WHERE id = ?").bind(order.id).first();
       return json({ ok: true, order: fusionOrderPublic(fresh, null),
         state: await syncMirror(db, user) });
+    }
+
+    /* lf-neo-fusion-nft-25des DEV SEKALI PAKAI (Bos dev testnet):
+       deploy kontrak Neo Fusion NFT (payload deploy dipin hash-nya,
+       owner Safe + signer server + cap 10, value 0) lalu terbitkan
+       SATU voucher mint Neo hanya untuk akun rozrx + wallet
+       terhubungnya. Token dev 256-bit hanya hash-nya di kode;
+       endpoint ini DIHAPUS sesudah Bos mint + terverifikasi.
+       Idempoten: voucher pending/confirmed yang sama dikembalikan,
+       tidak pernah voucher kedua. */
+    if (route === "dev/neo-fusion-grant-25des" && method === "POST") {
+      const devToken = String(request.headers.get("x-lf-dev-token") || "");
+      const devHash = await sha256(devToken);
+      if (!timingSafeEqual(devHash,
+        "c1066e95ff60d21225fe9d44059d80a0bb6f18c63c4fa7e8c5ed89972ae6ed98"))
+        return json({ error: "Not found." }, 404);
+      const body = await request.json().catch(() => ({}));
+      const deployData = String(body.deployData || "").toLowerCase();
+      if (!/^0x[0-9a-f]+$/.test(deployData) ||
+          (await sha256(deployData)) !==
+            "be544e0274ba00b9132876bca2d8d0c57efd8dcb7122c79f064f6a8a89fef07b")
+        return json({ error: "Deploy payload does not match the pinned Neo Fusion NFT deployment." }, 400);
+      const leaseOwner = await leaseAcquire(db, "signer", 120000, 10);
+      if (!leaseOwner)
+        return json({ error: "Signer is busy — retry in a few seconds." }, 409);
+      try {
+        const devUser = await db.prepare(
+          "SELECT id, username FROM users WHERE lower(username) = 'rozrx'")
+          .first();
+        if (!devUser) return json({ error: "Dev account not found." }, 404);
+        const devWallet = await linkedWallet(db, devUser.id);
+        const expectedWallet =
+          "0x0c27f78f003579d2ee74685652c38e70ec0aabdd";
+        if (!devWallet ||
+            devWallet.address.toLowerCase() !== expectedWallet)
+          return json({ error: "Dev account linked wallet changed — stopped." }, 409);
+        const existing = await db.prepare(
+          `SELECT * FROM mint_vouchers WHERE user_id = ?
+             AND card_id = 'neosilverchainchampion'
+             AND status IN ('pending','confirmed')
+           ORDER BY id ASC LIMIT 1`).bind(devUser.id).first();
+        if (existing)
+          return json({ ok: true, already: true,
+            username: devUser.username, wallet: expectedWallet,
+            contractAddress: NFT_NEO_FUSION_CONTRACT_ADDRESS,
+            voucher: voucherPublic(existing,
+              NFT_NEO_FUSION_CONTRACT_ADDRESS) });
+        if (parseInt(await rpcCall("eth_chainId", []), 16) !== CHAIN_ID)
+          return json({ error: "RPC is on the wrong chain." }, 502);
+        const signer = await signerWallet();
+        if (!signer)
+          return json({ error: "Mint signer is not configured yet." }, 503);
+        let deployTxHash = null;
+        const code = await rpcCall("eth_getCode",
+          [NFT_NEO_FUSION_CONTRACT_ADDRESS, "latest"]);
+        if (!code || code === "0x") {
+          const nonce = Number(BigInt(await rpcCall(
+            "eth_getTransactionCount", [signer.address, "pending"])));
+          if (nonce !== 6)
+            return json({ error: "Signer nonce moved (" + nonce +
+              " != 6) — predicted contract address no longer valid, stopped before broadcast." }, 409);
+          let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
+          if (gasPrice < 1000000n) gasPrice = 1000000n;
+          if (gasPrice > 100000000000n) gasPrice = 100000000000n;
+          const bal = BigInt(await rpcCall("eth_getBalance",
+            [signer.address, "latest"]));
+          if (bal < gasPrice * 4200000n)
+            return json({ error: "Signer balance cannot cover deploy gas." }, 503);
+          const raw = signLegacyTx(signer.key, { nonce, gasPrice,
+            gasLimit: 4200000, to: "", value: 0n, data: deployData });
+          deployTxHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
+          try {
+            await rpcCall("eth_sendRawTransaction", [raw]);
+          } catch (e) {
+            const msg = String(e.rpcMessage || e.message || "");
+            if (!/already known|already imported/i.test(msg)) throw e;
+          }
+          await db.prepare(`INSERT INTO secrets (key, value, created_at)
+            VALUES ('market_signer_nonce', '7', ?)
+            ON CONFLICT(key) DO UPDATE SET
+              value = CAST(MAX(CAST(value AS INTEGER), 7) AS TEXT)`)
+            .bind(Date.now()).run();
+          const receipt = await waitReceipt(deployTxHash, 20);
+          if (!receipt || receipt.status !== "0x1" ||
+              String(receipt.contractAddress || "").toLowerCase() !==
+                NFT_NEO_FUSION_CONTRACT_ADDRESS.toLowerCase())
+            return json({ error: "Neo Fusion NFT deploy not confirmed at the pinned address.",
+              deployTxHash }, 502);
+        }
+        const remaining = await nftV2VoucherRemaining(
+          db, "neosilverchainchampion");
+        if (!(remaining > 0))
+          return json({ error: "Neo Fusion NFT cap/RPC could not be verified — no voucher issued.",
+            deployTxHash }, 503);
+        const nonce = deterministicVoucherNonce(
+          "dev-neo-fusion-25des", devUser.id);
+        const expiry = Math.floor(Date.now() / 1000) + 7 * 86400;
+        const signature = await signVoucherV2(signer.key, expectedWallet,
+          "neosilverchainchampion", nonce, expiry,
+          NFT_NEO_FUSION_CONTRACT_ADDRESS);
+        if (!signature)
+          return json({ error: "Voucher signer mismatch — no voucher issued.",
+            deployTxHash }, 503);
+        const ins = await db.prepare(`INSERT OR IGNORE INTO mint_vouchers
+          (user_id, wallet, card_id, nonce, expiry, signature, status,
+           created_at, contract_address)
+          VALUES (?, ?, 'neosilverchainchampion', ?, ?, ?, 'pending', ?, ?)`)
+          .bind(devUser.id, expectedWallet, nonce, expiry, signature,
+            Date.now(), NFT_NEO_FUSION_CONTRACT_ADDRESS).run();
+        const vrow = await db.prepare(
+          "SELECT * FROM mint_vouchers WHERE nonce = ?").bind(nonce).first();
+        if (!vrow || vrow.user_id !== devUser.id ||
+            vrow.card_id !== "neosilverchainchampion")
+          return json({ error: "Voucher record could not be verified.",
+            deployTxHash }, 503);
+        if (ins.meta && ins.meta.changes === 1)
+          await ledger(db, devUser.id, "dev_fusion_nft_grant",
+            { cardId: "neosilverchainchampion",
+              contract: NFT_NEO_FUSION_CONTRACT_ADDRESS,
+              deployTxHash, voucherId: vrow.id, devTestnet: true });
+        return json({ ok: true, username: devUser.username,
+          wallet: expectedWallet,
+          contractAddress: NFT_NEO_FUSION_CONTRACT_ADDRESS,
+          deployTxHash,
+          voucher: voucherPublic(vrow, NFT_NEO_FUSION_CONTRACT_ADDRESS) });
+      } finally {
+        await leaseRelease(db, "signer", leaseOwner);
+      }
     }
 
     /* Resume mint: voucher pending milik akun (Combine/NFT Gacha/
