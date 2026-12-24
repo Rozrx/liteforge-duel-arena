@@ -9,15 +9,15 @@ const app = fs.readFileSync(path.join(root, "assets/app-1.js"), "utf8");
 const srv = fs.readFileSync(path.join(root, "functions/api/[[route]].js"), "utf8");
 
 const ids = [...app.matchAll(/^\s+(\w+):\{name:"[^"]+"[^\n]*pack:"litvm"/gm)].map(m => m[1]);
-ck("frontend: tepat 18 kartu litvm", ids.length === 18);
+ck("frontend: tepat 19 kartu litvm", ids.length === 19);
 ck("frontend: Twinblade TIDAK dipasang (kata di komentar saja)", !/silverchaintwinblade|litvm-twinblade/i.test(app) && !/silverchaintwinblade/i.test(srv));
 ck("frontend: 3 UR sovereign/phantom/stormcoin",
   ["silverchainsovereign", "voidcircuitphantom", "stormcointitan"].every(id =>
     new RegExp(`${id}:\\{[^\\n]*rar:"UR"[^\\n]*pack:"litvm"`).test(app)));
 ck("frontend: pack LITVM Mascot terdaftar", app.includes('litvm:{name:"LITVM Mascot"'));
 const imgs = [...app.matchAll(/img:"(litvm-[^"]+)"[^\n]*pack:"litvm"/g)].map(m => m[1]);
-ck("artwork: 18 gambar beda + file art/card-sm ada",
-  new Set(imgs).size === 18 && imgs.every(n =>
+ck("artwork: 19 gambar beda + file art/card-sm ada",
+  new Set(imgs).size === 19 && imgs.every(n =>
     fs.existsSync(path.join(root, "assets", `${n}.webp`)) &&
     fs.existsSync(path.join(root, "assets/card-sm", `${n}.webp`))));
 ck("artwork: 10 hologram monster ada (holo + holo-sm)",
@@ -26,9 +26,9 @@ ck("artwork: 10 hologram monster ada (holo + holo-sm)",
     fs.existsSync(path.join(root, "assets/holo", `${n}.webp`)) &&
     fs.existsSync(path.join(root, "assets/holo-sm", `${n}.webp`)) &&
     fs.statSync(path.join(root, "assets/holo-sm", `${n}.webp`)).size > 0));
-ck("server: 18 kartu di CARD_POOL litvm",
-  (srv.match(/\["\w+","(?:UR|SR|R)","litvm"\]/g) || []).length === 18);
-ck("server: 18 kartu di PVP_CARDS",
+ck("server: 19 kartu di CARD_POOL litvm",
+  (srv.match(/\["\w+","(?:UR|SR|R)","litvm"\]/g) || []).length === 19);
+ck("server: 19 kartu di PVP_CARDS",
   ids.every(id => new RegExp(`^\\s+${id}:\\["(?:monster|spell|trap)"`, "m").test(srv)));
 ck("server: limit Guardian/Relay/Veil = 2",
   /brandsguardian: 2/.test(srv) && /neocontactrelay: 2/.test(srv) &&
