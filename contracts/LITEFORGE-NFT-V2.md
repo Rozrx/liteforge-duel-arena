@@ -300,3 +300,27 @@ owner Safe 2-of-3) before Marketplace/Player-Rent listings can
 deposit. The server checks the whitelist before creating a listing
 intent and returns a clear 409 until then; mint/holder/burn work
 without it.
+
+## Neo Silverchain Champion Fusion NFT (25 Dec 2026, Bos dev testnet)
+
+Neo is a Fusion chase card, so it cannot live in LFLITVM (3 UR x 100,
+immutable) or LFFUSION (4 legacy Fusions, immutable). It uses its own
+`LiteForgeNFTv2` instance, same pattern as the other Fusion NFTs:
+
+- Contract: `0x020Ee5AD8BA4ee1033dC82e50135c0c160129032`
+  (LiteForge LITVM Fusion NFT / LFLITVMF), chain 4441
+- Deploy tx: `0x685e93dd63343746df0115f6d0aae83f0c1804c8fb94935b68f6624dcd55f6d0`
+- Owner: Safe 2-of-3 `0x2c7a661d9BE4C55965Ad293bB0036cb1cc00c92c`
+- Signer: server `0x87267CdAA4F7AA5F55D74BD7F9Ba629496a79eB7`, epoch 1
+- Card: neosilverchainchampion, voucherCap 10 (same as other
+  Fusions), migrationCap 0, no legacy contracts
+- baseURI: https://liteforge-duel-arena.pages.dev/metadata/
+- Metadata: `metadata/neosilverchainchampion.json`
+
+The Fusion NFT forge recipe for Neo is still NOT open for players
+(Bos has not set the recipe). The first voucher was a dev testnet
+grant to Bos's own account `rozrx` (voucher 29, pending his wallet
+mint). Marketplace/Player-Rent escrow whitelist for LFLITVMF still
+needs the Safe 2-of-3 `setNftWhitelisted` step; listings fail closed
+409 until then. Mint, Collection, Fusion unlock, holder tier,
+Holder Pool weight and burn already recognise the contract.
