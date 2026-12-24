@@ -15770,7 +15770,8 @@ function renderProfile(){
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h249">View Progress</button></div>`;
  }
  const xLink=`<div class="panel" data-lf-style="text-align:center;padding:16px 14px"><h3 data-lf-style="margin:0 0 6px">Follow LiteForge Duel Arena</h3><p data-lf-style="margin:0 0 12px">Announcements, updates and tester news on X.</p><a href="https://x.com/Playlitforge" target="_blank" rel="noopener noreferrer" aria-label="LiteForge Duel Arena on X, @Playlitforge" data-lf-style="display:inline-flex;align-items:center;gap:9px;padding:10px 18px;border-radius:999px;background:#000;color:#fff;border:1px solid rgba(255,255,255,.55);font-weight:800;text-decoration:none"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>@Playlitforge</a></div>`;
- lfSetHTML($("#profilebody"),banner+tabs+accountBarHTML()+body+xLink);
+ const docsLink=`<a class="profdocs" href="/docs" aria-label="Open Docs"><span class="profdocs-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10.7 4.9 8.9 4.2 6.7 4.2c-1 0-1.9.15-2.7.45v13.7c.8-.3 1.7-.45 2.7-.45 2.2 0 4 .7 5.3 2 1.3-1.3 3.1-2 5.3-2 1 0 1.9.15 2.7.45V4.65c-.8-.3-1.7-.45-2.7-.45-2.2 0-4 .7-5.3 2Z"/><path d="M12 6.2v13.7"/></svg></span><span class="profdocs-txt"><b>DOCS</b><small>How to play \u00b7 Earn \u00b7 Cards &amp; NFT \u00b7 AEGIS</small></span><span class="profdocs-chev" aria-hidden="true">\u203a</span></a>`;
+ lfSetHTML($("#profilebody"),banner+tabs+docsLink+accountBarHTML()+body+xLink);
  if(S.profTab==="history")loadAegisHistory(); /* lf-history-profile */
 }
 document.addEventListener("error",e=>{const t=e.target;

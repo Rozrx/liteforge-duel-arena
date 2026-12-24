@@ -16549,3 +16549,20 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-deck .seriesdots i.on{background:#ffc94d}
 #scr-deck .serieshint{text-align:center;margin-top:7px;font-size:12px;font-weight:700;color:#8fa8d4}
 @media(min-width:700px){#scr-deck .seriescard{flex-basis:190px}}
+
+/* lf-docs-profile-24des (Bos 24 Des 19:00 "Di profil aja"): baris DOCS
+   di Profile persis preview C — di bawah tab Profile, membuka /docs. */
+#scr-profile .profdocs{display:flex;align-items:center;gap:12px;box-sizing:border-box;
+ width:100%;margin:0 0 12px;padding:12px 14px;border-radius:16px;text-decoration:none;
+ background:linear-gradient(180deg,rgba(18,31,78,.96),rgba(8,15,43,.96));
+ border:1px solid rgba(240,201,94,.75);font-family:inherit;cursor:pointer}
+#scr-profile .profdocs:active{transform:scale(.99)}
+#scr-profile .profdocs-ic{display:grid;place-items:center;width:38px;height:38px;flex:none;
+ border-radius:12px;background:rgba(240,201,94,.14);color:#f0c95e}
+#scr-profile .profdocs-ic svg{width:22px;height:22px}
+#scr-profile .profdocs-txt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
+ align-items:flex-start;justify-content:center;text-align:left}
+#scr-profile .profdocs-txt b{display:block;color:#fff3cf;font-size:15px;font-weight:900;
+ letter-spacing:.6px;line-height:1.15}
+#scr-profile .profdocs-txt small{display:block;color:#aebbd6;font-size:12px;line-height:1.25;margin-top:2px}
+#scr-profile .profdocs-chev{flex:none;color:#f0c95e;font-size:22px;line-height:1}
