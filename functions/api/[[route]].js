@@ -15408,6 +15408,92 @@ export async function onRequest(context) {
       return json(await poolStatus());
     }
 
+    /* lf-owner-gas-24des TEMPORARY one-time trigger (Bos 24 Des:
+       "kirim zkLTC ke masing-masing owner untuk fee"). Fixed:
+       treasury -> 0.01 zkLTC to each of the 3 Safe owners so they
+       can pay approveHash/execTransaction gas for the mascot NFT
+       whitelist. No caller-supplied address/amount/calldata.
+       Token only as SHA-256 hash; endpoint removed right after
+       the transfers land. Raw txs in D1 make retry idempotent. */
+    if (route === "internal/owner-gas" && method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const tokenHash = await sha256(String(body.token || ""));
+      if (tokenHash !== "e6981a6a5a37a7cde83d0c7cd88158a8ee233992a9d475a0db979b63f8ce868b")
+        return json({ error: "Not found." }, 404);
+      const OWNERS = [
+        "0x9cFCeDB785094E9C49adb8a40173647A9a594a86",
+        "0x16ab253d7Ba45d9be8a23c478bf75d729e36c228",
+        "0xB68921f738eC6D6253a31656c0905085d71868F9"];
+      const AMOUNT = 10000000000000000n; // 0.01 zkLTC each
+      const readState = async () => {
+        const row = await db.prepare(
+          "SELECT value FROM secrets WHERE key = 'owner_gas_state'").first();
+        try { return row ? JSON.parse(row.value) : {}; } catch (e) { return {}; }
+      };
+      const writeState = async (st) => db.prepare(
+        `INSERT INTO secrets (key, value, created_at) VALUES ('owner_gas_state', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+        .bind(JSON.stringify(st), Date.now()).run();
+      let st = await readState();
+      if (st.status === "done")
+        return json({ ok: true, already: true, txs: st.txs });
+      const treasury = await treasuryWallet(db);
+      if (!treasury) return json({ error: "Treasury not configured." }, 503);
+      const lock = await wdLock(db);
+      if (!lock) return json({ error: "Treasury busy." }, 409);
+      try {
+        st = await readState();
+        if (st.status === "done")
+          return json({ ok: true, already: true, txs: st.txs });
+        if (parseInt(await rpcCall("eth_chainId", []), 16) !== CHAIN_ID)
+          throw new Error("RPC is on the wrong chain.");
+        if (!st.txs) {
+          let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
+          if (gasPrice < 1000000n) gasPrice = 1000000n;
+          if (gasPrice > 100000000000n) gasPrice = 100000000000n;
+          const bal = BigInt(await rpcCall("eth_getBalance",
+            [treasury.address, "latest"]));
+          if (bal < AMOUNT * 3n + gasPrice * 21000n * 3n)
+            throw new Error("Treasury balance too low for owner gas.");
+          for (const to of OWNERS)
+            await rpcCall("eth_call", [{ from: treasury.address, to,
+              value: "0x" + AMOUNT.toString(16) }, "latest"]);
+          const nonce = Number(BigInt(await rpcCall(
+            "eth_getTransactionCount", [treasury.address, "pending"])));
+          st = { status: "sending", txs: OWNERS.map((to, i) => {
+            const raw = wdSignLegacyTx(treasury.key, {
+              nonce: nonce + i, gasPrice, gasLimit: 21000,
+              to, value: AMOUNT, data: "0x" });
+            return { to, raw,
+              txHash: "0x" + bytesToHex(keccak256(hexToBytes(raw))) };
+          }) };
+          await writeState(st);
+        }
+        for (const t of st.txs) {
+          await rpcCall("eth_sendRawTransaction", [t.raw]).catch((e) => {
+            if (!/already known|already imported|nonce too low/i.test(
+              String(e.rpcMessage || e.message || ""))) throw e;
+          });
+          const receipt = await wdWaitReceipt(t.txHash, 30);
+          if (!receipt)
+            return json({ ok: false, pending: true,
+              txs: st.txs.map((x) => ({ to: x.to, txHash: x.txHash })) }, 202);
+          if (receipt.status !== "0x1")
+            throw new Error("Owner gas tx failed: " + t.txHash);
+        }
+        st = { status: "done",
+          txs: st.txs.map((x) => ({ to: x.to, txHash: x.txHash })) };
+        await writeState(st);
+        await ledger(db, 0, "safe_owner_gas", { amountEach: "0.01",
+          txs: st.txs });
+        return json({ ok: true, amountEach: "0.01", txs: st.txs });
+      } catch (e) {
+        return json({ error: String((e && e.message) || e).slice(0, 300) },
+          500);
+      } finally {
+        await wdUnlock(db, lock);
+      }
+    }
 
     if (route === "register" && method === "POST") {
       const { username, email: rawEmail, password } = await request.json().catch(() => ({}));
