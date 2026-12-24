@@ -13862,22 +13862,71 @@ function tourneyDisplayAmount(kind, amount) {
   return kind === "aegis" ? amount / 10
     : (kind === "zkltc" || kind === "king") ? amount / 1000000 : amount;
 }
+function tourneyRankIds(t, entries, matches) {
+  const isKingDE = t.kind === "king" &&
+    (tourneySize(t) === 8 || tourneySize(t) === 10);
+  const finalRound = tourneyFinalRound(t);
+  const final = isKingDE ? kingDEFinalMatch(matches, tourneySize(t))
+    : matches.find((m) => m.round === finalRound && m.status === "done");
+  if (!final) return [];
+  const rankIds = [final.winner_entry,
+    final.entry_a === final.winner_entry ? final.entry_b : final.entry_a];
+  if (isKingDE) {
+    const { L } = kingDEStagePairs(matches, entries, tourneySize(t));
+    const lfRound = tourneySize(t) === 10 ? 9 : 7;
+    for (const id of [L(lfRound, 1), L(lfRound - 1, 1)])
+      if (id && !rankIds.includes(id)) rankIds.push(id);
+    const rest = entries.filter((e) => !rankIds.includes(e.id))
+      .sort((a, b) => (b.round_reached || 0) - (a.round_reached || 0));
+    for (const e of rest) rankIds.push(e.id);
+  } else {
+    for (let r = finalRound - 1; r >= 1; r--)
+      for (const m of matches.filter((x) => x.round === r && x.status === "done"))
+        rankIds.push(m.entry_a === m.winner_entry ? m.entry_b : m.entry_a);
+  }
+  return rankIds.filter(Boolean);
+}
+async function tourneyBonusByTournament(db, userId, tournamentIds) {
+  const out = {};
+  if (!tournamentIds.length) return out;
+  const wanted = new Set(tournamentIds);
+  const rows = await db.prepare(`SELECT detail FROM transactions
+    WHERE user_id = ? AND kind IN
+      ('tournament_extra_gems', 'king_extra_prize')`).bind(userId).all();
+  for (const r of rows.results || []) {
+    let d = null;
+    try { d = JSON.parse(r.detail || "{}"); } catch { continue; }
+    if (!wanted.has(d.tournamentId)) continue;
+    const cur = out[d.tournamentId] || { bonusGems: 0, bonusAegis: 0 };
+    cur.bonusGems += Number(d.gems || 0);
+    cur.bonusAegis += Number(d.aegis || 0);
+    out[d.tournamentId] = cur;
+  }
+  return out;
+}
 async function tourneyUnclaimedPrizes(db, userId) {
-  const out = { gems: { amount: 0, count: 0 },
-    aegis: { amount: 0, count: 0 }, zkltc: { amount: 0, count: 0 },
-    king: { amount: 0, count: 0 } };
+  const out = { gems: { amount: 0, count: 0, bonusGems: 0, bonusAegis: 0 },
+    aegis: { amount: 0, count: 0, bonusGems: 0, bonusAegis: 0 },
+    zkltc: { amount: 0, count: 0, bonusGems: 0, bonusAegis: 0 },
+    king: { amount: 0, count: 0, bonusGems: 0, bonusAegis: 0 } };
   const rows = await db.prepare(`SELECT t.kind AS kind,
-      COALESCE(SUM(e.prize_amount), 0) AS amount, COUNT(*) AS count
+      e.tournament_id AS tournament_id, e.prize_amount AS prize_amount
     FROM tournament_entries e
     JOIN tournaments t ON t.id = e.tournament_id
     WHERE e.user_id = ? AND e.is_bot = 0 AND e.prize_paid = 1
       AND e.prize_amount > 0 AND e.prize_claimed_at IS NULL
-      AND (COALESCE(e.round_reached, 0) >= 2 OR e.status = 'champion')
-    GROUP BY t.kind`).bind(userId).all();
-  for (const r of rows.results || []) {
+      AND (COALESCE(e.round_reached, 0) >= 2 OR e.status = 'champion')`)
+    .bind(userId).all();
+  const entries = rows.results || [];
+  const bonuses = await tourneyBonusByTournament(db, userId,
+    entries.map((r) => r.tournament_id));
+  for (const r of entries) {
     if (!out[r.kind]) continue;
-    out[r.kind] = { amount: tourneyDisplayAmount(r.kind, r.amount || 0),
-      count: r.count || 0 };
+    out[r.kind].amount += tourneyDisplayAmount(r.kind, r.prize_amount || 0);
+    out[r.kind].count += 1;
+    const b = bonuses[r.tournament_id] || {};
+    out[r.kind].bonusGems += Number(b.bonusGems || 0);
+    out[r.kind].bonusAegis += Number(b.bonusAegis || 0);
   }
   return out;
 }
@@ -13931,6 +13980,26 @@ async function tourneyView(db, user) {
     }
     const oldest = humans ? Math.min(...entries.filter((e) => !e.is_bot)
       .map((e) => e.created_at)) : null;
+    /* lf-prize-total-25des (Bos 25 Des 04:35): bracket dulu cuma
+       menampilkan prize pool (runner-up Gems 25) padahal bonus
+       posisi +100 juga masuk; status runner-up tertulis
+       eliminated. Kirim rank/placement/bonus supaya klien
+       menampilkan total pool+bonus yang sebenarnya diterima. */
+    let myRank = 0, myBonusGems = 0, myBonusAegis = 0;
+    if (my && t.status === "finished" && !my.is_bot) {
+      const rankIds = tourneyRankIds(t, entries, matches);
+      const idx = rankIds.indexOf(my.id);
+      if (idx >= 0) {
+        myRank = idx + 1;
+        const eg = tourneyExtraGems(kind, tourneySize(t));
+        const ea = tourneyExtraAegisTenths(kind, tourneySize(t));
+        myBonusGems = eg[idx] || eg[eg.length - 1] || 0;
+        myBonusAegis = (ea[idx] || ea[ea.length - 1] || 0) / 10;
+      }
+    }
+    const myPlacement = myRank === 1 ? "Champion"
+      : myRank === 2 ? "Runner-up"
+      : (myRank === 3 || myRank === 4) ? "Semifinalist" : null;
     out[kind] = {
       kind, id: t.id, status: t.status,
       bracketSize: tourneySize(t),
@@ -13965,6 +14034,8 @@ async function tourneyView(db, user) {
         status: m.status })),
       champion: byId[t.champion_entry] ? personaGlobalName(byId[t.champion_entry].name, !!byId[t.champion_entry].is_bot) : null,
       myEntry: my ? { seat: my.seat, status: my.status,
+        rank: myRank || null, placement: myPlacement,
+        bonusGems: myBonusGems, bonusAegis: myBonusAegis,
         roundReached: my.round_reached || 0,
         prizePaid: !!my.prize_paid && !my.is_bot &&
           ((my.round_reached || 0) >= 2 || my.status === "champion"),
@@ -14719,7 +14790,19 @@ async function pvpRoute(db, request, route, method) {
       WHERE user_id = ? AND prize_claim_token = ?`)
       .bind(user.id, token).first();
     const amount = tourneyDisplayAmount(kind, claimed?.amount || 0);
+    const claimedRows = await db.prepare(`SELECT tournament_id
+      FROM tournament_entries
+      WHERE user_id = ? AND prize_claim_token = ?`)
+      .bind(user.id, token).all();
+    const bonuses = await tourneyBonusByTournament(db, user.id,
+      (claimedRows.results || []).map((r) => r.tournament_id));
+    let claimedBonusGems = 0, claimedBonusAegis = 0;
+    for (const b of Object.values(bonuses)) {
+      claimedBonusGems += Number(b.bonusGems || 0);
+      claimedBonusAegis += Number(b.bonusAegis || 0);
+    }
     return json({ ok: true, kind, claimed: amount,
+      claimedBonusGems, claimedBonusAegis,
       count: claimed?.count || 0,
       changed: upd.meta?.changes || 0,
       tournaments: await tourneyView(db, user) });

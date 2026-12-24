@@ -12191,6 +12191,18 @@ function rewardText(r){return '<span class="dia">◆</span> +'+(r.gems||0)+' Gem
 /* ---- TOURNAMENT (Bos 22 Des 20:31): bracket 8 Gems + AEGIS ---- */
 let _tourneyTimer=null,_tourneyBusy=false,_tourneyKind="gems",_tourneySig="";
 function tourneyPrizeText(kind,v){return kind==="aegis"?v+" AEGIS":(kind==="zkltc"||kind==="king")?v+" zkLTC":'<span class="dia">◆</span> '+v+' Gems'}
+/* lf-prize-total-25des (Bos 25 Des 04:35): total yang diterima =
+   prize pool + bonus posisi. Gems digabung satu angka dengan
+   rincian (125 = 25 pool + 100 bonus); mata uang lain bonus
+   Gems/AEGIS ditampilkan terpisah sesudah prize utama. */
+function tourneyTotalText(kind,pool,bonusGems,bonusAegis){
+ pool=Number(pool||0);bonusGems=Number(bonusGems||0);bonusAegis=Number(bonusAegis||0);
+ if(kind==="gems")return tourneyPrizeText(kind,pool+bonusGems)+
+  (bonusGems?' <small>('+pool+' pool + '+bonusGems+' bonus)</small>':"");
+ return tourneyPrizeText(kind,pool)+
+  (bonusGems?' + '+tourneyPrizeText("gems",bonusGems)+' bonus':"")+
+  (bonusAegis?' + '+bonusAegis+' AEGIS bonus':"");
+}
 async function renderTournament(){
  const wrap=$("#tourneywrap");if(!wrap)return;
  if(!lfAuthed){wrap.innerHTML=`<div class="pvpcard tourneycard">
@@ -12270,16 +12282,20 @@ async function renderTournament(){
       dan tidak ada tampilan claim; kalah quarter juga tidak. */
    const myPrizeEligible=!!(t.myEntry&&t.myEntry.prize>0&&
     ((t.myEntry.roundReached||0)>=2||t.myEntry.status==="champion"));
+   const myBonusGems=Number((t.myEntry&&t.myEntry.bonusGems)||0);
+   const myBonusAegis=Number((t.myEntry&&t.myEntry.bonusAegis)||0);
+   const myReward=t.myEntry&&(myPrizeEligible||myBonusGems>0||myBonusAegis>0);
+   const myStatusTxt=t.myEntry?(t.myEntry.placement||t.myEntry.status):"";
    const myTxt=t.myEntry
-    ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(t.myEntry.status)}${myPrizeEligible?" · prize +"+tourneyPrizeText(kind,t.myEntry.prize):""}</p>`:"";
+    ?`<p class="rankednote">Your seat #${t.myEntry.seat} · ${esc(myStatusTxt)}${myReward?" · prize +"+tourneyTotalText(kind,myPrizeEligible?t.myEntry.prize:0,myBonusGems,myBonusAegis):""}</p>`:"";
    /* Bos 23 Des 23:38: CLAIM PRIZE jelas di SEMUA Tournament.
       Hadiah belum-claim tetap tampil walau bracket ini sudah
       open/running lagi; hadiah lama tidak hilang dari layar. */
    const unclaimed=t.myUnclaimedPrize||{amount:0,count:0};
    const claimRow=unclaimed.amount>0
-    ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" data-tourney-claim="${kind}" data-prize="${unclaimed.amount}">🏆 CLAIM PRIZE · ${tourneyPrizeText(kind,unclaimed.amount)}</button><small>${unclaimed.count>1?unclaimed.count+" tournament prizes waiting · ":""}Prize already credited — tap to claim and confirm your balance.</small></div>`
+    ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" data-tourney-claim="${kind}" data-prize="${unclaimed.amount}">🏆 CLAIM PRIZE · ${tourneyTotalText(kind,unclaimed.amount,unclaimed.bonusGems,unclaimed.bonusAegis)}</button><small>${unclaimed.count>1?unclaimed.count+" tournament prizes waiting · ":""}Prize already credited — tap to claim and confirm your balance.</small></div>`
     :(t.status==="finished"&&myPrizeEligible
-      ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" disabled>PRIZE CLAIMED ✓ · ${tourneyPrizeText(kind,t.myEntry.prize)}</button></div>`:"");
+      ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" disabled>PRIZE CLAIMED ✓ · ${tourneyTotalText(kind,t.myEntry.prize,myBonusGems,myBonusAegis)}</button></div>`:"");
    /* lf-king-enter-selalu-24des (Bos: hidup seat 1 tapi tidak ada
       tombol ENTER duel berikutnya): tombol ENTER selalu tampil
       di ATAS bracket (sticky saat scroll) begitu match Bos siap
@@ -12358,7 +12374,7 @@ async function renderTournament(){
       :kind==="aegis"?" AEGIS balance: "+fmtLedgerAegis(S.token)+" AEGIS."
       :" Gems balance: "+(S.gems||0).toLocaleString("en-US")+" Gems.";
      btn.textContent="PRIZE CLAIMED ✓";
-     toast("🏆 Prize "+tourneyPrizeText(kind,Number(claimed.claimed||prize))+" claimed — already credited to your balance."+bal,7000);
+     toast("🏆 Prize "+tourneyTotalText(kind,Number(claimed.claimed||prize),claimed.claimedBonusGems,claimed.claimedBonusAegis).replace(/<[^>]+>/g,"")+" claimed — already credited to your balance."+bal,7000);
      sfx("spell");
      _tourneySig="";renderTournament();
     }catch(e){btn.disabled=false;btn.textContent="CLAIM PRIZE";toast("Claim check failed — refresh and try again.",5000)}
