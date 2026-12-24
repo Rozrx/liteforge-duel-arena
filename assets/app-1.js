@@ -13280,10 +13280,29 @@ async function pvpApplyView(view,animate){
      (hilang sebelum hancur / monster ganti zona). */
   const _stagedForEvent=(ev,pool)=>{
    if(ev.type==="attack"){
+    /* lf-monster-hilang-flipbounce-25des (Bos 25 Des 05:17
+       "monster ku hilang", duel rozrx vs diegopvp): penyerang
+       yang di-stage karena event SESUDAH serangan (Flipwood
+       Trickster bounce Sovereign ke tangan) dulu ikut ter-drop
+       di event attack ini — penyerang+bertahan dua-duanya
+       di-drop, monster hilang sebelum popup/RETURNED efeknya.
+       Event attack hanya men-drop korban serangan sebenarnya,
+       persis logika destroyed pvpAttackFx; yang pergi oleh
+       efek berikutnya tetap berdiri sampai event efek itu. */
     const attSd=ev.mine?"me":"ai",defSd=ev.mine?"ai":"me";
+    const _msg=ev.msg||"";let _victims=[];
+    if(/destroy each other/.test(_msg))_victims=["att","def"];
+    else if(/survives by its effect/.test(_msg)){
+     if(/clash at equal strength/.test(_msg))
+      _victims=[ev.cardId&&CARDS[ev.cardId]&&
+       _msg.includes(CARDS[ev.cardId].name+" survives")?"def":"att"]}
+    else if(/wins the clash/.test(_msg))_victims=["att"];
+    else if(/breaks through|destroys/.test(_msg))_victims=["def"];
     return pool.filter(st=>
-     (Number.isInteger(ev.attZone)&&st.sd===attSd&&st.i===ev.attZone)||
-     (Number.isInteger(ev.defZone)&&st.sd===defSd&&st.i===ev.defZone))}
+     (_victims.includes("att")&&Number.isInteger(ev.attZone)&&
+      st.sd===attSd&&st.i===ev.attZone)||
+     (_victims.includes("def")&&Number.isInteger(ev.defZone)&&
+      st.sd===defSd&&st.i===ev.defZone))}
    if(Number.isInteger(ev.targetZone)&&
       ["spell","trap","handtrap","effect"].includes(ev.type)){
     const sd=ev.targetMine===false?(ev.mine?"ai":"me")
