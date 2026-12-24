@@ -1,5 +1,5 @@
 /* Frame LITVM Mascot full (Bos 24 Des): kartu seri maskot memakai
-   gambar frame acuan utuh rasio 3/5, bukan crop art.
+   gambar frame acuan utuh, ukuran disamakan seri lain 59/86.
    node test/frame-maskot-full-24des-e2e.mjs */
 import {spawn} from "child_process";import {writeFileSync,mkdirSync,existsSync} from "fs";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let pass=0,fail=0;
@@ -23,21 +23,22 @@ try{
   const auth=document.getElementById('lfauth');if(auth)auth.style.display='none';
   const ids=Object.keys(CARDS).filter(i=>CARDS[i].pack==='litvm');
   const host=document.createElement('div');host.style.cssText='position:fixed;inset:0;z-index:9999;background:#05070f;overflow:auto;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px';
-  host.innerHTML=ids.map(i=>'<div style="min-width:0">'+cardHTML(i,{small:true,eager:true}).replace('class="card ','style="width:100%" class="card ')+'</div>').join('');
+  host.innerHTML=['silverchainsovereign','zeus',...ids.filter(i=>i!=='silverchainsovereign')].map(i=>'<div style="min-width:0">'+cardHTML(i,{small:true,eager:true}).replace('class="card ','style="width:100%" class="card ')+'</div>').join('');
   document.body.appendChild(host);
   await Promise.all([...host.querySelectorAll('img')].map(im=>im.complete?1:new Promise(res=>{im.onload=im.onerror=res})));
   await new Promise(r=>setTimeout(r,400));
-  const cards=[...host.querySelectorAll('.card.litvmframe')];
+  const cards=[...host.querySelectorAll('.card.litvmframe')];const zeus=host.querySelector('[data-card="zeus"]');const zb=zeus.getBoundingClientRect();const mb=cards[0].getBoundingClientRect();
   const out={n:ids.length,cards:cards.length,
    imgs:cards.map(c=>c.querySelector('img.ffimg').getAttribute('src')),
    loaded:cards.every(c=>{const im=c.querySelector('img');return im.complete&&im.naturalWidth===192&&im.naturalHeight===320}),
    ratios:cards.map(c=>{const b=c.getBoundingClientRect();return +(b.width/b.height).toFixed(3)}),
-   noCrop:cards.every(c=>!c.querySelector('.cart')&&!c.querySelector('.cname'))};
+   noCrop:cards.every(c=>!c.querySelector('.cart')&&!c.querySelector('.cname')),zeus:[Math.round(zb.width),Math.round(zb.height)],mascot:[Math.round(mb.width),Math.round(mb.height)]};
   window.__lfHost=host;return out})()`);
  console.log(JSON.stringify(r));
  ck("14 kartu maskot semua frame full",r.n===14&&r.cards===14);
  ck("thumbnail frame full 192x320 termuat",r.loaded);
- ck("rasio kartu 3/5 tanpa gap/crop",r.ratios.every(x=>Math.abs(x-0.6)<0.01)&&r.noCrop,JSON.stringify(r.ratios));
+ ck("rasio kartu 59/86 sama seri lain",r.ratios.every(x=>Math.abs(x-59/86)<0.01)&&r.noCrop,JSON.stringify(r.ratios));
+ ck("ukuran Maskot sama persis Pantheon Zeus",r.mascot[0]===r.zeus[0]&&r.mascot[1]===r.zeus[1],JSON.stringify({mascot:r.mascot,zeus:r.zeus}));
  ck("src litvm-frame semua",r.imgs.every(s=>s.includes('card-sm/litvm-frame-')));
  mkdirSync("shots-frame-maskot-game-preview-24des",{recursive:true});
  let shot=await cdp("Page.captureScreenshot",{format:"png"});
@@ -51,7 +52,7 @@ try{
    src:im?im.getAttribute('src'):'',nat:im?[im.naturalWidth,im.naturalHeight]:[],
    ratio:b?+(b.width/b.height).toFixed(3):0,w:b?Math.round(b.width):0,h:b?Math.round(b.height):0}})()`);
  console.log("detail",JSON.stringify(d));
- ck("detail Sovereign frame full 720x1200 rasio 3/5",d.on&&d.src.includes('litvm-frame-sovereign')&&d.nat[0]===720&&d.nat[1]===1200&&Math.abs(d.ratio-0.6)<0.01);
+ ck("detail Sovereign frame full rasio 59/86 sama seri lain",d.on&&d.src.includes('litvm-frame-sovereign')&&d.nat[0]===720&&d.nat[1]===1200&&Math.abs(d.ratio-59/86)<0.01);
  shot=await cdp("Page.captureScreenshot",{format:"png"});
  writeFileSync("shots-frame-maskot-game-preview-24des/frame-maskot-full-detail-hp390.png",Buffer.from(shot.result.data,"base64"));
  ws.close();
