@@ -1669,11 +1669,11 @@ function lfSetHTML(el,html){if(!el)return false;
  el._lfHTML=html;el.innerHTML=html;
  if(typeof lfSlabObserve==="function")lfSlabObserve(el);
  return true}
-function slabHTML(id,token){
+function slabHTML(id,token,small){
  const c=CARDS[id];if(!c)return cardHTML(id,{nft:true,token});
  const series=c.fusion?"Fusion Series":{myth:"Mythic Series",gods:"Pantheon Series",dragon:"Dragon Series",mecha:"Mecha Series",litvm:"LITVM Mascot Series"}[c.pack]||"LiteForge Series";
  const short=(c.fusion?c.name.split(",")[0].split(" ")[0]:c.name.split(",")[0]).trim();
- return `<div class="lfslab lfslab-v2 lfslab-v4${c.fusion?" lfslab-fusion":""}" data-slab-id="${id}" data-slab-token="${token||0}"><div class="lfslab-label">
+ return `<div class="lfslab lfslab-v2 lfslab-v4${small?" lfslab-sm":""}${c.fusion?" lfslab-fusion":""}" data-slab-id="${id}" data-slab-token="${token||0}"><div class="lfslab-label">
   <span class="lfslab-logo"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="LiteForge"></span>
   <span class="lfslab-meta"><span class="lfslab-brand">LITEFORGE<small>TRADING CARD</small></span>
   <span class="lfslab-name${short.length>=7?" long":""}">${short}</span>
@@ -1681,7 +1681,7 @@ function slabHTML(id,token){
   <span class="lfslab-auth">ORIGINAL \u00b7 ENCASED</span></span>
   <span class="lfslab-grade"><span class="g"><em>${c.fusion?"F":"UR"}</em>10</span><small>${c.fusion?"4x GEMS":"ULTRA RARE"}</small><span class="gr">LITEFORGE GRADING</span></span></div>
   ${c.fusion?`<div class="lfslab-fusion-banner"><b>FUSION</b><span class="lfslab-fusion-4x">4x GEMS</span></div>`:""}
-   <div class="lfslab-window">${cardHTML(id,{nft:true,token})}</div>
+   <div class="lfslab-window">${cardHTML(id,{nft:true,token,small:!!small})}</div>
    ${c.fusion?`<div class="lfslab-fusion-foot"><span class="ff-tab">FUSION</span><span class="ff-name">${(c.name.split(",")[1]||c.name).trim()}<small>LIMITED EDITION \u00b7 NFT</small></span><span class="ff-seal">4x</span></div>`:""}
   <i class="lfslab-gloss"></i></div>`;
 }
@@ -2858,7 +2858,7 @@ function renderExchange(){
  if(t==="swap"){lfSwapQuoteUpdate();lfSwapBalancesLoad(false);lfTransferLoad();lfTransferBalancesLoad(false)}
 }
 /* lf-boxpack-ref: wajah pack foil + display box gaya referensi Bos */
-function packFace(pk,ribbon){return `<img src="${A}${pk.img}.webp" alt="${pk.name} booster pack"><span class="shine"></span><span class="fp-wrap"></span>
+function packFace(pk,ribbon,big){return `<img src="${A}${big?"":"pack-sm/"}${pk.img}.webp" alt="${pk.name} booster pack" loading="lazy" decoding="async"><span class="shine"></span><span class="fp-wrap"></span>
 <span class="fp-brand">LITEFORGE<small>TRADING CARD GAME</small></span>
 <span class="fp-badge"><b>3 CARDS</b><small>PER PACK</small></span>
 <span class="fp-logo${pk.name.length>15?" long":""}">${pk.name.replace(" ","<br>")}</span>
@@ -2866,18 +2866,18 @@ function packFace(pk,ribbon){return `<img src="${A}${pk.img}.webp" alt="${pk.nam
 <span class="fp-ribbon">${ribbon}</span>
 <span class="fp-tag">Collect \u00b7 Duel \u00b7 Rise to Victory</span>
 <span class="fp-strip"><b>UR</b><span>HUNT THE UR<br>${BASE_CARD_IDS.length} CARDS TO COLLECT</span><em><i class="r">R</i><i class="sr">SR</i><i class="u">UR</i></em></span>`}
-function boxFace(pk,badgeB,badgeS,ribbon){return `<div class="bb-back bb-front"><img src="${A}${pk.img}.webp" alt="${pk.name} booster box">
+function boxFace(pk,badgeB,badgeS,ribbon,big){return `<div class="bb-back bb-front"><img src="${A}${big?"":"pack-sm/"}${pk.img}.webp" alt="${pk.name} booster box" loading="lazy" decoding="async">
 <span class="bb-brand">LITEFORGE<small>TRADING CARD GAME</small></span>
 <span class="bb-badge"><b>${badgeB}</b><small>${badgeS}</small></span>
 <span class="bb-logo${pk.name.length>15?" long":""}">${pk.name.replace(" ","<br>")}</span>
 <span class="bb-ribbon">${ribbon}</span></div>
-<div class="bb-minipacks">${[0,1,2,3].map(()=>`<i data-lf-style="background-image:url(${A}${pk.img}.webp)"></i>`).join("")}</div>
-<div class="bb-tray"><img src="${A}${pk.img}.webp" alt="">
+<div class="bb-minipacks">${[0,1,2,3].map(()=>`<i data-lf-style="background-image:url(${A}pack-sm/${pk.img}.webp)"></i>`).join("")}</div>
+<div class="bb-tray"><img src="${A}pack-sm/${pk.img}.webp" alt="" loading="lazy" decoding="async">
 <span class="bb-tlogo">${pk.name}</span>
 <span class="bb-tline">COLLECT \u00b7 DUEL \u00b7 RISE TO VICTORY</span></div>
 <div class="bb-side2"></div>`}
-function revealPackHTML(p,ribbon,acc,nft){return `<div class="packtear revealpack${nft?" nfttear":""}" id="packtear" data-lf-style="--acc:${acc}" data-lf-onclick="h73"><div class="foilpack">${packFace(p,ribbon)}</div><div class="taptear">TAP TO TEAR OPEN</div></div>`}
-function revealBoxHTML(p,badgeB,badgeS,ribbon,acc,nft){return `<div class="boxtear revealbox${nft?" nfttear":""}" id="packtear" data-lf-style="--acc:${acc}" data-lf-onclick="h73"><div class="boosterbox">${boxFace(p,badgeB,badgeS,ribbon)}</div><div class="taptear">TAP TO OPEN THE BOX</div></div>`}
+function revealPackHTML(p,ribbon,acc,nft){return `<div class="packtear revealpack${nft?" nfttear":""}" id="packtear" data-lf-style="--acc:${acc}" data-lf-onclick="h73"><div class="foilpack">${packFace(p,ribbon,true)}</div><div class="taptear">TAP TO TEAR OPEN</div></div>`}
+function revealBoxHTML(p,badgeB,badgeS,ribbon,acc,nft){return `<div class="boxtear revealbox${nft?" nfttear":""}" id="packtear" data-lf-style="--acc:${acc}" data-lf-onclick="h73"><div class="boosterbox">${boxFace(p,badgeB,badgeS,ribbon,true)}</div><div class="taptear">TAP TO OPEN THE BOX</div></div>`}
 function nftBoxProd([k,pk]){
  /* Paid zkLTC gacha LIVE: order -> pay treasury -> server verifies
     on-chain -> RNG -> voucher mint (dragon series mints LFDRAGON). */
@@ -2903,7 +2903,7 @@ function nftDirectHTML(){
   return `
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg>${pk.name} — Direct · ${NFT_DIRECT_ODDS}%</div>
   <div class="nftdirect">${nftPool(k).filter(id=>id!=="silverchainsovereign").map(id=> /* lf-pack-maskot-atas: Sovereign featured, tidak dobel di grid Direct */`<div class="cell">
-    <div role="button" aria-label="View NFT detail" data-lf-onclick="h76" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${slabHTML(id,0)}</div>
+    <div role="button" aria-label="View NFT detail" data-lf-onclick="h76" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${slabHTML(id,0,true)}</div>
     <button class="directbtn" data-lf-onclick="h77" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">
       BUY DIRECT · ${NFT_DIRECT_PRICE} zkLTC<small>${NFT_DIRECT_ODDS}% · no refund</small></button>
    </div>`).join("")}</div>`}).join("");
@@ -2911,7 +2911,7 @@ function nftDirectHTML(){
 function nftShopHTML(){
  const mine=S.nfts.length?`<div class="shopsec">YOUR NFT · ${S.nfts.length} UR FOIL CARD${S.nfts.length>1?"S":""}</div>
   <div class="shopcards">${mascotFirstNfts(S.nfts).map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
-   <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${slabHTML(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("")}</div>`
+   <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${slabHTML(n.id,n.token,true)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("")}</div>`
   :`<div class="panel"><h3>No NFT yet</h3><p>Box always drops an NFT. Hits land here + Collection › NFT Foil.</p></div>`;
  return `<div class="shopsec2 nftsec"><span class="secic"><img class="cursecic" src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span>
    <div><div class="secname">NFT Gacha</div><div class="secsub">UR only · 3 NFT per series</div></div>
@@ -3021,24 +3021,27 @@ async function buyNftGacha(kind,series,cardId){
       jalan dengan status mint pending, tanpa bayar ulang. */
    let conf=null,mintErr=null;
    try{conf=await mintGachaVoucher(d.voucher)}catch(me){mintErr=me}
-   renderShop();updateHomeBadges();loadGachaHistory();
+   updateHomeBadges();/* lf-shop-gacha-perf-25des: render Shop ditunda ke closePack, reveal langsung jalan */
    if(conf){sfx("gacha");
     toast("◈ "+CARDS[d.order.resultCardId].name+" NFT #"+conf.tokenId+" minted on LiteForge testnet!")}
    else toast("NFT won, but the mint did not finish: "+((mintErr&&mintErr.message)||mintErr)+
     " — your voucher is saved, no need to pay again.",8000);
    showNftGachaReveal(d.order,conf);
   }else{
-   renderShop();updateHomeBadges();loadGachaHistory();
+   updateHomeBadges();
    showNftGachaReveal(d.order,null);
   }
  }catch(e){
-  sfx("error");renderShop();loadGachaHistory();
+  sfx("error");renderShop();loadGachaHistory(true);
   toast((e&&e.code===4001)?"Rejected in wallet — nothing was charged. Tap BUY to try again."
     :("NFT gacha: "+((e&&e.message)||e)),7000);
  }finally{lfGachaBusy=false}
 }
-async function loadGachaHistory(){
+let lfGachaHistAt=0;
+async function loadGachaHistory(force){
  const el=document.getElementById("gacha-history");if(!el)return;
+ if(!force&&Date.now()-lfGachaHistAt<20000&&window._gachaOrders)return;
+ lfGachaHistAt=Date.now();
  try{
   const r=await fetch("/api/nft-gacha/orders");if(!r.ok)return;
   const d=await r.json();const orders=d.orders||[];
@@ -3067,7 +3070,6 @@ setTimeout(async()=>{
   /* Hasil sudah tercatat server; reveal hanya membaca, tidak
      mengulang grant/pembayaran. Menang tapi belum mint = hero
      tampil mint pending, voucher tetap tersimpan. */
-  renderShop();loadGachaHistory();
   showNftGachaReveal(d.order,
    d.voucher&&d.voucher.tokenId!=null?{tokenId:d.voucher.tokenId,txHash:null}:null);
  }catch(e){}
@@ -3112,7 +3114,7 @@ function showNftGachaReveal(order,conf,opt){
  const p=PACKS[order.series]||PACKS.gods;
  const stage=$("#packstage");
  stage.classList.remove("fanmode","finalmode");
- $("#packopen").classList.add("on");
+ $("#packopen").classList.add("on");document.body.classList.add("lf-pack-open");
  if(opt.final||nftRevealReduced()){showNftRevealFinal(true);return}
  const sub=packCtx.kind==="box"?"◈ NFT BOX · 100% NFT · 15 BONUS CARDS · FUSION 10%"
   :packCtx.kind==="direct"?"◈ NFT DIRECT · "+packCtx.odds+"% RATE"
@@ -4887,7 +4889,7 @@ function renderShop(){
       <div class="hb-chips"><span>UR 2%</span><span>SR 25%</span><span>R 73%</span><span>★ ${CARDS[bp.chase].name.split(",")[0]}</span></div>
       <button class="hb-btn" data-lf-onclick="h108">Shop Now »</button>
     </div>
-    <div class="hb-cards" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(bp.chase)]))}">${cardHTML(bp.chase)}</div>
+    <div class="hb-cards" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(bp.chase)]))}">${cardHTML(bp.chase,{small:true})}</div>
     <div class="hb-dots">${Object.keys(PACKS).map(k=>`<button class="${S.banner===k?"on":""}" data-lf-onclick="h109" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="${PACKS[k].name}"></button>`).join("")}</div>
   </div>
   ${(()=>{const pt=S.gachaPity||{counter:0,limit:30,remaining:30,due:false};
@@ -5025,7 +5027,7 @@ function showPackReveal(pack,n,premium,cards){
   :revealPackHTML(p,premium?"PREMIUM PACK":"TRADING CARD GAME",premium?"#f0b93e":p.acc,false);
  $("#packstage").classList.remove("fanmode","finalmode");
  $("#packacts").innerHTML="";
- $("#packopen").classList.add("on");/* lf-gacha-hp-perf: Shop di belakang overlay tidak dirender ulang; closePack yang render */
+ $("#packopen").classList.add("on");document.body.classList.add("lf-pack-open");/* lf-gacha-hp-perf: Shop di belakang overlay tidak dirender ulang; closePack yang render */
 }
 function tearPack(){
  const el=$("#packtear"),stage=$("#packstage");
@@ -5076,7 +5078,7 @@ function tearPack(){
  });
  setTimeout(()=>sfx("draw"),620);setTimeout(()=>sfx("spell"),980);
  const cx=el.offsetLeft+el.offsetWidth/2,cy=el.offsetTop+el.offsetHeight*.15;
- for(let k=0;k<(window.innerWidth<=767?8:22);k++){
+ for(let k=0;k<(window.innerWidth<=767?5:22);k++){
   const s=document.createElement("span");s.className="tearspark";
   s.style.left=cx+"px";s.style.top=cy+"px";stage.appendChild(s);
   const ang=Math.random()*Math.PI*2,dist=74+Math.random()*128;
@@ -5095,21 +5097,21 @@ function tearPack(){
 /* sesudah sobek: semua kartu keluar mengipas tertutup gaya MFL.
    Ketuk kartu untuk membalik satu-satu, Reveal All membalik
    semuanya dan kartunya TETAP tampil sampai pemain menutupnya. */
-let packRevealed=[];
+let packRevealed=[],packActsStage="";
 function showPackFan(){
  const keepOpen=!!(packCtx&&packCtx.stage==="cards"&&
   packRevealed.length===packQueue.length);
- if(!keepOpen)packRevealed=packQueue.map(()=>false);
+ if(!keepOpen){packRevealed=packQueue.map(()=>false);packActsStage=""}
  if(packCtx)packCtx.stage="cards";
  const n=packQueue.length,grid=n>3;
  const cards=packQueue.map((id,i)=>{
   const c=CARDS[id];
-  const sparkles=(packTokens[i]||c.rar==="UR")?Array.from({length:window.innerWidth<=767?4:10},()=>`<span class="sparkle" data-lf-style="left:${4+Math.random()*92}%;top:${14+Math.random()*76}%;animation-delay:${(Math.random()*.5).toFixed(2)}s"></span>`).join(""):"";
+  const sparkles=(packTokens[i]||c.rar==="UR")?Array.from({length:window.innerWidth<=767?(grid?2:4):10},()=>`<span class="sparkle" data-lf-style="left:${4+Math.random()*92}%;top:${14+Math.random()*76}%;animation-delay:${(Math.random()*.5).toFixed(2)}s"></span>`).join(""):"";
   const rot=grid?0:(i-(n-1)/2)*8,ty=grid?0:Math.abs(i-(n-1)/2)*14;
   return `<div class="flipcard rar-${c.rar.toLowerCase()}${packRevealed[i]?" flipped":""}" id="flip-${i}" role="button" aria-label="Tap to reveal card ${i+1}"
    data-lf-style="--rot:${rot}deg;--ty:${ty}px;--d:${(i*(grid?.035:.16)).toFixed(2)}s;z-index:${i+1}" data-lf-onclick="h112" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">
    <div class="flipinner"><div class="flipface back">${backHTML("")}</div>
-   <div class="flipface front">${cardHTML(id,packTokens[i]?{nft:true,token:packTokens[i]}:undefined)}</div></div>${sparkles}</div>`;
+   <div class="flipface front">${cardHTML(id,packTokens[i]?{nft:true,token:packTokens[i],small:grid}:{small:grid})}</div></div>${sparkles}</div>`;
  }).join("");
  const stage=$("#packstage");stage.classList.remove("finalmode");stage.classList.add("fanmode");
  stage.innerHTML=`<i class="packrays"></i><div class="packtitle" id="packtitle">${packIsNFT?"◈ NFT GACHA — TAP TO REVEAL":"TAP A CARD TO REVEAL"}</div>
@@ -5141,11 +5143,20 @@ function revealAllPack(){
  const rest=packQueue.map((_,i)=>i).filter(i=>!packRevealed[i]);
  if(!rest.length)return;
  const btn=$("#revealallbtn");if(btn)btn.disabled=true;
- rest.forEach((i,k)=>setTimeout(()=>flipPackCard(i),k*(packQueue.length>3?(window.innerWidth<=767?95:55):240)));
+ rest.forEach((i,k)=>setTimeout(()=>flipPackCard(i),k*(packQueue.length>3?(window.innerWidth<=767?65:55):240)));
 }
 function updatePackActs(){
  if(packCtx&&packCtx.stage!=="cards")return;
  const n=packQueue.length,done=packRevealed.filter(Boolean).length;
+ /* lf-shop-gacha-perf-25des: tombol aksi tidak dibangun ulang tiap
+    kartu dibalik (innerHTML + layout di tengah animasi flip);
+    cukup angka revealed yang berubah sampai semua terbuka. */
+ const actsKey=(packCtx?"ctx":"pack")+(done<n?"-open":"-done");
+ if(done<n&&packActsStage===actsKey){
+  const sub0=$("#packsub");
+  if(sub0)sub0.textContent=done+" / "+n+" revealed";
+  return}
+ packActsStage=actsKey;
  const sub=$("#packsub"),title=$("#packtitle");
  if(packCtx){
   /* Reveal NFT gacha: kartu coin dulu semua, hero NFT puncaknya. */
@@ -5200,14 +5211,14 @@ function closePack(viewNft){
  packReleaseCards();
  clearTimeout(packAutoTear);clearTimeout(packTearTimer);clearTimeout(packFinalTimer);
  stopGyro();
- $("#packopen").classList.remove("on");
+ $("#packopen").classList.remove("on");document.body.classList.remove("lf-pack-open");
  if(packCtx){
   const won=!!packCtx.resultCardId,quiet=packCtx.fromHistory;
   packCtx=null;packIsNFT=false;
   if(!quiet)toast(won?"◈ UR NFT foil is in Collection › NFT Foil"
    :"Coin cards added — no NFT this time");
   if(viewNft){S.colTab="nft";go("collection",true)}
-  else{renderShop();loadGachaHistory()}
+  else{renderShop();loadGachaHistory(true)}
   return}
  if(packIsNFT){toast(packTokens.some(t=>t)?"◈ UR NFT foil is in Collection › NFT Foil":"Coin cards added — no NFT this time");
   if(viewNft){S.colTab="nft";go("collection",true)}else renderShop();return}

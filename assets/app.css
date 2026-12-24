@@ -16568,3 +16568,34 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  letter-spacing:.6px;line-height:1.15}
 #scr-profile .profdocs-txt small{display:block;color:#aebbd6;font-size:12px;line-height:1.25;margin-top:2px}
 #scr-profile .profdocs-chev{flex:none;color:#f0c95e;font-size:22px;line-height:1}
+
+/* lf-shop-gacha-perf-25des (Bos 25 Des 06:04: Shop lag parah,
+   gacha + kartu keluar reveal, NFT zkLTC sangat parah di HP):
+   tampilan sama, beban paint HP dipangkas.
+   - overlay reveal terbuka: animasi Shop di belakangnya pause
+     (pack float/glow/sweep + glow tombol tidak ikut digambar).
+   - grid produk/kartu/direct di luar layar tidak dirender
+     (content-visibility), scroll tetap utuh.
+   - slab kecil grid NFT: partikel artfx + foil/glitter diam,
+     detail/hero tetap hidup penuh.
+   - rays reveal + flip + burst lebih kecil/cepat di HP.
+   Arena duel tidak disentuh. */
+@media(max-width:767px){
+ body.lf-pack-open #scr-shop *,
+ body.lf-pack-open .lf-amb *{animation-play-state:paused!important}
+ #scr-shop .products{content-visibility:auto;contain-intrinsic-height:auto 1240px}
+ #scr-shop .shopcards{content-visibility:auto;contain-intrinsic-height:auto 986px}
+ #scr-shop .nftdirect{content-visibility:auto;contain-intrinsic-height:auto 908px}
+ #scr-shop .shopcards .cell{animation:none}
+ #scr-shop .pricebtn::before,#scr-shop .pricebtn::after,
+ #scr-shop .matbtn::before,#scr-shop .matbtn::after{animation:none}
+ .lfslab-sm .artfx{display:none}
+ .lfslab-sm .card.nft .foil,.lfslab-sm .card.nft .foilshine,
+ .lfslab-sm .card.nft .glitter,.lfslab-sm .lfslab-gloss{animation:none!important}
+ .packrays{width:min(92vw,360px);opacity:.26}
+ .flipcard{animation-duration:.5s}
+ .flipinner{transition-duration:.46s}
+ .tearburst{width:200px;height:200px}
+ #packopen .cardback:not([class*="sleeve-"]){
+  background-image:url(card-sm/card-back-v3.webp)}
+}
