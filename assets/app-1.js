@@ -165,7 +165,7 @@ function deckLimit(id){return Math.min(3,Math.max(1,(CARDS[id]&&CARDS[id].limit)
    dimiliki dimasukkan (penuh: ganti kopi duplikat/aman), pasangan
    tak dimiliki -> potongan Ritual keluar deck saja, koleksi utuh.
    Cermin repairRitualDeck server. */
-const RITUAL_PAIRS={fenrir:"ritelabyrinth",odin:"ritepantheon",aurelion:"riteofdawn",aegisprime:"riteofforge"};
+const RITUAL_PAIRS={fenrir:"ritelabyrinth",odin:"ritepantheon",aurelion:"riteofdawn",aegisprime:"riteofforge",silverchainsovereign:"riteofsilverchain"};
 function repairRitualDeck(deck,owned){
  if(!deck||typeof deck!=="object")return deck;
  const total=()=>Object.values(deck).reduce((a,b)=>a+(b||0),0);
@@ -5946,6 +5946,31 @@ function deckSlotTabsHTML(){
 const KIND_ORDER={monster:0,spell:1,trap:2};
 function deckSort(a,b){const x=CARDS[a],y=CARDS[b];
  return KIND_ORDER[x.kind]-KIND_ORDER[y.kind]||(y.lv||0)-(x.lv||0)||(y.atk||0)-(x.atk||0)||x.name.localeCompare(y.name)}
+/* lf-build-per-seri-24des (Bos 24 Des 17:43 "Pasang build perseri",
+   daftar ke samping): pilihan AUTO BUILD / BY SERIES; BY SERIES
+   membuka carousel kartu seri geser samping, BUILD menyusun deck
+   20-30 dari seri itu saja memakai copy terbaik yang dimiliki. */
+let lfBuildSeriesOpen=false;
+const LF_SERIES_ORDER=["litvm","gods","myth","dragon","mecha"];
+const LF_SERIES_ICON={litvm:"L",gods:"\u03a8",myth:"\u2726",dragon:"\u25c6",mecha:"\u2699"};
+function lfSeriesOwned(pk){return BASE_CARD_IDS.filter(id=>CARDS[id].pack===pk&&S.owned[id]>0).length}
+function lfSeriesTotal(pk){return BASE_CARD_IDS.filter(id=>CARDS[id].pack===pk).length}
+function lfSeriesBuilt(pk){const ids=Object.keys(S.deck).filter(id=>S.deck[id]>0);
+ return deckTotal()>=20&&ids.length>0&&ids.every(id=>CARDS[id]&&CARDS[id].pack===pk)}
+function lfToggleBuildSeries(){lfBuildSeriesOpen=!lfBuildSeriesOpen;sfx("click");renderDeck()}
+function lfBuildSeriesHTML(){
+ if(!lfBuildSeriesOpen)return "";
+ const cards=LF_SERIES_ORDER.map(pk=>{const built=lfSeriesBuilt(pk);
+  return `<div class="seriescard${built?" built":""}" data-lf-style="--acc:${PACKS[pk].acc}">
+   <span class="seriesicon">${LF_SERIES_ICON[pk]}</span>
+   <b>${PACKS[pk].name}</b>
+   <em>${lfSeriesOwned(pk)} / ${lfSeriesTotal(pk)} cards owned</em>
+   <button class="seriesbuild${built?" built":""}" data-lf-onclick="h327" data-lf-args-click="${encodeURIComponent(JSON.stringify([pk]))}">${built?"\u2713 BUILT":"BUILD"}</button>
+  </div>`}).join("");
+ return `<div class="serieshead"><b>CHOOSE A SERIES</b><span>\u2039 geser \u203a</span></div>
+  <div class="seriesrow">${cards}</div>
+  <div class="seriesdots">${LF_SERIES_ORDER.map((pk,i)=>`<i class="${i===0?"on":""}"></i>`).join("")}</div>
+  <div class="serieshint">Geser ke samping untuk seri lain</div>`}
 function renderDeck(){
  /* lf-deck-strip-scroll (Bos 21 Des 17:31: strip YOUR DECK digeser
     ke kanan suka balik sendiri ke kiri): renderDeck membangun ulang
@@ -5954,6 +5979,8 @@ function renderDeck(){
     disimpan dan dipasang lagi ke strip baru. */
  const _oldStrip=document.querySelector("#decktray .traygrid");
  const _stripX=_oldStrip?_oldStrip.scrollLeft:0;
+ const _oldSeries=document.querySelector("#decktray .seriesrow");
+ const _seriesX=_oldSeries?_oldSeries.scrollLeft:0;
  document.querySelectorAll(".extratray").forEach(e=>e.remove());
  const total=deckTotal(),ready=total>=20&&total<=30;
  document.querySelectorAll("#deckfilter button").forEach(b=>b.classList.toggle("on",b.dataset.f===S.deckFilter));
@@ -5979,8 +6006,12 @@ function renderDeck(){
     <span class="tatk">${c.kind==="monster"?"ATK "+c.atk:c.rar}</span></button>`}).join("")
    :`<div class="trayempty">Your deck is empty.<br>Press <b>AUTO BUILD</b> below — instant ready deck!</div>`}
   </div>
+  <div class="buildchoice">
+   <button class="buildopt" data-lf-onclick="h126"><b>✦ AUTO BUILD</b><span>Best cards, all series mixed into one deck</span></button>
+   <button class="buildopt series${lfBuildSeriesOpen?" on":""}" data-lf-onclick="h326" aria-expanded="${lfBuildSeriesOpen}"><b>◆ BY SERIES</b><span>One series only, ready for battle</span><i>NEW</i></button>
+  </div>
+  ${lfBuildSeriesHTML()}
   <div class="deckactions">
-   <button class="autobtn" data-lf-onclick="h126">✦ AUTO BUILD</button>
    <button class="bigbtn blue" id="deckduel" data-lf-onclick="h10">DUEL · THIS DECK</button>
    <button class="clearbtn" data-lf-onclick="h127" aria-label="Clear deck">🗑</button>
   </div>
@@ -5993,6 +6024,8 @@ function renderDeck(){
  $("#decktray").after(exTray);
  if(_stripX){const _newStrip=document.querySelector("#decktray .traygrid");
   if(_newStrip)_newStrip.scrollLeft=_stripX}
+ if(_seriesX){const _newSeries=document.querySelector("#decktray .seriesrow");
+  if(_newSeries)_newSeries.scrollLeft=_seriesX}
  const duel=$("#deckduel");
  duel.disabled=!ready;
  duel.textContent=ready?"DUEL · THIS DECK":total<20?"ADD "+(20-total)+" MORE":"REMOVE "+(total-30);
@@ -6047,13 +6080,14 @@ function cardScore(id){const c=CARDS[id];
  const fxv={destroy:130,mirror:125,counter:110,fieldcounter:115,ritualsearch:70,snare:65,weaken:60,stkill:75,boost:55,draw:65,burn:45,heal:40,healspell:35,ritualburn:60,handtrap:125,revive:120,discarddraw:105,facedown:115,gravesearch:95,battleprotect:90,equip:85,tokens:110,oath:100,banish:125,flipbounce:120,banner:95,relay:105,brandguard:80};
  if(c.fx)v+=fxv[c.fx]||40;
  return v}
-async function autoBuildDeck(){
- if(deckTotal()>0&&!(await lfConfirm("Replace your current "+deckTotal()+"-card deck with an AUTO BUILD deck?","AUTO BUILD")))return;
- const owned=Object.keys(CARDS).filter(id=>S.owned[id]>0&&!CARDS[id].fusion);
+async function autoBuildDeck(series){
+ const seriesName=series&&PACKS[series]?PACKS[series].name:null;
+ if(deckTotal()>0&&!(await lfConfirm("Replace your current "+deckTotal()+"-card deck with "+(seriesName?"a "+seriesName+" series deck":"an AUTO BUILD deck")+"?",seriesName?"BUILD BY SERIES":"AUTO BUILD")))return;
+ const owned=Object.keys(CARDS).filter(id=>S.owned[id]>0&&!CARDS[id].fusion&&(!seriesName||CARDS[id].pack===series));
  /* Total legal: maks 3 kopi per kartu — 6 jenis x4 kopi hanya
     bisa jadi deck 18, bukan 24. */
  const ownedTotal=owned.reduce((a,id)=>a+Math.min(deckLimit(id),S.owned[id]),0);
- if(ownedTotal<20){toast("You need at least 20 legal deck cards (max 2–3 copies each, by card limit) — open packs or buy in the Marketplace");sfx("error");return}
+ if(ownedTotal<20){toast(seriesName?"Not enough "+seriesName+" cards yet — "+ownedTotal+"/20 legal copies (max 2–3 each). Open the "+seriesName+" pack first":"You need at least 20 legal deck cards (max 2–3 copies each, by card limit) — open packs or buy in the Marketplace");sfx("error");return}
  const byScore=(a,b)=>cardScore(b)-cardScore(a);
  const deck={};let total=0;const TARGET=Math.min(30,ownedTotal);
  const add=(id,cap)=>{let n=0;const lim=Math.min(deckLimit(id),cap||deckLimit(id));while(total<TARGET&&(deck[id]||0)<Math.min(lim,S.owned[id])&&n<lim){deck[id]=(deck[id]||0)+1;total++;n++}return n};
@@ -6092,7 +6126,7 @@ async function autoBuildDeck(){
  sfx("pack");setTimeout(()=>sfx("confirm"),180);deckTouched();
  renderDeck();updateHomeBadges();
  const sc=$("#scr-deck .scroll");if(sc)sc.scrollTo({top:0,behavior:"smooth"});
- toast("✦ Deck built — "+total+"/30 cards"+(total>=30?", ready to duel!":total>=20?", legal (20–30), add "+(30-total)+" more for a full deck":", below the 20-card minimum — open packs first"));
+ toast("✦ "+(seriesName?seriesName+" deck":"Deck")+" built — "+total+"/30 cards"+(total>=30?", ready to duel!":total>=20?", legal (20–30), add "+(30-total)+" more for a full deck":", below the 20-card minimum — open packs first"));
 }
 /* ================= MARKETPLACE · jual beli antar pemain (live) =================
    Listing pemain sungguhan lewat broker MQTT publik yang sama dengan

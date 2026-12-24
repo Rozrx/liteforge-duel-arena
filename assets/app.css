@@ -16503,3 +16503,41 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-tournament .kingprize b{font-size:min(14.5px,3.35vw);letter-spacing:-.3px;white-space:normal;overflow-wrap:break-word}
 #scr-tournament .kingprize span{font-size:min(10.5px,2.9vw);overflow-wrap:break-word}
 
+
+/* lf-build-per-seri-24des (Bos 24 Des): pilihan AUTO BUILD / BY SERIES,
+   daftar seri kartu besar geser ke samping (preview disetujui Bos). */
+#scr-deck .buildchoice{display:flex;gap:9px;margin-top:12px}
+#scr-deck .buildopt{position:relative;flex:1;min-width:0;text-align:left;padding:11px 12px;border-radius:14px;
+ border:1.5px solid rgba(125,168,232,.4);background:linear-gradient(180deg,rgba(16,30,66,.92),rgba(8,16,40,.92));
+ color:#eaf2ff;font-family:inherit;cursor:pointer}
+#scr-deck .buildopt b{display:block;font-size:14.5px;letter-spacing:.4px;color:#ffd76a}
+#scr-deck .buildopt span{display:block;margin-top:4px;font-size:11.5px;line-height:1.35;color:#a9bce0;font-weight:600}
+#scr-deck .buildopt.series.on{border-color:#ffc94d;box-shadow:0 0 0 1px rgba(255,201,77,.35),0 8px 20px rgba(0,0,0,.35)}
+#scr-deck .buildopt i{position:absolute;top:8px;right:8px;font-style:normal;font-size:9px;font-weight:900;
+ letter-spacing:.6px;color:#231600;background:linear-gradient(180deg,#ffd76a,#ffb02e);border-radius:99px;padding:2px 7px}
+#scr-deck .buildopt:active{transform:scale(.985)}
+#scr-deck .serieshead{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 8px}
+#scr-deck .serieshead b{font-size:13px;letter-spacing:1.2px;color:#ffd76a}
+#scr-deck .serieshead span{font-size:11px;font-weight:800;color:#8fa8d4}
+#scr-deck .seriesrow{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 6px;
+ scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;
+ touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+#scr-deck .seriesrow::-webkit-scrollbar{display:none}
+#scr-deck .seriescard{flex:0 0 72%;max-width:300px;scroll-snap-align:start;text-align:center;
+ padding:20px 14px 16px;border-radius:20px;border:1.5px solid var(--acc);
+ background:linear-gradient(180deg,rgba(24,20,64,.95),rgba(8,12,36,.95))}
+#scr-deck .seriescard.built{border-color:#ffc94d;box-shadow:0 0 0 1px rgba(255,201,77,.4)}
+#scr-deck .seriesicon{display:flex;align-items:center;justify-content:center;width:84px;height:84px;margin:0 auto 12px;
+ border-radius:50%;font-size:40px;font-weight:900;color:#fff;background:var(--acc);
+ border:3px solid rgba(255,255,255,.75);box-shadow:0 10px 24px rgba(0,0,0,.45)}
+#scr-deck .seriescard b{display:block;font-size:19px;line-height:1.2;color:#fff}
+#scr-deck .seriescard em{display:block;margin:7px 0 14px;font-style:normal;font-size:12.5px;font-weight:700;color:#a9bce0}
+#scr-deck .seriesbuild{width:100%;height:42px;border-radius:99px;border:1.5px solid #ffc94d;cursor:pointer;
+ background:rgba(10,18,44,.9);color:#ffd76a;font-family:inherit;font-size:14px;font-weight:900;letter-spacing:1px}
+#scr-deck .seriesbuild.built{background:linear-gradient(180deg,#5ee06e,#2fbf4f);border-color:#5ee06e;color:#06280f}
+#scr-deck .seriesbuild:active{transform:scale(.98)}
+#scr-deck .seriesdots{display:flex;justify-content:center;gap:7px;margin-top:4px}
+#scr-deck .seriesdots i{width:8px;height:8px;border-radius:50%;background:#5b74a8}
+#scr-deck .seriesdots i.on{background:#ffc94d}
+#scr-deck .serieshint{text-align:center;margin-top:7px;font-size:12px;font-weight:700;color:#8fa8d4}
+@media(min-width:700px){#scr-deck .seriescard{flex-basis:300px}}
