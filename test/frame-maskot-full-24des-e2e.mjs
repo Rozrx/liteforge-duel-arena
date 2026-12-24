@@ -48,11 +48,17 @@ try{
   showDetail('silverchainsovereign');await new Promise(r=>setTimeout(r,900));
   const c=document.querySelector('#detailcard .card.litvmframe');const im=c&&c.querySelector('img.ffimg');
   const b=c?c.getBoundingClientRect():null;
+  let edge=[0,0];
+  if(im&&im.complete){const cv=document.createElement('canvas');cv.width=72;cv.height=120;const cx=cv.getContext('2d');
+   cx.drawImage(im,0,0,72,120);const px=cx.getImageData(0,0,72,120).data;
+   const rowMax=y=>{let m=0;for(let x=0;x<72;x++){const i=(y*72+x)*4;m=Math.max(m,px[i],px[i+1],px[i+2])}return m};
+   edge=[rowMax(1),rowMax(118)]}
   return {on:document.getElementById('detail').classList.contains('on'),
-   src:im?im.getAttribute('src'):'',nat:im?[im.naturalWidth,im.naturalHeight]:[],
+   src:im?im.getAttribute('src'):'',nat:im?[im.naturalWidth,im.naturalHeight]:[],edge,
    ratio:b?+(b.width/b.height).toFixed(3):0,w:b?Math.round(b.width):0,h:b?Math.round(b.height):0}})()`);
  console.log("detail",JSON.stringify(d));
  ck("detail Sovereign frame full rasio 59/86 sama seri lain",d.on&&d.src.includes('litvm-frame-sovereign')&&d.nat[0]===720&&d.nat[1]===1200&&Math.abs(d.ratio-59/86)<0.01);
+ ck("detail Sovereign tanpa kaca atas-bawah",d.src.includes('v=detail-maskot-full-24des')&&d.edge[0]>100&&d.edge[1]>100,JSON.stringify(d.edge));
  shot=await cdp("Page.captureScreenshot",{format:"png"});
  writeFileSync("shots-frame-maskot-game-preview-24des/frame-maskot-full-detail-hp390.png",Buffer.from(shot.result.data,"base64"));
  ws.close();
