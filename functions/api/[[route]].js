@@ -5198,7 +5198,7 @@ const CARD_POOL = [
   ["silverchainarena","SR","litvm"],["neocontactrelay","SR","litvm"],
   ["mirrorofsilverchain","SR","litvm"],["silverchaindecree","SR","litvm"],
   ["arenacollapse","SR","litvm"],["silverchainveil","SR","litvm"],
-  ["skylinechainrunner","R","litvm"],["guardianknight","R","litvm"],["anchorchainhauler","R","litvm"],["embercircuitrunner","R","litvm"],["pocketsproutkeeper","R","litvm"],["shatterthesilverseal","R","litvm"],["mascotrally","R","litvm"],["silverchainbeacon","R","litvm"],
+  ["skylinechainrunner","R","litvm"],["guardianknight","R","litvm"],["anchorchainhauler","R","litvm"],["embercircuitrunner","R","litvm"],["pocketsproutkeeper","R","litvm"],["shatterthesilverseal","R","litvm"],["mascotrally","R","litvm"],["silverchainbeacon","R","litvm"],["silverchainsnare","R","litvm"],
 ];
 const CARD_INFO = Object.fromEntries(CARD_POOL.map(([id, rar, pack]) => [id, { rar, pack }]));
 /* Limit deck per kartu (8 kartu inti): 5 kartu Limit 2, sisanya 3.
@@ -9215,6 +9215,7 @@ const PVP_CARDS = {
   pocketsproutkeeper:["monster",3,1450,1200,"heal",0,"LITVM Mascot, Pocket Sprout Keeper"],
   shatterthesilverseal:["spell",0,0,0,"stkill",0,"Shatter the Silver Seal"],
   silverchainbeacon:["spell",0,0,0,"beaconsearch",0,"Silverchain Beacon"],
+  silverchainsnare:["trap",0,0,0,"snare",0,"Silverchain Snare"],
   mascotrally:["spell",0,0,0,"boost",0,"Mascot Rally"],
   guardianknight:["monster",5,2250,2300,"heal",0,"LITVM Mascot, Guardian Knight"],
   /* FUSION EXTRA DECK: bukan kartu box/deck/Collection */
