@@ -154,16 +154,26 @@ const CARDS={
  neosilverchainchampion:{name:"Neo Silverchain Champion",kind:"monster",fusion:true,lv:9,atk:3400,def:3000,attr:"LIGHT",ac:"#2f7bff",type:"Character / Fusion / Effect",rar:"FUSION",img:"litvm-neochampion",desc:"Contact Fusion: 1 UR LITVM Mascot + 2 Level 4 monsters. Shuffle the materials into the Deck. Cannot attack the turn it is Summoned. Once per turn: negate an opponent Spell/Trap activation. Returns to the Extra Deck at the End Phase of the next turn.",pack:"litvm",fx:"fusionnegate",materials:["silverchainsovereign","voidcircuitphantom","stormcointitan"]},
 };
 const PACKS={
+ litvm:{name:"LITVM Mascot",tag:"SERIES 05 · LITVM MASCOT",img:"litvm-sovereign",chase:"silverchainsovereign",acc:"#2f7bff",desc:"Silverchain Sovereign, Void Circuit Phantom and Stormcoin Titan. 24 cards plus the Neo Silverchain Champion Fusion chase, with Ritual Summon, Neo Contact Relay, Counter Traps and a Hand Trap."},
  myth:{name:"Mythic Legends",tag:"SERIES 01 · MYTHOLOGY MONSTERS",img:"hydra",chase:"fenrir",acc:"#2ee6c8",desc:"Hydra, Fenrir, Medusa and the beasts of legend. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
  gods:{name:"Pantheon of Gods",tag:"SERIES 02 · GOD MONSTERS",img:"zeus-v2",chase:"zeus",acc:"#ffc94d",desc:"Zeus, Odin, Poseidon and the gods themselves. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
  dragon:{name:"Dragonforge Ascendant",tag:"SERIES 03 · DRAGON MONSTERS",img:"aurelion",chase:"aurelion",acc:"#ff7a2f",desc:"Aurelion, Vexalith, Voltragon and the dragons of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. Dragon UR mint as LFDRAGON NFT."},
  mecha:{name:"Mecha Forge",tag:"SERIES 04 · MECHA MONSTERS",img:"aegisprime",chase:"aegisprime",acc:"#38c8ff",desc:"Aegis Prime, Voidreaper, Stormtitan and the engines of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. Mecha UR mint as LFMECHA NFT."},
- litvm:{name:"LITVM Mascot",tag:"SERIES 05 · LITVM MASCOT",img:"litvm-sovereign",chase:"silverchainsovereign",acc:"#2f7bff",desc:"Silverchain Sovereign, Void Circuit Phantom and Stormcoin Titan. 24 cards plus the Neo Silverchain Champion Fusion chase, with Ritual Summon, Neo Contact Relay, Counter Traps and a Hand Trap."}
 };
+/* lf-pack-maskot-atas-25des (Bos: pack maskot barisan atas semua di
+   Card, Builder Deck, Market, NFT, Shop): satu urutan seri bersama.
+   Urutan PACKS di atas sama persis daftar ini supaya semua grid yang
+   memakai Object.keys/entries(PACKS) otomatis maskot dulu. */
+const PACK_ORDER=["litvm","myth","gods","dragon","mecha"];
+const FUSION_DISPLAY_IDS=["neosilverchainchampion","typhon","allfather","eclipsedragon","omegaforge"];
+function packRank(pk){const i=PACK_ORDER.indexOf(pk);return i<0?PACK_ORDER.length:i}
+function cardPackRank(id){return packRank(CARDS[id]&&CARDS[id].pack)}
+function mascotFirstIds(ids){return [...ids].sort((a,b)=>cardPackRank(a)-cardPackRank(b))}
+function mascotFirstNfts(list){return [...(list||[])].sort((a,b)=>cardPackRank(a&&a.id)-cardPackRank(b&&b.id)||String(a&&a.token).localeCompare(String(b&&b.token),undefined,{numeric:true}))}
 const STARTER={pegasus:2,harpy:2,amaterasu:2,pyrewing:2,emberwhelp:2,pyrejet:2,emberbot:1,griffin:1,ares:1,cerberus:1,fenrir:1,ritelabyrinth:1,wratholympus:1,shattersnare:1,ambrosia:1,mirrormedusa:1,sealfates:1,nectargods:1,fieldmyth:1,fieldgods:1,fielddragon:1,fieldmecha:1}; /* 28 kartu: 13 monster Lv1-4 (anti-brick Mat ronde 4), 2 tribute Lv5-6, Cerberus, pasangan Ritual Fenrir, 6 spell/trap */
 
 const ATTR_ICON={LIGHT:"☀",DARK:"☾",FIRE:"♨",WATER:"≈",EARTH:"◆",SPELL:"✦",TRAP:"✧"};
-let S={gems:1000,coin:50,owned:{...STARTER},deck:{...STARTER},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,pack:"myth",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",deckSearch:"",deckSortMode:"atk",marketTab:"buy",shopTab:"shop",itemCat:"emote",shopRar:"all",banner:"myth",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,minting:false,rp:0,story:0,missions:null,name:"Guest",avatar:"assets/default-avatar.webp",profTab:"overview",predTab:"market",token:0,predStake:0,predTokenStake:0,predHist:[]};
+let S={gems:1000,coin:50,owned:{...STARTER},deck:{...STARTER},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,pack:"litvm",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",deckSearch:"",deckSortMode:"atk",marketTab:"buy",shopTab:"shop",itemCat:"emote",shopRar:"all",banner:"litvm",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,minting:false,rp:0,story:0,missions:null,name:"Guest",avatar:"assets/default-avatar.webp",profTab:"overview",predTab:"market",token:0,predStake:0,predTokenStake:0,predHist:[]};
 const FUSION_IDS=["typhon","allfather","eclipsedragon","omegaforge","neosilverchainchampion"];
 const FUSION_FORGE_IDS=["typhon","allfather","eclipsedragon","omegaforge"]; /* Neo Fusion NFT forge recipe belum ditentukan Bos: ordinary Extra Deck saja, jangan janjikan resep NFT */
 const BASE_CARD_IDS=Object.keys(CARDS).filter(id=>!CARDS[id].fusion&&!CARDS[id].token); /* 116 kartu utama (maskot 24 + 4 seri x23); +5 Fusion chase Extra Deck, Token bukan kartu koleksi */
@@ -2892,7 +2902,7 @@ function nftDirectHTML(){
  return Object.entries(PACKS).map(([k,pk])=>{
   return `
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg>${pk.name} — Direct · ${NFT_DIRECT_ODDS}%</div>
-  <div class="nftdirect">${nftPool(k).filter(id=>id!=="zeus").map(id=> /* lf-sam-b13: Zeus featured di atas, tidak dobel di grid Direct */`<div class="cell">
+  <div class="nftdirect">${nftPool(k).filter(id=>id!=="silverchainsovereign").map(id=> /* lf-pack-maskot-atas: Sovereign featured, tidak dobel di grid Direct */`<div class="cell">
     <div role="button" aria-label="View NFT detail" data-lf-onclick="h76" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${slabHTML(id,0)}</div>
     <button class="directbtn" data-lf-onclick="h77" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">
       BUY DIRECT · ${NFT_DIRECT_PRICE} zkLTC<small>${NFT_DIRECT_ODDS}% · no refund</small></button>
@@ -2900,7 +2910,7 @@ function nftDirectHTML(){
 }
 function nftShopHTML(){
  const mine=S.nfts.length?`<div class="shopsec">YOUR NFT · ${S.nfts.length} UR FOIL CARD${S.nfts.length>1?"S":""}</div>
-  <div class="shopcards">${S.nfts.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
+  <div class="shopcards">${mascotFirstNfts(S.nfts).map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
    <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${slabHTML(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("")}</div>`
   :`<div class="panel"><h3>No NFT yet</h3><p>Box always drops an NFT. Hits land here + Collection › NFT Foil.</p></div>`;
  return `<div class="shopsec2 nftsec"><span class="secic"><img class="cursecic" src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span>
@@ -2912,10 +2922,10 @@ function nftShopHTML(){
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 7.5h12M9.5 17.5h5"/><path d="m12 9.2.9 1.9 2.1.3-1.5 1.5.35 2.1L12 14l-1.85 1 .35-2.1L9 11.4l2.1-.3Z" fill="currentColor" stroke="none"/></svg>Single Pack — ${NFT_PACK_ODDS}% NFT</div>
   <div class="products">${Object.entries(PACKS).map(nftPackProd).join("")}</div>
   <div class="nftshowcase">
-   <div class="showwrap" role="button" aria-label="View NFT detail" data-lf-onclick="h79">${slabHTML("zeus",0)}</div>
-   <div><h3>Zeus, King of Olympus — featured</h3><p>UR-only foil NFT · Pantheon series. Full-art rainbow foil. Box always drops one.</p>
+   <div class="showwrap" role="button" aria-label="View NFT detail" data-lf-onclick="h79">${slabHTML("silverchainsovereign",0)}</div>
+   <div><h3>LITVM Mascot, Silverchain Sovereign — featured</h3><p>UR-only foil NFT · LITVM Mascot series. Full-art rainbow foil. Box always drops one.</p>
     <span class="foilhint">◈ Gyro slab + foil — tilt your phone, the whole case moves</span>
-    <button class="directbtn" data-lf-onclick="h77" data-lf-args-click="${encodeURIComponent(JSON.stringify(["zeus"]))}">BUY DIRECT · ${NFT_DIRECT_PRICE} zkLTC<small>${NFT_DIRECT_ODDS}% · no refund</small></button></div>
+    <button class="directbtn" data-lf-onclick="h77" data-lf-args-click="${encodeURIComponent(JSON.stringify(["silverchainsovereign"]))}">BUY DIRECT · ${NFT_DIRECT_PRICE} zkLTC<small>${NFT_DIRECT_ODDS}% · no refund</small></button></div>
   </div>
   ${nftDirectHTML()}
   <div id="gacha-history"></div>
@@ -4786,7 +4796,7 @@ async function loadHolderPool(){
 }
 function renderShop(){
  if(!["shop","nft","item","special","marketplace"].includes(S.shopTab))S.shopTab="shop";
- if(!PACKS[S.banner])S.banner="myth";
+ if(!PACKS[S.banner])S.banner="litvm";
  const tabs=[["shop",'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.6 4h12.8L20 9.5"/><path d="M3.5 9.5a2.6 2.6 0 0 0 5.2 0 2.6 2.6 0 0 0 5.2 0 2.6 2.6 0 0 0 5.2 0 2.45 2.45 0 0 0 1.4-2.2"/><path d="M5.5 12.5V20h13v-7.5"/><path d="M9.5 20v-4.5h5V20"/></svg>',"Shop"], ["nft",'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 17.5 8 12 21.2 6.5 8Z"/><path d="M6.5 8h11M12 2.8 9.3 8l2.7 13.2L14.7 8Z"/><path d="M18.8 2.6v2.4M17.6 3.8h2.4"/></svg>',"NFT Gacha"], ["marketplace",'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5V20h15v-9.5"/><path d="M3.5 6.5 5 3.5h14l1.5 3c0 1.7-1.3 3-3 3-1.2 0-2.3-.7-2.8-1.8-.5 1.1-1.6 1.8-2.7 1.8s-2.2-.7-2.7-1.8C8.8 8.8 7.7 9.5 6.5 9.5c-1.7 0-3-1.3-3-3z"/><path d="M9.5 20v-5h5v5"/><circle cx="17.2" cy="16.8" r="2.3"/><path d="M17.2 15.9v1.8M16.6 16.4h1.2"/></svg>',"Marketplace"], ["item",'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 5.2v5.3c0 4.6 3 8 7 10.5 4-2.5 7-5.9 7-10.5V5.2Z"/><path d="m9.2 14.8 5.6-5.6M13.4 7.8l2.8 2.8M8 16l-1.2 2.2L9 17"/></svg>',"Item"], ["special",'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="M12 11.2l.9 1.8 2 .3-1.45 1.4.35 2L12 15.8l-1.8.9.35-2L9.1 13.3l2-.3Z"/></svg>',"Special"]]; /* lf-shop-tabs-premium + lf-marketplace-shop + lf-marketplace-sebelah-nftgacha-23des (Bos: Marketplace sebelah NFT Gacha) */
  lfSetHTML($("#shopnav"),tabs.map(([k,ic,l])=>`<button class="navtab ${S.shopTab===k?"on":""}" data-lf-onclick="h92" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="${l}"><span class="nic">${ic}</span><span class="nlab">${l}</span></button>`).join(""));
  /* lf-shop-no-hscroll: JANGAN scrollIntoView tab aktif — 6 tab grid muat semua,
@@ -4827,7 +4837,7 @@ function renderShop(){
   body=cosmeticsShopHTML();
  }else if(S.shopTab==="special"){
   body=`<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg></span><div><div class="secname">Special</div><div class="secsub">Ultra Rare chase cards · UR 2% · SR 25% · R 73%</div></div></div>
-   <div class="shopcards">${Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR").map(id=>`
+   <div class="shopcards">${mascotFirstIds(Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR")).map(id=>`
      <div class="cell ${S.owned[id]?"":"unowned"}" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${S.owned[id]?`<span class="ownbadge">×${S.owned[id]}</span>`:""}${cardHTML(id,{small:true})}</div>`).join("")}</div>
    <div class="panel premium"><h3>◈ Ultra Rare — The Only NFT Tier</h3><p>UR NFT are just 3 per series pack (Silverchain Vanguard is an ordinary UR from LITVM Mascot packs, not an NFT yet), full-art action artwork, animated foil and effects, numbered token. Booster Box (${NFT_BOX_PRICE} zkLTC) is 100% NFT, Single Pack only ${NFT_PACK_ODDS}%, direct buy ${NFT_DIRECT_PRICE} zkLTC (50% of box) at ${NFT_DIRECT_ODDS}% rate.</p>
    <button class="bigbtn" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h99">OPEN NFT GACHA</button></div>`;
@@ -4905,11 +4915,11 @@ function renderShop(){
   <button class="nftlink" data-lf-onclick="h110"><span>◈ NFT Gacha — Box 100% NFT · Fusion 10%</span><span>›</span></button>
   ${(()=>{const o=fusionOddsText();return `<div class="panel premium shopfusion"><h3>◈ Ordinary Fusion Cards — Extra Deck</h3>
    <p>Not free and not in the main deck: ordinary Fusion cards drop <b>only from the NFT Gacha Box</b> (0.10 zkLTC) — <b>${o.box}% per Box</b> for 1 random Fusion of the ${FUSION_IDS.length}, on top of the guaranteed NFT + 15 bonus cards. Shop packs never contain Fusion. Then Fusion Summon it with its named UR material + 2 Level 4 monsters face-up on your field (Neo Silverchain Champion: any 1 UR LITVM Mascot, Contact Fusion). Locked Fusion cards stay visible in Collection, Deck Builder and your Extra Deck, but cannot be summoned until you own the card.</p>
-   <div class="shopfusion-recipes">${FUSION_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>NFT Gacha Box ${o.box}% · Summon: ${fusionSummonNeed(id)}</span><em>${fusionStatusText(id)}</em></div>`).join("")}</div>
+   <div class="shopfusion-recipes">${FUSION_DISPLAY_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>NFT Gacha Box ${o.box}% · Summon: ${fusionSummonNeed(id)}</span><em>${fusionStatusText(id)}</em></div>`).join("")}</div>
    <p>Extra Deck holds <b>1 copy</b>. Duplicates above 1 burn for <b>1,000 Gems</b> each under the daily duplicate cap. Owning a matching <b>Fusion NFT</b> also unlocks its ordinary card where Fusion NFT forge is open.</p></div>`})()}
   <div class="panel premium shopfusion"><h3>◈ NFT Fusion — 4x Prediction Gems</h3>
    <p>Burn 2 material UR NFTs + <b>${AEGIS_IC} 1,000 AEGIS</b> → 1 Fusion NFT, <b>100% success</b>. Fusion holders win Prediction Gems <b>4x</b> (UR NFT 2x).</p>
-   <div class="shopfusion-recipes">${FUSION_FORGE_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>${fusionMatNames(id)}</span><em>ATK ${CARDS[id].atk.toLocaleString("en-US")}</em></div>`).join("")}<div class="shopfusion-row"><b>Neo Silverchain Champion</b><span>Fusion NFT forge not open yet — ordinary Extra Deck card from NFT Gacha Box</span><em>ATK 3,400</em></div></div>
+   <div class="shopfusion-recipes"><div class="shopfusion-row"><b>Neo Silverchain Champion</b><span>Fusion NFT forge not open yet — ordinary Extra Deck card from NFT Gacha Box</span><em>ATK 3,400</em></div>${FUSION_FORGE_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>${fusionMatNames(id)}</span><em>ATK ${CARDS[id].atk.toLocaleString("en-US")}</em></div>`).join("")}</div>
    <button class="bigbtn shopfusion-btn" data-lf-onclick="h18">GO TO FUSION · 1,000 AEGIS · 100%</button></div>
   <div class="rarfilter" role="tablist" aria-label="Filter by rarity">${[["all","All Cards"],["UR","★ Ultra Rare"],["SR","Super Rare"],["R","Rare"]].map(([r,l])=>`<button class="${S.shopRar===r?"on":""}" data-lf-onclick="h111" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(r)]))}">${l}</button>`).join("")}</div>
   ${Object.entries(PACKS).map(([k,pk])=>{const all=BASE_CARD_IDS.filter(id=>CARDS[id].pack===k);
@@ -5255,7 +5265,7 @@ function combineHTML(){
  const aegisCost=LF_CFG.combineAegisCost??5;
  if(!req)return `<div class="combinepanel"><h3>◈ Combine → NFT</h3><p>Loading combine rules from the server…</p></div>`;
  const pityOdds=LF_CFG.combinePityOdds||[50,75,100];
- const urs=Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"&&id!=="silverchainvanguard");
+ const urs=mascotFirstIds(Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"&&id!=="silverchainvanguard"));
  const rows=urs.map(id=>{
   const have=S.owned[id]||0,mintReady=(LF_CFG.urCards||[]).includes(id),ready=mintReady&&have>=req&&S.coin>=cost&&S.token>=aegisCost;
   const pity=(S.combinePity&&S.combinePity[id])||null;
@@ -5521,7 +5531,7 @@ function dupeExcess(){
    .map(id=>({id,rar:"FUSION",have:fusionOrdinaryQty(id),keep:1,
               excess:fusionOrdinaryQty(id)-1,
               gems:(fusionOrdinaryQty(id)-1)*fusionRate})),
- ].sort((a,b)=>({FUSION:0,UR:1,SR:2,R:3}[a.rar]-{FUSION:0,UR:1,SR:2,R:3}[b.rar])||b.excess-a.excess);
+ ].sort((a,b)=>({FUSION:0,UR:1,SR:2,R:3}[a.rar]-{FUSION:0,UR:1,SR:2,R:3}[b.rar])||cardPackRank(a.id)-cardPackRank(b.id)||b.excess-a.excess);
  return {keep,rates,fusionRate,rows,dailyCap:cfg.dailyCap??1500,
          totalCards:rows.reduce((a,r)=>a+r.excess,0),
          totalGems:rows.reduce((a,r)=>a+r.gems,0)};
@@ -5547,7 +5557,7 @@ function burnMenuHTML(){
  const nftPanel=`<div class="burnpanel"><h3>◈ Burn NFT Cards</h3>
   <p>Burning an NFT is permanent: UR NFT pays <b>${AEGIS_IC} 1,000 AEGIS</b>, Fusion NFT pays <b>${AEGIS_IC} 2,500 AEGIS</b> (in-game balance, spendable in game). Your wallet signs the burn transaction on-chain.</p>
   ${S.nfts.length?"":`<p class="burnempty">No NFT cards yet — mint one from Combine or the NFT Gacha in the Shop.</p>`}</div>`;
- const nftCells=S.nfts.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
+ const nftCells=mascotFirstNfts(S.nfts).map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
    <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("");
  return dupePanel+nftPanel+nftCells;
 }
@@ -5610,7 +5620,7 @@ async function loadFusionOrders(force){
 function fusionCombineHTML(){
  const cfg=fusionCfg(),cost=cfg.cost,odds=cfg.odds;
  if(!LF_FUSION.loaded)loadFusionOrders();
- const rows=FUSION_IDS.map(fid=>{
+ const rows=FUSION_DISPLAY_IDS.map(fid=>{
   const c=CARDS[fid],mats=(cfg.recipes&&cfg.recipes[fid])||(FUSION_FORGE_IDS.includes(fid)?c.materials:[]),order=fusionActiveOrder(fid);
   if(!mats.length)return `<div class="fusionrow">
    <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img class="litvmfusionframe" src="${fusionFrameSrc(fid)}" alt="${c.name}" loading="lazy"></button>
@@ -5850,14 +5860,14 @@ function renderCollection(){
   return;
  }
  if(S.colTab==="fusion"){
-  const mine=S.nfts.filter(n=>nftIsFusion(n));
+  const mine=mascotFirstNfts(S.nfts.filter(n=>nftIsFusion(n)));
   $("#colsub").textContent="Forge a Fusion NFT · 100% success · 4x Prediction Gems";
   lfSetHTML($("#colgrid"),colBanner("omegaforge","FUSION NFT","Forge \u00b7 100% success \u00b7 4x Gems")+fusionCombineHTML()+(mine.length?mine.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
     <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join(""):""));
   return;
  }
  if(S.colTab==="nft"){
-  const mine=S.nfts;
+  const mine=mascotFirstNfts(S.nfts);
   $("#colsub").textContent=S.nfts.length
    ?`${S.nfts.length} NFT foil card${S.nfts.length>1?"s":""} in your LitVM wallet · UR NFT burn = 1,000 AEGIS · Fusion NFT = 4x Prediction Gems`
    :"NFT foil cards live here, separate from coin cards";
@@ -5978,7 +5988,7 @@ function deckSort(a,b){const x=CARDS[a],y=CARDS[b];
    membuka carousel kartu seri geser samping, BUILD menyusun deck
    20-30 dari seri itu saja memakai copy terbaik yang dimiliki. */
 let lfBuildSeriesOpen=false;
-const LF_SERIES_ORDER=["litvm","gods","myth","dragon","mecha"];
+const LF_SERIES_ORDER=PACK_ORDER;
 const LF_SERIES_ICON={litvm:"L",gods:"\u03a8",myth:"\u2726",dragon:"\u25c6",mecha:"\u2699"};
 function lfSeriesOwned(pk){return BASE_CARD_IDS.filter(id=>CARDS[id].pack===pk&&S.owned[id]>0).length}
 function lfSeriesTotal(pk){return BASE_CARD_IDS.filter(id=>CARDS[id].pack===pk).length}
@@ -6018,7 +6028,7 @@ function renderDeck(){
  const status=ready?"✓ Ready to duel!"
    :total<20?"Add "+(20-total)+" more card"+(20-total>1?"s":"")+" — a deck needs 20–30 cards."
    :"Remove "+(total-30)+" card"+(total-30>1?"s":"")+" — a deck holds 30 at most.";
- const trayIds=Object.keys(S.deck).filter(id=>S.deck[id]>0).sort(deckSort);
+ const trayIds=Object.keys(S.deck).filter(id=>S.deck[id]>0).sort((a,b)=>cardPackRank(a)-cardPackRank(b)||deckSort(a,b));
  $("#decktray").innerHTML=`
   <div class="deckslotpanel">${deckSlotTabsHTML()}</div>
   <div class="deckmainpanel">
@@ -6046,7 +6056,7 @@ function renderDeck(){
  const exTray=document.createElement("div");exTray.className="decktray extratray";
  const _fOwned=fusionUnlockedIds().length;
  exTray.innerHTML=`<div class="trayhead"><b>FUSION EXTRA DECK</b><span class="traychips"><span>${_fOwned} / ${FUSION_IDS.length} OWNED</span></span></div>
-  <div class="traygrid">${FUSION_IDS.map(id=>{const un=fusionUnlocked(id),q=fusionOrdinaryQty(id);
+  <div class="traygrid">${FUSION_DISPLAY_IDS.map(id=>{const un=fusionUnlocked(id),q=fusionOrdinaryQty(id);
    return `<button class="traycard fusion${id==="neosilverchainchampion"?" litvmfusion":""}${un?"":" fusionlocked"}" data-lf-onclick="h128" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="${CARDS[id].name}, ${fusionStatusText(id)}, Fusion Summon needs ${fusionSummonNeed(id)}"><img src="${fusionFrameSrc(id)}" alt="${CARDS[id].name}" loading="lazy"><span class="tatk">${un?"✓ OWNED"+(q>1?" ×"+q:""):"🔒 NFT BOX"}</span></button>`}).join("")}</div>`;
  $("#decktray").after(exTray);
  if(_stripX){const _newStrip=document.querySelector("#decktray .traygrid");
@@ -6069,7 +6079,7 @@ function renderDeckGrid(){
   if(mode==="rarity")return RAR[y.rar]-RAR[x.rar]||(y.atk||0)-(x.atk||0)||x.name.localeCompare(y.name);
   if(mode==="level")return (y.lv||0)-(x.lv||0)||(y.atk||0)-(x.atk||0)||x.name.localeCompare(y.name);
   return (y.atk||-1)-(x.atk||-1)||x.name.localeCompare(y.name)};
- const ids=BASE_CARD_IDS.filter(id=>S.owned[id]>0&&(S.deckFilter==="all"||CARDS[id].kind===S.deckFilter)&&(!q||CARDS[id].name.toLowerCase().includes(q))).sort(gridSort);
+ const ids=BASE_CARD_IDS.filter(id=>S.owned[id]>0&&(S.deckFilter==="all"||CARDS[id].kind===S.deckFilter)&&(!q||CARDS[id].name.toLowerCase().includes(q))).sort((a,b)=>cardPackRank(a)-cardPackRank(b)||gridSort(a,b)); /* lf-pack-maskot-atas: kartu maskot barisan atas grid Builder, sort pilihan berlaku di dalam seri */
  $("#deckgrid").innerHTML=ids.length?ids.map(id=>{
   const inDeck=S.deck[id]||0,max=Math.min(deckLimit(id),S.owned[id]),c=CARDS[id];
   return `<div class="cell ${inDeck?"indeck":"notdeck"}">
@@ -6201,7 +6211,7 @@ let MKT_RAR="all";
 function mktRarFilter(r){MKT_RAR=r;sfx("click");delete mktCache.buy;renderMarket()}
 function mktLiveListings(){
  return Object.values(MKT.listings).filter(m=>!m.mine&&CARDS[m.card]&&!mktUrBlocked(m.card))
-  .sort((a,b)=>a.price-b.price||CARDS[a.card].name.localeCompare(CARDS[b.card].name))}
+  .sort((a,b)=>a.price-b.price||cardPackRank(a.card)-cardPackRank(b.card)||CARDS[a.card].name.localeCompare(CARDS[b.card].name))}
 function mktGroupedCards(list){
  const by={};
  for(const m of list){
@@ -6209,7 +6219,7 @@ function mktGroupedCards(list){
   by[m.card].qty++;
   if(m.price<by[m.card].m.price)by[m.card].m=m;
  }
- return Object.values(by).sort((a,b)=>a.m.price-b.m.price||
+ return Object.values(by).sort((a,b)=>a.m.price-b.m.price||cardPackRank(a.m.card)-cardPackRank(b.m.card)||
   CARDS[a.m.card].name.localeCompare(CARDS[b.m.card].name));
 }
 function mktSortBar(count,label){
@@ -6255,7 +6265,7 @@ function renderMarket(){
      sendiri. Fusion/Token tidak pernah dijual di sini; NFT rental
      tetap escrow treasury dan tidak ikut terjual. */
   const ids=Object.keys(CARDS).filter(id=>S.owned[id]>0&&!CARDS[id].fusion&&!CARDS[id].token&&!mktUrBlocked(id))
-   .sort((a,b)=>({SR:0,R:1}[CARDS[a].rar]-{SR:0,R:1}[CARDS[b].rar])||deckSort(a,b));
+   .sort((a,b)=>cardPackRank(a)-cardPackRank(b)||({SR:0,R:1}[CARDS[a].rar]-{SR:0,R:1}[CARDS[b].rar])||deckSort(a,b));
   mktSetBody(status
   /* lf-your-listings-my-listings-saja: daftar listing sendiri dihapus dari SELL CARDS, cukup MY LISTINGS (Bos 21 Des) */
   +`<div class="decksec">SELL A CARD <small>SR <span class="dia">◆</span> 140 · R <span class="dia">◆</span> 50</small></div>
@@ -6306,9 +6316,9 @@ async function renderMyListings(){
   delete mktCache.mine;
   mktSetBody(`<div class="panel" data-lf-style="margin:0"><h3>Could not load your listings</h3><p>Connection hiccup — your listings are safe on the server.</p><button class="mktbtn" data-lf-onclick="h140">RETRY</button></div>`,false);
   return}
- const openCards=MKT_HISTORY.filter(h=>h.status==="open"&&!mktUrBlocked(h.card));
- const soldCards=MKT_HISTORY.filter(h=>h.status==="sold");
- const nftMine=(NFTMKT.history||[]).filter(h=>h.role==="seller");
+ const openCards=MKT_HISTORY.filter(h=>h.status==="open"&&!mktUrBlocked(h.card)).sort((a,b)=>cardPackRank(a.card)-cardPackRank(b.card));
+ const soldCards=MKT_HISTORY.filter(h=>h.status==="sold").sort((a,b)=>cardPackRank(a.card)-cardPackRank(b.card));
+ const nftMine=(NFTMKT.history||[]).filter(h=>h.role==="seller").sort((a,b)=>cardPackRank(a.cardId)-cardPackRank(b.cardId));
  mktSetBody(`
   <div class="decksec">MY CARD LISTINGS <small>${openCards.length} live</small></div>
   ${openCards.length?`<div class="mktgrid">${openCards.map(h=>`
@@ -6460,8 +6470,10 @@ async function renderNftMarket(){
  if(S.marketTab!=="nft")return;
  const _nftTab=$("#mkttab-nft");if(_nftTab)_nftTab.textContent="◈ NFT MARKET · "+NFTMKT.listings.length; /* lf-marketplace-termurah */
  const mine=NFTMKT.history.filter(h=>h.role==="seller"&&
-  ["awaiting_escrow","open","reserved","sold_pending_release","returning"].includes(h.status));
- const hist=NFTMKT.history.filter(h=>!mine.includes(h));
+  ["awaiting_escrow","open","reserved","sold_pending_release","returning"].includes(h.status))
+  .sort((a,b)=>cardPackRank(a.cardId)-cardPackRank(b.cardId));
+ const hist=NFTMKT.history.filter(h=>!mine.includes(h))
+  .sort((a,b)=>cardPackRank(a.cardId)-cardPackRank(b.cardId));
  /* lf-marketplace-termurah: NFT kartu sama + mata uang sama digabung,
     wakilnya yang termurah; AEGIS termurah dulu, lalu zkLTC termurah. */
  const nftGroups=(()=>{const by={};
@@ -6471,7 +6483,7 @@ async function renderNftMarket(){
    if(Number(l.price)<Number(by[k].l.price))by[k].l=l;}
   return Object.values(by).sort((a,b)=>
    (a.l.currency==="aegis"?0:1)-(b.l.currency==="aegis"?0:1)||
-   Number(a.l.price)-Number(b.l.price)||
+   Number(a.l.price)-Number(b.l.price)||cardPackRank(a.l.cardId)-cardPackRank(b.l.cardId)||
    CARDS[a.l.cardId].name.localeCompare(CARDS[b.l.cardId].name));})();
  const nftLowest={};
  for(const g of nftGroups)if(nftLowest[g.l.currency]==null)nftLowest[g.l.currency]=Number(g.l.price);
@@ -6586,7 +6598,7 @@ async function renderNftRent(){
   </div>`};
  /* lf-marketplace-termurah: sewa termurah paling depan (UR sebelum
     Fusion), bukan Fusion duluan; urut mengikuti durasi terpilih. */
- const rentIds=[...RENT_NFT_IDS].sort((a,b)=>rentPrice(a,days)-rentPrice(b,days)||
+ const rentIds=[...RENT_NFT_IDS].sort((a,b)=>rentPrice(a,days)-rentPrice(b,days)||cardPackRank(a)-cardPackRank(b)||
   CARDS[a].name.localeCompare(CARDS[b].name));
  const rentLowest=rentIds.length?rentPrice(rentIds[0],days):null;
  mktSetBody(rentModeTabs()+`
@@ -6682,7 +6694,7 @@ async function renderPlayerRent(){
    <button class="mktbtn rentbtn ${can?"sell":"cant"}" ${PLAYERRENT.busy||!can?"disabled":""}
     ${can?`data-lf-onclick="h318" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}"`:""}>${label}</button>
   </div>`};
- const cand=PLAYERRENT.candidates||[];
+ const cand=[...(PLAYERRENT.candidates||[])].sort((a,b)=>cardPackRank(a.cardId)-cardPackRank(b.cardId));
  const first=cand[0];
  const defPrices=first&&first.fusion?{1:25,7:125,30:400}:{1:10,7:50,30:150};
  const rentOut=el.eligible&&el.slots>0&&cand.length?`
@@ -6706,8 +6718,8 @@ async function renderPlayerRent(){
      :esc(el.reason||"All your spare NFTs are already listed. One NFT always stays with you as your holder NFT.")}
    ${el.totalNfts!=null?`<br>Your NFTs: <b>${el.totalNfts}</b> · rent-out slots: <b>${el.slots||0}</b>`:""}</p>
   </div>`;
- const myListings=PLAYERRENT.listings.filter(l=>l.mine);
- const myRentals=(PLAYERRENT.rentals||[]).filter(r=>r.role==="owner");
+ const myListings=PLAYERRENT.listings.filter(l=>l.mine).sort((a,b)=>cardPackRank(a.cardId)-cardPackRank(b.cardId));
+ const myRentals=(PLAYERRENT.rentals||[]).filter(r=>r.role==="owner").sort((a,b)=>cardPackRank(a.cardId)-cardPackRank(b.cardId));
  const mineRows=myRentals.map(r=>`<div class="prentrow">
    <span><b>${esc(CARDS[r.cardId]?CARDS[r.cardId].name.split(",")[0]:r.cardId)} NFT #${r.tokenId}</b>
    · ${r.status} · until ${new Date(r.expiresAt).toLocaleDateString()}</span>
@@ -6727,7 +6739,7 @@ async function renderPlayerRent(){
   <div class="decksec">PLAYER NFT FOR RENT <small>${PLAYERRENT.listings.length} listing${PLAYERRENT.listings.length===1?"":"s"} · cheapest first</small></div>
   ${PLAYERRENT.listings.length
     ?`<div class="mktgrid rentgrid">${[...PLAYERRENT.listings]
-      .sort((a,b)=>Number(a.prices[days])-Number(b.prices[days])).map(cell).join("")}</div>`
+      .sort((a,b)=>Number(a.prices[days])-Number(b.prices[days])||cardPackRank(a.cardId)-cardPackRank(b.cardId)).map(cell).join("")}</div>`
     :`<div class="rentnote">No player NFT listed yet. Owners with at least 2 NFTs can rent out their spare NFT above.</div>`}
   ${myListings.length||mineRows?`<div class="decksec">MY RENTALS OUT</div>
    ${myListings.map(l=>`<div class="prentrow">
@@ -9882,7 +9894,7 @@ function extraTap(){
   for(const id of ownedIds)
    if(!p.extra.includes(id)&&!(p.extraSummoned||[]).includes(id)&&
       !p.monsters.some(m=>m&&m.id===id))p.extra.push(id)}
- const cells=FUSION_IDS.map(id=>{
+ const cells=FUSION_DISPLAY_IDS.map(id=>{
    const c=CARDS[id],owned=ownedIds.includes(id),inExtra=(p.extra||[]).includes(id),mats=!!fusionZones(p,id),ok=canAct&&owned&&inExtra&&mats;
    const short=c.name.split(",")[0];
    const label=!owned?"🔒 LOCKED · NFT GACHA BOX 10%"
@@ -15893,7 +15905,7 @@ function renderProfile(){
  if(S.profTab==="nft"){
   body=nftCase+`<div class="panel"><h3>My NFT Collection — ${S.nfts.length} NFT</h3>
    <p>NFTs are the highest tier only (UR), 3 cards per series, full-art action artwork with animated rainbow foil and sparkle effects. NFT holders stake $AEGIS in Predictions and win token + Gems 2x (owned Fusion NFT 4x; rental 2x, cap 500 Gems/day).</p>
-   ${S.nfts.length?`<div class="nftgrid">${S.nfts.map(n=>`<div class="slot" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}"><span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("")}</div>`
+   ${S.nfts.length?`<div class="nftgrid">${mascotFirstNfts(S.nfts).map(n=>`<div class="slot" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}"><span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("")}</div>`
     :`<button class="bigbtn" data-lf-style="margin:14px 0 0;width:100%" data-lf-onclick="h99">Gacha Box</button>`}
   </div>
   <div class="panel"><h3>LiteForge Testnet</h3><p>${S.wallet&&S.wallet.linked?`Wallet linked: <b>${esc(S.wallet.addr)}</b> (chain 4441). Combine ${LF_CFG.combineRequired??"…"} UR copies to mint a real testnet NFT.`:"Wallet not connected yet. Connect your EVM wallet on LitVM LiteForge testnet (chain 4441) to link it and mint combine NFTs."} $AEGIS balance (in-game): <b>${AEGIS_IC} ${fmtLedgerAegis(S.token)}</b> · net $AEGIS from Predictions: <b>${AEGIS_IC} ${fmtLedgerAegis(S.predAegisEarned||0)}</b>.</p>
@@ -16216,8 +16228,8 @@ function findAccountRecord(accounts,user,hash){
  const i=(acc.conflicts||[]).findIndex(c=>c.hash===hash);
  return i>=0?{key:key,account:acc.conflicts[i],conflictIndex:i}:null}
 function freshState(name){return{gems:1000,coin:50,owned:{...STARTER},deck:{...STARTER},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,
- pack:"myth",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",marketTab:"buy",
- shopTab:"shop",itemCat:"emote",shopRar:"all",banner:"myth",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,
+ pack:"litvm",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",marketTab:"buy",
+ shopTab:"shop",itemCat:"emote",shopRar:"all",banner:"litvm",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,
  minting:false,rp:0,story:0,missions:null,name:name||"Guest",avatar:"assets/default-avatar.webp",
  profTab:"overview",predTab:"market",token:0,predStake:0,predTokenStake:0,predHist:[]}}
 function serializeSave(){const d={...S};delete d.minting;
@@ -16263,6 +16275,7 @@ function applySave(data,name){
  ["gems","coin","token","rp","wins","losses","story","nftSeq"].forEach(k=>{
   const n=+S[k];S[k]=isFinite(n)&&n>=0?Math.floor(n):freshState(name)[k]});
  S.homeBgmVolume=homeBgmPct();
+ S.pack="litvm";S.banner="litvm"; /* lf-pack-maskot-atas: hero Shop selalu maskot saat masuk */
  if(typeof S.name!=="string"||!S.name.trim())S.name=name||"Guest";
  S.name=S.name.slice(0,16);
  if(typeof S.avatar!=="string"||S.avatar.length>220000||

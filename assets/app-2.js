@@ -18,12 +18,13 @@ function lfMode(m){lfModeName=m;
  if(en)en.style.display=m==="register"?"flex":"none";
  document.getElementById("lf-err").textContent="";}
 function lfApply(data){
- const d={gems:1000,coin:50,token:0,owned:{},deck:{},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,pack:"myth",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",
-  filter:"all",deckFilter:"all",marketTab:"buy",shopTab:"shop",shopRar:"all",banner:"myth",history:[],colTab:"coin",
+ const d={gems:1000,coin:50,token:0,owned:{},deck:{},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,pack:"litvm",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",
+  filter:"all",deckFilter:"all",marketTab:"buy",shopTab:"shop",shopRar:"all",banner:"litvm",history:[],colTab:"coin",
   wallet:null,nfts:[],nftSeq:0,minting:false,rp:0,story:0,missions:null,profTab:"overview",
   predTab:"market",predStake:0,predTokenStake:0,predHist:[],
   name:data.username,avatar:"assets/hero.webp",profileBorder:"",showcaseNft:"",showcaseManual:false};
  S=Object.assign(d,data.state||{});
+ S.pack="litvm";S.banner="litvm"; /* lf-pack-maskot-atas: hero Shop selalu maskot saat masuk */
  S.minting=false; /* transient UI flag: a saved true once froze NFT buttons on OPENING… */
  if(!Array.isArray(S.nfts))S.nfts=[];
  if(!Array.isArray(S.predHist))S.predHist=[];
