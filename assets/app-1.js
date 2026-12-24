@@ -1423,7 +1423,7 @@ function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.que
    server, langsung duel BOT lokal. */
 function startCasual(){if(!lfAuthed){startDuel();return}pvpFindMatch("casual")}
 function playHome(){if(homePlayMode==="pvp")go("pvp");else startCasual()}
-const HERO_CARDS=[...FUSION_IDS,"zeus","hydra","aurelion","aegisprime","fenrir","voidragon","voidreaper"].slice(0,12); /* Home: Fusion NFT premium tampil pertama (Bos 19 Des), total tetap 12 slide anti lag */
+const HERO_CARDS=[...FUSION_IDS,"fenrir","zeus","aurelion","aegisprime","silverchainvanguard"]; /* Home (Bos 25 Des): 5 Fusion + UR tertinggi tiap seri (Myth Fenrir 2900, Gods Zeus 2900, Dragon Aurelion 2900, Mecha Aegis Prime 2900, LITVM Vanguard 3000) = 10 slide, biar tidak banyak-banyak */
 let heroIdx=0,heroTimer=null,heroTouchX=null,heroSwiped=false;
 function heroShow(i,anim){
  heroIdx=(i+HERO_CARDS.length)%HERO_CARDS.length;
