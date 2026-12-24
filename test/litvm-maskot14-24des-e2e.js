@@ -9,15 +9,15 @@ const app = fs.readFileSync(path.join(root, "assets/app-1.js"), "utf8");
 const srv = fs.readFileSync(path.join(root, "functions/api/[[route]].js"), "utf8");
 
 const ids = [...app.matchAll(/^\s+(\w+):\{name:"[^"]+"[^\n]*pack:"litvm"/gm)].map(m => m[1]);
-ck("frontend: 23 kartu seri + 1 Neo Fusion chase litvm", ids.length === 24 && ids.includes("neosilverchainchampion"));
+ck("frontend: 24 kartu seri + 1 Neo Fusion chase litvm", ids.length === 25 && ids.includes("neosilverchainchampion"));
 ck("frontend: Twinblade TIDAK dipasang (kata di komentar saja)", !/silverchaintwinblade|litvm-twinblade/i.test(app) && !/silverchaintwinblade/i.test(srv));
 ck("frontend: 3 UR sovereign/phantom/stormcoin",
   ["silverchainsovereign", "voidcircuitphantom", "stormcointitan"].every(id =>
     new RegExp(`${id}:\\{[^\\n]*rar:"UR"[^\\n]*pack:"litvm"`).test(app)));
 ck("frontend: pack LITVM Mascot terdaftar", app.includes('litvm:{name:"LITVM Mascot"'));
 const imgs = [...app.matchAll(/img:"(litvm-[^"]+)"[^\n]*pack:"litvm"/g)].map(m => m[1]);
-ck("artwork: 24 gambar beda + file art/card-sm ada",
-  new Set(imgs).size === 24 && imgs.every(n =>
+ck("artwork: 25 gambar beda + file art/card-sm ada",
+  new Set(imgs).size === 25 && imgs.every(n =>
     fs.existsSync(path.join(root, "assets", `${n}.webp`)) &&
     fs.existsSync(path.join(root, "assets/card-sm", `${n}.webp`))));
 ck("artwork: 11 hologram monster ada (holo + holo-sm)",
@@ -26,9 +26,9 @@ ck("artwork: 11 hologram monster ada (holo + holo-sm)",
     fs.existsSync(path.join(root, "assets/holo", `${n}.webp`)) &&
     fs.existsSync(path.join(root, "assets/holo-sm", `${n}.webp`)) &&
     fs.statSync(path.join(root, "assets/holo-sm", `${n}.webp`)).size > 0));
-ck("server: 23 kartu di CARD_POOL litvm",
-  (srv.match(/\["\w+","(?:UR|SR|R)","litvm"\]/g) || []).length === 23);
-ck("server: 24 kartu litvm di PVP_CARDS (23 seri + Neo Fusion)",
+ck("server: 24 kartu di CARD_POOL litvm",
+  (srv.match(/\["\w+","(?:UR|SR|R)","litvm"\]/g) || []).length === 24);
+ck("server: 25 kartu litvm di PVP_CARDS (24 seri + Neo Fusion)",
   ids.every(id => new RegExp(`^\\s+${id}:\\["(?:monster|spell|trap)"`, "m").test(srv)));
 ck("server: limit Guardian/Relay/Veil = 2",
   /brandsguardian: 2/.test(srv) && /neocontactrelay: 2/.test(srv) &&
@@ -77,5 +77,12 @@ ck("024 Neo Silverchain Champion Fusion Lv9 3400/3000 client+server+frame, bukan
   !srv.includes('["neosilverchainchampion","UR","litvm"]') &&
   fs.existsSync(path.join(root, "assets/litvm-frame-neochampion.webp")) &&
   fs.existsSync(path.join(root, "assets/card-sm/litvm-frame-neochampion.webp")));
+ck("025 Silverchain Vanguard UR bukan Fusion client+server+frame+pack",
+  /silverchainvanguard:\{[^\n]*vanguard:true,lv:8,atk:3000,def:2600[^\n]*rar:"UR"[^\n]*fx:"fusionnegate"/.test(app) &&
+  !/silverchainvanguard:\{[^\n]*fusion:true/.test(app) &&
+  srv.includes('silverchainvanguard:["monster",8,3000,2600,"fusionnegate",0,"Silverchain Vanguard"]') &&
+  srv.includes('["silverchainvanguard","UR","litvm"]') &&
+  fs.existsSync(path.join(root, "assets/litvm-frame-vanguard.webp")) &&
+  fs.existsSync(path.join(root, "assets/card-sm/litvm-frame-vanguard.webp")));
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

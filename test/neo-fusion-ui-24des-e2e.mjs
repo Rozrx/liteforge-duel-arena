@@ -41,10 +41,10 @@ try {
   console.log("popup", JSON.stringify(popup));
   ck("popup Neo HP390 penuh 296x432 tanpa celah, object-fit fill",
     popup.w === 296 && popup.h === 432 && popup.iw === 296 && popup.ih === 432 &&
-    popup.fit === "fill" && popup.src.includes("litvm-frame-neochampion.webp?v=kartu024-24des"),
+    popup.fit === "fill" && popup.src.includes("litvm-frame-neochampion.webp?v=kartu025-25des"),
     JSON.stringify(popup));
-  ck("serial LF-LITVM-024, base 115, Fusion 5",
-    popup.serial === "LF-LITVM-024" && popup.base === 115 && popup.fusions === 5);
+  ck("serial LF-LITVM-024, base 116, Fusion 5",
+    popup.serial === "LF-LITVM-024" && popup.base === 116 && popup.fusions === 5);
 
   const local = await ev(`(async()=>{
     document.querySelector("#detail").classList.remove("on");

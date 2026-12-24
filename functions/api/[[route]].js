@@ -5209,7 +5209,7 @@ const CARD_POOL = [
   ["silverchainarena","SR","litvm"],["neocontactrelay","SR","litvm"],
   ["mirrorofsilverchain","SR","litvm"],["silverchaindecree","SR","litvm"],
   ["arenacollapse","SR","litvm"],["silverchainveil","SR","litvm"],
-  ["skylinechainrunner","R","litvm"],["guardianknight","R","litvm"],["anchorchainhauler","R","litvm"],["embercircuitrunner","R","litvm"],["pocketsproutkeeper","R","litvm"],["shatterthesilverseal","R","litvm"],["mascotrally","R","litvm"],["silverchainbeacon","R","litvm"],["silverchainsnare","R","litvm"],["curseofsilverchain","R","litvm"],
+  ["skylinechainrunner","R","litvm"],["guardianknight","R","litvm"],["anchorchainhauler","R","litvm"],["embercircuitrunner","R","litvm"],["pocketsproutkeeper","R","litvm"],["shatterthesilverseal","R","litvm"],["mascotrally","R","litvm"],["silverchainbeacon","R","litvm"],["silverchainsnare","R","litvm"],["curseofsilverchain","R","litvm"],["silverchainvanguard","UR","litvm"],
 ];
 const CARD_INFO = Object.fromEntries(CARD_POOL.map(([id, rar, pack]) => [id, { rar, pack }]));
 /* Limit deck per kartu (8 kartu inti): 5 kartu Limit 2, sisanya 3.
@@ -9230,6 +9230,7 @@ const PVP_CARDS = {
   curseofsilverchain:["trap",0,0,0,"weaken",0,"Curse of the Silverchain"],
   mascotrally:["spell",0,0,0,"boost",0,"Mascot Rally"],
   guardianknight:["monster",5,2250,2300,"heal",0,"LITVM Mascot, Guardian Knight"],
+  silverchainvanguard:["monster",8,3000,2600,"fusionnegate",0,"Silverchain Vanguard"],
   /* FUSION EXTRA DECK: bukan kartu box/deck/Collection */
   typhon:["monster",9,3500,3000,"fusionbattle",0,"Typhon, Labyrinth Chimera"],
   allfather:["monster",9,3500,3200,"fusionnegate",0,"Allfather Storm King"],
@@ -9373,7 +9374,7 @@ function pvpFusionNeedText(id) {
     + " + 2 Level 4 monsters";
 }
 function pvpFusionMaterialsValid(p, id, zones) {
-  const mats = FUSION_MATS[id];
+  const mats = id === "silverchainvanguard" ? FUSION_MATS.neosilverchainchampion : FUSION_MATS[id];
   if (!mats || !Array.isArray(zones) || zones.length !== 3) return false;
   if (new Set(zones).size !== 3) return false;
   let named = 0, lv4 = 0;
@@ -9390,7 +9391,7 @@ function pvpFusionMaterialsValid(p, id, zones) {
   return named === 1 && lv4 === 2;
 }
 function pvpFusionZones(p, id) {
-  const mats = FUSION_MATS[id]; if (!mats) return null;
+  const mats = id === "silverchainvanguard" ? FUSION_MATS.neosilverchainchampion : FUSION_MATS[id]; if (!mats) return null;
   const named = p.monsters
     .map((m, i) => m && m.faceup && mats.includes(m.id) ? i : -1)
     .filter((i) => i >= 0);
@@ -9441,7 +9442,7 @@ function pvpAllfather(state, playerId) {
   return pvpFusionNegator(state, playerId);
 }
 function pvpSendFusionMaterials(p, zones, id) {
-  if (id !== "neosilverchainchampion") {
+  if (id !== "neosilverchainchampion" && id !== "silverchainvanguard") {
     zones.forEach((z) => pvpSendMonsterToGrave(p, z)); return;
   }
   const ids = [];
@@ -9457,17 +9458,21 @@ function pvpProcessNeoReturns(state) {
   for (const pid of state.order) {
     const p = state.players[pid];
     p.monsters.forEach((m, i) => {
-      if (!m || m.id !== "neosilverchainchampion" ||
+      if (!m || (m.id !== "neosilverchainchampion" && m.id !== "silverchainvanguard") ||
           m.returnExtraTurn !== state.turnCount) return;
       pvpClearEquips(p, i); p.monsters[i] = null;
-      p.extra = Array.isArray(p.extra) ? p.extra : [];
-      if (!p.extra.includes(m.id)) p.extra.push(m.id);
+      if (m.id === "silverchainvanguard") {
+p.hand.push({ uid: state.uidSeq++, id: m.id });
+      } else {
+        p.extra = Array.isArray(p.extra) ? p.extra : [];
+        if (!p.extra.includes(m.id)) p.extra.push(m.id);
+      }
       returned.push({ pid, id: m.id, zone: i });
     });
   }
   for (const r of returned)
     pvpEvent(state, "effect", r.pid, r.id,
-      `${pvpCard(r.id).name} returns to the Extra Deck at the End Phase.`,
+      `${pvpCard(r.id).name} returns to the ${r.id === "silverchainvanguard" ? "hand" : "Extra Deck"} at the End Phase.`,
       { zone: r.zone, returnExtra: true });
   return returned;
 }
@@ -10793,6 +10798,7 @@ function pvpView(match, userId) {
       extra: [...(me.extra || [])],
       extraOwned: [...(me.extraOwned || me.extra || [])],
       extraUsed: !!me.extraUsed,
+      vanguardUsedTurn: me.vanguardUsedTurn ?? null,
       oathUsedTurn: me.oathUsedTurn ?? null,
       oathActiveTurn: me.oathActiveTurn ?? null,
       ritualDeckIds: {
@@ -11865,7 +11871,7 @@ function pvpApplyActionInner(state, userId, action) {
     if (!h) return "That card is not in your hand.";
     if (action.cardId && action.cardId !== h.id) return "Card mismatch.";
     const c = pvpCard(h.id);
-    if (c.kind !== "monster" || c.ritual || FUSION_IDS.includes(h.id)) return "That card cannot be Normal Summoned.";
+    if (c.kind !== "monster" || c.ritual || FUSION_IDS.includes(h.id) || h.id === "silverchainvanguard") return "That card cannot be Normal Summoned.";
     if (state.summonUsed) return "Normal Summon already used this turn.";
     const need = pvpTributeMonstersNeeded(state, me, c);
     const own = me.monsters.map((m, j) => (m ? j : -1)).filter((j) => j >= 0);
@@ -12109,6 +12115,39 @@ function pvpApplyActionInner(state, userId, action) {
     pvpSetField(state, userId, h.id);
     pvpEvent(state, "spell", userId, h.id,
       `${myName} activated the Field Spell ${c.name} — its Field effect is active!`);
+    return null;
+  }
+  if (type === "vanguardSummon") {
+    if (state.phase !== "main") return "Special Summon only in the Main Phase.";
+    const h = handCard(action.handUid);
+    if (!h || h.id !== "silverchainvanguard") return "Silverchain Vanguard is not in your hand.";
+    if (action.cardId && action.cardId !== h.id) return "Card mismatch.";
+    if (me.vanguardUsedTurn === state.turnCount)
+      return "Silverchain Vanguard already Special Summoned this turn.";
+    if (!pvpFusionZones(me, h.id))
+      return "Silverchain Vanguard needs 1 UR LITVM Mascot + 2 Level 4 monsters face-up on your field.";
+    if (!pvpFusionMaterialsValid(me, h.id, action.materials))
+      return "Vanguard materials must be exactly 1 UR LITVM Mascot + 2 Level 4 monsters, all face-up on your field.";
+    const zones = [...action.materials];
+    const zr = pvpSummonZone(userId, action, me, zones);
+    if (zr.error) return zr.error;
+    if (pvpVeilGate(state, userId, h.id, action)) return null;
+    const c = pvpCard(h.id);
+    const matNames = zones.map((z) => pvpCard(me.monsters[z].id).name);
+    pvpSendFusionMaterials(me, zones, h.id);
+    me.hand = me.hand.filter((x) => x.uid !== h.uid);
+    me.vanguardUsedTurn = state.turnCount;
+    const zi = pvpPlaceMonster(me, h.id, "atk", state.turnCount, zr.zone);
+    if (zi >= 0) {
+      me.monsters[zi].attacked = true;
+      me.monsters[zi].noAttackTurn = state.turnCount;
+      me.monsters[zi].returnExtraTurn = state.turnCount + 1;
+      if (action._veilNegated) me.monsters[zi].negatedTurn = state.turnCount;
+    }
+    pvpEvent(state, "summon", userId, h.id,
+      `Special Summon! ${myName} shuffles ${matNames.join(" + ")} into the Deck — ${c.name} descends! It cannot attack this turn and returns to the hand at the End Phase of the next turn.${action._veilNegated ? " Its effects are negated this turn." : ""}`,
+      { zone: zr.zone, materials: [...zones] });
+    pvpCheckEnd(state, userId);
     return null;
   }
   if (type === "fusionSummon" || type === "extraSummon") {
@@ -12644,6 +12683,12 @@ function pvpBotAction(state) {
       if (!curField || matchCount(fieldCard.id) > matchCount(curField.id) + 1)
         return { type: "field", handUid: fieldCard.uid, cardId: fieldCard.id };
     }
+    const vanguardHand = hand.find((h) => h.id === "silverchainvanguard");
+    if (vanguardHand && me.vanguardUsedTurn !== state.turnCount) {
+      const vz = pvpFusionZones(me, vanguardHand.id);
+      if (vz) return { type: "vanguardSummon", handUid: vanguardHand.uid,
+        cardId: vanguardHand.id, materials: vz };
+    }
     if (!me.extraUsed && me.extra && me.extra.length) {
       const cand = me.extra.map((id) => ({ id, zones: pvpFusionZones(me, id) }))
         .filter((x) => x.zones)
@@ -12668,7 +12713,7 @@ function pvpBotAction(state) {
     // 1b) Core spells: Tome dig, Call revive, Twin Tokens, Moonlit,
     // Warhorn — only when the payoff is real, never wasted.
     const tome = (!fxUsed("discarddraw") && hand.find((h) => h.c.fx === "discarddraw"));
-    const summonable = hand.some((h) => h.c.kind === "monster" && !h.c.ritual &&
+    const summonable = hand.some((h) => h.c.kind === "monster" && !h.c.ritual && h.id !== "silverchainvanguard" &&
       pvpTributeMonstersNeeded(state, me, h.c) <= myMons.length);
     /* lf-bot-summon-brick-23des (Bos: musuh kadang tidak summon):
        tangan brick tanpa monster legal -> Tome dipakai juga dari
@@ -12690,7 +12735,7 @@ function pvpBotAction(state) {
     const call = (!fxUsed("revive") && hand.find((h) => h.c.fx === "revive"));
     const graveBest = (me.graveCards || []).map((id, gi) => ({ id, gi }))
       .filter((x) => pvpCard(x.id).kind === "monster" &&
-        !FUSION_IDS.includes(x.id) && x.id !== "embertoken")
+        !FUSION_IDS.includes(x.id) && x.id !== "embertoken" && x.id !== "silverchainvanguard")
       .sort((a, b) => pvpCard(b.id).atk - pvpCard(a.id).atk)[0];
     const freeZone = me.monsters.findIndex((m) => !m);
     const namedUr = myMons.some((x) => x.m.faceup &&
@@ -12785,7 +12830,7 @@ function pvpBotAction(state) {
       const pickTributes = (need) => [...myMons]
         .sort((a, b) => tributeValue(a) - tributeValue(b))
         .slice(0, need);
-      const cands = hand.filter((h) => h.c.kind === "monster" && !h.c.ritual)
+      const cands = hand.filter((h) => h.c.kind === "monster" && !h.c.ritual && h.id !== "silverchainvanguard")
         .map((h) => {
           const need = pvpTributeMonstersNeeded(state, me, h.c);
           const tribs = need ? pickTributes(need) : [];

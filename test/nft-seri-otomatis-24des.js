@@ -44,7 +44,8 @@ ck("seri ber-UR terdeteksi >= 5", series.length >= 5, series.join(","));
 for (const s of series) {
   ck(`seri ${s}: terdaftar NFT registry`, !!registry[s]);
   if (!registry[s]) continue;
-  const want = [...new Set([...(clientUr[s] || []), ...(serverUr[s] || [])])].sort();
+  const want = [...new Set([...(clientUr[s] || []), ...(serverUr[s] || [])])]
+    .filter(id => id !== "silverchainvanguard").sort(); /* Vanguard UR biasa, kontrak NFT cap 3 UR lama */
   ck(`seri ${s}: tepat 3 UR sama client/server/registry`,
     want.length === 3 &&
     JSON.stringify([...registry[s].cards].sort()) === JSON.stringify(want),
@@ -63,6 +64,8 @@ ck("contractForCard turunan registry (otomatis)",
 ck("ALL_UR_CARDS memuat UR semua seri registry",
   series.every(s => (registry[s] || { cards: [] }).cards.every(id =>
     srv.includes(`"${id}"`))));
+ck("Vanguard UR biasa dikecualikan NFT pool/rent/combine (cap kontrak 3 UR)",
+  (app.match(/id!=="silverchainvanguard"/g) || []).length >= 3);
 ck("client: NFT shop tidak menyembunyikan seri",
   !/Object\.entries\(PACKS\)\.filter/.test(app));
 ck("client: gerbang mint per kontrak seri (pin alamat)",
