@@ -5962,7 +5962,7 @@ function lfBuildSeriesHTML(){
  if(!lfBuildSeriesOpen)return "";
  const cards=LF_SERIES_ORDER.map(pk=>{const built=lfSeriesBuilt(pk);
   return `<div class="seriescard${built?" built":""}" data-lf-style="--acc:${PACKS[pk].acc}">
-   <span class="seriesicon">${LF_SERIES_ICON[pk]}</span>
+   <img class="seriesimg" src="${A}${PACKS[pk].img}.webp" alt="${PACKS[pk].name}" loading="lazy">
    <b>${PACKS[pk].name}</b>
    <em>${lfSeriesOwned(pk)} / ${lfSeriesTotal(pk)} cards owned</em>
    <button class="seriesbuild${built?" built":""}" data-lf-onclick="h327" data-lf-args-click="${encodeURIComponent(JSON.stringify([pk]))}">${built?"\u2713 BUILT":"BUILD"}</button>
