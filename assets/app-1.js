@@ -7555,7 +7555,13 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "eclipsedragon":"eclipsedragon-v3-solid1",
  "omegaforge":"omegaforge-bos-hd1", /* lf-omega-bos-hd (Bos 21 Des 00:20): gambar kiriman Bos, checker dibuang transparan, HD 1024/512 */
  "embertoken-hammer-v5":"embertoken-hammer-v9", /* lf-embertoken-versi-lain (Bos 21 Des 02:15 ok): kartu versi lain pose beda + hologram hammer/spear revamp transparan badan utuh, HD 1024/512 */
- "embertoken-spear-v5":"embertoken-spear-v9"};
+ "embertoken-spear-v5":"embertoken-spear-v9",
+ /* lf-holo-maskot-bersih-25des (Bos 25 Des 06:50 "G apap" sesudah preview meja arena): hologram bersih Phantom/Stormcoin besar/Ember/Neo/Vanguard pilihan Bos, transparan 512/320, nama baru anti-cache. */
+ "litvm-phantom":"litvm-phantom-bersih1",
+ "litvm-stormcoin":"litvm-stormcoin-besar",
+ "litvm-ember":"litvm-ember-bersih1",
+ "litvm-neochampion":"litvm-neo-bersih1",
+ "litvm-vanguard":"litvm-vanguard-bersih1"};
 function lfHoloImg(img){return LF_HOLO_OVERRIDE[img]||img}
 function lfPreloadHolo(img,decodeNow,small){
  if(!img)return null;img=lfHoloImg(img);
