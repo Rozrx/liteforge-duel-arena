@@ -16524,15 +16524,15 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;
  touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 #scr-deck .seriesrow::-webkit-scrollbar{display:none}
-#scr-deck .seriescard{flex:0 0 44%;max-width:190px;box-sizing:border-box;scroll-snap-align:start;text-align:center;
+#scr-deck .seriescard{display:flex;flex-direction:column;flex:0 0 44%;max-width:190px;box-sizing:border-box;scroll-snap-align:start;text-align:center;
  padding:10px 10px 12px;border-radius:16px;border:1.5px solid var(--acc);
  background:linear-gradient(180deg,rgba(24,20,64,.95),rgba(8,12,36,.95))}
 #scr-deck .seriescard.built{border-color:#ffc94d;box-shadow:0 0 0 1px rgba(255,201,77,.4)}
 #scr-deck .seriesimg{display:block;width:100%;height:86px;object-fit:cover;object-position:top center;
  border-radius:11px;margin-bottom:9px}
-#scr-deck .seriescard b{display:block;font-size:14.5px;line-height:1.2;color:#fff}
+#scr-deck .seriescard b{display:flex;align-items:center;justify-content:center;min-height:2.4em;font-size:14.5px;line-height:1.2;color:#fff}
 #scr-deck .seriescard em{display:block;margin:5px 0 10px;font-style:normal;font-size:11px;font-weight:700;color:#a9bce0}
-#scr-deck .seriesbuild{width:100%;height:36px;border-radius:99px;border:1.5px solid #ffc94d;cursor:pointer;
+#scr-deck .seriesbuild{width:100%;height:36px;margin-top:auto;border-radius:99px;border:1.5px solid #ffc94d;cursor:pointer;
  background:rgba(10,18,44,.9);color:#ffd76a;font-family:inherit;font-size:13px;font-weight:900;letter-spacing:1px}
 #scr-deck .seriesbuild.built{background:linear-gradient(180deg,#5ee06e,#2fbf4f);border-color:#5ee06e;color:#06280f}
 #scr-deck .seriesbuild:active{transform:scale(.98)}

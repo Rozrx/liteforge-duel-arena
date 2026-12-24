@@ -32,7 +32,8 @@ try{
   const cards=[...document.querySelectorAll('.seriescard')].map(c=>c.querySelector('b').textContent);
   const peek=row?row.scrollWidth>row.clientWidth:false;
   if(row)row.scrollLeft=200;await new Promise(r=>setTimeout(r,300));
-  return {opts,cards,peek,scrolled:row?row.scrollLeft:0,
+  const buildTops=[...document.querySelectorAll('.seriesbuild')].map(b=>Math.round(b.getBoundingClientRect().top));
+  return {opts,cards,peek,scrolled:row?row.scrollLeft:0,buildTops,
    dots:document.querySelectorAll('.seriesdots i').length,
    hint:(document.querySelector('.serieshint')||{}).textContent||""};
  })()`);
@@ -41,6 +42,7 @@ try{
  ck("daftar 5 seri ke samping, LITVM pertama",open.cards.length===5&&open.cards[0]==="LITVM Mascot"&&open.peek);
  ck("carousel bisa digeser samping",open.scrolled>100,"scrollLeft="+open.scrolled);
  ck("titik penanda + hint geser",open.dots===5&&/Geser ke samping/.test(open.hint));
+ ck("semua tombol BUILD sejajar",open.buildTops.length===5&&Math.max(...open.buildTops)-Math.min(...open.buildTops)<=1,JSON.stringify(open.buildTops));
  const built=await ev(`(async()=>{
   document.querySelector('.seriesrow').scrollLeft=0;
   document.querySelectorAll('.seriesbuild')[0].click();
