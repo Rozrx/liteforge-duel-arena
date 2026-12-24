@@ -5198,7 +5198,7 @@ const CARD_POOL = [
   ["silverchainarena","SR","litvm"],["neocontactrelay","SR","litvm"],
   ["mirrorofsilverchain","SR","litvm"],["silverchaindecree","SR","litvm"],
   ["arenacollapse","SR","litvm"],["silverchainveil","SR","litvm"],
-  ["skylinechainrunner","R","litvm"],["guardianknight","R","litvm"],["anchorchainhauler","R","litvm"],["embercircuitrunner","R","litvm"],["pocketsproutkeeper","R","litvm"],["shatterthesilverseal","R","litvm"],["mascotrally","R","litvm"],
+  ["skylinechainrunner","R","litvm"],["guardianknight","R","litvm"],["anchorchainhauler","R","litvm"],["embercircuitrunner","R","litvm"],["pocketsproutkeeper","R","litvm"],["shatterthesilverseal","R","litvm"],["mascotrally","R","litvm"],["silverchainbeacon","R","litvm"],
 ];
 const CARD_INFO = Object.fromEntries(CARD_POOL.map(([id, rar, pack]) => [id, { rar, pack }]));
 /* Limit deck per kartu (8 kartu inti): 5 kartu Limit 2, sisanya 3.
@@ -9214,6 +9214,7 @@ const PVP_CARDS = {
   embercircuitrunner:["monster",4,1800,1400,"burn",0,"LITVM Mascot, Ember Circuit Runner"],
   pocketsproutkeeper:["monster",3,1450,1200,"heal",0,"LITVM Mascot, Pocket Sprout Keeper"],
   shatterthesilverseal:["spell",0,0,0,"stkill",0,"Shatter the Silver Seal"],
+  silverchainbeacon:["spell",0,0,0,"beaconsearch",0,"Silverchain Beacon"],
   mascotrally:["spell",0,0,0,"boost",0,"Mascot Rally"],
   guardianknight:["monster",5,2250,2300,"heal",0,"LITVM Mascot, Guardian Knight"],
   /* FUSION EXTRA DECK: bukan kartu box/deck/Collection */
@@ -10744,6 +10745,9 @@ function pvpView(match, userId) {
         monster: me.deck.find((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster") || null,
         spell: me.deck.find((id) => pvpCard(id).fx === "ritual") || null,
       },
+      searchDeckIds: [...new Set(me.deck.filter((id) =>
+        CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
+        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4))],
       st: me.st.map((s) => (s ? { id: s.id, setTurn: s.setTurn ?? null,
         equip: !!s.equip, equipZone: s.equipZone ?? null,
         continuous: !!s.continuous } : null)),
@@ -12131,6 +12135,10 @@ function pvpApplyActionInner(state, userId, action) {
         me.monsters[tz].faceup && CARD_INFO[me.monsters[tz].id] &&
         CARD_INFO[me.monsters[tz].id].pack === "litvm"))
       return "Choose a face-up LITVM Mascot monster you control.";
+    if (c.fx === "beaconsearch" && !me.deck.some((id) =>
+        CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
+        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4))
+      return "No Level 4 LITVM Mascot monster left in your Deck.";
     if (c.fx === "ritualsearch" && !me.deck.some((id) => pvpCard(id).ritual || pvpCard(id).fx === "ritual"))
       return "No Ritual card left in your Deck.";
     if (c.fx === "facedown" && !(tz >= 0 && tz < 3 && foe.monsters[tz] && foe.monsters[tz].faceup))
@@ -12333,6 +12341,19 @@ function pvpApplyActionInner(state, userId, action) {
     } else if (c.fx === "healspell") {
       const b = me.lp; me.lp += 700;
       pvpEvent(state, "spell", userId, h.id, `${c.name}: ${myName} gains 700 LP.${pvpLpNote(state, userId, b)}`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+    } else if (c.fx === "beaconsearch") {
+      let idx = me.deck.indexOf(action.searchChoice);
+      if (idx < 0 || !CARD_INFO[me.deck[idx]] ||
+          CARD_INFO[me.deck[idx]].pack !== "litvm" ||
+          pvpCard(me.deck[idx]).kind !== "monster" || pvpCard(me.deck[idx]).lv !== 4)
+        idx = me.deck.findIndex((id) => CARD_INFO[id] &&
+          CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
+          pvpCard(id).lv === 4);
+      if (idx >= 0) {
+        const got = me.deck.splice(idx, 1)[0];
+        me.hand.push({ uid: state.uidSeq++, id: got });
+      }
+      pvpEvent(state, "spell", userId, h.id, `${c.name} adds a Level 4 LITVM Mascot monster to ${myName}'s hand.`, { fromSet, stZone: fromSet ? action.setZone : undefined });
     } else if (c.fx === "ritualsearch") {
       /* lf-restorasi-22des: cari pasangan yang COCOK (pack sama):
          pegang monster Ritual -> Rite pasangannya; pegang Rite ->
@@ -12802,6 +12823,11 @@ function pvpBotAction(state) {
       (hand.some((h) => h.id === mon) !== hand.some((h) => h.id === rite)));
     if (search && ritualIncomplete)
       return { type: "spell", handUid: search.uid, cardId: search.id };
+    const beacon = (!fxUsed("beaconsearch") && hand.find((h) => h.c.fx === "beaconsearch"));
+    if (beacon && me.deck.some((id) => CARD_INFO[id] &&
+        CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
+        pvpCard(id).lv === 4))
+      return { type: "spell", handUid: beacon.uid, cardId: beacon.id };
     // 7b) Flip Defense monsters that can fight into Attack Position.
     const flip = myMons.find((x) => x.m.pos === "def" && !x.m.attacked &&
       (x.m.posTurn === undefined || x.m.posTurn < state.turnCount) &&
