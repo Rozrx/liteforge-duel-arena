@@ -35,7 +35,7 @@ try{
    noCrop:cards.every(c=>!c.querySelector('.cart')&&!c.querySelector('.cname')),zeus:[Math.round(zb.width),Math.round(zb.height)],mascot:[Math.round(mb.width),Math.round(mb.height)]};
   window.__lfHost=host;return out})()`);
  console.log(JSON.stringify(r));
- ck("14 kartu maskot semua frame full",r.n===14&&r.cards===14);
+ ck("15 kartu maskot semua frame full",r.n===15&&r.cards===15);
  ck("thumbnail frame full 192x320 termuat",r.loaded);
  ck("rasio kartu 59/86 sama seri lain",r.ratios.every(x=>Math.abs(x-59/86)<0.01)&&r.noCrop,JSON.stringify(r.ratios));
  ck("ukuran Maskot sama persis Pantheon Zeus",r.mascot[0]===r.zeus[0]&&r.mascot[1]===r.zeus[1],JSON.stringify({mascot:r.mascot,zeus:r.zeus}));

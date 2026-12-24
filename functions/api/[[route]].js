@@ -5191,9 +5191,9 @@ const CARD_POOL = [
   ["mirrormech","SR","mecha"],["voidcircuitdecree","SR","mecha"],["magnetsnare","R","mecha"],
   ["orbitalcurse","R","mecha"],["fieldmecha","SR","mecha"],["counterfieldmecha","SR","mecha"],
   ["sealedtome","R","mecha"],["mirrorbackgolem","SR","mecha"],["banishingrift","SR","mecha"],
-  /* LITVM Mascot gelombang pertama 14 kartu (Bos 24 Des; Twinblade tidak dipasang) */
+  /* LITVM Mascot gelombang pertama 15 kartu (Bos 24 Des; Twinblade tidak dipasang) */
   ["silverchainsovereign","UR","litvm"],["voidcircuitphantom","UR","litvm"],
-  ["stormcointitan","UR","litvm"],["brandsguardian","SR","litvm"],
+  ["stormcointitan","UR","litvm"],["tesseractmage","SR","litvm"],["brandsguardian","SR","litvm"],
   ["riteofsilverchain","SR","litvm"],["silverchainjudgment","SR","litvm"],
   ["silverchainarena","SR","litvm"],["neocontactrelay","SR","litvm"],
   ["mirrorofsilverchain","SR","litvm"],["silverchaindecree","SR","litvm"],
@@ -9199,6 +9199,7 @@ const PVP_CARDS = {
   silverchainsovereign:["monster",8,2900,2600,"draw",1,"LITVM Mascot, Silverchain Sovereign"],
   voidcircuitphantom:["monster",8,2850,2400,"burn",0,"LITVM Mascot, Void Circuit Phantom"],
   stormcointitan:["monster",7,2650,2200,"burn",0,"LITVM Mascot, Stormcoin Titan"],
+  tesseractmage:["monster",6,2300,2100,"draw",0,"LITVM Mascot, Tesseract Mage"],
   brandsguardian:["monster",4,1800,1200,"brandguard",0,"LITVM Mascot, The Brand's Guardian"],
   riteofsilverchain:["spell",0,0,0,"ritual",1,"Rite of the Silverchain"],
   silverchainjudgment:["spell",0,0,0,"destroy",0,"Silverchain Judgment"],
