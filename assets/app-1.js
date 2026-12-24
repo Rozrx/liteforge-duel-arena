@@ -8541,12 +8541,12 @@ function handTap(i){
     animasi selesai. handUid dipakai, bukan indeks tangan. */
  const _canSet=c.fx!=="handtrap"&&(c.kind==="trap"||isQuickPlay(c)||c.continuous);
  if(D.busy||(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy)){
-  if(_canSet&&D.myTurn&&D.phase==="main"&&!D.pending){
+  if(_canSet&&D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending){
    sfx("click");
    showDetail(h.id,D.me.st.some(s=>!s)
     ?`<button class="actbtn" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${c.kind==="trap"?"SET TRAP":isQuickPlay(c)?"SET QUICK-PLAY":"SET CONTINUOUS SPELL"}</button><span class="nftnote">Animation is finishing — this Set is queued and will be sent automatically.</span>`
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Spell/Trap Zones are full</span>`);
-  }else if(c.kind==="monster"&&!c.ritual&&D.myTurn&&D.phase==="main"&&!D.pending&&(!D.summonUsed||c.vanguard)){
+  }else if(c.kind==="monster"&&!c.ritual&&D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||c.vanguard)){
    sfx("click");
    const _need=c.vanguard?0:tributeMonstersNeeded(c,"me"),_own=D.me.monsters.filter(Boolean).length;
    showDetail(h.id,c.vanguard&&!fusionZones(D.me,h.id)
@@ -8555,7 +8555,9 @@ function handTap(i){
     ?`<span data-lf-style="font-weight:800;color:#ffd28a">Lv.${c.lv} needs ${_need} Tribute${_need>1?"s":""} on your field (you have ${_own})</span>`
     :c.vanguard?`<button class="actbtn summonbtn" data-lf-onclick="h173" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SPECIAL SUMMON · ATK</button><span class="nftnote">Animation is finishing — this Summon is queued and opens automatically.</span>`
     :`<button class="actbtn summonbtn" data-lf-onclick="h173" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${_need?"TRIBUTE SUMMON":"SUMMON"} · ATK</button><button class="actbtn blue" data-lf-onclick="h174" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SET · DEF</button><span class="nftnote">Animation is finishing — this Summon is queued and opens automatically.</span>`);
-  }else if(D.phase==="battle"&&(c.kind==="monster"||c.kind==="trap"))
+  }else if(D._lfOppReplay||!D.myTurn)
+   toast("Opponent's turn — wait for your turn to Summon/Set.");
+  else if(D.phase==="battle"&&(c.kind==="monster"||c.kind==="trap"))
    toast("Battle Phase — Summon/Set only during your Main Phase.");
   else toast("Animation is finishing — tap again in a moment.");
   return}
@@ -9554,7 +9556,7 @@ async function summonFromHand(uid,pos){
  if(D&&!D.over&&D.myTurn&&D.phase==="battle"){
   toast("Battle Phase — Summon only during your Main Phase.");sfx("error");return}
  if(D&&(D.busy||(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy))&&
-    D.myTurn&&D.phase==="main"&&!D.pending&&(!D.summonUsed||(D.me.hand.find(x=>x.uid===uid)&&CARDS[D.me.hand.find(x=>x.uid===uid).id].vanguard))){
+    D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||(D.me.hand.find(x=>x.uid===uid)&&CARDS[D.me.hand.find(x=>x.uid===uid).id].vanguard))){
   closeDetail();lfQueueHandAction("summon",uid,pos);return}
  if(!D||D.busy||D.over||!D.myTurn||D.phase!=="main"||D.pending)return;
  const h=D.me.hand.find(x=>x.uid===uid);if(!h)return;
@@ -12955,6 +12957,18 @@ async function pvpApplyView(view,animate){
  lfPreloadDeckHolos([...(view.me.extra||[]),...FUSION_IDS]);
  const fresh=(view.events||[]).filter(e=>e.seq>PVP.lastEventSeq);
  if(animate&&D)D._lfDispTurn=Math.max(1,(view.turnCount||1)-fresh.filter(e=>e.type==="turn").length);
+ /* lf-tombol-summon-giliran-musuh-25des (Bos 25 Des 04:29): bot
+    menyelesaikan seluruh gilirannya seketika di server, view final
+    sudah kembali giliran pemain — selama replay giliran musuh
+    D.myTurn final itu membuat tombol SUMMON/SET di popup detail
+    ikut hidup sebelum musuh end turn di layar. Tandai replay
+    giliran musuh sejak awal batch: myTurn mati, popup detail lama
+    ditutup, antre summon/set tidak dibuka sampai event turn
+    pemain benar-benar dimainkan. */
+ if(animate&&D&&fresh.length){
+  const _firstTurn=fresh.find(e=>e.type==="turn");
+  if((_firstTurn&&!_firstTurn.mine)||(!view.myTurn&&fresh.some(e=>!e.mine))){
+   D._lfOppReplay=true;D.myTurn=false;closeDetail()}}
  if(fresh.length)PVP.lastEventSeq=fresh[fresh.length-1].seq;
  if((!animate||!fresh.length)&&(window._lfCoinBannerUntil||0)>Date.now()){
   /* Gerbang coin mutlak jalur non-replay: papan final bot jangan
@@ -13372,6 +13386,7 @@ async function pvpApplyView(view,animate){
         terbaca penuh sebelum aksi/serangan bot pertama. Sesudah
         gerbang coin, banner intro sudah tampil+terbaca — jangan
         banner dobel, bot langsung membaca lalu beraksi. */
+     D._lfOppReplay=true;closeDetail();
      D.myTurn=false;D.phase="main";
      D.log=(view.foe.name||"Opponent")+" is reading the field…";
      renderDuel();
@@ -13568,7 +13583,7 @@ async function pvpApplyView(view,animate){
     else if(ev.type==="phase"){
      D.phase="battle";banner("BATTLE PHASE",!ev.mine);sfx("bong");renderDuel();
      await _pace(_botPace?1800:650)}
-    else if(ev.type==="turn"&&ev.mine){if(D&&Number.isInteger(D._lfDispTurn))D._lfDispTurn++; /* giliran bot bukan YOUR TURN walau view final kembali ke pemain */
+    else if(ev.type==="turn"&&ev.mine){if(D){D._lfOppReplay=false;if(Number.isInteger(D._lfDispTurn))D._lfDispTurn++} /* giliran bot bukan YOUR TURN walau view final kembali ke pemain */
      if(_botPace&&view.myTurn){D.myTurn=true;D.phase="main";
       D.me.hand=_fin.hand.map(h=>({...h}));
       D.ai.hand=new Array(_fin.foeHandCount).fill({});renderDuel()}
@@ -13580,6 +13595,7 @@ async function pvpApplyView(view,animate){
      await _pace(_botPace?1300:650)}
     else if(ev.type==="turn"&&!ev.mine&&(!_botPaced||_botEndBannerPending)){
      _botPaced=true;_botEndBannerPending=false;
+     D._lfOppReplay=true;closeDetail();
      D.myTurn=false;D.phase="main";renderDuel();
      /* lf-banner-end-turn-23des: Bos selesai dulu (END TURN
         biru), baru OPPONENT TURN, lalu bot/lawan beraksi. */
@@ -13645,7 +13661,7 @@ async function pvpApplyView(view,animate){
         diberi napas membaca 900ms sesudah animasi/popup. */
      await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?1600:1300);
    }
-  }finally{PVP.busy=false;if(D)delete D._lfDispTurn;
+  }finally{PVP.busy=false;if(D){delete D._lfDispTurn;delete D._lfOppReplay}
    if(PVP.surrenderedMatchId===view.matchId&&view.status==="active"){
     /* surrender di tengah replay: jangan pulihkan papan aktif */
    }else if(D&&D.pvpServer&&D.matchId===view.matchId){
