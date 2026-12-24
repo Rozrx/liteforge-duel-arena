@@ -37,10 +37,12 @@ ck("server: pasangan Ritual Sovereign-Rite",
   srv.includes('silverchainsovereign: "riteofsilverchain"'));
 ck("server: beli pack litvm diizinkan 3 jalur",
   (srv.match(/\["myth", "gods", "dragon", "mecha", "litvm"\]/g) || []).length === 3);
-ck("server: NFT gacha litvm BELUM dibuka (cap kontrak belum ada)",
-  !/litvm:\s*\["silverchainsovereign"/.test(srv));
-ck("frontend: NFT shop litvm disembunyikan",
-  (app.match(/filter\(\(\[k\]\)=>k!=="litvm"\)/g) || []).length === 3);
+ck("server: NFT litvm terdaftar registry cap LFLITVM (Bos 24 Des samakan)",
+  srv.includes('litvm:  { cards: LITVM_CARDS, contract: NFT_LITVM_CONTRACT_ADDRESS') &&
+  srv.includes('0x57C306a529725E14854a52ef4F53d1BF5588c0bd'));
+ck("frontend: NFT shop litvm tampil (tidak disembunyikan lagi)",
+  !app.includes('filter(([k])=>k!=="litvm")') &&
+  app.includes('NFT_LITVM_ADDRESS="0x57C306a529725E14854a52ef4F53d1BF5588c0bd"'));
 ck("efek khusus client+server: brandguard/relay/handtrap generik",
   app.includes('fx==="brandguard"') && app.includes('fx==="relay"') &&
   srv.includes('c.fx === "brandguard"') && srv.includes('c.fx === "relay"') &&

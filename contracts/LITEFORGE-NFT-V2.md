@@ -262,3 +262,41 @@ before asking the player to sign.
    escrow and rentals drain.
 8. Monitor `Minted`, `Migrated`, `SignerChanged`, `SignerRevoked`, and
    ownership events; rehearse signer rotation before mainnet.
+
+## LITVM Mascot series NFT (24 Dec 2026, Bos: "Samakan seperti yang
+lain" + "seri baru otomatis langsung ada NFT-nya")
+
+The deployed LFNFT v2 contract is immutable: cards/caps are fixed in
+its constructor, so a new series cannot be added to it. The LITVM
+Mascot series therefore uses its own instance of the same
+`LiteForgeNFTv2` source, identical pattern to the other series:
+
+- Contract: `0x57C306a529725E14854a52ef4F53d1BF5588c0bd`
+  (LiteForge LITVM Mascot NFT / LFLITVM), chain 4441
+- Deploy tx: `0x7e08760b48db096e0a686f9f28ec2095cc689e8c9cdf46f4a7e610f37aa6f349`
+- Owner: Safe 2-of-3 `0x2c7a661d9BE4C55965Ad293bB0036cb1cc00c92c`
+- Signer: server `0x87267CdAA4F7AA5F55D74BD7F9Ba629496a79eB7`, epoch 1
+- Cards: silverchainsovereign / voidcircuitphantom / stormcointitan,
+  voucherCap 100 each (series total 300, same as other series),
+  migrationCap 0, no legacy contracts
+- baseURI: https://liteforge-duel-arena.pages.dev/metadata/
+
+### New series = NFT automatically (standing rule)
+
+Server `NFT_SERIES_REGISTRY` (functions/api/[[route]].js) is the one
+source of truth: series -> 3 UR cards + capped contract + contract
+name. NFT Gacha, Combine, holder tier, Holder Pool, treasury Rent,
+Player Rent eligibility, Marketplace, burn and Collection all derive
+from it. For the next series: deploy its capped LiteForgeNFTv2
+instance (3 UR x 100, owner Safe, signer server), add one registry
+entry, pin the address in the client mint gate, add the 3 metadata
+JSON files. `test/nft-seri-otomatis-24des.js` fails the build if any
+series with UR cards is missing from the registry/metadata or hidden
+from the NFT shop.
+
+Remaining manual step per new contract: whitelist it on
+LiteForgeMarketEscrow and LiteForgeRentEscrow (`setNftWhitelisted`,
+owner Safe 2-of-3) before Marketplace/Player-Rent listings can
+deposit. The server checks the whitelist before creating a listing
+intent and returns a clear 409 until then; mint/holder/burn work
+without it.

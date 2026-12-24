@@ -98,10 +98,19 @@ async function main() {
       [v1Addr, dragonAddr], [0, 0]);
   await v2.waitForDeployment();
   const v2Addr = await v2.getAddress();
+  const litvmNft = await new ethers.ContractFactory(v2c.abi,
+    "0x" + v2c.evm.bytecode.object, deployer)
+    .deploy("LiteForge LITVM Mascot NFT", "LFLITVM",
+      "https://liteforge-duel-arena.pages.dev/metadata/",
+      deployer.address, signerWallet.address,
+      ["silverchainsovereign", "voidcircuitphantom", "stormcointitan"],
+      [100, 100, 100], [0, 0, 0], [], []);
+  await litvmNft.waitForDeployment();
+  const litvmAddr = await litvmNft.getAddress();
   const resc = compile("LiteForgeRentEscrow.sol", "LiteForgeRentEscrow");
   const rentEsc = await new ethers.ContractFactory(resc.abi,
     "0x" + resc.evm.bytecode.object, deployer)
-    .deploy(deployer.address, signerWallet.address, [v2Addr, v1Addr, dragonAddr, mechaAddr, fusionAddr]);
+    .deploy(deployer.address, signerWallet.address, [v2Addr, litvmAddr, v1Addr, dragonAddr, mechaAddr, fusionAddr]);
   await rentEsc.waitForDeployment();
   const rentAddr = await rentEsc.getAddress();
   await (await deployer.sendTransaction(
@@ -119,6 +128,7 @@ async function main() {
     .replace(/const MECHA_CONTRACT_ADDRESS = "[^"]+";/, `const MECHA_CONTRACT_ADDRESS = "${mechaAddr}";`)
     .replace(/const FUSION_CONTRACT_ADDRESS = "[^"]+";/, `const FUSION_CONTRACT_ADDRESS = "${fusionAddr}";`)
     .replace(/const NFT_V2_CONTRACT_ADDRESS = "[^"]+";/, `const NFT_V2_CONTRACT_ADDRESS = "${v2Addr}";`)
+    .replace(/const NFT_LITVM_CONTRACT_ADDRESS = "[^"]+";/, `const NFT_LITVM_CONTRACT_ADDRESS = "${litvmAddr}";`)
     .replace(/const RENT_ESCROW_CONTRACT = "[^"]+";/, `const RENT_ESCROW_CONTRACT = "${rentAddr.toLowerCase()}";`);
   const tmpFile = path.join(os.tmpdir(), "lf-route-player-rent-test.mjs");
   fs.writeFileSync(tmpFile, handlerSrc);

@@ -66,16 +66,16 @@ async function main() {
 
   const G = client();
   let r = await G("config", "GET");
-  ck("config rent semua 16 kartu durasi 1/7/30 harga biasa/Fusion",
-    r.data.nftRent.cards.length === 16 &&
+  ck("config rent semua 19 kartu (15 UR + 4 Fusion, maskot ikut) durasi 1/7/30 harga biasa/Fusion",
+    r.data.nftRent.cards.length === 19 &&
     r.data.nftRent.durations.join() === "1,7,30" &&
     r.data.nftRent.prices.ordinary[7] === 50 &&
     r.data.nftRent.prices.fusion[7] === 125 &&
     r.data.nftRent.holderPoolWeight === 0);
   r = await G("nft-rent/catalog", "GET");
   const ids = (r.data.catalog || []).map((x) => x.cardId);
-  ck("katalog publik 12 UR + 4 Fusion, mine kosong untuk guest",
-    r.status === 200 && ids.length === 16 &&
+  ck("katalog publik 15 UR + 4 Fusion, mine kosong untuk guest",
+    r.status === 200 && ids.length === 19 &&
     ids.filter((id) => ["typhon","allfather","eclipsedragon","omegaforge"]
       .includes(id)).length === 4 && r.data.mine.length === 0,
     JSON.stringify(ids));
@@ -180,11 +180,11 @@ async function main() {
       rentals: r.data.state.nftRentals }));
 
   const html = ((fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8")+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"))+["assets/app.css","assets/lf-csp.js","assets/app-1.js","assets/app-2.js","assets/app-3.js","assets/app-4.js","assets/app-5.js","assets/app-6.js","assets/app-7.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n"));
-  ck("UI tab Rent terbuka, semua 16, durasi, escrow utility",
-    html.includes("RENT NFT · ALL 16") &&
-    html.includes("Rent NFT — all 16 NFTs from treasury escrow") &&
+  ck("UI tab Rent terbuka, semua dinamis, durasi, escrow utility",
+    html.includes("RENT NFT · ALL ${RENT_NFT_IDS.length}") &&
+    html.includes("Rent NFT — all ${RENT_NFT_IDS.length} NFTs from treasury escrow") &&
     html.includes("NFT FOR RENT") &&
-    html.includes("16 NFT for rent") &&
+    html.includes("${RENT_NFT_IDS.length} NFT for rent") &&
     html.includes("/api/nft-rent/rent") &&
     !html.includes("Rent NFT coming soon"));
 

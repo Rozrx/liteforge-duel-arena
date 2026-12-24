@@ -1827,6 +1827,11 @@ if("MutationObserver" in window){
 }
 lfSlabObserve(document);
 const NFT_V2_ADDRESS="0xB6ba8fbCDEaB7e076c7672DBfF7C120Ff96fa211";
+/* lf-nft-litvm-24des: seri baru otomatis ada NFT-nya — kontrak
+   cap per seri (LFLITVM cap 300, owner Safe), alamat dipin di
+   client sama seperti v2; voucher seri lain ditolak gerbang mint. */
+const NFT_LITVM_ADDRESS="0x57C306a529725E14854a52ef4F53d1BF5588c0bd";
+function nftMintContractFor(cardId){return CARDS[cardId]&&CARDS[cardId].pack==="litvm"?NFT_LITVM_ADDRESS:NFT_V2_ADDRESS}
 const NFT_LEGACY_ADDRESSES=["0x82867295C582e14AaE15e4dBc60BdE340B226B09",
  "0x0b665C05d30d44ecD9346f211927557B610a69b0",
  "0x70243FbEf21a3F756eB49d70171688478B7726ea",
@@ -1843,12 +1848,14 @@ function nftIsMecha(n){return !!(n&&LF_CFG.mechaContractAddress&&n.contract&&
 function nftIsDragon(n){return !!(n&&((LF_CFG.dragonContractAddress&&n.contract&&
  n.contract.toLowerCase()===LF_CFG.dragonContractAddress.toLowerCase())||
  ["aurelion","voidragon","voltragon"].includes(n.id)))}
-function nftBurnable(n){return nftIsV2(n)||nftIsFusion(n)||nftIsDragon(n)||nftIsMecha(n)||["aegisprime","voidreaper","stormtitan"].includes(n.id)}
+function nftIsLitvm(n){return !!(n&&n.contract&&
+ n.contract.toLowerCase()===NFT_LITVM_ADDRESS.toLowerCase())}
+function nftBurnable(n){return nftIsV2(n)||nftIsLitvm(n)||nftIsFusion(n)||nftIsDragon(n)||nftIsMecha(n)||["aegisprime","voidreaper","stormtitan"].includes(n.id)}
 function nftSeriesLabel(n){const pk=CARDS[n.id]&&PACKS[CARDS[n.id].pack];
- return (pk?pk.name:"UR")+" · "+(nftIsV2(n)?"NFT v2 (LFNFT)"+(nftIsFusion(n)?" · Fusion · 4x Gems":""):nftIsFusion(n)?"Fusion NFT (LFFUSION) · 4x Gems":nftIsMecha(n)?"Mecha NFT (LFMECHA)":nftIsDragon(n)?"Dragon NFT (LFDRAGON)":"NFT v1")}
+ return (pk?pk.name:"UR")+" · "+(nftIsLitvm(n)?"LITVM Mascot NFT (LFLITVM)":nftIsV2(n)?"NFT v2 (LFNFT)"+(nftIsFusion(n)?" · Fusion · 4x Gems":""):nftIsFusion(n)?"Fusion NFT (LFFUSION) · 4x Gems":nftIsMecha(n)?"Mecha NFT (LFMECHA)":nftIsDragon(n)?"Dragon NFT (LFDRAGON)":"NFT v1")}
 function nftMetaHTML(n){const pk=CARDS[n.id]&&CARDS[n.id].pack;
  const seri={myth:"Mythic",gods:"Pantheon",dragon:"Dragonforge",mecha:"Mecha",litvm:"LITVM Mascot"}[pk]||"UR";
- const jenis=nftIsV2(n)?"NFT v2"+(nftIsFusion(n)?" · 4x Gems":""):nftIsFusion(n)?"Fusion · 4x Gems":nftIsMecha(n)?"LFMECHA":nftIsDragon(n)?"LFDRAGON":"NFT v1";
+ const jenis=nftIsLitvm(n)?"LFLITVM":nftIsV2(n)?"NFT v2"+(nftIsFusion(n)?" · 4x Gems":""):nftIsFusion(n)?"Fusion · 4x Gems":nftIsMecha(n)?"LFMECHA":nftIsDragon(n)?"LFDRAGON":"NFT v1";
  return `<span class="nftmeta"><span>${seri}</span><span>${jenis} · #${n.token}</span></span>`}
 function burnBtnHTML(n){if(!n||!n.onchain)return "";
  if(n.listed)return `<button class="listedbadge" data-lf-onclick="h46">◈ LISTED · ${n.listed.currency==="aegis"?AEGIS_IC+" ":""}${n.listed.price} ${n.listed.currency==="aegis"?"AEGIS":"zkLTC"}</button>`;
@@ -2426,7 +2433,7 @@ async function loadWalletChain(force){
   await loadLfConfig();
   const v1=LF_CFG.contractAddress||"0x82867295C582e14AaE15e4dBc60BdE340B226B09";
   const dragon=LF_CFG.dragonContractAddress||"0x0b665C05d30d44ecD9346f211927557B610a69b0";
-  const contracts=[{addr:NFT_V2_ADDRESS,label:"NFT v2 (LFNFT)",v2:true},{addr:v1,label:"NFT v1"},{addr:dragon,label:"Dragon NFT (LFDRAGON)"}];
+  const contracts=[{addr:NFT_V2_ADDRESS,label:"NFT v2 (LFNFT)",v2:true},{addr:NFT_LITVM_ADDRESS,label:"LITVM Mascot NFT (LFLITVM)",v2:true},{addr:v1,label:"NFT v1"},{addr:dragon,label:"Dragon NFT (LFDRAGON)"}];
   if(LF_CFG.mechaContractAddress)contracts.push({addr:LF_CFG.mechaContractAddress,label:"Mecha NFT (LFMECHA)"});
   if(LF_CFG.fusionContractAddress)contracts.push({addr:LF_CFG.fusionContractAddress,label:"Fusion NFT (LFFUSION) · 4x Gems"});
   const [zkHex,aegisHex]=await Promise.all([
@@ -2862,7 +2869,7 @@ function nftPackProd([k,pk]){
  </div>`;
 }
 function nftDirectHTML(){
- return Object.entries(PACKS).filter(([k])=>k!=="litvm").map(([k,pk])=>{
+ return Object.entries(PACKS).map(([k,pk])=>{
   return `
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg>${pk.name} — Direct · ${NFT_DIRECT_ODDS}%</div>
   <div class="nftdirect">${nftPool(k).filter(id=>id!=="zeus").map(id=> /* lf-sam-b13: Zeus featured di atas, tidak dobel di grid Direct */`<div class="cell">
@@ -2881,9 +2888,9 @@ function nftShopHTML(){
    <span class="urchance">NFT BOX<br>100%!</span></div>
   ${walletPanelHTML()}${pendingVoucherHTML()}
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 7v10l-8 4-8-4V7Z"/><path d="M4 7l8 4 8-4M12 11v10"/><path d="m12 6.2.7 1.5 1.6.2-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.2Z" fill="currentColor" stroke="none"/></svg>Booster Box — 100% NFT · Fusion 10%</div>
-  <div class="products">${Object.entries(PACKS).filter(([k])=>k!=="litvm").map(nftBoxProd).join("")}</div>
+  <div class="products">${Object.entries(PACKS).map(nftBoxProd).join("")}</div>
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 7.5h12M9.5 17.5h5"/><path d="m12 9.2.9 1.9 2.1.3-1.5 1.5.35 2.1L12 14l-1.85 1 .35-2.1L9 11.4l2.1-.3Z" fill="currentColor" stroke="none"/></svg>Single Pack — ${NFT_PACK_ODDS}% NFT</div>
-  <div class="products">${Object.entries(PACKS).filter(([k])=>k!=="litvm").map(nftPackProd).join("")}</div>
+  <div class="products">${Object.entries(PACKS).map(nftPackProd).join("")}</div>
   <div class="nftshowcase">
    <div class="showwrap" role="button" aria-label="View NFT detail" data-lf-onclick="h79">${slabHTML("zeus",0)}</div>
    <div><h3>Zeus, King of Olympus — featured</h3><p>UR-only foil NFT · Pantheon series. Full-art rainbow foil. Box always drops one.</p>
@@ -4790,7 +4797,7 @@ function renderShop(){
      <button id="mkttab-sell" data-lf-onclick="h95">SELL CARDS</button>
      <button id="mkttab-mine" data-lf-onclick="h96">MY LISTINGS</button>
      <button id="mkttab-nft" data-lf-onclick="h97">◈ NFT MARKET</button>
-     <button id="mkttab-rent" data-lf-onclick="h98" aria-label="Rent NFT">◈ RENT NFT · ALL 16</button>
+     <button id="mkttab-rent" data-lf-onclick="h98" aria-label="Rent NFT">◈ RENT NFT · ALL ${RENT_NFT_IDS.length}</button>
     </div>
     <div id="mktbody"></div>
    </div></div>`;
@@ -5376,8 +5383,8 @@ function applyServerState(state){
 }
 function lfCheckMintVoucher(v){
  const linked=S.wallet&&S.wallet.addr&&S.wallet.addr.toLowerCase();
- if(!v||!v.contractAddress||v.contractAddress.toLowerCase()!==NFT_V2_ADDRESS.toLowerCase())
-  throw new Error("Mint blocked: voucher is not for the pinned NFT v2 contract");
+ if(!v||!v.contractAddress||v.contractAddress.toLowerCase()!==nftMintContractFor(v.cardId).toLowerCase())
+  throw new Error("Mint blocked: voucher is not for the pinned NFT contract of this series");
  if(!linked||!v.to||v.to.toLowerCase()!==linked)
   throw new Error("Mint blocked: voucher recipient is not your linked wallet");
  if(!v.signature||!/^0x[0-9a-fA-F]{130}$/.test(v.signature))
@@ -6354,8 +6361,8 @@ function nftPriceLabel(l){return l.currency==="aegis"
  ?AEGIS_IC+" "+fmtLedgerAegis(l.price)+" AEGIS":fmtZkltc(l.price)+" zkLTC"}
 function fmtZkltc(v){const n=Number(v)||0;
  return n.toLocaleString("en-US",{maximumFractionDigits:6})}
-function mktSeriesLabel(l){return l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2"+((l.fusion||FUSION_IDS.includes(l.cardId))?" · FUSION · 4x GEMS":""):(l.fusion||FUSION_IDS.includes(l.cardId))?"FUSION NFT · 4x GEMS":{dragon:"LFDRAGON",mecha:"LFMECHA"}[l.series]||"NFT v1"}
-function nftContractLabel(l){return (l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2 (LFNFT)":(l.fusion||FUSION_IDS.includes(l.cardId))?"Fusion NFT (LFFUSION)":l.series==="dragon"?"Dragon NFT (LFDRAGON)":l.series==="mecha"?"Mecha NFT (LFMECHA)":"NFT v1")+
+function mktSeriesLabel(l){return l.contractAddress&&l.contractAddress.toLowerCase()===NFT_LITVM_ADDRESS.toLowerCase()?"LFLITVM":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2"+((l.fusion||FUSION_IDS.includes(l.cardId))?" · FUSION · 4x GEMS":""):(l.fusion||FUSION_IDS.includes(l.cardId))?"FUSION NFT · 4x GEMS":{dragon:"LFDRAGON",mecha:"LFMECHA",litvm:"LFLITVM"}[l.series]||"NFT v1"}
+function nftContractLabel(l){return (l.contractAddress&&l.contractAddress.toLowerCase()===NFT_LITVM_ADDRESS.toLowerCase()?"LITVM Mascot NFT (LFLITVM)":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2 (LFNFT)":(l.fusion||FUSION_IDS.includes(l.cardId))?"Fusion NFT (LFFUSION)":l.series==="dragon"?"Dragon NFT (LFDRAGON)":l.series==="mecha"?"Mecha NFT (LFMECHA)":"NFT v1")+
  " · "+shortAddr(l.contractAddress)}
 let nftMktLoading=null;
 async function loadNftMarket(){
@@ -6465,9 +6472,10 @@ async function renderNftMarket(){
    Bos 20 Des 22:00: semua NFT dipajang untuk sewa, bukan hanya 4.
    12 UR biasa + 4 Fusion. NFT tetap di treasury escrow; penyewa
    hanya menerima manfaat holder sementara, bukan ownership. */
-const RENT_NFT_IDS=["hydra","fenrir","cerberus","zeus","odin","poseidon",
- "aurelion","voidragon","voltragon","aegisprime","voidreaper","stormtitan",
- "typhon","allfather","eclipsedragon","omegaforge"];
+/* lf-nft-litvm-24des: katalog rent = semua UR semua seri + Fusion,
+   turunan CARDS — seri baru otomatis ikut, tidak hardcode lagi. */
+const RENT_NFT_IDS=[...Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"),
+ ...FUSION_IDS];
 let NFTRENT={days:7,catalog:[],mine:[],loaded:false,busy:false,mode:"treasury"};
 function rentPrice(id,days){
  const row=NFTRENT.catalog.find(x=>x.cardId===id);
@@ -6499,7 +6507,7 @@ async function renderNftRent(){
  if(NFTRENT.mode==="player")return renderPlayerRent();
  const body=$("#mktbody");if(!body)return;
  mktRestoreCache();
- if(mktBodyStale())mktSetBody(`<div class="rentnote"><b>◈ Rent NFT — all 16 NFTs.</b> Loading treasury rentals…</div>`,false);
+ if(mktBodyStale())mktSetBody(`<div class="rentnote"><b>◈ Rent NFT — all ${RENT_NFT_IDS.length} NFTs.</b> Loading treasury rentals…</div>`,false);
  await loadNftRent();
  if(S.marketTab!=="rent")return;
  const mine=rentMineMap(),days=NFTRENT.days;
@@ -6521,7 +6529,7 @@ async function renderNftRent(){
   CARDS[a].name.localeCompare(CARDS[b].name));
  const rentLowest=rentIds.length?rentPrice(rentIds[0],days):null;
  mktSetBody(rentModeTabs()+`
-  <div class="rentnote"><b>◈ Rent NFT — all 16 NFTs from treasury escrow.</b>
+  <div class="rentnote"><b>◈ Rent NFT — all ${RENT_NFT_IDS.length} NFTs from treasury escrow.</b>
    Pick <b>1, 7, or 30 days</b>. Any rental gives NFT holder tier + <b>2x</b> Prediction Gems bonus
    (rental bonus cap <b>500 Gems/day</b> — owned Fusion NFT keeps 4x / 2,000).
    Fusion rental also unlocks that Fusion Summon. Limit: <b>2 active rentals per account</b>,
@@ -6532,8 +6540,8 @@ async function renderNftRent(){
   <div class="rentdays" role="tablist" aria-label="Rental duration">
    ${[1,7,30].map(d=>`<button class="${days===d?"on":""}" data-lf-onclick="h151" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(d)]))}">${d} DAY${d===1?"":"S"}</button>`).join("")}
   </div>
-  <div class="mktsortbar"><div class="mktsortbtn"><span>⇅&nbsp; Cheapest first</span><span class="mktcountpill">16 NFT for rent</span></div></div>
-  <div class="decksec">NFT FOR RENT <small>16 NFT · lowest first</small></div>
+  <div class="mktsortbar"><div class="mktsortbtn"><span>⇅&nbsp; Cheapest first</span><span class="mktcountpill">${RENT_NFT_IDS.length} NFT for rent</span></div></div>
+  <div class="decksec">NFT FOR RENT <small>${RENT_NFT_IDS.length} NFT · lowest first</small></div>
   <div class="mktgrid rentgrid">${rentIds.map(cell).join("")}</div>`);
  syncGems();
 }

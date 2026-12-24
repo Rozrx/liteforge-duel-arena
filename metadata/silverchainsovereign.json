@@ -1,0 +1,40 @@
+{
+  "name": "LITVM Mascot, Silverchain Sovereign \u2014 UR NFT",
+  "description": "LiteForge Duel Arena UR foil NFT for LITVM Mascot, Silverchain Sovereign (LITVM Mascot Series). Minted on LitVM LiteForge testnet by combining copies of the same UR card in game. Capped supply: 100 per card, 300 for the series.",
+  "image": "https://liteforge-duel-arena.pages.dev/assets/litvm-sovereign.webp",
+  "external_url": "https://liteforge-duel-arena.pages.dev",
+  "attributes": [
+    {
+      "trait_type": "Card ID",
+      "value": "silverchainsovereign"
+    },
+    {
+      "trait_type": "Series",
+      "value": "LITVM Mascot Series"
+    },
+    {
+      "trait_type": "Rarity",
+      "value": "UR"
+    },
+    {
+      "trait_type": "Attribute",
+      "value": "LIGHT"
+    },
+    {
+      "trait_type": "Type",
+      "value": "Character / Ritual / Effect"
+    },
+    {
+      "trait_type": "Level",
+      "value": 8
+    },
+    {
+      "trait_type": "ATK",
+      "value": 2900
+    },
+    {
+      "trait_type": "DEF",
+      "value": 2600
+    }
+  ]
+}
