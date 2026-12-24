@@ -16074,7 +16074,12 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 
 /* lf-wallet-rapi-23des (Bos 23 Des 23:46): Wallet persis preview
    shots-wallet-rapi-preview-23des yang divonis Ok mantap. */
-#scr-wallet{position:relative;overflow:hidden}
+/* lf-scroll-fix-24des (Bos 24 Des Deck Builder tidak bisa scroll):
+   position:relative menimpa .screen{position:absolute;inset:0},
+   tinggi layar membengkak mengikuti isi (deck 8.711px) sehingga
+   .scroll tidak pernah bergeser. Absolute = tinggi terkunci layar,
+   ::before/::after tetap punya containing block. */
+#scr-wallet{position:absolute;overflow:hidden}
 #scr-wallet::before{content:"";position:absolute;inset:0;background:url(home-olympus-v2.webp) center/cover;opacity:.45;pointer-events:none}
 #scr-wallet::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,6,20,.55),rgba(4,6,20,.88) 70%);pointer-events:none}
 #scr-wallet>*{position:relative;z-index:1}
@@ -16193,7 +16198,7 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 /* lf-deck-ranked-preview24des (Bos 24 Des 00:20 Ok pasang):
    Deck Builder revisi + PVP Ranked transparan persis preview
    23 Des. Hanya dua menu ini; arena duel tidak disentuh. */
-#scr-deck{position:relative;overflow:hidden;background:#07040f}
+#scr-deck{position:absolute;overflow:hidden;background:#07040f}
 #scr-deck::before{content:"";position:absolute;inset:0;pointer-events:none;
  background:linear-gradient(180deg,rgba(10,4,28,.55),rgba(5,2,16,.88) 55%,rgba(4,2,12,.96)),url(home-olympus-v2.webp) center/cover;
  filter:brightness(.82) saturate(1.05)}
