@@ -15427,11 +15427,11 @@ export async function onRequest(context) {
       const AMOUNT = 10000000000000000n; // 0.01 zkLTC each
       const readState = async () => {
         const row = await db.prepare(
-          "SELECT value FROM secrets WHERE key = 'owner_gas_state'").first();
+          "SELECT value FROM secrets WHERE key = 'owner_gas_state_v2'").first();
         try { return row ? JSON.parse(row.value) : {}; } catch (e) { return {}; }
       };
       const writeState = async (st) => db.prepare(
-        `INSERT INTO secrets (key, value, created_at) VALUES ('owner_gas_state', ?, ?)
+        `INSERT INTO secrets (key, value, created_at) VALUES ('owner_gas_state_v2', ?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
         .bind(JSON.stringify(st), Date.now()).run();
       let st = await readState();
@@ -15462,7 +15462,7 @@ export async function onRequest(context) {
             "eth_getTransactionCount", [treasury.address, "pending"])));
           st = { status: "sending", txs: OWNERS.map((to, i) => {
             const raw = wdSignLegacyTx(treasury.key, {
-              nonce: nonce + i, gasPrice, gasLimit: 21000,
+              nonce: nonce + i, gasPrice, gasLimit: 30000,
               to, value: AMOUNT, data: "0x" });
             return { to, raw,
               txHash: "0x" + bytesToHex(keccak256(hexToBytes(raw))) };
