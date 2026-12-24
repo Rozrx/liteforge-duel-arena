@@ -112,7 +112,10 @@ const ALL_UR_CARDS = [...UR_CARDS, ...DRAGON_CARDS, ...MECHA_CARDS,
    holders earn 4x Prediction Gems bonus; ordinary NFT holders 2x.
    Server-authoritative order + on-chain burn verification + ledger;
    Fusion NFTs are sellable in the marketplace escrow like UR NFTs. */
-const FUSION_CARDS = ["typhon", "allfather", "eclipsedragon", "omegaforge"];
+const FUSION_CARDS = ["typhon", "allfather", "eclipsedragon", "omegaforge",
+  "neosilverchainchampion"];
+const FUSION_FORGE_CARDS = ["typhon", "allfather", "eclipsedragon",
+  "omegaforge"]; // Neo Fusion NFT forge recipe belum ditentukan Bos
 /* Ordinary Fusion cards (Bos 20 Des): NOT in any Shop pack
    (normal/premium/box, Coin/AEGIS/zkLTC). The only pull source is
    the NFT Gacha Box (0.10 zkLTC): 10% per Box for 1 random Fusion
@@ -120,9 +123,11 @@ const FUSION_CARDS = ["typhon", "allfather", "eclipsedragon", "omegaforge"];
    A Fusion NFT of the same monster also unlocks the ordinary card.
    Ownership earned before this change is kept. */
 const FUSION_SERIES = { typhon: "myth", allfather: "gods",
-  eclipsedragon: "dragon", omegaforge: "mecha" };
+  eclipsedragon: "dragon", omegaforge: "mecha",
+  neosilverchainchampion: "litvm" };
 const FUSION_BY_SERIES = { myth: "typhon", gods: "allfather",
-  dragon: "eclipsedragon", mecha: "omegaforge" };
+  dragon: "eclipsedragon", mecha: "omegaforge",
+  litvm: "neosilverchainchampion" };
 const FUSION_GACHA_BOX_ODDS = 10; // % per NFT Gacha Box (Bos 20 Des)
 const FUSION_DUPE_BURN_GEMS = 1000; // excess above the 1 Extra Deck copy (di atas UR 500, Fusion lebih langka, Bos 22 Des 21:14)
 const FUSION_RECIPES = {
@@ -131,6 +136,11 @@ const FUSION_RECIPES = {
   eclipsedragon: ["aurelion", "voidragon"],
   omegaforge: ["aegisprime", "voidreaper"],
 };
+/* Bahan SUMMON dipisah dari resep forge NFT: Neo Contact Fusion
+   memakai salah satu dari 3 UR LITVM Mascot + 2 Lv.4. */
+const FUSION_SUMMON_MATS = { ...FUSION_RECIPES,
+  neosilverchainchampion: ["silverchainsovereign",
+    "voidcircuitphantom", "stormcointitan"] };
 const FUSION_COMBINE_COST = 1000;  // AEGIS per Fusion (Bos 19 Des: 100 Coin -> 1,000 AEGIS)
 const FUSION_COMBINE_COST_TENTHS = FUSION_COMBINE_COST * 10;
 const FUSION_COMBINE_ODDS = 100;   // % success, guaranteed
@@ -199,7 +209,7 @@ function cardValidOnContract(cardId, contract) {
     return LITVM_CARDS.includes(cardId);
   if (c === NFT_V2_CONTRACT_ADDRESS)
     return [...UR_CARDS, ...DRAGON_CARDS, ...MECHA_CARDS]
-      .includes(cardId) || FUSION_CARDS.includes(cardId);
+      .includes(cardId) || FUSION_FORGE_CARDS.includes(cardId);
   return legacyContractForCard(cardId) === c;
 }
 function canonicalNftContract(addr) {
@@ -309,7 +319,7 @@ const NFT_MARKET_ZKLTC_MAX_WEI = 10000000000000000000n; // 10 zkLTC
    Harga AEGIS in-game, debit atomik + split revenue
    Marketplace 20 burn / 60 treasury / 20 Holder Pool. Sewa kartu
    yang sama memperpanjang dari expiry aktif, tidak tumpang tindih. */
-const NFT_RENT_CARDS = [...ALL_UR_CARDS, ...FUSION_CARDS];
+const NFT_RENT_CARDS = [...ALL_UR_CARDS, ...FUSION_FORGE_CARDS];
 const NFT_RENT_DURATIONS = [1, 7, 30];
 const NFT_RENT_BONUS_MULT = 2;            // sewa Fusion pun maks 2x (holder Fusion asli 4x)
 const NFT_RENT_BONUS_DAILY_CAP = 500;     // cap bonus Gems sewa/hari (biasa 1.000, Fusion asli 2.000)
@@ -952,7 +962,7 @@ function publicConfig() {
     urCards: ALL_UR_CARDS,
     fusionCombine: { cost: FUSION_COMBINE_COST, currency: "aegis",
       aegisCost: FUSION_COMBINE_COST, odds: FUSION_COMBINE_ODDS,
-      cards: FUSION_CARDS, recipes: FUSION_RECIPES,
+      cards: FUSION_FORGE_CARDS, recipes: FUSION_RECIPES,
       bonusMult: FUSION_BONUS_MULT, holderBonusMult: PRED_BONUS_MULT,
       contractAddress: NFT_V2_CONTRACT_ADDRESS },
     dragonCards: DRAGON_CARDS,
@@ -1096,8 +1106,9 @@ function publicConfig() {
       gachaBoxPrice: NFT_GACHA.box.price, inShopPacks: false,
       duplicateKeep: 1,
       duplicateBurnGems: FUSION_DUPE_BURN_GEMS, nftUnlocks: true,
+      fusionNftForgeCards: FUSION_FORGE_CARDS,
       summonRule: "1 named UR material + 2 Level 4 monsters face-up",
-      summonMaterials: FUSION_RECIPES },
+      summonMaterials: FUSION_SUMMON_MATS },
     gachaPity: { limit: PITY_LIMIT, boxCounts: 10,
       includes: "coin_and_zkltc_premium_packs", nftGachaIncluded: false },
     dupeBurn: { keep: DUPE_KEEP, rates: DUPE_BURN_RATES,
@@ -9224,9 +9235,10 @@ const PVP_CARDS = {
   allfather:["monster",9,3500,3200,"fusionnegate",0,"Allfather Storm King"],
   eclipsedragon:["monster",9,3600,3000,"fusionburn",0,"Eclipse Dragon"],
   omegaforge:["monster",9,3400,3400,"fusionimmune",0,"Omega Forge Titan"],
+  neosilverchainchampion:["monster",9,3400,3000,"fusionnegate",0,"Neo Silverchain Champion"],
 };
 const FUSION_IDS = FUSION_CARDS;
-const FUSION_MATS = FUSION_RECIPES;
+const FUSION_MATS = FUSION_SUMMON_MATS;
 const FUSION_PACK = FUSION_SERIES;
 const PVP_BOT_EXTRA = ["allfather", "eclipsedragon"]; // named UR + Lv.4 materials are in PVP_BOT_DECK
 /* lf-tournament-bot-keras-24des (Bos 24 Des 02:36): Tournament
@@ -9355,6 +9367,8 @@ function pvpBotExtra(deckList){const lv4=deckList.filter(id=>{const c=pvpCard(id
    duel = 1 UR nama bahan resmi + 2 monster tepat Level 4 face-up.
    FUSION_RECIPES tetap resep NFT Fusion: burn 2 NFT bahan persis. */
 function pvpFusionNeedText(id) {
+  if (id === "neosilverchainchampion")
+    return "1 UR LITVM Mascot + 2 Level 4 monsters";
   return FUSION_MATS[id].map((m) => pvpCard(m).name.split(",")[0]).join(" or ")
     + " + 2 Level 4 monsters";
 }
@@ -9416,10 +9430,46 @@ function pvpBattleProtectReady(state, m) {
     m.effTurn !== state.turnCount &&
     (m.id === "typhon" || pvpCard(m.id).fx === "battleprotect"));
 }
-function pvpAllfather(state, playerId) {
+function pvpFusionNegator(state, playerId) {
   const p = state.players[playerId];
-  const i = p.monsters.findIndex((m) => pvpEffReady(state, m, "allfather"));
+  const i = p.monsters.findIndex((m) => m && m.faceup &&
+    pvpCard(m.id)?.fx === "fusionnegate" &&
+    m.effTurn !== state.turnCount && !pvpEffectsNegated(state, m));
   return i < 0 ? null : { i, m: p.monsters[i] };
+}
+function pvpAllfather(state, playerId) {
+  return pvpFusionNegator(state, playerId);
+}
+function pvpSendFusionMaterials(p, zones, id) {
+  if (id !== "neosilverchainchampion") {
+    zones.forEach((z) => pvpSendMonsterToGrave(p, z)); return;
+  }
+  const ids = [];
+  for (const z of zones) {
+    const m = p.monsters[z]; if (!m) continue;
+    pvpClearEquips(p, z); p.monsters[z] = null;
+    if (m.id !== "embertoken") ids.push(m.id);
+  }
+  p.deck.push(...ids); pvpShuffle(p.deck);
+}
+function pvpProcessNeoReturns(state) {
+  const returned = [];
+  for (const pid of state.order) {
+    const p = state.players[pid];
+    p.monsters.forEach((m, i) => {
+      if (!m || m.id !== "neosilverchainchampion" ||
+          m.returnExtraTurn !== state.turnCount) return;
+      pvpClearEquips(p, i); p.monsters[i] = null;
+      p.extra = Array.isArray(p.extra) ? p.extra : [];
+      if (!p.extra.includes(m.id)) p.extra.push(m.id);
+      returned.push({ pid, id: m.id, zone: i });
+    });
+  }
+  for (const r of returned)
+    pvpEvent(state, "effect", r.pid, r.id,
+      `${pvpCard(r.id).name} returns to the Extra Deck at the End Phase.`,
+      { zone: r.zone, returnExtra: true });
+  return returned;
 }
 function pvpOmegaProtect(state, playerId, zone) {
   const m = state.players[playerId].monsters[zone];
@@ -10031,6 +10081,7 @@ function pvpDiscardToLimit(state, userId) {
 function pvpEndTurn(state) {
   delete state.endTurnIntent;
   delete state.endTurnGrace;
+  pvpProcessNeoReturns(state);
   pvpDiscardToLimit(state, state.turnUser);
   /* atkMod expires end of THIS turn for BOTH sides: a defensive boost
      played on the opponent's turn must not carry into the next turn. */
@@ -10623,6 +10674,7 @@ function pvpView(match, userId) {
       attacked: !!m.attacked, effTurn: m.effTurn ?? -1,
       negatedTurn: m.negatedTurn ?? null, token: !!m.token,
       noAttackTurn: m.noAttackTurn ?? null,
+      returnExtraTurn: m.returnExtraTurn ?? null,
       ...(own ? { posTurn: m.posTurn ?? null } : {}) };
   };
   return {
@@ -10683,7 +10735,7 @@ function pvpView(match, userId) {
         ? (state.pending.stage === "quickplay"
             ? pvpQuickPlayCandidates(state, userId)
             : state.pending.stage === "allfather"
-            ? [{ id: "allfather", zone: -2 }]
+            ? [{ id: (pvpAllfather(state, userId) || {}).m?.id || "allfather", zone: -2 }]
             : state.pending.stage === "veil"
             ? state.players[userId].hand
                 .filter((h) => pvpCard(h.id).fx === "handtrap")
@@ -10701,7 +10753,7 @@ function pvpView(match, userId) {
                     state.pending.stage === "countercounter" ||
                     state.pending.stage === "fieldcountercounter" ||
                     state.pending.stage === "veilcounter") && pvpAllfather(state, userId)
-                ? [{ id: "allfather", zone: -2 }] : []),
+                ? [{ id: pvpAllfather(state, userId).m.id, zone: -2 }] : []),
                ...state.players[userId].st.map((x, i) => x && (state.pending.stage === "counter" || state.pending.stage === "trapcounter" ||
                     state.pending.stage === "oathcounter" ||
                     state.pending.stage === "countercounter" ||
@@ -11096,8 +11148,8 @@ function pvpAllfatherGate(state, activatorId, cardId, action) {
   if (foeId === PVP_BOT_ID) {
     af.m.effTurn = state.turnCount;
     pvpConsumeActivation(state, activatorId, checked);
-    pvpEvent(state, "trap", foeId, "allfather",
-      `Allfather Storm King negates ${pvpCard(cardId).name}!`);
+    pvpEvent(state, "trap", foeId, af.m.id,
+      `${pvpCard(af.m.id).name} negates ${pvpCard(cardId).name}!`);
     return true;
   }
   state.pending = {
@@ -11107,7 +11159,7 @@ function pvpAllfatherGate(state, activatorId, cardId, action) {
     ...pvpPendingFields(state),
   };
   pvpEvent(state, "spell", activatorId, cardId,
-    `${state.names[activatorId]} activates ${pvpCard(cardId).name}! ${state.names[foeId]} may negate with Allfather Storm King…`,
+    `${state.names[activatorId]} activates ${pvpCard(cardId).name}! ${state.names[foeId]} may negate with ${pvpCard(af.m.id).name}…`,
     { fromSet: Number.isInteger(action.setZone),
       stZone: Number.isInteger(action.setZone) ? action.setZone : undefined });
   return true;
@@ -11135,8 +11187,8 @@ function pvpVeilChainGate(state, summonerId, defenderId, summonedId, action, vei
   if (summonerId === PVP_BOT_ID) {
     if (af) {
       af.m.effTurn = state.turnCount;
-      pvpEvent(state, "trap", summonerId, "allfather",
-        `Allfather Storm King negates ${pvpCard(veilId).name}! ${pvpCard(summonedId).name}'s effects apply!`);
+      pvpEvent(state, "trap", summonerId, af.m.id,
+        `${pvpCard(af.m.id).name} negates ${pvpCard(veilId).name}! ${pvpCard(summonedId).name}'s effects apply!`);
     } else {
       const ctr = summoner.st[ctrIdx];
       pvpSendStToGrave(summoner, ctrIdx);
@@ -11205,8 +11257,8 @@ function pvpCounterCounterGate(state, pend, attackerCounterZone) {
     pvpSendStToGrave(att, attackerCounterZone);
     if (af) {
       af.m.effTurn = state.turnCount;
-      pvpEvent(state, "trap", defenderId, "allfather",
-        `Allfather Storm King negates ${pvpCard(atkCtr.id).name}! ${pvpCard(pend.trapId).name} resolves!`);
+      pvpEvent(state, "trap", defenderId, af.m.id,
+        `${pvpCard(af.m.id).name} negates ${pvpCard(atkCtr.id).name}! ${pvpCard(pend.trapId).name} resolves!`);
     } else {
       const ctr = def.st[ctrIdx]; pvpSendStToGrave(def, ctrIdx);
       pvpEvent(state, "trap", defenderId, ctr.id,
@@ -11247,8 +11299,8 @@ function pvpResolvePending(state, activate) {
     if (activate && af) {
       af.m.effTurn = state.turnCount;
       pvpConsumeActivation(state, pend.activatorId, pend.spellAction);
-      pvpEvent(state, "trap", pend.responderId, "allfather",
-        `Allfather Storm King negates ${pvpCard(pend.cardId).name}!`);
+      pvpEvent(state, "trap", pend.responderId, af.m.id,
+        `${pvpCard(af.m.id).name} negates ${pvpCard(pend.cardId).name}!`);
       return;
     }
     pvpApplyAction(state, pend.activatorId, pend.spellAction);
@@ -11281,8 +11333,8 @@ function pvpResolvePending(state, activate) {
       const af = pvpAllfather(state, pend.responderId);
       if (af) {
         af.m.effTurn = state.turnCount;
-        pvpEvent(state, "trap", pend.responderId, "allfather",
-          `Allfather Storm King negates ${pvpCard(veilId).name}! ${pvpCard(pend.summonedId).name}'s effects apply!`);
+        pvpEvent(state, "trap", pend.responderId, af.m.id,
+          `${pvpCard(af.m.id).name} negates ${pvpCard(veilId).name}! ${pvpCard(pend.summonedId).name}'s effects apply!`);
         pvpApplyAction(state, pend.responderId, pend.spellAction);
         return;
       }
@@ -11349,8 +11401,8 @@ function pvpResolvePending(state, activate) {
       if (af) {
         af.m.effTurn = state.turnCount;
         pvpConsumeActivation(state, pend.activatorId, pend.spellAction);
-        pvpEvent(state, "trap", pend.responderId, "allfather",
-          `Allfather Storm King negates ${pvpCard(pend.cardId).name}! No Tribute effect this turn.`);
+        pvpEvent(state, "trap", pend.responderId, af.m.id,
+          `${pvpCard(af.m.id).name} negates ${pvpCard(pend.cardId).name}! No Tribute effect this turn.`);
         return;
       }
     }
@@ -11386,8 +11438,8 @@ function pvpResolvePending(state, activate) {
       if (af) {
         af.m.effTurn = state.turnCount;
         consumeActivator();
-        pvpEvent(state, "trap", pend.responderId, "allfather",
-          `Allfather Storm King negates ${pvpCard(pend.cardId).name}!`);
+        pvpEvent(state, "trap", pend.responderId, af.m.id,
+          `${pvpCard(af.m.id).name} negates ${pvpCard(pend.cardId).name}!`);
         return;
       }
     }
@@ -11422,8 +11474,8 @@ function pvpResolvePending(state, activate) {
       if (af && fc) {
         af.m.effTurn = state.turnCount;
         pvpSendStToGrave(fcOwner, pend.fcZone);
-        pvpEvent(state, "trap", pend.activatorId, "allfather",
-          `Allfather Storm King negates ${pvpCard(pend.fcId).name}! The Field Spell resolves!`);
+        pvpEvent(state, "trap", pend.activatorId, af.m.id,
+          `${pvpCard(af.m.id).name} negates ${pvpCard(pend.fcId).name}! The Field Spell resolves!`);
         fieldResolves(); return;
       }
     }
@@ -11459,8 +11511,8 @@ function pvpResolvePending(state, activate) {
         if (pend.activatorId === PVP_BOT_ID) {
           pvpSendStToGrave(responder, pend.counterZone);
           if (af) { af.m.effTurn = state.turnCount;
-            pvpEvent(state, "trap", pend.activatorId, "allfather",
-              `Allfather Storm King negates ${pvpCard(ctr.id).name}! The Field Spell resolves!`);
+            pvpEvent(state, "trap", pend.activatorId, af.m.id,
+              `${pvpCard(af.m.id).name} negates ${pvpCard(ctr.id).name}! The Field Spell resolves!`);
           } else {
             const c2 = activator.st[ctrIdx];
             pvpSendStToGrave(activator, ctrIdx);
@@ -11512,8 +11564,8 @@ function pvpResolvePending(state, activate) {
       if (af) {
         af.m.effTurn = state.turnCount;
         consumeAttackerCounter();
-        pvpEvent(state, "trap", pend.defenderId, "allfather",
-          `Allfather Storm King negates ${pvpCard(pend.cardId).name}! ${pvpCard(pend.trapId).name} resolves!`);
+        pvpEvent(state, "trap", pend.defenderId, af.m.id,
+          `${pvpCard(af.m.id).name} negates ${pvpCard(pend.cardId).name}! ${pvpCard(pend.trapId).name} resolves!`);
         pvpApplyTrapEffect(state, pend);
         return;
       }
@@ -11567,7 +11619,7 @@ function pvpResolvePending(state, activate) {
       af.m.effTurn = state.turnCount;
       pvpEvent(state, "trap", pend.defenderId, pend.trapId,
         `${pvpCard(pend.trapId).name} springs — but Allfather Storm King negates it! The attack continues!`,
-        { fromSet: true, stZone: pend.trapZone, targetZone: pend.attackerZone, targetMine: false, negatorId: "allfather" });
+        { fromSet: true, stZone: pend.trapZone, targetZone: pend.attackerZone, targetMine: false, negatorId: af.m.id });
       pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
       return;
     }
@@ -11588,8 +11640,8 @@ function pvpResolvePending(state, activate) {
     const af = pvpAllfather(state, pend.attackerId);
     if (af) {
       af.m.effTurn = state.turnCount;
-      pvpEvent(state, "trap", pend.attackerId, "allfather",
-        `Allfather Storm King negates ${pvpCard(pend.trapId).name}! The attack continues!`);
+      pvpEvent(state, "trap", pend.attackerId, af.m.id,
+        `${pvpCard(af.m.id).name} negates ${pvpCard(pend.trapId).name}! The attack continues!`);
       pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
       return;
     }
@@ -11685,7 +11737,7 @@ function pvpApplyActionInner(state, userId, action) {
          pend.stage === "countercounter" ||
          pend.stage === "fieldcountercounter" ||
          pend.stage === "veilcounter")) {
-      if (!pvpAllfather(state, userId)) return "Allfather Storm King is not available.";
+      if (!pvpAllfather(state, userId)) return "Your Fusion negator is not available.";
       if (pend.stage !== "allfather") pend.counterZone = -2;
     } else if (action.activate && pend.stage === "veil") {
       const mine = state.players[userId].hand.find((h) => h.uid === action.zone);
@@ -11769,8 +11821,8 @@ function pvpApplyActionInner(state, userId, action) {
         pvpSendStToGrave(me, z);
         if (af) {
           af.m.effTurn = state.turnCount;
-          pvpEvent(state, "trap", foeId, "allfather",
-            `Allfather Storm King negates ${pvpCard(s.id).name}!`);
+          pvpEvent(state, "trap", foeId, af.m.id,
+            `${pvpCard(af.m.id).name} negates ${pvpCard(s.id).name}!`);
         } else {
           const ctr = foe.st[ctrIdx]; pvpSendStToGrave(foe, ctrIdx);
           pvpEvent(state, "trap", foeId, ctr.id,
@@ -12066,9 +12118,7 @@ function pvpApplyActionInner(state, userId, action) {
     if (!FUSION_IDS.includes(id)) return "That is not a Fusion monster.";
     if (!(me.extra || []).includes(id)) {
       if (!(me.extraOwned || []).includes(id)) {
-        const seriesName = { myth: "Mythic Legends", gods: "Pantheon of Gods",
-          dragon: "Dragonforge", mecha: "Mecha Forge" }[FUSION_PACK[id]];
-        return `You do not own ${pvpCard(id).name}. Ordinary Fusion cards drop only from the NFT Gacha Box (${FUSION_GACHA_BOX_ODDS}% per Box), or unlock it with its Fusion NFT.`;
+        return `You do not own ${pvpCard(id).name}. Ordinary Fusion cards drop only from the NFT Gacha Box (${FUSION_GACHA_BOX_ODDS}% per Box)${FUSION_FORGE_CARDS.includes(id) ? ", or unlock it with its Fusion NFT" : ". Its Fusion NFT forge is not open yet"}.`;
       }
       return "That Fusion monster has already been summoned.";
     }
@@ -12086,19 +12136,23 @@ function pvpApplyActionInner(state, userId, action) {
     if (pvpVeilGate(state, userId, id, action)) return null;
     const c = pvpCard(id);
     const matNames = zones.map((z) => pvpCard(me.monsters[z].id).name);
-    zones.forEach((z) => pvpSendMonsterToGrave(me, z));
+    pvpSendFusionMaterials(me, zones, id);
     me.extra = me.extra.filter((x) => x !== id);
     me.extraUsed = true;
     const zi = pvpPlaceMonster(me, id, "atk", state.turnCount, zr.zone);
     if (zi >= 0) {
       me.monsters[zi].attacked = true; // cannot attack the turn it is Fusion Summoned
       me.monsters[zi].noAttackTurn = state.turnCount;
+      if (id === "neosilverchainchampion")
+        me.monsters[zi].returnExtraTurn = state.turnCount + 1;
       if (action._veilNegated) me.monsters[zi].negatedTurn = state.turnCount;
     }
     const fxMsg = action._veilNegated ? "Its effects are negated this turn."
       : pvpSummonFx(state, userId, id);
     pvpEvent(state, "summon", userId, id,
-      `Fusion Summon! ${myName} fuses ${matNames.join(" + ")} — ${c.name} descends! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`,
+      id === "neosilverchainchampion"
+        ? `Contact Fusion! ${myName} shuffles ${matNames.join(" + ")} into the Deck — ${c.name} descends! It cannot attack this turn and returns to the Extra Deck at the End Phase of the next turn.${fxMsg ? " " + fxMsg : ""}`
+        : `Fusion Summon! ${myName} fuses ${matNames.join(" + ")} — ${c.name} descends! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`,
       { zone: zr.zone, materials: [...zones] });
     pvpCheckEnd(state, userId);
     return null;
@@ -12200,8 +12254,8 @@ function pvpApplyActionInner(state, userId, action) {
           pvpConsumeActivation(state, userId, checked);
           if (af) {
             af.m.effTurn = state.turnCount;
-            pvpEvent(state, "trap", foeId, "allfather",
-              `Allfather Storm King negates ${c.name}! No Tribute effect this turn.`);
+            pvpEvent(state, "trap", foeId, af.m.id,
+              `${pvpCard(af.m.id).name} negates ${c.name}! No Tribute effect this turn.`);
           } else {
             const ctr = foe.st[ctrIdx]; pvpSendStToGrave(foe, ctrIdx);
             pvpEvent(state, "trap", foeId, ctr.id,

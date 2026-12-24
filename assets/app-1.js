@@ -150,20 +150,22 @@ const CARDS={
  allfather:{name:"Allfather Storm King",kind:"monster",fusion:true,lv:9,atk:3500,def:3200,attr:"LIGHT",ac:"#e8b400",type:"Divine-Beast / Fusion / Effect",rar:"FUSION",img:"allfather",desc:"Fusion: 1 Zeus, King of Olympus or Odin, the All-Father + 2 Level 4 monsters. Once per turn, negate an opponent Spell/Trap activation.",pack:"gods",fx:"fusionnegate",materials:["zeus","odin"]},
  eclipsedragon:{name:"Eclipse Dragon",kind:"monster",fusion:true,lv:9,atk:3600,def:3000,attr:"DARK",ac:"#5b2ea6",type:"Dragon / Fusion / Effect",rar:"FUSION",img:"eclipsedragon",desc:"Fusion: 1 Aurelion, Dawnforged Dragon or Vexalith, the Void Dragon + 2 Level 4 monsters. When Fusion Summoned: inflict 300 damage.",pack:"dragon",fx:"fusionburn",materials:["aurelion","voidragon"]},
  omegaforge:{name:"Omega Forge Titan",kind:"monster",fusion:true,lv:9,atk:3400,def:3400,attr:"DARK",ac:"#123a6e",type:"Machine / Fusion / Effect",rar:"FUSION",img:"omegaforge",desc:"Fusion: 1 Aegis Prime, Forgeheart Titan or Voidreaper, Eclipse Engine + 2 Level 4 monsters. Once per turn, this card cannot be destroyed by card effects.",pack:"mecha",fx:"fusionimmune",materials:["aegisprime","voidreaper"]},
+ neosilverchainchampion:{name:"Neo Silverchain Champion",kind:"monster",fusion:true,lv:9,atk:3400,def:3000,attr:"LIGHT",ac:"#2f7bff",type:"Character / Fusion / Effect",rar:"FUSION",img:"litvm-neochampion",desc:"Contact Fusion: 1 UR LITVM Mascot + 2 Level 4 monsters. Shuffle the materials into the Deck. Cannot attack the turn it is Summoned. Once per turn: negate an opponent Spell/Trap activation. Returns to the Extra Deck at the End Phase of the next turn.",pack:"litvm",fx:"fusionnegate",materials:["silverchainsovereign","voidcircuitphantom","stormcointitan"]},
 };
 const PACKS={
  myth:{name:"Mythic Legends",tag:"SERIES 01 · MYTHOLOGY MONSTERS",img:"hydra",chase:"fenrir",acc:"#2ee6c8",desc:"Hydra, Fenrir, Medusa and the beasts of legend. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
  gods:{name:"Pantheon of Gods",tag:"SERIES 02 · GOD MONSTERS",img:"zeus-v2",chase:"zeus",acc:"#ffc94d",desc:"Zeus, Odin, Poseidon and the gods themselves. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
  dragon:{name:"Dragonforge Ascendant",tag:"SERIES 03 · DRAGON MONSTERS",img:"aurelion",chase:"aurelion",acc:"#ff7a2f",desc:"Aurelion, Vexalith, Voltragon and the dragons of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. Dragon UR mint as LFDRAGON NFT."},
  mecha:{name:"Mecha Forge",tag:"SERIES 04 · MECHA MONSTERS",img:"aegisprime",chase:"aegisprime",acc:"#38c8ff",desc:"Aegis Prime, Voidreaper, Stormtitan and the engines of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. Mecha UR mint as LFMECHA NFT."},
- litvm:{name:"LITVM Mascot",tag:"SERIES 05 · LITVM MASCOT",img:"litvm-sovereign",chase:"silverchainsovereign",acc:"#2f7bff",desc:"Silverchain Sovereign, Void Circuit Phantom and Stormcoin Titan. 23 cards with Ritual Summon, Neo Contact Relay, Counter Traps and a Hand Trap."}
+ litvm:{name:"LITVM Mascot",tag:"SERIES 05 · LITVM MASCOT",img:"litvm-sovereign",chase:"silverchainsovereign",acc:"#2f7bff",desc:"Silverchain Sovereign, Void Circuit Phantom and Stormcoin Titan. 23 cards plus the Neo Silverchain Champion Fusion chase, with Ritual Summon, Neo Contact Relay, Counter Traps and a Hand Trap."}
 };
 const STARTER={pegasus:2,harpy:2,amaterasu:2,pyrewing:2,emberwhelp:2,pyrejet:2,emberbot:1,griffin:1,ares:1,cerberus:1,fenrir:1,ritelabyrinth:1,wratholympus:1,shattersnare:1,ambrosia:1,mirrormedusa:1,sealfates:1,nectargods:1,fieldmyth:1,fieldgods:1,fielddragon:1,fieldmecha:1}; /* 28 kartu: 13 monster Lv1-4 (anti-brick Mat ronde 4), 2 tribute Lv5-6, Cerberus, pasangan Ritual Fenrir, 6 spell/trap */
 
 const ATTR_ICON={LIGHT:"☀",DARK:"☾",FIRE:"♨",WATER:"≈",EARTH:"◆",SPELL:"✦",TRAP:"✧"};
 let S={gems:1000,coin:50,owned:{...STARTER},deck:{...STARTER},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,pack:"myth",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",deckSearch:"",deckSortMode:"atk",marketTab:"buy",shopTab:"shop",itemCat:"emote",shopRar:"all",banner:"myth",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,minting:false,rp:0,story:0,missions:null,name:"Guest",avatar:"assets/default-avatar.webp",profTab:"overview",predTab:"market",token:0,predStake:0,predTokenStake:0,predHist:[]};
-const FUSION_IDS=["typhon","allfather","eclipsedragon","omegaforge"];
-const BASE_CARD_IDS=Object.keys(CARDS).filter(id=>!CARDS[id].fusion&&!CARDS[id].token); /* 115 kartu utama (4 seri x23 + LITVM Mascot 23); +4 Fusion chase, Token bukan kartu koleksi */
+const FUSION_IDS=["typhon","allfather","eclipsedragon","omegaforge","neosilverchainchampion"];
+const FUSION_FORGE_IDS=["typhon","allfather","eclipsedragon","omegaforge"]; /* Neo Fusion NFT forge recipe belum ditentukan Bos: ordinary Extra Deck saja, jangan janjikan resep NFT */
+const BASE_CARD_IDS=Object.keys(CARDS).filter(id=>!CARDS[id].fusion&&!CARDS[id].token); /* 115 kartu utama (5 seri x23); +5 Fusion chase Extra Deck, Token bukan kartu koleksi */
 /* Definisi kartu beku (Mat 20 Des: ATK terbawa antar-duel): modifier
    duel hanya hidup di instance monster (atkMod), definisi global
    tidak bisa termutasi kode mana pun. Odin dasar memang 2850. */
@@ -193,7 +195,7 @@ function repairRitualDeck(deck,owned){
   if((deck[mon]||0)>0&&!(deck[spell]>0)&&!addPair(spell))delete deck[mon];
   if((deck[spell]||0)>0&&!(deck[mon]>0)&&!addPair(mon))delete deck[spell];}
  return deck}
-const FUSION_BY_SERIES={myth:"typhon",gods:"allfather",dragon:"eclipsedragon",mecha:"omegaforge"};
+const FUSION_BY_SERIES={myth:"typhon",gods:"allfather",dragon:"eclipsedragon",mecha:"omegaforge",litvm:"neosilverchainchampion"};
 function fusionOrdinaryQty(id){return Math.max(0,Math.floor(+((S.fusionOwned||{})[id])||0))}
 function fusionNftMine(id){return (S.nfts||[]).filter(n=>n&&n.id===id&&n.onchain&&!n.listed)}
 function fusionUnlocked(id){
@@ -217,7 +219,7 @@ function fusionStatusText(id){
  if(rent)return "Rented Fusion NFT until "+new Date(rent.expiresAt).toLocaleDateString()+" · rental benefit 2x Gems, cap 500/day";
  return "🔒 Locked — NFT Gacha Box only (10%)";
 }
-let serial={};Object.keys(CARDS).forEach((k,i)=>serial[k]=CARDS[k].token?"TOKEN":CARDS[k].fusion?"LF-F"+(FUSION_IDS.indexOf(k)+1):"LF-"+String(BASE_CARD_IDS.indexOf(k)+1).padStart(3,"0"));
+let serial={};Object.keys(CARDS).forEach((k,i)=>serial[k]=k==="neosilverchainchampion"?"LF-LITVM-024":CARDS[k].token?"TOKEN":CARDS[k].fusion?"LF-F"+(FUSION_IDS.indexOf(k)+1):"LF-"+String(BASE_CARD_IDS.indexOf(k)+1).padStart(3,"0"));
 const $=s=>document.querySelector(s), app=$("#app");
 const LF_ICONS={
  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>',
@@ -720,17 +722,19 @@ function artFxHTML(id){
    +fxParts("p-star",12,2.2,1.8)+fxParts("p-ember",6,2.6,2)+`<i class="mist"></i></div>`;
   case "omegaforge":return `<div class="artfx fx-omegaforge" aria-hidden="true">`
    +fxParts("p-ember",10,3,2.2)+fxParts("p-star",6,2.2,1.8)+`<i class="mist"></i></div>`;
+  case "neosilverchainchampion":return `<div class="artfx fx-neosilverchainchampion" aria-hidden="true">`
+   +fxParts("p-star",10,2.2,1.8)+fxParts("p-ember",6,2.6,2)+`<i class="mist"></i></div>`;
   default:return "";}
 }
 function fusionFrameFile(id){return id==="typhon"?"typhon-v2":id} /* lf-typhon-seram (Bos 21 Des 06:19 ok mantap): frame Fusion Typhon pose seram, template sama persis */
-function fusionFrameSrc(id){return A+"fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram"}
+function fusionFrameSrc(id){return id==="neosilverchainchampion"?A+"litvm-frame-neochampion.webp?v=kartu024-24des":A+"fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram"}
 function cardHTML(id,opt){
  const c=CARDS[id],nft=!!(opt&&opt.nft),small=!!(opt&&opt.small),eager=!!(opt&&opt.eager);
  /* lf-duel-perf2: kartu kecil di arena (mini/tangan/Field) memakai
     thumbnail 192px, bukan art 576px/frame Fusion 800px — decode dan
     tekstur GPU HP jauh lebih ringan, tampilan ukuran arena sama. */
+ if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6);return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${c.fusion?" fusion":""}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v=kartu024-24des":A+lf+".webp?v=kartu024-24des"}" alt="${c.name}${c.fusion?" — Fusion":""}" loading="${eager?"eager":"lazy"}" decoding="async"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
  if(c.fusion)return `<div class="card monster fusion fusionframe${nft?" nft":""}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram":fusionFrameSrc(id)}" alt="${c.name} — Fusion" loading="${eager?"eager":"lazy"}" decoding="async" data-lf-onerror="h0" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(fusionFrameSrc(id))]))}"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div>'+artFxHTML(id):""}</div>`;
- if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6);return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v=kartu023-24des":A+lf+".webp?v=kartu023-24des"}" alt="${c.name}" loading="${eager?"eager":"lazy"}" decoding="async"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
  const stars=c.kind==="monster"?Array.from({length:c.lv},()=>"<i>★</i>").join(""):`<span class="kind">${c.field?"FIELD SPELL":c.fx==="handtrap"?"HAND TRAP":c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":c.ritual?"RITUAL":c.kind==="spell"?"SPELL":(c.fx==="counter"||c.fx==="fieldcounter")?"COUNTER TRAP":"TRAP"}</span>`;
  const stats=c.kind==="monster"?`<div class="cstats"><span>ATK/${c.atk}</span><span>DEF/${c.def}</span></div>`:"";
  const nftSameArt=nft; /* semua NFT gambar sama kartu bukan NFT (Bos 21 Des 09:43) */ /* lf-nft-art-sama-asli */
@@ -1418,7 +1422,7 @@ function homeMode(btn,mode){homePlayMode=mode;sfx("click");btn.parentElement.que
    server, langsung duel BOT lokal. */
 function startCasual(){if(!lfAuthed){startDuel();return}pvpFindMatch("casual")}
 function playHome(){if(homePlayMode==="pvp")go("pvp");else startCasual()}
-const HERO_CARDS=[...FUSION_IDS,"zeus","hydra","aurelion","aegisprime","fenrir","voidragon","voidreaper","cerberus"]; /* Home: Fusion NFT premium tampil pertama (Bos 19 Des), total tetap 12 slide anti lag */
+const HERO_CARDS=[...FUSION_IDS,"zeus","hydra","aurelion","aegisprime","fenrir","voidragon","voidreaper"].slice(0,12); /* Home: Fusion NFT premium tampil pertama (Bos 19 Des), total tetap 12 slide anti lag */
 let heroIdx=0,heroTimer=null,heroTouchX=null,heroSwiped=false;
 function heroShow(i,anim){
  heroIdx=(i+HERO_CARDS.length)%HERO_CARDS.length;
@@ -1704,7 +1708,7 @@ function showDetail(id,acts,opt){
  let _acts=acts||"";
  if(CARDS[id]&&CARDS[id].fusion&&!(opt&&opt.nft)){
   const o=fusionOddsText();
-  _acts+=`<span class="nftnote">${fusionUnlocked(id)?"✓ ":""}<b>${fusionStatusText(id)}</b><br>Ordinary Fusion card: NFT Gacha Box only — ${o.box}% per Box for 1 random Fusion of the 4 (not in Shop packs). A Fusion NFT of this monster also unlocks it. Fusion Summon needs ${fusionSummonNeed(id)} face-up on your field. Extra Deck holds 1 copy; duplicates above 1 burn for 1,000 Gems.</span>`;
+  _acts+=`<span class="nftnote">${fusionUnlocked(id)?"✓ ":""}<b>${fusionStatusText(id)}</b><br>Ordinary Fusion card: NFT Gacha Box only — ${o.box}% per Box for 1 random Fusion of the ${FUSION_IDS.length} (not in Shop packs). ${FUSION_FORGE_IDS.includes(id)?"A Fusion NFT of this monster also unlocks it.":"Its Fusion NFT forge is not open yet."} Fusion Summon needs ${fusionSummonNeed(id)} face-up on your field. Extra Deck holds 1 copy; duplicates above 1 burn for 1,000 Gems.</span>`;
  }
  /* lf-rent-desc-2x-cap500 (Bos 23 Des): detail kartu yang diketuk
     dari tab Rent wajib menyebut benefit rental apa adanya —
@@ -4894,12 +4898,12 @@ function renderShop(){
   <div class="products">${Object.entries(PACKS).map(premPackProd).join("")}</div>
   <button class="nftlink" data-lf-onclick="h110"><span>◈ NFT Gacha — Box 100% NFT · Fusion 10%</span><span>›</span></button>
   ${(()=>{const o=fusionOddsText();return `<div class="panel premium shopfusion"><h3>◈ Ordinary Fusion Cards — Extra Deck</h3>
-   <p>Not free and not in the main deck: ordinary Fusion cards drop <b>only from the NFT Gacha Box</b> (0.10 zkLTC) — <b>${o.box}% per Box</b> for 1 random Fusion of the 4, on top of the guaranteed NFT + 15 bonus cards. Shop packs never contain Fusion. Then Fusion Summon it with 1 named UR material + 2 Level 4 monsters face-up on your field. Locked Fusion cards stay visible in Collection, Deck Builder and your Extra Deck, but cannot be summoned until you own the card.</p>
+   <p>Not free and not in the main deck: ordinary Fusion cards drop <b>only from the NFT Gacha Box</b> (0.10 zkLTC) — <b>${o.box}% per Box</b> for 1 random Fusion of the ${FUSION_IDS.length}, on top of the guaranteed NFT + 15 bonus cards. Shop packs never contain Fusion. Then Fusion Summon it with its named UR material + 2 Level 4 monsters face-up on your field (Neo Silverchain Champion: any 1 UR LITVM Mascot, Contact Fusion). Locked Fusion cards stay visible in Collection, Deck Builder and your Extra Deck, but cannot be summoned until you own the card.</p>
    <div class="shopfusion-recipes">${FUSION_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>NFT Gacha Box ${o.box}% · Summon: ${fusionSummonNeed(id)}</span><em>${fusionStatusText(id)}</em></div>`).join("")}</div>
-   <p>Extra Deck holds <b>1 copy</b>. Duplicates above 1 burn for <b>1,000 Gems</b> each under the daily duplicate cap. Owning the matching <b>Fusion NFT</b> also unlocks the ordinary card.</p></div>`})()}
+   <p>Extra Deck holds <b>1 copy</b>. Duplicates above 1 burn for <b>1,000 Gems</b> each under the daily duplicate cap. Owning a matching <b>Fusion NFT</b> also unlocks its ordinary card where Fusion NFT forge is open.</p></div>`})()}
   <div class="panel premium shopfusion"><h3>◈ NFT Fusion — 4x Prediction Gems</h3>
    <p>Burn 2 material UR NFTs + <b>${AEGIS_IC} 1,000 AEGIS</b> → 1 Fusion NFT, <b>100% success</b>. Fusion holders win Prediction Gems <b>4x</b> (UR NFT 2x).</p>
-   <div class="shopfusion-recipes">${FUSION_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>${fusionMatNames(id)}</span><em>ATK ${CARDS[id].atk.toLocaleString("en-US")}</em></div>`).join("")}</div>
+   <div class="shopfusion-recipes">${FUSION_FORGE_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>${fusionMatNames(id)}</span><em>ATK ${CARDS[id].atk.toLocaleString("en-US")}</em></div>`).join("")}<div class="shopfusion-row"><b>Neo Silverchain Champion</b><span>Fusion NFT forge not open yet — ordinary Extra Deck card from NFT Gacha Box</span><em>ATK 3,400</em></div></div>
    <button class="bigbtn shopfusion-btn" data-lf-onclick="h18">GO TO FUSION · 1,000 AEGIS · 100%</button></div>
   <div class="rarfilter" role="tablist" aria-label="Filter by rarity">${[["all","All Cards"],["UR","★ Ultra Rare"],["SR","Super Rare"],["R","Rare"]].map(([r,l])=>`<button class="${S.shopRar===r?"on":""}" data-lf-onclick="h111" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(r)]))}">${l}</button>`).join("")}</div>
   ${Object.entries(PACKS).map(([k,pk])=>{const all=BASE_CARD_IDS.filter(id=>CARDS[id].pack===k);
@@ -5574,8 +5578,8 @@ async function burnDupes(cardId){
    a sent burn/mint is only ever verified, never sent twice. */
 let LF_FUSION={orders:[],loaded:false,loading:false,sel:{},busy:false};
 function fusionCfg(){return LF_CFG.fusionCombine||
- {cost:1000,currency:"aegis",odds:100,cards:FUSION_IDS,bonusMult:4,holderBonusMult:2,
-  recipes:Object.fromEntries(FUSION_IDS.map(id=>[id,CARDS[id].materials]))}}
+ {cost:1000,currency:"aegis",odds:100,cards:FUSION_FORGE_IDS,bonusMult:4,holderBonusMult:2,
+  recipes:Object.fromEntries(FUSION_FORGE_IDS.map(id=>[id,CARDS[id].materials]))}}
 function fusionMatsOwned(cardId){
  return S.nfts.filter(n=>n.id===cardId&&n.onchain&&!n.listed)}
 function fusionActiveOrder(fid){
@@ -5601,7 +5605,13 @@ function fusionCombineHTML(){
  const cfg=fusionCfg(),cost=cfg.cost,odds=cfg.odds;
  if(!LF_FUSION.loaded)loadFusionOrders();
  const rows=FUSION_IDS.map(fid=>{
-  const c=CARDS[fid],mats=c.materials,order=fusionActiveOrder(fid);
+  const c=CARDS[fid],mats=(cfg.recipes&&cfg.recipes[fid])||(FUSION_FORGE_IDS.includes(fid)?c.materials:[]),order=fusionActiveOrder(fid);
+  if(!mats.length)return `<div class="fusionrow">
+   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img class="litvmfusionframe" src="${fusionFrameSrc(fid)}" alt="${c.name}" loading="lazy"></button>
+   <div class="cbinfo"><b>${c.name}</b>
+    <small>Ordinary Extra Deck card from the NFT Gacha Box. Fusion NFT forge is not open yet.</small>
+    <small>${c.atk}/${c.def} · Contact Fusion · returns to Extra Deck</small></div>
+   <button class="combinebtn" disabled>FORGE NOT OPEN YET</button></div>`;
   const owned=mats.map(m=>fusionMatsOwned(m));
   const missing=mats.filter((m,i)=>!owned[i].length)
    .map(m=>CARDS[m].name.split(",")[0]+" NFT");
@@ -5621,7 +5631,7 @@ function fusionCombineHTML(){
    ?`<div class="fusionbtns"><button class="combinebtn" data-lf-onclick="h121" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(order.id)]))}">RESUME</button>${!order.materials[0].burned&&!order.materials[1].burned?`<button class="fusioncancel" data-lf-onclick="h122" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(order.id)]))}">Cancel · refund ${refundTxt}</button>`:""}</div>`
    :`<button class="combinebtn" ${ready?"":"disabled"} data-lf-onclick="h123" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}">FUSION<br>${AEGIS_IC} ${cost.toLocaleString("en-US")} AEGIS · ${odds}%</button>`;
   return `<div class="fusionrow">
-   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img src="${fusionFrameSrc(fid)}" alt="${c.name}" loading="lazy"></button>
+   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img${fid==="neosilverchainchampion"?" class=\"litvmfusionframe\"":""} src="${fusionFrameSrc(fid)}" alt="${c.name}" loading="lazy"></button>
    <div class="cbinfo"><b>${c.name}</b>
     <small>${matLine}</small>
     <small>${c.atk}/${c.def} · <b>4x</b></small>
@@ -5731,11 +5741,12 @@ async function runFusionOrder(order){
  return order;
 }
 async function fusionCombineNft(fid){
+ if(!FUSION_FORGE_IDS.includes(fid)){toast("Fusion NFT forge is not open yet for "+CARDS[fid].name+".");sfx("error");return}
  if(lfGuestBlock("use Fusion"))return;
  if(LF_FUSION.busy||S.minting)return;
  await loadLfConfig();
- const cfg=fusionCfg(),c=CARDS[fid];
- const mats=c.materials.map((m,i)=>{
+ const cfg=fusionCfg(),c=CARDS[fid],recipe=(cfg.recipes&&cfg.recipes[fid])||c.materials;
+ const mats=recipe.map((m,i)=>{
   const owned=fusionMatsOwned(m);
   const want=LF_FUSION.sel[fid+":"+i];
   return owned.find(n=>n.token===want)||owned[0]});
@@ -5746,8 +5757,8 @@ async function fusionCombineNft(fid){
   renderCollection();toast("Wallet linked — tap FUSION again");return}
  if(!(await lfConfirm(
   "Fusion "+c.name+"?\n\n"+
-  "Burned permanently:\n• "+CARDS[c.materials[0]].name+" NFT #"+mats[0].token+
-  "\n• "+CARDS[c.materials[1]].name+" NFT #"+mats[1].token+
+  "Burned permanently:\n• "+CARDS[recipe[0]].name+" NFT #"+mats[0].token+
+  "\n• "+CARDS[recipe[1]].name+" NFT #"+mats[1].token+
   "\n• "+cfg.cost.toLocaleString("en-US")+" AEGIS\n\n"+
   "Receive 1 "+c.name+" Fusion NFT · 100% success\n"+
   "4x Prediction Gems · sellable in Marketplace\n\n"+
@@ -5863,7 +5874,7 @@ function renderCollection(){
  const fusionMine=id=>S.nfts.filter(n=>n.id===id&&nftIsFusion(n));
  const fusionOwned=FUSION_IDS.filter(id=>fusionUnlocked(id)).length;
  const fusionNftOwned=FUSION_IDS.filter(id=>fusionMine(id).length).length;
- $("#colsub").textContent=`${ownedCount} / ${BASE_CARD_IDS.length} coin cards · ${fusionOwned} / 4 Fusion cards unlocked · ${fusionNftOwned} / 4 Fusion NFT · tap to inspect`;
+ $("#colsub").textContent=`${ownedCount} / ${BASE_CARD_IDS.length} coin cards · ${fusionOwned} / ${FUSION_IDS.length} Fusion cards unlocked · ${fusionNftOwned} / ${FUSION_FORGE_IDS.length} Fusion NFT · tap to inspect`;
  /* Extra Deck per series di Collection (Bos 19 Des): tiap series
     punya 1 monster Fusion Extra Deck (pack sama), ditampilkan jelas
     di bawah kartu series-nya sebagai kartu POLOS (cardHTML, bukan
@@ -5887,9 +5898,9 @@ function renderCollection(){
    +`<div class="cell ${unlocked?"":"unowned"}" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="${c.name}, ${fusionStatusText(id)}">`
    +`<span class="ownbadge">${unlocked?"FUSION"+(q?" \u00d7"+q:"")+(mine.length?" \u00b7 NFT #"+String(mine[0].token).padStart(4,"0"):""):"\uD83D\uDD12 LOCKED"}</span>`
    +cardHTML(id,{small:true})+`</div>`
-   +`<div class="colextrainfo"><div><b>${unlocked?"In your Extra Deck":"Locked — visible, not summonable"}</b> \u2014 ordinary Fusion cards drop <b>only from the NFT Gacha Box</b> (0.10 zkLTC, ${o.box}% per Box, 1 random Fusion of the 4). Shop packs never contain Fusion. The matching Fusion NFT also unlocks it.</div>`
+   +`<div class="colextrainfo"><div><b>${unlocked?"In your Extra Deck":"Locked — visible, not summonable"}</b> \u2014 ordinary Fusion cards drop <b>only from the NFT Gacha Box</b> (0.10 zkLTC, ${o.box}% per Box, 1 random Fusion of the ${FUSION_IDS.length}). Shop packs never contain Fusion. ${FUSION_FORGE_IDS.includes(id)?"The matching Fusion NFT also unlocks it.":"Its Fusion NFT forge is not open yet."}</div>`
    +`<div>Fusion Summon materials face-up on your field: ${mats}</div>`
-   +`<div>ATK ${c.atk.toLocaleString("en-US")} / DEF ${c.def.toLocaleString("en-US")} \u00b7 Fusion NFT forge: burn both material NFTs + 1,000 AEGIS in the <b>Fusion NFT</b> tab \u00b7 4x Prediction Gems. Duplicates above 1 ordinary copy burn for 1,000 Gems.</div></div>`;
+   +`<div>ATK ${c.atk.toLocaleString("en-US")} / DEF ${c.def.toLocaleString("en-US")} \u00b7 ${FUSION_FORGE_IDS.includes(id)?"Fusion NFT forge: burn both material NFTs + 1,000 AEGIS in the <b>Fusion NFT</b> tab \u00b7 4x Prediction Gems.":"Fusion NFT forge is not open yet for Neo Silverchain Champion."} Duplicates above 1 ordinary copy burn for 1,000 Gems.</div></div>`;
  };
  lfSetHTML($("#colgrid"),colBanner("fenrir-v2","COIN CARDS",BASE_CARD_IDS.length+" cards \u00b7 5 series")+Object.keys(PACKS).map(pk=>{
   const list=ids.filter(id=>CARDS[id].pack===pk);
@@ -5907,14 +5918,14 @@ function renderCollection(){
 /* ================= DECK BUILDER (Duel Links style) =================
    Deck tray di atas, AUTO BUILD satu ketuk, grid koleksi di bawah
    dengan stepper −/+ di tiap kartu. */
-/* FUSION EXTRA DECK: 4 Fusion terlihat semua di Deck Builder, tetapi
+/* FUSION EXTRA DECK: semua Fusion terlihat di Deck Builder, tetapi
    hanya yang dimiliki (pack/NFT) yang masuk Extra Deck duel. */
-function fusionMatNames(id){return CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" + ")}
+function fusionMatNames(id){return id==="neosilverchainchampion"?"1 UR LITVM Mascot":CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" + ")}
 /* lf-fusion-summon-1ur-2lv4 (Bos 19 Des 23:12): memanggil Fusion di
    duel = 1 UR nama bahan resmi + 2 monster tepat Level 4 face-up.
    Membuat NFT Fusion tetap burn 2 NFT bahan persis + 1.000 AEGIS. */
-function fusionSummonNeed(id){return CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" or ")+" + 2 Lv.4 monsters"}
-function fusionSummonNeedUpper(id){return CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" OR ").toUpperCase()+" + 2 LV4"}
+function fusionSummonNeed(id){return id==="neosilverchainchampion"?"1 UR LITVM Mascot + 2 Lv.4 monsters":CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" or ")+" + 2 Lv.4 monsters"}
+function fusionSummonNeedUpper(id){return id==="neosilverchainchampion"?"1 UR LITVM MASCOT + 2 LV4":CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" OR ").toUpperCase()+" + 2 LV4"}
 function deckTotal(){return Object.values(S.deck).reduce((a,b)=>a+b,0)}
 /* lf-slot-deck-22des: 2 slot gratis, slot 3-4 masing-masing
    300 Gems, total maks 4 deck (limit server). */
@@ -6028,9 +6039,9 @@ function renderDeck(){
   </div>`;
  const exTray=document.createElement("div");exTray.className="decktray extratray";
  const _fOwned=fusionUnlockedIds().length;
- exTray.innerHTML=`<div class="trayhead"><b>FUSION EXTRA DECK</b><span class="traychips"><span>${_fOwned} / 4 OWNED</span></span></div>
+ exTray.innerHTML=`<div class="trayhead"><b>FUSION EXTRA DECK</b><span class="traychips"><span>${_fOwned} / ${FUSION_IDS.length} OWNED</span></span></div>
   <div class="traygrid">${FUSION_IDS.map(id=>{const un=fusionUnlocked(id),q=fusionOrdinaryQty(id);
-   return `<button class="traycard fusion${un?"":" fusionlocked"}" data-lf-onclick="h128" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="${CARDS[id].name}, ${fusionStatusText(id)}, Fusion Summon needs ${fusionSummonNeed(id)}"><img src="${fusionFrameSrc(id)}" alt="${CARDS[id].name}" loading="lazy"><span class="tatk">${un?"✓ OWNED"+(q>1?" ×"+q:""):"🔒 NFT BOX"}</span></button>`}).join("")}</div>`;
+   return `<button class="traycard fusion${id==="neosilverchainchampion"?" litvmfusion":""}${un?"":" fusionlocked"}" data-lf-onclick="h128" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="${CARDS[id].name}, ${fusionStatusText(id)}, Fusion Summon needs ${fusionSummonNeed(id)}"><img src="${fusionFrameSrc(id)}" alt="${CARDS[id].name}" loading="lazy"><span class="tatk">${un?"✓ OWNED"+(q>1?" ×"+q:""):"🔒 NFT BOX"}</span></button>`}).join("")}</div>`;
  $("#decktray").after(exTray);
  if(_stripX){const _newStrip=document.querySelector("#decktray .traygrid");
   if(_newStrip)_newStrip.scrollLeft=_stripX}
@@ -6514,12 +6525,12 @@ async function renderNftMarket(){
 
 /* ================= RENT NFT · semua 16 NFT treasury =================
    Bos 20 Des 22:00: semua NFT dipajang untuk sewa, bukan hanya 4.
-   12 UR biasa + 4 Fusion. NFT tetap di treasury escrow; penyewa
+   UR biasa + Fusion. NFT tetap di treasury escrow; penyewa
    hanya menerima manfaat holder sementara, bukan ownership. */
 /* lf-nft-litvm-24des: katalog rent = semua UR semua seri + Fusion,
    turunan CARDS — seri baru otomatis ikut, tidak hardcode lagi. */
 const RENT_NFT_IDS=[...Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"),
- ...FUSION_IDS];
+ ...FUSION_FORGE_IDS]; /* Neo belum punya Fusion NFT/treasury rent */
 let NFTRENT={days:7,catalog:[],mine:[],loaded:false,busy:false,mode:"treasury"};
 function rentPrice(id,days){
  const row=NFTRENT.catalog.find(x=>x.cardId===id);
@@ -7907,9 +7918,9 @@ function fieldHTML(side){
 function extraHTML(side){
  const p=D[side],owned=(p.extraOwned||p.extra||[]).filter(id=>FUSION_IDS.includes(id)).length;
  const ready=side==="me"&&D.myTurn&&D.phase==="main"&&!D.busy&&!D.over&&!p.extraUsed&&(p.extra||[]).some(id=>fusionZones(p,id));
- /* Sam pad: Extra Deck tidak pernah kosong x0 — selalu 4 Fusion
+ /* Sam pad: Extra Deck tidak pernah kosong x0 — selalu semua Fusion
     locked/owned terlihat, owned dari server. */
- return `<div class="extrazone ${ready?"ready":""} ${p.extraUsed?"used":""}" data-extra="${side}" ${side==="me"?`data-lf-onclick="h162"`:""} aria-label="Extra Deck 4 Fusion cards, ${owned} owned">${backHTML("",side)}<span class="excount">4</span></div>`}
+ return `<div class="extrazone ${ready?"ready":""} ${p.extraUsed?"used":""}" data-extra="${side}" ${side==="me"?`data-lf-onclick="h162"`:""} aria-label="Extra Deck ${FUSION_IDS.length} Fusion cards, ${owned} owned">${backHTML("",side)}<span class="excount">${FUSION_IDS.length}</span></div>`}
 function lfSyncPhaseHud(){if(!D)return;const ph=document.querySelector("#scr-duel .phases");if(!ph)return;
  ph.setAttribute("aria-label",`Turn ${duelTurnSeq()}, ${D.phase} phase`);
  [...ph.children].forEach(x=>x.classList.toggle("on",(x.textContent==="MP"&&D.phase==="main")||(x.textContent==="BP"&&D.phase==="battle")))}
@@ -9781,7 +9792,33 @@ function fusionZones(p,id){
  return fusionMaterialZonesValid(p,id,zones)?zones:null;
 }
 function fusionReady(p,id){return !!(p.extra||[]).includes(id)&&!!fusionZones(p,id)}
-const FUSION_EFF={typhon:"Once/turn: cannot be destroyed by battle",allfather:"Once/turn: negate a Spell/Trap",eclipsedragon:"On summon: 300 damage",omegaforge:"Once/turn: cannot be destroyed by effects"};
+const FUSION_EFF={typhon:"Once/turn: cannot be destroyed by battle",allfather:"Once/turn: negate a Spell/Trap",eclipsedragon:"On summon: 300 damage",omegaforge:"Once/turn: cannot be destroyed by effects",neosilverchainchampion:"Contact Fusion · Once/turn: negate a Spell/Trap · returns to Extra Deck"};
+function sendFusionMaterials(p,zones,id){
+ if(id!=="neosilverchainchampion"){zones.forEach(z=>sendMonsterToGrave(p,z));return}
+ const ids=[];
+ for(const z of zones){const m=p.monsters[z];if(!m)continue;
+  clearEquipsFor(p,z);p.monsters[z]=null;
+  if(!CARDS[m.id].token)ids.push(m.id)}
+ p.deck.push(...ids);shuffle(p.deck);
+}
+function markFusionSummoned(m,id){
+ if(!m)return;m.attacked=true;m.noAttackTurn=D.turnSeq;
+ if(id==="neosilverchainchampion")m.returnExtraTurnSeq=D.turnSeq+1;
+}
+function processNeoReturns(){
+ if(!D||D.pvpServer)return[];
+ const returned=[];
+ for(const side of["me","ai"]){const p=D[side];
+  p.monsters.forEach((m,i)=>{
+   if(!m||m.id!=="neosilverchainchampion"||m.returnExtraTurnSeq!==D.turnSeq)return;
+   clearEquipsFor(p,i);p.monsters[i]=null;
+   p.extra=p.extra||[];if(!p.extra.includes(m.id))p.extra.push(m.id);
+   p.extraSummoned=(p.extraSummoned||[]).filter(x=>x!==m.id);
+   returned.push(CARDS[m.id].name);
+  })}
+ if(returned.length)D.log=`✦ ${returned.join(" + ")} returns to the Extra Deck at the End Phase.`;
+ return returned;
+}
 function extraTap(){
  if(!D||D.over)return;
  const p=D.me;
@@ -9796,9 +9833,9 @@ function extraTap(){
    const short=c.name.split(",")[0];
    const label=!owned?"🔒 LOCKED · NFT GACHA BOX 10%"
      :!inExtra?"SUMMONED":ok?"★ FUSION SUMMON":mats?"✓ OWNED · READY NEXT TURN":"✓ OWNED · NEEDS "+fusionSummonNeedUpper(id);
-   return `<button class="xcell${ok?" ready":""}${owned?" owned":" locked"}${owned&&!inExtra?" used":""}" ${ok?"":"disabled"} data-lf-onclick="h179" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" title="${c.name} — ${fusionSummonNeed(id)} · ${FUSION_EFF[id]}" aria-label="${c.name}, ${owned?"owned":"locked, NFT Gacha Box only"}, Fusion Summon needs ${fusionSummonNeed(id)}"><img class="fusionframe" src="${fusionFrameSrc(id)}" alt="${short}" decoding="async"><span class="xname">${short}</span><span class="xreq">${label}</span></button>`;
+   return `<button class="xcell${ok?" ready":""}${owned?" owned":" locked"}${owned&&!inExtra?" used":""}" ${ok?"":"disabled"} data-lf-onclick="h179" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" title="${c.name} — ${fusionSummonNeed(id)} · ${FUSION_EFF[id]}" aria-label="${c.name}, ${owned?"owned":"locked, NFT Gacha Box only"}, Fusion Summon needs ${fusionSummonNeed(id)}"><img class="${id==="neosilverchainchampion"?"litvmfusionframe":"fusionframe"}" src="${fusionFrameSrc(id)}" alt="${short}" decoding="async"><span class="xname">${short}</span><span class="xreq">${label}</span></button>`;
  }).join("");
- $("#detailcard").innerHTML=`<div class="xpanel"><h3>FUSION EXTRA DECK</h3><div class="xsub">${ownedIds.length} / 4 owned · Locked Fusion cards are visible but cannot be summoned. Pull them from the NFT Gacha Box (10% per Box), or unlock them with the matching Fusion NFT. 1 named UR + 2 Level 4 monsters face-up → Fusion Summon. Once per turn · cannot attack the turn it is summoned</div><div class="xgrid">${cells}</div></div>`;
+ $("#detailcard").innerHTML=`<div class="xpanel"><h3>FUSION EXTRA DECK</h3><div class="xsub">${ownedIds.length} / ${FUSION_IDS.length} owned · Locked Fusion cards are visible but cannot be summoned. Pull them from the NFT Gacha Box (10% per Box), or unlock them with the matching Fusion NFT where forge is open. Named UR material + 2 Level 4 monsters face-up → Fusion Summon (Neo: any 1 UR LITVM Mascot, Contact Fusion). Once per turn · cannot attack the turn it is summoned</div><div class="xgrid">${cells}</div></div>`;
  $("#detailacts").innerHTML=`<button class="actbtn ghost" data-lf-onclick="h44">Close</button>`;
  $("#detail").classList.add("on");stopGyro();
 }
@@ -9806,7 +9843,7 @@ async function extraSummon(id){
  const p=D.me,c=CARDS[id];if(!c||!c.fusion)return;
  const defaultZones=fusionZones(p,id);
  const ownedIds=D.pvpServer?(p.extraOwned||p.extra||[]):fusionUnlockedIds();
- if(!ownedIds.includes(id)){toast("🔒 You do not own "+c.name+". Ordinary Fusion cards drop only from the NFT Gacha Box (10% per Box), or unlock it with its Fusion NFT.",6000);sfx("error");return}
+ if(!ownedIds.includes(id)){toast("🔒 You do not own "+c.name+". Ordinary Fusion cards drop only from the NFT Gacha Box (10% per Box)"+(FUSION_FORGE_IDS.includes(id)?", or unlock it with its Fusion NFT.":". Its Fusion NFT forge is not open yet."),6000);sfx("error");return}
  if(!(p.extra||[]).includes(id)){toast(c.name+" has already been Fusion Summoned.");return}
  if(!defaultZones){toast("Fusion needs "+fusionSummonNeed(id)+" face-up on your field.");sfx("error");return}
  if(!D.myTurn||D.phase!=="main"||D.busy||D.over||D.pending){toast(D.pending?"Choose a spell target or cancel the spell first":"Fusion Summon only during your Main Phase.");return}
@@ -9816,7 +9853,7 @@ async function extraSummon(id){
     Level 4, semuanya face-up. Batal tidak mengubah state apa pun. */
  const cands=p.monsters.map((m,j)=>m?{key:"field:"+j,zone:j,id:m.id,
   meta:!m.faceup?"Face-down · Field":c.materials.includes(m.id)&&CARDS[m.id].rar==="UR"
-   ?"Named UR · Field":CARDS[m.id].lv===4?"Level 4 · Field":"Not a Fusion material · Field"}:null)
+   ?(id==="neosilverchainchampion"?"UR LITVM Mascot · Field":"Named UR · Field"):CARDS[m.id].lv===4?"Level 4 · Field":"Not a Fusion material · Field"}:null)
   .filter(Boolean);
  const pick=await materialPicker({title:"Choose Fusion Materials",
   sub:c.name+" needs "+fusionSummonNeed(id)+", all face-up on your field.",
@@ -9824,8 +9861,8 @@ async function extraSummon(id){
   confirmLabel:"FUSION SUMMON",
   validate:sel=>{const zs=sel.map(x=>x.zone);
    const ok=fusionMaterialZonesValid(p,id,zs);
-   return {ok,text:ok?"✓ 1 named UR + 2 Level 4 monsters — ready"
-    :"Choose exactly 1 named UR + 2 Level 4 monsters ("+sel.length+"/3)"}}});
+   return {ok,text:ok?"✓ "+fusionSummonNeed(id)+" — ready"
+    :"Choose exactly "+fusionSummonNeed(id)+" ("+sel.length+"/3)"}}});
  if(!pick)return;
  if(!D||D.over||D.busy||!D.myTurn||D.phase!=="main"||p.extraUsed){
   toast("Fusion Summon cancelled — the duel state changed.");sfx("error");return}
@@ -9844,14 +9881,16 @@ async function extraSummon(id){
  p.extraSummoned=[...new Set([...(p.extraSummoned||[]),id])];
  D.busy=true;
  const matNames=zones.map(z=>CARDS[p.monsters[z].id].name);
- zones.forEach(z=>sendMonsterToGrave(p,z));
+ sendFusionMaterials(p,zones,id);
  p.extra=p.extra.filter(x=>x!==id);p.extraUsed=true;
  /* Commit sebelum animasi (Bos 19 Des): bahan + Extra Deck +
     monster Fusion (summoning) + snapshot satu blok sinkron. */
  const zone=placeMonster(p,id,"atk",true,pickZone);
- if(zone>=0){p.monsters[zone].attacked=true;p.monsters[zone].noAttackTurn=D.turnSeq}
+ if(zone>=0)markFusionSummoned(p.monsters[zone],id);
  D._summonFx={side:"me",id,zone};
- D.log=`★ Fusion Summon! <b>${matNames.join(" + ")}</b> fused into <b>${c.name}</b>! It cannot attack this turn.`;
+ D.log=id==="neosilverchainchampion"
+  ?`★ Contact Fusion! <b>${matNames.join(" + ")}</b> shuffled into the Deck for <b>${c.name}</b>! It cannot attack this turn and returns to the Extra Deck at the End Phase of the next turn.`
+  :`★ Fusion Summon! <b>${matNames.join(" + ")}</b> fused into <b>${c.name}</b>! It cannot attack this turn.`;
  renderDuel();lfFlushDuelSnapshot();await summonFx(id,"me",zone);
  if(zone>=0&&p.monsters[zone])delete p.monsters[zone].summoning;
  D.justSummoned={side:"me",i:zone};
@@ -10390,7 +10429,8 @@ async function directTap(){
 /* Efek Fusion sekali per giliran: effTurn = turnSeq terakhir dipakai. */
 function fusionEffReady(m,id){return !!(m&&m.faceup&&m.id===id&&m.effTurn!==D.turnSeq&&!effectsNegated(m))}
 function battleProtectReady(m){return !!(m&&m.faceup&&!effectsNegated(m)&&m.effTurn!==D.turnSeq&&(m.id==="typhon"||CARDS[m.id].fx==="battleprotect"))}
-function allfatherOf(side){const i=D[side].monsters.findIndex(m=>fusionEffReady(m,"allfather"));return i<0?null:{i,m:D[side].monsters[i]}}
+function fusionNegatorOf(side){const i=D[side].monsters.findIndex(m=>m&&m.faceup&&CARDS[m.id]&&CARDS[m.id].fx==="fusionnegate"&&m.effTurn!==D.turnSeq&&!effectsNegated(m));return i<0?null:{i,m:D[side].monsters[i]}}
+function allfatherOf(side){return fusionNegatorOf(side)}
 function omegaProtect(side,i){
  const m=D[side].monsters[i];
  if(!fusionEffReady(m,"omegaforge"))return false;
@@ -11072,13 +11112,13 @@ async function allfatherNegateCheck(activatorSide,cardId,targetName){
  const af=allfatherOf(defSide);if(!af)return false;
  if(defSide==="me"){
   const _gen=_duelGen;
-  const pick=await trapPrompt("allfather",CARDS[cardId].name,true,[{id:"allfather",zone:-2}],null,
-   "Negate <b>"+esc(CARDS[cardId].name)+"</b>"+(targetName?" targeting <b>"+esc(targetName)+"</b>":"")+" with Allfather Storm King?");
+  const pick=await trapPrompt(af.m.id,CARDS[cardId].name,true,[{id:af.m.id,zone:-2}],null,
+   "Negate <b>"+esc(CARDS[cardId].name)+"</b>"+(targetName?" targeting <b>"+esc(targetName)+"</b>":"")+" with "+esc(CARDS[af.m.id].name)+"?");
   if(!duelAlive(_gen))return true; /* duel mati (surrender): aktivasi berhenti, jangan lanjut ke duel baru */
   if(!pick)return false;
  }
  af.m.effTurn=D.turnSeq;
- D.log=`Allfather Storm King negates ${CARDS[cardId].name}!`;
+ D.log=`${CARDS[af.m.id].name} negates ${CARDS[cardId].name}!`;
  renderDuel();sfx("spell");
  fxImpact(zoneEl(defSide,af.i),"#ffe27a");await sleep(560);
  return true}
@@ -11096,7 +11136,7 @@ async function trapNegateCheck(activatorSide,cardId){
  if(!af&&!counters.length)return false;
  let useAf=false,ctrZone=-1;
  if(defSide==="me"){
-  const opts=[...(af?[{id:"allfather",zone:-2}]:[]),...counters];
+  const opts=[...(af?[{id:af.m.id,zone:-2}]:[]),...counters];
   D.log=(activatorSide==="ai"?foeName()+" activates ":"")+
    CARDS[cardId].name+" — Counter it?";renderDuel();
   const _gen=_duelGen;
@@ -11109,7 +11149,7 @@ async function trapNegateCheck(activatorSide,cardId){
  else ctrZone=counters[0].zone;
  if(useAf){
   af.m.effTurn=D.turnSeq;
-  D.log=`Allfather Storm King negates ${CARDS[cardId].name}!`;
+  D.log=`${CARDS[af.m.id].name} negates ${CARDS[cardId].name}!`;
   renderDuel();sfx("spell");
   fxImpact(zoneEl(defSide,af.i),"#ffe27a");await sleep(560);
   return true}
@@ -11194,7 +11234,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
   let ctrIdx=CARDS[trap.id].kind==="trap"?A.st.findIndex(s=>s&&CARDS[s.id].fx==="counter"&&(s.setTurn===undefined||s.setTurn<(D.turnSeq||1))):-1;
   const af=allfatherOf(attSide);let useAf=false;
   if(attSide==="me"&&(ctrIdx>=0||af)){
-   const copts=[...(af?[{id:"allfather",zone:-2}]:[]),
+   const copts=[...(af?[{id:af.m.id,zone:-2}]:[]),
     ...(ctrIdx>=0?A.st.map((x,i)=>x&&CARDS[x.id].fx==="counter"&&(x.setTurn===undefined||x.setTurn<(D.turnSeq||1))?{id:x.id,zone:i}:null).filter(Boolean):[])];
    const _gen2=_duelGen;
    const cpick=await trapPrompt(copts[0].id,CARDS[trap.id].name,true,copts);
@@ -11203,7 +11243,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
   else if(af)useAf=true;
   if(useAf){
    af.m.effTurn=D.turnSeq;
-   D.log=`Allfather Storm King negates ${CARDS[trap.id].name}!`;
+   D.log=`${CARDS[af.m.id].name} negates ${CARDS[trap.id].name}!`;
    renderDuel();sfx("spell");
    fxImpact(zoneEl(attSide,af.i),"#ffe27a");fxShake(false);await sleep(560);
    D.log=`${CARDS[trap.id].name} is negated — the attack continues!`;renderDuel();await sleep(380);
@@ -11410,6 +11450,7 @@ async function endMyTurn(){
  if(D.pending&&D.pending.setZone!==undefined&&D.me.st[D.pending.setZone]===null)
   D.me.st[D.pending.setZone]={id:D.pending.id,setTurn:D.pending.setTurn};
  D.pending=null;
+ processNeoReturns();
  while(D.me.hand.length>6){
   const wi=D.me.hand.map((h,i)=>({i,v:CARDS[h.id].kind==="monster"?CARDS[h.id].atk:900}))
    .sort((a,b)=>a.v-b.v)[0].i;
@@ -11445,6 +11486,7 @@ async function aiTurn(){
    D.justSummoned=null;D.endQueued=false;D.directQueued=false;
    if(checkEnd())return;
    if(!D.myTurn){
+    processNeoReturns();
     D.ai.monsters.forEach(m=>{if(m){m.atkMod=0;m.attacked=false}});
     D.me.monsters.forEach(m=>{if(m){m.atkMod=0;m.attacked=false}});
     D.turn++;D.turnSeq=(D.turnSeq||1)+1;D.phase="main";D.myTurn=true;
@@ -11795,15 +11837,16 @@ async function aiTurnInner(){
    .sort((a,b)=>CARDS[b.id].atk-CARDS[a.id].atk)[0];
   if(cand){
    const matNames=cand.zones.map(z=>CARDS[D.ai.monsters[z].id].name);
-   cand.zones.forEach(z=>sendMonsterToGrave(D.ai,z));
+   sendFusionMaterials(D.ai,cand.zones,cand.id);
    D.ai.extra=D.ai.extra.filter(x=>x!==cand.id);D.ai.extraUsed=true;
-   D.log=foeName()+" fuses "+matNames.join(" + ")+"…";renderDuel();await sleep(550);
+   D.ai.extraSummoned=[...new Set([...(D.ai.extraSummoned||[]),cand.id])];
+   D.log=foeName()+(cand.id==="neosilverchainchampion"?" Contact Fusions ":" fuses ")+matNames.join(" + ")+(cand.id==="neosilverchainchampion"?" — materials shuffle into the Deck…":"…");renderDuel();await sleep(550);
    const _zi0=D.ai.monsters.findIndex(m=>!m);
    await summonFx(cand.id,"ai",_zi0);
    const zi=placeMonster(D.ai,cand.id,"atk",false,_zi0>=0?_zi0:undefined);
-   if(zi>=0){D.ai.monsters[zi].attacked=true;D.ai.monsters[zi].noAttackTurn=D.turnSeq}
+   if(zi>=0)markFusionSummoned(D.ai.monsters[zi],cand.id);
    D.justSummoned={side:"ai",i:zi};
-   D.log=`${foeName()} Fusion Summoned ${CARDS[cand.id].name}! It cannot attack this turn.`;
+   D.log=`${foeName()} ${cand.id==="neosilverchainchampion"?"Contact Fusion Summoned":"Fusion Summoned"} ${CARDS[cand.id].name}! It cannot attack this turn${cand.id==="neosilverchainchampion"?" and returns to the Extra Deck at the End Phase of the next turn":""}.`;
    await summonFxThenVeil("ai",zi,cand.id);renderDuel();summonLanded("ai",zi,"#c9a6ff");
    if(checkEnd())return;await sleep(1950)}}
  _go(12);renderDuel()}
@@ -11868,6 +11911,7 @@ async function aiTurnInner(){
   const gone=D.ai.hand.splice(wi,1)[0];sendToGrave(D.ai,gone.id);
   D.log=foeName()+" discards "+CARDS[gone.id].name+" (hand limit 6).";D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();await sleep(420);D.aiSafe=false}
  _go(17);renderDuel()}
+ processNeoReturns();
  D.ai.monsters.forEach(m=>{if(m){m.atkMod=0;m.attacked=false}});D.me.monsters.forEach(m=>{if(m)m.atkMod=0});
  D.me.monsters.forEach(m=>{if(m)m.attacked=false});
  D.turn++;D.turnSeq=(D.turnSeq||1)+1;D.phase="main";D.myTurn=true;D.summonUsed=false;D.me.extraUsed=false;D.busy=false;D.aiStage=0;D.aiStageTurn=0;D.aiSetsDone=0;D.aiSummoned=false;D.aiSafe=true;
@@ -12839,8 +12883,7 @@ async function pvpApplyView(view,animate){
   ...view.me.monsters.filter(Boolean).map(m=>m.id),
   ...view.foe.monsters.filter(m=>m&&m.id).map(m=>m.id)],true);
  /* lf-allfather-muncul: preload idle semua Fusion Extra Deck PvP */
- lfPreloadDeckHolos([...(view.me.extra||[]),
-  "typhon","allfather","eclipsedragon","omegaforge"]);
+ lfPreloadDeckHolos([...(view.me.extra||[]),...FUSION_IDS]);
  const fresh=(view.events||[]).filter(e=>e.seq>PVP.lastEventSeq);
  if(animate&&D)D._lfDispTurn=Math.max(1,(view.turnCount||1)-fresh.filter(e=>e.type==="turn").length);
  if(fresh.length)PVP.lastEventSeq=fresh[fresh.length-1].seq;
@@ -13655,8 +13698,8 @@ async function pvpTrapFx(ev,next,sim,view,opts){
  const _negName=(ev.msg||"").match(/negates (?:the Field Spell )?(.+?)!/);
  const _negOpts=_negName&&_negName[1]!=="it"
   ?{labelOverride:_negName[1].toUpperCase()+" NEGATED",negated:true}:{};
- if(!sim||trap.fx==="counter"||trap.fx==="fieldcounter"||ev.cardId==="allfather"){
-  await spellCastFx(ev.cardId,null,Object.assign({pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:ev.cardId!=="allfather",deferFade:!!(opts&&opts.deferFade)},_negOpts));return false}
+ if(!sim||trap.fx==="counter"||trap.fx==="fieldcounter"||trap.fx==="fusionnegate"){
+  await spellCastFx(ev.cardId,null,Object.assign({pvpEventSeq:ev.seq,side:ev.mine?"me":"ai",zone:ev.stZone,fromSet:trap.fx!=="fusionnegate",deferFade:!!(opts&&opts.deferFade)},_negOpts));return false}
  const defSide=ev.mine?"me":"ai",attSide=ev.mine?"ai":"me";
  const countered=/negates it|survives by its effect/.test(ev.msg||"");
  const mayCounter=/may Counter/.test(ev.msg||"");
@@ -13703,7 +13746,8 @@ async function pvpTrapFx(ev,next,sim,view,opts){
   CARDS[k].fx==="counter"&&CARDS[k].name===_ctrMatch[1]):null;
  const _negCardId=(ev.negatorId&&CARDS[ev.negatorId]?ev.negatorId:null)||
   _ctrId||(/Allfather Storm King negates it/.test(ev.msg||"")
-  ?"allfather":null);
+  ?"allfather":/Neo Silverchain Champion negates it/.test(ev.msg||"")
+  ?"neosilverchainchampion":null);
  if(_negCardId){
   const _negPopupOpts={activatorSide:attSide,
    labelOverride:trap.name.toUpperCase()+" NEGATED",negated:true,
@@ -13711,7 +13755,7 @@ async function pvpTrapFx(ev,next,sim,view,opts){
   /* Zona Counter penyerang persis dari server: buka kartu itu
      di mejanya sendiri, bukan Set lain. Event lama tanpa zona
      tetap popup saja (tidak menebak). */
-  if(_negCardId!=="allfather"&&Number.isInteger(ev.counterStZone))
+  if(CARDS[_negCardId].fx!=="fusionnegate"&&Number.isInteger(ev.counterStZone))
    await spellCastFx(_negCardId,null,Object.assign(
     {pvpEventSeq:ev.seq,side:attSide,zone:ev.counterStZone,
      fromSet:true,deferFade:!!(opts&&opts.deferFade)},_negPopupOpts));
@@ -13796,7 +13840,7 @@ async function pvpPendingPrompt(view){
    :pend.stage==="quickplay"
    ?"Set Quick-Play window — <b>"+esc(view.foe.name)+"</b> is about to enter the Battle Phase. Activate a Set Quick-Play first?"
    :pend.stage==="allfather"&&pend.cardId&&CARDS[pend.cardId]
-   ?"Negate <b>"+esc(CARDS[pend.cardId].name)+"</b> with Allfather Storm King?"
+   ?"Negate <b>"+esc(CARDS[pend.cardId].name)+"</b> with "+esc(CARDS[opts[0].id]?CARDS[opts[0].id].name:"your Fusion monster")+"?"
    :(pend.stage==="trapcounter"||pend.stage==="oathcounter"||pend.stage==="countercounter"||pend.stage==="fieldcountercounter")&&pend.cardId&&CARDS[pend.cardId]
    ?"Negate <b>"+esc(CARDS[pend.cardId].name)+"</b>?":null,
   pend.deadline?pend.deadline-(PVP.clockOffset||0):null,

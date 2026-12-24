@@ -22,7 +22,7 @@ if(bg){ov.innerHTML=`<div class="pubprof lf-profbg ${bg.cls}" role="dialog" aria
    <div><b>${p.losses}</b><small>Losses</small></div>
    <div><b>${p.winRate===null?"—":p.winRate+"%"}</b><small>Win Rate</small></div>
   </div>
-  <div class="lf-profbg-collection">${p.collectionKinds} / ${BASE_CARD_IDS.length} Coin Collection&nbsp;&nbsp;·&nbsp;&nbsp;${p.nftCount} NFT Owned&nbsp;&nbsp;·&nbsp;&nbsp;${p.fusionOwned} / 4 Fusion Cards</div>
+  <div class="lf-profbg-collection">${p.collectionKinds} / ${BASE_CARD_IDS.length} Coin Collection&nbsp;&nbsp;·&nbsp;&nbsp;${p.nftCount} NFT Owned&nbsp;&nbsp;·&nbsp;&nbsp;${p.fusionOwned} / ${FUSION_IDS.length} Fusion Cards</div>
   ${sc?`<div class="pubprof-show lf-profbg-show"><img src="${A}${CARDS[sc.cardId].img}.webp" alt="" data-lf-onerror="h142">
     <div><b>★ Showcase: ${esc(CARDS[sc.cardId].name)}</b>
     <small>${sc.fusion?"Fusion NFT":"NFT"} #${sc.tokenId}${p.border?" · Profile border: "+esc(CARDS[p.border]?CARDS[p.border].name:p.border):""}</small></div></div>`
@@ -43,7 +43,7 @@ ov.innerHTML=`<div class="pubprof" role="dialog" aria-label="Player profile ${es
   <div class="pubprof-stat"><b>${p.winRate===null?"—":p.winRate+"%"}</b><small>Win rate</small></div>
   <div class="pubprof-stat"><b>${p.collectionKinds} / ${BASE_CARD_IDS.length}</b><small>Coin collection</small></div>
   <div class="pubprof-stat"><b>${p.nftCount}</b><small>NFT owned</small></div>
-  <div class="pubprof-stat"><b>${p.fusionOwned} / 4</b><small>Fusion cards</small></div>
+  <div class="pubprof-stat"><b>${p.fusionOwned} / ${FUSION_IDS.length}</b><small>Fusion cards</small></div>
  </div>
  ${sc?`<div class="pubprof-show"><img src="${A}${CARDS[sc.cardId].img}.webp" alt="" data-lf-onerror="h142">
    <div><b>★ Showcase: ${esc(CARDS[sc.cardId].name)}</b>
