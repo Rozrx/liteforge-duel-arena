@@ -15488,8 +15488,8 @@ export async function onRequest(context) {
           txs: st.txs });
         return json({ ok: true, amountEach: "0.01", txs: st.txs });
       } catch (e) {
-        return json({ error: String((e && e.message) || e).slice(0, 300) },
-          500);
+        return json({ error: String((e && e.message) || e).slice(0, 300),
+          rpc: String((e && e.rpcMessage) || "").slice(0, 200) }, 500);
       } finally {
         await wdUnlock(db, lock);
       }
