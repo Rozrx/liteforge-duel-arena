@@ -82,6 +82,15 @@ h2.screentitle{font-family:Cinzel,serif;font-size:26px;letter-spacing:2px;margin
 .card.fusionframe .ffimg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block}
 .card.fusionframe .nftbadge{position:absolute;z-index:30;left:50%;right:auto;top:auto;bottom:1.6cqw;transform:translateX(-50%)!important;white-space:nowrap}
 .xcell img.fusionframe{aspect-ratio:59/86;object-fit:contain;background:#0b0620}
+/* Frame LITVM Mascot full Bos 24 Des: gambar kartu acuan utuh jadi kartu itu sendiri, rasio asli 3/5 tanpa crop/gap */
+.card.litvmframe{padding:0;background:#05070f;aspect-ratio:3/5}
+.card.litvmframe::before{display:none}
+.card.litvmframe .ffimg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+.card.litvmframe .nftbadge{position:absolute;z-index:30;left:50%;right:auto;top:auto;bottom:1.6cqw;transform:translateX(-50%)!important;white-space:nowrap}
+.zone .mini .card.litvmframe{width:auto;height:100%;aspect-ratio:3/5;margin:0 auto}
+.lf-gravecell .card.litvmframe{aspect-ratio:3/5}
+.detailwrap .card.litvmframe{width:min(62vw,258px)}
+@media(min-width:760px){.detailwrap .card.litvmframe{width:min(33vw,292px)}}
 .fusioncombine{grid-column:1/-1}
 .fusiongrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}
 @media(min-width:760px){.fusiongrid{grid-template-columns:repeat(4,1fr)}}
