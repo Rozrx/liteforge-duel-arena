@@ -8182,7 +8182,7 @@ function renderDuel(){
  try{const _av=v=>v?String(v).length+":"+String(v).slice(-24):"";
   _lfSig=JSON.stringify([D.me,D.ai,D.myTurn,D.busy,D.over,D.phase,
    D.turn,D.turnSeq,D.turnCount,D.attacker,D.pending,D.fields,
-   D.firstTurn,D.summonUsed,D.justSet,D.trapFx,D.justSummoned,D._lfStOpen,
+   D.firstTurn,D._lfPhaseTap,D.summonUsed,D.justSet,D.trapFx,D.justSummoned,D._lfStOpen,
    D.pvpServer,D.introLock,D.foe&&D.foe.name,D.foe&&D.foe.title,
    D.foe&&D.foe.img,D.foe&&D.foe.mat,D.foe&&D.foe.style,
    _av(D.foe&&D.foe.avatar),S.name,_av(S.avatar),
@@ -8198,6 +8198,8 @@ function renderDuel(){
  /* lf-mat-final-endturn: selama serangan/aktivasi resolve, BATTLE +
     END TURN nonaktif (banner Attack resolving), tidak bisa antre */
  const phaseBtn=D.over||_zonePick?"":!D.myTurn?`<button class="phasebtn oppbtn" disabled>OPPONENT TURN</button>`
+  :D._lfPhaseTap==="end-queued"?`<button class="phasebtn endturn" data-lf-onclick="h165" aria-label="End Turn queued, tap to cancel">END QUEUED ✕</button>`
+  :D._lfPhaseTap?`<button class="phasebtn ${D._lfPhaseTap.startsWith("battle")?"battle":"endturn"}" disabled aria-disabled="true">${D._lfPhaseTap==="battle"?"BATTLE…":D._lfPhaseTap==="battle-queued"?"BATTLE QUEUED…":"ENDING…"}</button>`
   :D.busy?`<button class="phasebtn endturn" disabled aria-disabled="true">${D.phase==="battle"?"RESOLVING…":"PROCESSING…"}</button>`
   :D.phase==="main"?((D.pvpServer?D.firstTurn:(D.turnSeq||1)<=1)?`<button class="phasebtn endturn" data-lf-onclick="h165">END TURN ›</button>`:`<button class="phasebtn battle" data-lf-onclick="h166">BATTLE ›</button><button class="phasebtn endturn" data-lf-onclick="h165">END TURN</button>`)
   :`<button class="phasebtn endturn" data-lf-onclick="h165">END TURN ›</button>`;
@@ -11325,9 +11327,10 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
     per-anak mengganti zona hancur saja, tetangga tidak repaint. */
  busyDone(true) /* render sudah sekali di atas, jangan dobel */
 }
-function toBattle(){if(D&&D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy){
+function lfPhaseTap(v){if(!D)return;D._lfPhaseTap=v||null;renderDuel()}
+function toBattle(){if(D&&D._lfPhaseTap)return;if(D&&D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy){
   if(window._pvpQueuedBattle===PVP.matchId+":"+duelTurnSeq())return;
-  window._pvpQueuedBattle=PVP.matchId+":"+duelTurnSeq();
+  window._pvpQueuedBattle=PVP.matchId+":"+duelTurnSeq();lfPhaseTap("battle-queued");
   toast("Battle Phase queued — starts as soon as the animation finishes…");
   pvpAction({type:"battle"}).finally(()=>{if(window._pvpQueuedBattle===PVP.matchId+":"+duelTurnSeq())window._pvpQueuedBattle=null});
   return}if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
@@ -11357,14 +11360,15 @@ async function pvpEndTurnIntent(on){
  }catch(e){/* intent gagal: grace server di aksi endTurn tetap menjaga */}}
 async function endMyTurn(){
  if(!D||D.over||!D.myTurn)return;
+ if(D._lfPhaseTap&&D._lfPhaseTap!=="end-queued")return; /* tap dobel saat terkirim tidak mengantre/membatalkan */
  if(_zonePick){toast("Choose a glowing Monster Zone first — or CANCEL SUMMON.");return}
  if(D.busy){toast("Wait — the current attack/activation is still resolving.");return} /* lf-mat-final-endturn */
  if(document.querySelector(".trapprompt,#spellfx.on")){toast("Resolve the open prompt first — End Turn is locked.");return} /* lf-sam-endturn-prompt */
  if(D.pvpServer){if(typeof PVP!=="undefined"&&PVP.busy){
    /* lf-mat-endturn-antre: klik END TURN kedua saat antre = batal,
       antrean tidak boleh terbawa ke giliran berikutnya. */
-   if(window._pvpQueuedEnd===PVP.matchId){window._pvpQueuedEnd=null;pvpEndTurnIntent(false);toast("End Turn cancelled — your turn continues.");return}
-   window._pvpQueuedEnd=PVP.matchId;pvpEndTurnIntent(true);toast("Ending turn as soon as the animation finishes… Tap END TURN again to cancel.");return}
+   if(window._pvpQueuedEnd===PVP.matchId){window._pvpQueuedEnd=null;lfPhaseTap(null);pvpEndTurnIntent(false);toast("End Turn cancelled — your turn continues.");return}
+   window._pvpQueuedEnd=PVP.matchId;lfPhaseTap("end-queued");pvpEndTurnIntent(true);toast("Ending turn as soon as the animation finishes… Tap END TURN again to cancel.");return}
   window._pvpQueuedEnd=null;D.attacker=null;D.pending=null;pvpAction({type:"endTurn"});return}
  D.endQueued=false;closeDetail();D.attacker=null;
  if(D.pending&&D.pending.card)D.me.hand.push(D.pending.card);
@@ -13805,6 +13809,8 @@ async function pvpAction(action){
   document.querySelectorAll(
    "#scr-duel .zone.attacker,#scr-duel .zone.targetable,#scr-duel .zone.spelltgt")
    .forEach(e=>e.classList.remove("attacker","targetable","spelltgt"));
+ if(!PVP.busy&&(action.type==="battle"||action.type==="endTurn"))
+  lfPhaseTap(action.type==="battle"?"battle":"end");
  if(PVP.busy){
   /* Jawaban prompt tidak boleh dibuang diam-diam saat animasi:
      antre dan kirim begitu bebas (audit gameplay 20 Des). */
@@ -13830,6 +13836,8 @@ async function pvpAction(action){
    if(PVP.busy){toast("Still animating — tap again in a moment.");sfx("error");return}
    if(!PVP.matchId||!D||D.over)return;
   }}
+ if(action.type==="battle"||action.type==="endTurn")
+  lfPhaseTap(action.type==="battle"?"battle":"end");
  PVP.busy=true;closeDetail();
  /* Umpan balik tap seketika: dulu tap terasa mati menunggu server. */
  sfx(action.type==="endTurn"||action.type==="phase"?"bong":"click"); /* lf-bos-sfx-attack-sekali: slash hanya dari attackFx animasi */
@@ -13839,6 +13847,7 @@ async function pvpAction(action){
    {matchId:PVP.matchId,version:PVP.version,action});
   lfBusy(false);
   PVP.busy=false;
+  if(D&&(action.type==="battle"||action.type==="endTurn"))D._lfPhaseTap=null;
   if(action.type==="ritual"){missionTrack("summon");missionTrack("spell")}else if(action.type==="spell"||action.type==="field")missionTrack("spell");
   if(action.type==="summon"||action.type==="set")missionTrack("summon");
   if(action.type==="attack")missionTrack("attack");
@@ -13846,6 +13855,7 @@ async function pvpAction(action){
  }catch(e){
   lfBusy(false);
   PVP.busy=false;
+  if(D&&(action.type==="battle"||action.type==="endTurn")){D._lfPhaseTap=null;renderDuel()}
   /* Pengiriman jawaban prompt gagal: reset penanda prompt agar
      prompt yang sama tampil lagi, bukan auto-SKIP diam-diam. */
   if(action.type==="trapResponse")_pvpPromptId=null;
