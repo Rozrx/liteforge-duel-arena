@@ -89,6 +89,7 @@ try {
         const zAi = document.querySelector('[data-zone="ai-1"]');
         return { t: Math.round(performance.now()),
           banner: (document.querySelector(".banner") || {}).textContent || "",
+          phaseBtn: [...document.querySelectorAll(".phasebtn")].map(e=>e.textContent).join(" | "),
           log: D ? D.log : "", phase: D ? D.phase : "", myTurn: !!(D && D.myTurn),
           atkfx: !!document.querySelector(".atkfx"),
           meMon: !!(D && D.me.monsters[1]), aiMon: !!(D && D.ai.monsters[1]),
@@ -182,6 +183,10 @@ try {
     ck(label + " banner terbaca penuh + bot membaca target sebelum attack",
       gapOppBattle >= 1400 && gapBattleFx >= 2000,
       JSON.stringify({ gapOppBattle, gapBattleFx }));
+    ck(label + " sesudah replay giliran bot tombol kembali giliran Bos",
+      botSamples[botSamples.length - 1].myTurn === true &&
+      !/OPPONENT TURN/.test(botSamples[botSamples.length - 1].phaseBtn),
+      JSON.stringify(botSamples && botSamples[botSamples.length - 1]));
     await shot(label + "-4-your-turn.png");
   }
 } finally {

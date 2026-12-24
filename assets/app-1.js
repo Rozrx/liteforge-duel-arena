@@ -13031,7 +13031,12 @@ async function pvpApplyView(view,animate){
      event seperti duel lokal lama: giliran lawan, fase Main dulu,
      LP lama sampai serangan resolve, kartu set bot baru muncul
      saat event set-nya. State final dipulihkan di finally. */
-  const _fin={phase:D.phase,myTurn:D.myTurn,meLp:D.me.lp,aiLp:D.ai.lp,
+  /* lf-giliran-bos-sesudah-replay-25des (Bos 25 Des 05:11): D.myTurn
+     sengaja dimatikan selama replay giliran musuh di atas, jadi state
+     final TIDAK boleh mengambil D.myTurn — itu mengembalikan false
+     di finally dan tombol tetap OPPONENT TURN padahal server sudah
+     giliran Bos, sampai timeout. Final selalu dari view server. */
+  const _fin={phase:D.phase,myTurn:view.myTurn,meLp:D.me.lp,aiLp:D.ai.lp,
    log:D.log,hand:(D.me.hand||[]).map(h=>({...h})),
    foeHandCount:(D.ai.hand||[]).length,
    fields:{me:D.fields.me?{...D.fields.me}:null,ai:D.fields.ai?{...D.fields.ai}:null},
