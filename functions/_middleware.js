@@ -50,6 +50,7 @@ export async function onRequest(context) {
   const ctype = (res.headers.get("content-type") || "").toLowerCase();
   if (res.status === 200 && ctype.includes("text/html") &&
       path !== "/" && path !== "/index.html" &&
+      path !== "/docs" && path !== "/docs.html" &&
       !path.startsWith("/api/") && !KNOWN_PUBLIC.test(path))
     return new Response("Not found", { status: 404,
       headers: secureHeaders(new Headers(
