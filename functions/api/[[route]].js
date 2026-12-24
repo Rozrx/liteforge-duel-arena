@@ -5199,6 +5199,9 @@ const CARD_POOL = [
   ["mirrorofsilverchain","SR","litvm"],["silverchaindecree","SR","litvm"],
   ["arenacollapse","SR","litvm"],["silverchainveil","SR","litvm"],
   ["skylinechainrunner","R","litvm"],["guardianknight","R","litvm"],
+  ["anchorchainhauler","R","litvm"],["embercircuitrunner","R","litvm"],
+  ["pocketsproutkeeper","R","litvm"],["shatterthesilverseal","R","litvm"],
+  ["mascotrally","R","litvm"],
 ];
 const CARD_INFO = Object.fromEntries(CARD_POOL.map(([id, rar, pack]) => [id, { rar, pack }]));
 /* Limit deck per kartu (8 kartu inti): 5 kartu Limit 2, sisanya 3.
@@ -9211,6 +9214,11 @@ const PVP_CARDS = {
   silverchainveil:["trap",0,0,0,"handtrap",0,"Silverchain Veil"],
   skylinechainrunner:["monster",6,2350,1900,null,0,"LITVM Mascot, Skyline Chain Runner"],
   guardianknight:["monster",5,2250,2300,"heal",0,"LITVM Mascot, Guardian Knight"],
+  anchorchainhauler:["monster",4,1900,1500,null,0,"LITVM Mascot, Anchorchain Hauler"],
+  embercircuitrunner:["monster",4,1800,1400,"burn",0,"LITVM Mascot, Ember Circuit Runner"],
+  pocketsproutkeeper:["monster",3,1450,1200,"heal",0,"LITVM Mascot, Pocket Sprout Keeper"],
+  shatterthesilverseal:["spell",0,0,0,"stkill",0,"Shatter the Silver Seal"],
+  mascotrally:["spell",0,0,0,"boost",0,"Mascot Rally"],
   /* FUSION EXTRA DECK: bukan kartu box/deck/Collection */
   typhon:["monster",9,3500,3000,"fusionbattle",0,"Typhon, Labyrinth Chimera"],
   allfather:["monster",9,3500,3200,"fusionnegate",0,"Allfather Storm King"],
