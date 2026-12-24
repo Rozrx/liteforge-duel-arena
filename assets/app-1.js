@@ -4771,7 +4771,8 @@ function renderShop(){
    .map((id,i)=>`<div class="cell ${S.owned[id]?"":"unowned"}" data-lf-style="animation-delay:${(i*0.04).toFixed(2)}s" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">
      ${S.owned[id]?`<span class="ownbadge">×${S.owned[id]}</span>`:""}${cardHTML(id,{small:true})}</div>`).join("");
   if(S.shopRar!=="all")return base;
-  const fid=FUSION_BY_SERIES[k],q=fusionOrdinaryQty(fid);
+  const fid=FUSION_BY_SERIES[k];if(!fid)return base; /* seri maskot belum punya Fusion (Bos 24 Des): jangan cardHTML(undefined) — renderShop crash, pack tidak tampil */
+  const q=fusionOrdinaryQty(fid);
   return `<div class="cell ${fusionUnlocked(fid)?"":"unowned"}" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${CARDS[fid].name}, ${fusionStatusText(fid)}">
     <span class="ownbadge">${fusionUnlocked(fid)?"FUSION ×"+Math.max(1,q):"🔒 FUSION"}</span>${cardHTML(fid,{small:true})}</div>`+base;
  };
@@ -4885,14 +4886,14 @@ function renderShop(){
    <button class="bigbtn shopfusion-btn" data-lf-onclick="h18">GO TO FUSION · 1,000 AEGIS · 100%</button></div>
   <div class="rarfilter" role="tablist" aria-label="Filter by rarity">${[["all","All Cards"],["UR","★ Ultra Rare"],["SR","Super Rare"],["R","Rare"]].map(([r,l])=>`<button class="${S.shopRar===r?"on":""}" data-lf-onclick="h111" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(r)]))}">${l}</button>`).join("")}</div>
   ${Object.entries(PACKS).map(([k,pk])=>{const all=BASE_CARD_IDS.filter(id=>CARDS[id].pack===k);
-   const fid=FUSION_BY_SERIES[k],fGot=fusionUnlocked(fid)?1:0;
+   const fid=FUSION_BY_SERIES[k],extra=fid?1:0,fGot=fid&&fusionUnlocked(fid)?1:0;
    const got=all.filter(id=>S.owned[id]>0).length+fGot;
    const miss=all.filter(id=>!(S.owned[id]>0)).sort((a,b)=>order[CARDS[a].rar]-order[CARDS[b].rar]);
-   if(!fGot)miss.unshift(fid);
+   if(fid&&!fGot)miss.unshift(fid);
    return `
-   <div class="shopsec">INSIDE · ${pk.name.toUpperCase()} · ${all.length} COIN CARDS + 1 FUSION · ${got}/${all.length+1} COLLECTED</div>
-   <div class="colprog" aria-label="${got} of ${all.length+1} collected"><i data-lf-style="width:${Math.round(got/(all.length+1)*100)}%"></i></div>
-   <div class="shopmissing">${miss.length?`<b>Missing ${miss.length}:</b> ${miss.map(id=>`<button data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${CARDS[id].name.split(",")[0]} <em>${CARDS[id].rar}</em></button>`).join("")}`:`<b class="complete">★ Series complete — ${all.length+1}/${all.length+1}!</b>`}</div>
+   <div class="shopsec">INSIDE · ${pk.name.toUpperCase()} · ${all.length} COIN CARDS${extra?" + 1 FUSION":""} · ${got}/${all.length+extra} COLLECTED</div>
+   <div class="colprog" aria-label="${got} of ${all.length+extra} collected"><i data-lf-style="width:${Math.round(got/(all.length+extra)*100)}%"></i></div>
+   <div class="shopmissing">${miss.length?`<b>Missing ${miss.length}:</b> ${miss.map(id=>`<button data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${CARDS[id].name.split(",")[0]} <em>${CARDS[id].rar}</em></button>`).join("")}`:`<b class="complete">★ Series complete — ${all.length+extra}/${all.length+extra}!</b>`}</div>
    <div class="shopcards">${insideGrid(k)}</div>`}).join("")}
   <div class="shopfoot">
     <span class="footic">✦</span>

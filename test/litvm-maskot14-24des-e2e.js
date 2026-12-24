@@ -49,5 +49,8 @@ ck("field Arena client+server +300/-200",
   app.includes("silverchainarena:[300,-200]") &&
   srv.includes("silverchainarena:[300,-200]"));
 
+ck("frontend: Shop tidak crash seri tanpa Fusion (pack tampil, Bos 24 Des)",
+  app.includes('const fid=FUSION_BY_SERIES[k];if(!fid)return base;') &&
+  app.includes('if(fid&&!fGot)miss.unshift(fid);'));
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);
