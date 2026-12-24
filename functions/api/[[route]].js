@@ -5117,11 +5117,20 @@ const CARD_POOL = [
   ["mirrormech","SR","mecha"],["voidcircuitdecree","SR","mecha"],["magnetsnare","R","mecha"],
   ["orbitalcurse","R","mecha"],["fieldmecha","SR","mecha"],["counterfieldmecha","SR","mecha"],
   ["sealedtome","R","mecha"],["mirrorbackgolem","SR","mecha"],["banishingrift","SR","mecha"],
+  /* LITVM Mascot gelombang pertama 14 kartu (Bos 24 Des; Twinblade tidak dipasang) */
+  ["silverchainsovereign","UR","litvm"],["voidcircuitphantom","UR","litvm"],
+  ["stormcointitan","UR","litvm"],["brandsguardian","SR","litvm"],
+  ["riteofsilverchain","SR","litvm"],["silverchainjudgment","SR","litvm"],
+  ["silverchainarena","SR","litvm"],["neocontactrelay","SR","litvm"],
+  ["mirrorofsilverchain","SR","litvm"],["silverchaindecree","SR","litvm"],
+  ["arenacollapse","SR","litvm"],["silverchainveil","SR","litvm"],
+  ["skylinechainrunner","R","litvm"],["guardianknight","R","litvm"],
 ];
 const CARD_INFO = Object.fromEntries(CARD_POOL.map(([id, rar, pack]) => [id, { rar, pack }]));
 /* Limit deck per kartu (8 kartu inti): 5 kartu Limit 2, sisanya 3.
    Ditegakkan PUT /api/state dan deck PvP. Duplicate-burn keep tetap 3 (ekonomi tidak berubah). */
-const CARD_LIMITS = { veilfallenstar: 2, callancestors: 1,
+const CARD_LIMITS = { veilfallenstar: 2, brandsguardian: 2,
+  neocontactrelay: 2, silverchainveil: 2, callancestors: 1,
   moonlitshackles: 2, mirrorbackgolem: 2, twinemberservants: 2,
   oathdoubleoffering: 2, banishingrift: 1, flipwoodtrickster: 2, eternalbanner: 2 };
 function cardLimit(id) { return CARD_LIMITS[id] || 3; }
@@ -5132,7 +5141,8 @@ function cardLimit(id) { return CARD_LIMITS[id] || 3; }
    pasangan yang tidak dimiliki -> potongan Ritual keluar DECK saja,
    koleksi tidak pernah dihapus. */
 const RITUAL_PAIRS = { fenrir: "ritelabyrinth", odin: "ritepantheon",
-  aurelion: "riteofdawn", aegisprime: "riteofforge" };
+  aurelion: "riteofdawn", aegisprime: "riteofforge",
+  silverchainsovereign: "riteofsilverchain" };
 function repairRitualDeck(deck, owned) {
   if (!deck || typeof deck !== "object") return deck;
   const total = () => Object.values(deck).reduce((a, b) => a + (b || 0), 0);
@@ -9109,6 +9119,21 @@ const PVP_CARDS = {
   sealedtome:["spell",0,0,0,"discarddraw",0,"Sealed Tome of Two Fates"],
   mirrorbackgolem:["monster",4,1200,2100,"battleprotect",0,"Mirrorback Golem"],
   embertoken:["monster",4,800,800,"token",0,"Ember Token"],
+  /* LITVM Mascot gelombang pertama (Bos 24 Des, tanpa Twinblade) */
+  silverchainsovereign:["monster",8,2900,2600,"draw",1,"LITVM Mascot, Silverchain Sovereign"],
+  voidcircuitphantom:["monster",8,2850,2400,"burn",0,"LITVM Mascot, Void Circuit Phantom"],
+  stormcointitan:["monster",7,2650,2200,"burn",0,"LITVM Mascot, Stormcoin Titan"],
+  brandsguardian:["monster",4,1800,1200,"brandguard",0,"LITVM Mascot, The Brand's Guardian"],
+  riteofsilverchain:["spell",0,0,0,"ritual",1,"Rite of the Silverchain"],
+  silverchainjudgment:["spell",0,0,0,"destroy",0,"Silverchain Judgment"],
+  silverchainarena:["spell",0,0,0,"field",0,"Silverchain Arena"],
+  neocontactrelay:["spell",0,0,0,"relay",0,"Neo Contact Relay"],
+  mirrorofsilverchain:["trap",0,0,0,"mirror",0,"Mirror of the Silverchain"],
+  silverchaindecree:["trap",0,0,0,"counter",0,"Silverchain Decree"],
+  arenacollapse:["trap",0,0,0,"fieldcounter",0,"Arena Collapse"],
+  silverchainveil:["trap",0,0,0,"handtrap",0,"Silverchain Veil"],
+  skylinechainrunner:["monster",6,2350,1900,null,0,"LITVM Mascot, Skyline Chain Runner"],
+  guardianknight:["monster",5,2250,2300,"heal",0,"LITVM Mascot, Guardian Knight"],
   /* FUSION EXTRA DECK: bukan kartu box/deck/Collection */
   typhon:["monster",9,3500,3000,"fusionbattle",0,"Typhon, Labyrinth Chimera"],
   allfather:["monster",9,3500,3200,"fusionnegate",0,"Allfather Storm King"],
@@ -10670,7 +10695,7 @@ function pvpView(match, userId) {
   };
 }
 const PVP_FIELD_MODS = { fieldmyth:[300,-200], fieldgods:[300,-200],
-  fielddragon:[300,-200], fieldmecha:[300,-200] };
+  fielddragon:[300,-200], fieldmecha:[300,-200], silverchainarena:[300,-200] };
 function pvpFieldMod(state, m) {
   if (!state || !m) return [0, 0];
   const pack = CARD_INFO[m.id] ? CARD_INFO[m.id].pack : FUSION_PACK[m.id];
@@ -10682,9 +10707,23 @@ function pvpFieldMod(state, m) {
   }
   return [a, d];
 }
+function pvpBrandAtk(state, m) {
+  if (!state || !m || m.id !== "brandsguardian" || !m.faceup) return 0;
+  if (m.negatedTurn != null && m.negatedTurn === state.turnCount) return 0;
+  for (const pid of state.order) {
+    const pl = state.players[pid];
+    if (!pl || pl.monsters.indexOf(m) < 0) continue;
+    const n = pl.monsters.filter((x) => x && CARD_INFO[x.id] && CARD_INFO[x.id].pack === "litvm").length
+      + (pl.st || []).filter((x) => x && CARD_INFO[x.id] && CARD_INFO[x.id].pack === "litvm").length
+      + (pvpFieldOf(state, pid) && CARD_INFO[pvpFieldOf(state, pid).id].pack === "litvm" ? 1 : 0);
+    return n >= 2 ? 100 : 0;
+  }
+  return 0;
+}
 function pvpAtk(state, m) {
   return Math.max(0, pvpCard(m.id).atk + (m.atkMod || 0) +
-    pvpFieldMod(state, m)[0] + pvpEquipAtk(state, m) + pvpBannerAtk(state, m));
+    pvpFieldMod(state, m)[0] + pvpEquipAtk(state, m) + pvpBannerAtk(state, m) +
+    pvpBrandAtk(state, m));
 }
 function pvpDef(state, m) {
   return Math.max(0, pvpCard(m.id).def + pvpFieldMod(state, m)[1]);
@@ -10725,6 +10764,16 @@ function pvpSummonFx(state, sideId, cardId) {
   if (c.fx === "fusionburn") { const b = state.players[foeId].lp; state.players[foeId].lp -= 300; return `${c.name} eclipses the field — 300 damage!${pvpLpNote(state, foeId, b)}`; }
   if (c.fx === "ritualburn") { const b = state.players[foeId].lp; state.players[foeId].lp -= 400; return `${c.name} burns for 400 damage!${pvpLpNote(state, foeId, b)}`; }
   if (c.fx === "heal") { const b = state.players[sideId].lp; state.players[sideId].lp += 500; return `${c.name} restores 500 LP.${pvpLpNote(state, sideId, b)}`; }
+  if (c.fx === "brandguard") {
+    const pl = state.players[sideId];
+    const others = pl.monsters.filter((m) => m && m.faceup &&
+      CARD_INFO[m.id] && CARD_INFO[m.id].pack === "litvm").length;
+    if (others < 2 || pl.brandTurn === state.turnCount) return null;
+    pl.brandTurn = state.turnCount;
+    return pvpDraw(state, pl, sideId)
+      ? `${c.name} draws 1 card.`
+      : `${c.name} — ${state.names[sideId]} cannot draw, deck is empty!`;
+  }
   if (c.fx === "draw") {
     return pvpDraw(state, state.players[sideId], sideId)
       ? `${c.name} draws 1 card.`
@@ -10984,7 +11033,8 @@ function pvpVeilWorthIt(id) {
   const c = pvpCard(id);
   return !!(c.fx || FUSION_IDS.includes(id) || c.ritual || c.atk >= 2600);
 }
-function pvpVeilChainGate(state, summonerId, defenderId, summonedId, action) {
+function pvpVeilChainGate(state, summonerId, defenderId, summonedId, action, veilId) {
+  veilId = veilId || "veilfallenstar";
   const summoner = state.players[summonerId];
   const af = pvpAllfather(state, summonerId);
   const ctrIdx = summoner.st.findIndex((x) => x && pvpCard(x.id).fx === "counter" &&
@@ -10998,12 +11048,12 @@ function pvpVeilChainGate(state, summonerId, defenderId, summonedId, action) {
     if (af) {
       af.m.effTurn = state.turnCount;
       pvpEvent(state, "trap", summonerId, "allfather",
-        `Allfather Storm King negates Veil of the Fallen Star! ${pvpCard(summonedId).name}'s effects apply!`);
+        `Allfather Storm King negates ${pvpCard(veilId).name}! ${pvpCard(summonedId).name}'s effects apply!`);
     } else {
       const ctr = summoner.st[ctrIdx];
       pvpSendStToGrave(summoner, ctrIdx);
       pvpEvent(state, "trap", summonerId, ctr.id,
-        `Counter Trap ${pvpCard(ctr.id).name} negates Veil of the Fallen Star! ${pvpCard(summonedId).name}'s effects apply!`);
+        `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(veilId).name}! ${pvpCard(summonedId).name}'s effects apply!`);
     }
     pvpApplyAction(state, summonerId, checked);
     return true;
@@ -11011,13 +11061,13 @@ function pvpVeilChainGate(state, summonerId, defenderId, summonedId, action) {
   state.pending = {
     id: (state.eventSeq || 0) + 1, stage: "veilcounter",
     activatorId: defenderId, responderId: summonerId, defenderId,
-    cardId: "veilfallenstar", trapId: "veilfallenstar",
+    cardId: veilId, trapId: veilId, veilId,
     summonedId, spellAction: checked, counterZone: ctrIdx,
     attackerZone: null, target: null,
     ...pvpPendingFields(state),
   };
-  pvpEvent(state, "handtrap", defenderId, "veilfallenstar",
-    `${state.names[defenderId]} discards Veil of the Fallen Star! ${state.names[summonerId]} may Counter…`);
+  pvpEvent(state, "handtrap", defenderId, veilId,
+    `${state.names[defenderId]} discards ${pvpCard(veilId).name}! ${state.names[summonerId]} may Counter…`);
   return true;
 }
 function pvpVeilGate(state, summonerId, summonedId, action) {
@@ -11031,21 +11081,22 @@ function pvpVeilGate(state, summonerId, summonedId, action) {
   const checked = { ...action, _veilChecked: true };
   if (defenderId === PVP_BOT_ID) {
     if (!pvpVeilWorthIt(summonedId)) return false;
+    const veilId = defender.hand[hi].id;
     defender.hand.splice(hi, 1);
-    pvpSendToGrave(defender, "veilfallenstar");
-    pvpEvent(state, "handtrap", defenderId, "veilfallenstar",
-      `${state.names[defenderId]} discards Veil of the Fallen Star — ${c.name}'s effects are negated this turn!`);
-    return pvpVeilChainGate(state, summonerId, defenderId, summonedId, checked);
+    pvpSendToGrave(defender, veilId);
+    pvpEvent(state, "handtrap", defenderId, veilId,
+      `${state.names[defenderId]} discards ${pvpCard(veilId).name} — ${c.name}'s effects are negated this turn!`);
+    return pvpVeilChainGate(state, summonerId, defenderId, summonedId, checked, veilId);
   }
   state.pending = {
     id: (state.eventSeq || 0) + 1, stage: "veil",
     activatorId: summonerId, responderId: defenderId, defenderId,
-    cardId: summonedId, trapId: "veilfallenstar", summonedId,
+    cardId: summonedId, trapId: defender.hand[hi].id, summonedId,
     spellAction: checked, attackerZone: null, target: null,
     ...pvpPendingFields(state),
   };
   pvpEvent(state, "summonDeclare", summonerId, summonedId,
-    `${state.names[summonerId]} Summons ${c.name}! ${state.names[defenderId]} may activate Veil of the Fallen Star…`);
+    `${state.names[summonerId]} Summons ${c.name}! ${state.names[defenderId]} may activate a Hand Trap…`);
   return true;
 }
 /* Chain lapis 3 (Bos 19 Des): Counter Trap PENYERANG bisa dibalas
@@ -11127,12 +11178,13 @@ function pvpResolvePending(state, activate) {
       pvpApplyAction(state, pend.activatorId, pend.spellAction);
       return;
     }
+    const veilId = defender.hand[hi].id;
     defender.hand.splice(hi, 1);
-    pvpSendToGrave(defender, "veilfallenstar");
-    pvpEvent(state, "handtrap", pend.responderId, "veilfallenstar",
-      `${state.names[pend.responderId]} discards Veil of the Fallen Star — ${pvpCard(pend.summonedId).name}'s effects are negated this turn!`);
+    pvpSendToGrave(defender, veilId);
+    pvpEvent(state, "handtrap", pend.responderId, veilId,
+      `${state.names[pend.responderId]} discards ${pvpCard(veilId).name} — ${pvpCard(pend.summonedId).name}'s effects are negated this turn!`);
     pvpVeilChainGate(state, pend.activatorId, pend.responderId,
-      pend.summonedId, pend.spellAction);
+      pend.summonedId, pend.spellAction, veilId);
     return;
   }
   if (pend.stage === "veilcounter") {
@@ -11142,7 +11194,7 @@ function pvpResolvePending(state, activate) {
       if (af) {
         af.m.effTurn = state.turnCount;
         pvpEvent(state, "trap", pend.responderId, "allfather",
-          `Allfather Storm King negates Veil of the Fallen Star! ${pvpCard(pend.summonedId).name}'s effects apply!`);
+          `Allfather Storm King negates ${pvpCard(veilId).name}! ${pvpCard(pend.summonedId).name}'s effects apply!`);
         pvpApplyAction(state, pend.responderId, pend.spellAction);
         return;
       }
@@ -11153,7 +11205,7 @@ function pvpResolvePending(state, activate) {
           (ctr.setTurn === undefined || ctr.setTurn < state.turnCount)) {
         pvpSendStToGrave(summoner, pend.counterZone);
         pvpEvent(state, "trap", pend.responderId, ctr.id,
-          `Counter Trap ${pvpCard(ctr.id).name} negates Veil of the Fallen Star! ${pvpCard(pend.summonedId).name}'s effects apply!`,
+          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(veilId).name}! ${pvpCard(pend.summonedId).name}'s effects apply!`,
           { fromSet: true, stZone: pend.counterZone });
         pvpApplyAction(state, pend.responderId, pend.spellAction);
         return;
@@ -11993,6 +12045,10 @@ function pvpApplyActionInner(state, userId, action) {
       return "Choose an opponent Set Spell/Trap or Field Spell to destroy.";
     if (c.fx === "boost" && !(tz >= 0 && tz < 3 && me.monsters[tz]))
       return "Choose a monster you control.";
+    if (c.fx === "relay" && !(tz >= 0 && tz < 3 && me.monsters[tz] &&
+        me.monsters[tz].faceup && CARD_INFO[me.monsters[tz].id] &&
+        CARD_INFO[me.monsters[tz].id].pack === "litvm"))
+      return "Choose a face-up LITVM Mascot monster you control.";
     if (c.fx === "ritualsearch" && !me.deck.some((id) => pvpCard(id).ritual || pvpCard(id).fx === "ritual"))
       return "No Ritual card left in your Deck.";
     if (c.fx === "facedown" && !(tz >= 0 && tz < 3 && foe.monsters[tz] && foe.monsters[tz].faceup))
@@ -12165,6 +12221,30 @@ function pvpApplyActionInner(state, userId, action) {
         setTurn: fromSet ? setCard.setTurn : state.turnCount };
       pvpEvent(state, "spell", userId, h.id,
         `${c.name} activates — monsters ${myName} controls gain 300 ATK while it stays face-up!`, { fromSet, stZone: slot });
+    } else if (c.fx === "relay") {
+      const gone = me.monsters[tz];
+      pvpClearEquips(me, tz); me.monsters[tz] = null;
+      me.deck.splice(Math.floor(Math.random() * (me.deck.length + 1)), 0, gone.id);
+      const di = me.deck.findIndex((id) => CARD_INFO[id] &&
+        CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
+        pvpCard(id).lv === 4);
+      if (di < 0) {
+        pvpEvent(state, "spell", userId, h.id,
+          `${c.name} shuffles ${pvpCard(gone.id).name} into the Deck — no Level 4 LITVM Mascot monster in Deck to Summon.`,
+          { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
+      } else {
+        const newId = me.deck.splice(di, 1)[0];
+        const zi = pvpPlaceMonster(me, newId, "atk", state.turnCount, tz);
+        if (zi >= 0) {
+          me.monsters[zi].attacked = true;
+          me.monsters[zi].noAttackTurn = state.turnCount;
+        }
+        const fxMsg = pvpSummonFx(state, userId, newId);
+        pvpEvent(state, "spell", userId, h.id,
+          `${c.name} shuffles ${pvpCard(gone.id).name} into the Deck and Special Summons ${pvpCard(newId).name}! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`,
+          { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz, zone: tz, summonedId: newId });
+        pvpCheckEnd(state, userId);
+      }
     } else if (c.fx === "boost") {
       me.monsters[tz].atkMod = (me.monsters[tz].atkMod || 0) + 500;
       pvpEvent(state, "spell", userId, h.id, `${c.name}: ${pvpCard(me.monsters[tz].id).name} gains 500 ATK!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
@@ -18707,7 +18787,7 @@ export async function onRequest(context) {
       if (!Object.hasOwn(ZK_SHOP, product))
         return json({ error: "Invalid zkLTC shop product." }, 400);
       if (product !== "aegis" &&
-          !["myth", "gods", "dragon", "mecha"].includes(series))
+          !["myth", "gods", "dragon", "mecha", "litvm"].includes(series))
         return json({ error: "Invalid series." }, 400);
       const wallet = await linkedWallet(db, user.id);
       if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
@@ -18861,7 +18941,7 @@ export async function onRequest(context) {
       const product = String(body.product || "");
       const series = body.series ? String(body.series) : null;
       if (!["premium_pack", "premium_box"].includes(product) ||
-          !["myth", "gods", "dragon", "mecha"].includes(series))
+          !["myth", "gods", "dragon", "mecha", "litvm"].includes(series))
         return json({ error: "Invalid product or series." }, 400);
       const wallet = await linkedWallet(db, user.id);
       if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
@@ -21150,7 +21230,7 @@ export async function onRequest(context) {
         const pack = String(body.pack || "");
         const n = Number.isInteger(body.n) && body.n >= 1 && body.n <= 10 ? body.n : 0; /* lf-custom-amount-audit: qty pack 1-10 (Bos 20 Des) */
         const premium = !!body.premium;
-        if (!["myth", "gods", "dragon", "mecha"].includes(pack) || !n)
+        if (!["myth", "gods", "dragon", "mecha", "litvm"].includes(pack) || !n)
           return json({ error: "Invalid pack." }, 400);
         const cost = n === 10 ? (premium ? PACK_COST.premium[10] : PACK_COST.normal[10])
           : (premium ? PACK_COST.premium[1] : PACK_COST.normal[1]) * n;

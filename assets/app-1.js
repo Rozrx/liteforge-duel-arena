@@ -117,6 +117,22 @@ const CARDS={
  banishingrift:{name:"Banishing Rift",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"banishingrift-v2",desc:"Banish 1 monster your opponent controls. Limit 1.",pack:"mecha",fx:"banish",limit:1},
  oathdoubleoffering:{name:"Oath of the Double Offering",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"oathdoubleoffering-v1",desc:"During this turn, 1 monster you Tribute counts as 2 Tributes for a Tribute Summon. You can only activate 1 Oath of the Double Offering per turn.",pack:"dragon",fx:"oath",limit:2},
  embertoken:{name:"Ember Token",kind:"monster",token:true,lv:4,atk:800,def:800,attr:"FIRE",ac:"#e83a00",type:"Dragon / Token",rar:"R",img:"embertoken-v6",desc:"Token summoned by Twin Ember Servants. It cannot attack the turn it is summoned, but can be used as Fusion or Tribute material. It disappears when it leaves the field.",pack:"dragon",fx:"token"},
+ /* ===== SERIES 05 · LITVM MASCOT (Bos 24 Des, gelombang pertama 14 kartu;
+    Twinblade TIDAK dipasang atas perintah Bos, kekurangan menyusul) ===== */
+ silverchainsovereign:{name:"LITVM Mascot, Silverchain Sovereign",kind:"monster",ritual:true,lv:8,atk:2900,def:2600,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Ritual / Effect",rar:"UR",img:"litvm-sovereign",desc:"Ritual Summon with \"Rite of the Silverchain\". When Ritual Summoned: draw 1 card.",pack:"litvm",fx:"draw"},
+ voidcircuitphantom:{name:"LITVM Mascot, Void Circuit Phantom",kind:"monster",lv:8,atk:2850,def:2400,attr:"DARK",ac:"#5b2ea6",type:"Character / Effect",rar:"UR",img:"litvm-phantom",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
+ stormcointitan:{name:"LITVM Mascot, Stormcoin Titan",kind:"monster",lv:7,atk:2650,def:2200,attr:"LIGHT",ac:"#e8b400",type:"Character / Effect",rar:"UR",img:"litvm-stormcoin",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
+ brandsguardian:{name:"LITVM Mascot, The Brand's Guardian",kind:"monster",lv:4,atk:1800,def:1200,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-guardian",desc:"If you control another LITVM Mascot monster: draw 1 card (once per turn). While you control 2+ LITVM Mascot cards, this card gains 100 ATK. Limit 2.",pack:"litvm",fx:"brandguard",limit:2},
+ riteofsilverchain:{name:"Rite of the Silverchain",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"litvm-rite",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"litvm",fx:"ritual"},
+ silverchainjudgment:{name:"Silverchain Judgment",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"litvm-judgment",desc:"Destroy 1 monster your opponent controls.",pack:"litvm",fx:"destroy"},
+ silverchainarena:{name:"Silverchain Arena",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"litvm-arena",desc:"Field Spell: LITVM Mascot monsters gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"litvm",fx:"field"},
+ neocontactrelay:{name:"Neo Contact Relay",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"litvm-relay",desc:"Shuffle 1 LITVM Mascot monster you control into the Deck, then Special Summon 1 Level 4 LITVM Mascot monster from your Deck. It cannot attack this turn. Limit 2.",pack:"litvm",fx:"relay",limit:2},
+ mirrorofsilverchain:{name:"Mirror of the Silverchain",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"SR",img:"litvm-mirror",desc:"When an opponent's monster declares an attack: destroy that monster.",pack:"litvm",fx:"mirror"},
+ silverchaindecree:{name:"Silverchain Decree",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"litvm-decree",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"litvm",fx:"counter"},
+ arenacollapse:{name:"Arena Collapse",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"litvm-collapse",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"litvm",fx:"fieldcounter"},
+ silverchainveil:{name:"Silverchain Veil",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Hand Trap Card",rar:"SR",img:"litvm-veil",desc:"Hand Trap: when your opponent Summons a Level 5 or higher monster, discard this card from your hand; negate that monster's effects until the end of this turn. Limit 2.",pack:"litvm",fx:"handtrap",limit:2},
+ skylinechainrunner:{name:"LITVM Mascot, Skyline Chain Runner",kind:"monster",lv:6,atk:2350,def:1900,attr:"LIGHT",ac:"#1d6fe0",type:"Character",rar:"R",img:"litvm-runner",desc:"He runs the silver chain between the towers, and the city holds its breath.",pack:"litvm"},
+ guardianknight:{name:"LITVM Mascot, Guardian Knight",kind:"monster",lv:5,atk:2250,def:2300,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"R",img:"litvm-knight",desc:"When summoned: gain 500 LP.",pack:"litvm",fx:"heal"},
  /* ===== FUSION EXTRA DECK (Bos 19 Des 22:48): kartu Fusion biasa
     didapat dari pack Coin seri bahannya, BUKAN gratis untuk semua.
     Belum punya tetap terlihat terkunci; tidak bisa di-summon dari
@@ -130,14 +146,15 @@ const PACKS={
  myth:{name:"Mythic Legends",tag:"SERIES 01 · MYTHOLOGY MONSTERS",img:"hydra",chase:"fenrir",acc:"#2ee6c8",desc:"Hydra, Fenrir, Medusa and the beasts of legend. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
  gods:{name:"Pantheon of Gods",tag:"SERIES 02 · GOD MONSTERS",img:"zeus-v2",chase:"zeus",acc:"#ffc94d",desc:"Zeus, Odin, Poseidon and the gods themselves. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
  dragon:{name:"Dragonforge Ascendant",tag:"SERIES 03 · DRAGON MONSTERS",img:"aurelion",chase:"aurelion",acc:"#ff7a2f",desc:"Aurelion, Vexalith, Voltragon and the dragons of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. Dragon UR mint as LFDRAGON NFT."},
- mecha:{name:"Mecha Forge",tag:"SERIES 04 · MECHA MONSTERS",img:"aegisprime",chase:"aegisprime",acc:"#38c8ff",desc:"Aegis Prime, Voidreaper, Stormtitan and the engines of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. Mecha UR mint as LFMECHA NFT."}
+ mecha:{name:"Mecha Forge",tag:"SERIES 04 · MECHA MONSTERS",img:"aegisprime",chase:"aegisprime",acc:"#38c8ff",desc:"Aegis Prime, Voidreaper, Stormtitan and the engines of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. Mecha UR mint as LFMECHA NFT."},
+ litvm:{name:"LITVM Mascot",tag:"SERIES 05 · LITVM MASCOT",img:"litvm-sovereign",chase:"silverchainsovereign",acc:"#2f7bff",desc:"Silverchain Sovereign, Void Circuit Phantom and Stormcoin Titan. First wave: 14 cards with Ritual Summon, Neo Contact Relay, Counter Traps and a Hand Trap."}
 };
 const STARTER={pegasus:2,harpy:2,amaterasu:2,pyrewing:2,emberwhelp:2,pyrejet:2,emberbot:1,griffin:1,ares:1,cerberus:1,fenrir:1,ritelabyrinth:1,wratholympus:1,shattersnare:1,ambrosia:1,mirrormedusa:1,sealfates:1,nectargods:1,fieldmyth:1,fieldgods:1,fielddragon:1,fieldmecha:1}; /* 28 kartu: 13 monster Lv1-4 (anti-brick Mat ronde 4), 2 tribute Lv5-6, Cerberus, pasangan Ritual Fenrir, 6 spell/trap */
 
 const ATTR_ICON={LIGHT:"☀",DARK:"☾",FIRE:"♨",WATER:"≈",EARTH:"◆",SPELL:"✦",TRAP:"✧"};
 let S={gems:1000,coin:50,owned:{...STARTER},deck:{...STARTER},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,pack:"myth",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",deckSearch:"",deckSortMode:"atk",marketTab:"buy",shopTab:"shop",itemCat:"emote",shopRar:"all",banner:"myth",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,minting:false,rp:0,story:0,missions:null,name:"Guest",avatar:"assets/default-avatar.webp",profTab:"overview",predTab:"market",token:0,predStake:0,predTokenStake:0,predHist:[]};
 const FUSION_IDS=["typhon","allfather","eclipsedragon","omegaforge"];
-const BASE_CARD_IDS=Object.keys(CARDS).filter(id=>!CARDS[id].fusion&&!CARDS[id].token); /* 92 kartu utama (23 per seri); +4 Fusion chase, Token bukan kartu koleksi */
+const BASE_CARD_IDS=Object.keys(CARDS).filter(id=>!CARDS[id].fusion&&!CARDS[id].token); /* 106 kartu utama (4 seri x23 + LITVM Mascot gelombang pertama 14); +4 Fusion chase, Token bukan kartu koleksi */
 /* Definisi kartu beku (Mat 20 Des: ATK terbawa antar-duel): modifier
    duel hanya hidup di instance monster (atkMod), definisi global
    tidak bisa termutasi kode mana pun. Odin dasar memang 2850. */
@@ -1629,7 +1646,7 @@ function lfSetHTML(el,html){if(!el)return false;
  return true}
 function slabHTML(id,token){
  const c=CARDS[id];if(!c)return cardHTML(id,{nft:true,token});
- const series=c.fusion?"Fusion Series":{myth:"Mythic Series",gods:"Pantheon Series",dragon:"Dragon Series",mecha:"Mecha Series"}[c.pack]||"LiteForge Series";
+ const series=c.fusion?"Fusion Series":{myth:"Mythic Series",gods:"Pantheon Series",dragon:"Dragon Series",mecha:"Mecha Series",litvm:"LITVM Mascot Series"}[c.pack]||"LiteForge Series";
  const short=(c.fusion?c.name.split(",")[0].split(" ")[0]:c.name.split(",")[0]).trim();
  return `<div class="lfslab lfslab-v2 lfslab-v4${c.fusion?" lfslab-fusion":""}" data-slab-id="${id}" data-slab-token="${token||0}"><div class="lfslab-label">
   <span class="lfslab-logo"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="LiteForge"></span>
@@ -1830,7 +1847,7 @@ function nftBurnable(n){return nftIsV2(n)||nftIsFusion(n)||nftIsDragon(n)||nftIs
 function nftSeriesLabel(n){const pk=CARDS[n.id]&&PACKS[CARDS[n.id].pack];
  return (pk?pk.name:"UR")+" · "+(nftIsV2(n)?"NFT v2 (LFNFT)"+(nftIsFusion(n)?" · Fusion · 4x Gems":""):nftIsFusion(n)?"Fusion NFT (LFFUSION) · 4x Gems":nftIsMecha(n)?"Mecha NFT (LFMECHA)":nftIsDragon(n)?"Dragon NFT (LFDRAGON)":"NFT v1")}
 function nftMetaHTML(n){const pk=CARDS[n.id]&&CARDS[n.id].pack;
- const seri={myth:"Mythic",gods:"Pantheon",dragon:"Dragonforge",mecha:"Mecha"}[pk]||"UR";
+ const seri={myth:"Mythic",gods:"Pantheon",dragon:"Dragonforge",mecha:"Mecha",litvm:"LITVM Mascot"}[pk]||"UR";
  const jenis=nftIsV2(n)?"NFT v2"+(nftIsFusion(n)?" · 4x Gems":""):nftIsFusion(n)?"Fusion · 4x Gems":nftIsMecha(n)?"LFMECHA":nftIsDragon(n)?"LFDRAGON":"NFT v1";
  return `<span class="nftmeta"><span>${seri}</span><span>${jenis} · #${n.token}</span></span>`}
 function burnBtnHTML(n){if(!n||!n.onchain)return "";
@@ -2845,7 +2862,7 @@ function nftPackProd([k,pk]){
  </div>`;
 }
 function nftDirectHTML(){
- return Object.entries(PACKS).map(([k,pk])=>{
+ return Object.entries(PACKS).filter(([k])=>k!=="litvm").map(([k,pk])=>{
   return `
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg>${pk.name} — Direct · ${NFT_DIRECT_ODDS}%</div>
   <div class="nftdirect">${nftPool(k).filter(id=>id!=="zeus").map(id=> /* lf-sam-b13: Zeus featured di atas, tidak dobel di grid Direct */`<div class="cell">
@@ -2864,9 +2881,9 @@ function nftShopHTML(){
    <span class="urchance">NFT BOX<br>100%!</span></div>
   ${walletPanelHTML()}${pendingVoucherHTML()}
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 7v10l-8 4-8-4V7Z"/><path d="M4 7l8 4 8-4M12 11v10"/><path d="m12 6.2.7 1.5 1.6.2-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.2Z" fill="currentColor" stroke="none"/></svg>Booster Box — 100% NFT · Fusion 10%</div>
-  <div class="products">${Object.entries(PACKS).map(nftBoxProd).join("")}</div>
+  <div class="products">${Object.entries(PACKS).filter(([k])=>k!=="litvm").map(nftBoxProd).join("")}</div>
   <div class="shopsec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 7.5h12M9.5 17.5h5"/><path d="m12 9.2.9 1.9 2.1.3-1.5 1.5.35 2.1L12 14l-1.85 1 .35-2.1L9 11.4l2.1-.3Z" fill="currentColor" stroke="none"/></svg>Single Pack — ${NFT_PACK_ODDS}% NFT</div>
-  <div class="products">${Object.entries(PACKS).map(nftPackProd).join("")}</div>
+  <div class="products">${Object.entries(PACKS).filter(([k])=>k!=="litvm").map(nftPackProd).join("")}</div>
   <div class="nftshowcase">
    <div class="showwrap" role="button" aria-label="View NFT detail" data-lf-onclick="h79">${slabHTML("zeus",0)}</div>
    <div><h3>Zeus, King of Olympus — featured</h3><p>UR-only foil NFT · Pantheon series. Full-art rainbow foil. Box always drops one.</p>
@@ -5856,7 +5873,7 @@ function renderCollection(){
    +`<div>Fusion Summon materials face-up on your field: ${mats}</div>`
    +`<div>ATK ${c.atk.toLocaleString("en-US")} / DEF ${c.def.toLocaleString("en-US")} \u00b7 Fusion NFT forge: burn both material NFTs + 1,000 AEGIS in the <b>Fusion NFT</b> tab \u00b7 4x Prediction Gems. Duplicates above 1 ordinary copy burn for 1,000 Gems.</div></div>`;
  };
- lfSetHTML($("#colgrid"),colBanner("fenrir-v2","COIN CARDS","92 cards \u00b7 23 per series")+Object.keys(PACKS).map(pk=>{
+ lfSetHTML($("#colgrid"),colBanner("fenrir-v2","COIN CARDS",BASE_CARD_IDS.length+" cards \u00b7 5 series")+Object.keys(PACKS).map(pk=>{
   const list=ids.filter(id=>CARDS[id].pack===pk);
   if(!list.length&&!showExtra)return "";
   const all=BASE_CARD_IDS.filter(id=>CARDS[id].pack===pk);
@@ -6019,7 +6036,7 @@ async function clearDeck(){if(!deckTotal())return;if(!(await lfConfirm("Clear yo
 function cardScore(id){const c=CARDS[id];
  let v={UR:300,SR:180,R:80}[c.rar];
  if(c.kind==="monster")v+=c.atk/10+c.def/25-Math.max(0,c.lv-4)*16;
- const fxv={destroy:130,mirror:125,counter:110,fieldcounter:115,ritualsearch:70,snare:65,weaken:60,stkill:75,boost:55,draw:65,burn:45,heal:40,healspell:35,ritualburn:60,handtrap:125,revive:120,discarddraw:105,facedown:115,gravesearch:95,battleprotect:90,equip:85,tokens:110,oath:100,banish:125,flipbounce:120,banner:95};
+ const fxv={destroy:130,mirror:125,counter:110,fieldcounter:115,ritualsearch:70,snare:65,weaken:60,stkill:75,boost:55,draw:65,burn:45,heal:40,healspell:35,ritualburn:60,handtrap:125,revive:120,discarddraw:105,facedown:115,gravesearch:95,battleprotect:90,equip:85,tokens:110,oath:100,banish:125,flipbounce:120,banner:95,relay:105,brandguard:80};
  if(c.fx)v+=fxv[c.fx]||40;
  return v}
 async function autoBuildDeck(){
@@ -7654,8 +7671,8 @@ function summonLanded(side,i,color){
    e.classList.remove("justsummoned");
   document.body.classList.remove("lf-fx-busy")},1230);
 }
-const FIELD_MODS={fieldmyth:[300,-200],fieldgods:[300,-200],fielddragon:[300,-200],fieldmecha:[300,-200]};
-const FIELD_LABEL={fieldmyth:"+300 ATK · -200 DEF",fieldgods:"+300 ATK · -200 DEF",fielddragon:"+300 ATK · -200 DEF",fieldmecha:"+300 ATK · -200 DEF"};
+const FIELD_MODS={fieldmyth:[300,-200],fieldgods:[300,-200],fielddragon:[300,-200],fieldmecha:[300,-200],silverchainarena:[300,-200]};
+const FIELD_LABEL={fieldmyth:"+300 ATK · -200 DEF",fieldgods:"+300 ATK · -200 DEF",fielddragon:"+300 ATK · -200 DEF",fieldmecha:"+300 ATK · -200 DEF",silverchainarena:"+300 ATK · -200 DEF"};
 /* lf-field-spell-dua-sisi (Bos 21 Des): tiap sisi punya Field Zone
    sendiri — Field Spell lawan TIDAK menghilangkan punya Bos.
    Snapshot lama D.field tunggal dimigrasi ke D.fields{me,ai}. */
@@ -7715,7 +7732,15 @@ function hasPiercing(m){if(!D||!m||!m.faceup)return false;
   if(p.st.some(st=>st&&st.equip&&st.equipZone===zi&&CARDS[st.id].fx==="equip"))return true}
  return false}
 function effectsNegated(m){return !!(m&&D&&m.negatedTurn!=null&&m.negatedTurn===D.turnSeq)}
-function atkOf(m){const c=CARDS[m.id];return Math.max(0,c.atk+(m.atkMod||0)+fieldMod(m)[0]+equipAtkOf(m)+bannerAtkOf(m))}
+function brandAtkOf(m){ /* Brand's Guardian: +100 ATK bila kontrol 2+ kartu LITVM Mascot */
+ if(!D||!m||m.id!=="brandsguardian"||!m.faceup||effectsNegated(m))return 0;
+ for(const side of["me","ai"]){const pl=D[side];if(!pl||pl.monsters.indexOf(m)<0)continue;
+  let n=pl.monsters.filter(x=>x&&CARDS[x.id]&&CARDS[x.id].pack==="litvm").length
+   +(pl.st||[]).filter(x=>x&&CARDS[x.id]&&CARDS[x.id].pack==="litvm").length
+   +(fieldOf(side)&&CARDS[fieldOf(side).id].pack==="litvm"?1:0);
+  return n>=2?100:0}
+ return 0}
+function atkOf(m){const c=CARDS[m.id];return Math.max(0,c.atk+(m.atkMod||0)+fieldMod(m)[0]+equipAtkOf(m)+bannerAtkOf(m)+brandAtkOf(m))}
 function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
 /* Normalisasi gambar hologram: [skala, geserX%, geserY%] per monster,
    dihitung dari kotak isi (alpha) tiap berkas holo/*.webp supaya semua
@@ -7916,6 +7941,7 @@ function duelHint(){
   if(c.fx==="revive")return D.me.monsters.some(m=>!m)&&(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion);
   if(c.fx==="discarddraw")return D.me.hand.length>=2;
   if(c.fx==="tokens")return D.me.monsters.filter(m=>!m).length>=2;
+  if(c.fx==="relay")return mine.some(m=>m.faceup&&CARDS[m.id].pack==="litvm");
   if(c.fx==="oath")return !oathUsed("me");
   if(c.fx==="banner")return stFree;
   if(c.fx==="boost")return mine.some(m=>m.faceup)||stFree;
@@ -8512,6 +8538,7 @@ function handTap(i){
     :(c.fx==="destroy"||c.fx==="banish")&&!D.ai.monsters.some(Boolean)?"Needs an enemy monster to target."
     :c.fx==="stkill"&&!(D.ai.st||[]).some(Boolean)&&!fieldOf("ai")?"Needs an enemy Set Spell/Trap or Field Spell."
     :c.fx==="boost"&&!D.me.monsters.some(Boolean)?"Needs your monster to boost."
+    :c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")?"Needs your face-up LITVM Mascot monster to relay."
     :null;
    acts=(_illegal?`<span data-lf-style="font-weight:800;color:#ffd28a">${_illegal}</span>`
     :`<button class="actbtn activatebtn" data-lf-onclick="h177" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">ACTIVATE ${c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":"SPELL"}</button>`)
@@ -8801,7 +8828,7 @@ async function summonFx(id,side,zone){
  document.body.classList.remove("lf-fx-busy");
 }
 /* ---- SPELL activation showcase + targeted spell effects ---- */
-const FIELD_GLOW={myth:"#ffd75e",gods:"#7ee7ff",dragon:"#ff9a3c",mecha:"#39f5c8"};
+const FIELD_GLOW={myth:"#ffd75e",gods:"#7ee7ff",dragon:"#ff9a3c",mecha:"#39f5c8",litvm:"#2f7bff"};
 /* Popup aktivasi (Bos 22 Des 21:56 + 22:10): yang mengaktifkan
    TIDAK ada tombol Close. Musuh yang melihat ADA tombol Close
    supaya sempat baca efek kartu, auto tutup 10 detik. Popup
@@ -9387,6 +9414,12 @@ function applySummonFx(side,id){
  if(c.fx==="ritualburn"){sfx("fireball");const t=side==="me"?ai:me;t.lp-=400;queuePop(side==="me"?"ai":"me","-400");D.log=(D.log?D.log+" ":"")+`${c.name} burns for 400 damage!`}
  if(c.fx==="fusionburn"){sfx("fireball");const t=side==="me"?ai:me;t.lp-=300;queuePop(side==="me"?"ai":"me","-300");D.log=(D.log?D.log+" ":"")+`${c.name} eclipses the field — 300 damage!`}
  if(c.fx==="heal"){sfx("heal");D[side].lp+=500;queuePop(side,"+500",true);D.log=(D.log?D.log+" ":"")+`${c.name} restores 500 LP.`}
+ if(c.fx==="brandguard"){const _others=D[side].monsters.filter(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm").length;
+  D.brandTurn=D.brandTurn||{};
+  if(_others>=2&&D.brandTurn[side]!==D.turnSeq){D.brandTurn[side]=D.turnSeq;sfx("flip");
+   const before=D[side].hand.length;drawCard(D[side]);
+   const got=D[side].hand.length>before?D[side].hand[D[side].hand.length-1]:null;
+   D.log=(D.log?D.log+" ":"")+(side==="me"&&got?`${c.name} draws 1 card: ${CARDS[got.id].name}.`:`${c.name} draws 1 card.`)}}
  if(c.fx==="draw"){sfx("flip");const before=D[side].hand.length;drawCard(D[side]);
   const got=D[side].hand.length>before?D[side].hand[D[side].hand.length-1]:null;
   D.log=(D.log?D.log+" ":"")+(D.deckOut?`${c.name} — ${side==="me"?"your deck is":"opponent deck is"} empty, cannot draw!`:side==="me"&&got?`${c.name} draws 1 card: ${CARDS[got.id].name}.`:`${c.name} draws 1 card.`)}
@@ -9788,13 +9821,14 @@ async function activateSpell(i){
   if(c.fx==="destroy"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to destroy");sfx("error");return}
   if(c.fx==="banish"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to banish");sfx("error");return}
   if(c.fx==="boost"&&!D.me.monsters.some(Boolean)){toast("You need a monster first");sfx("error");return}
+  if(c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")){toast("Needs your face-up LITVM Mascot monster");sfx("error");return}
   if(c.fx==="facedown"&&!D.ai.monsters.some(m=>m&&m.faceup)){toast("Needs a face-up enemy monster");sfx("error");return}
   if(c.fx==="equip"&&(!D.me.monsters.some(m=>m&&m.faceup)||!D.me.st.some(x=>!x))){toast("Needs your face-up monster and an empty Spell/Trap Zone");sfx("error");return}
   if(c.fx==="stkill"&&!(D.ai.st||[]).some(Boolean)&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");sfx("error");return}
   closeDetail();
-  if(["destroy","banish","boost","stkill","facedown","equip"].includes(c.fx)){
+  if(["destroy","banish","boost","stkill","facedown","equip","relay"].includes(c.fx)){
    D.pending={handIndex:i,handUid:h.uid,fx:c.fx,id:h.id,matchId:D.matchId,turnCount:D.turnCount};
-   D.log=c.name+(c.fx==="boost"?": tap YOUR monster (+500 ATK).":c.fx==="equip"?": tap YOUR face-up monster to equip (+400 ATK, piercing).":c.fx==="facedown"?": tap a face-up ENEMY monster to flip it face-down.":c.fx==="destroy"?": tap an ENEMY monster to destroy it.":c.fx==="banish"?": tap an ENEMY monster to banish it.":": tap an enemy Set card or the Field Spell to destroy it.");sfx("click");renderDuel();
+   D.log=c.name+(c.fx==="relay"?": tap YOUR LITVM Mascot monster to shuffle it into the Deck.":c.fx==="boost"?": tap YOUR monster (+500 ATK).":c.fx==="equip"?": tap YOUR face-up monster to equip (+400 ATK, piercing).":c.fx==="facedown"?": tap a face-up ENEMY monster to flip it face-down.":c.fx==="destroy"?": tap an ENEMY monster to destroy it.":c.fx==="banish"?": tap an ENEMY monster to banish it.":": tap an enemy Set card or the Field Spell to destroy it.");sfx("click");renderDuel();
   }else if(c.fx==="ritualsearch"){
    const _dm=(D.me.ritualDeckIds||{}).monster||null;
    const _dr=(D.me.ritualDeckIds||{}).spell||null;
@@ -9838,6 +9872,7 @@ async function activateSpell(i){
  if(c.fx==="destroy"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to destroy");return}
  if(c.fx==="banish"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to banish");return}
  if(c.fx==="boost"&&!D.me.monsters.some(Boolean)){toast("You need a monster first");return}
+ if(c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")){toast("Needs your face-up LITVM Mascot monster");return}
  if(c.fx==="ritualsearch"&&!D.me.deck.some(id=>CARDS[id].ritual||CARDS[id].fx==="ritual")){toast("No Ritual card left in your Deck");return}
  if(c.fx==="stkill"&&!D.ai.st.some(Boolean)&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");return}
  if(c.fx==="revive"&&(!D.me.monsters.some(m=>!m)||!(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].token))){toast("Needs a non-Fusion monster in your Graveyard and an empty Monster Zone");return}
@@ -9892,7 +9927,7 @@ async function activateSpell(i){
  D.busy=true;if(c.fx==="oath")D._snapHold=true;renderDuel();
  /* Spell bertarget: Allfather dicek saat target dipilih (zoneTap/
     stTap), bukan blind sebelum target diumumkan. */
- if(c.fx!=="oath"&&!["destroy","banish","boost","stkill","facedown","equip"].includes(c.fx)&&await allfatherNegateCheck("me",h.id)){
+ if(c.fx!=="oath"&&!["destroy","banish","boost","stkill","facedown","equip","relay"].includes(c.fx)&&await allfatherNegateCheck("me",h.id)){
   const _hi=D.me.hand.findIndex(x=>x.uid===h.uid);if(_hi>=0)D.me.hand.splice(_hi,1);
   sendToGrave(D.me,h.id);busyDone();return}
  if(c.fx==="ritualsearch"){
@@ -10002,7 +10037,7 @@ async function activateSpell(i){
     cancel/end turn mengembalikannya utuh */
  D.me.hand.splice(i,1);
  D.pending={handIndex:i,handUid:h.uid,fx:c.fx,id:h.id,matchId:D.matchId,turnCount:D.turnCount,card:h};
- D.log=c.fx==="boost"?`${c.name}: tap YOUR monster — +500 ATK.`:c.fx==="equip"?`${c.name}: tap YOUR face-up monster — +400 ATK and piercing.`:c.fx==="facedown"?`${c.name}: tap a face-up ENEMY monster to flip it face-down.`:c.fx==="destroy"?`${c.name}: tap an ENEMY monster to destroy it.`:c.fx==="banish"?`${c.name}: tap an ENEMY monster to banish it.`:`${c.name}: tap an enemy Set card or the Field Spell to destroy it.`;
+ D.log=c.fx==="relay"?`${c.name}: tap YOUR LITVM Mascot monster to shuffle it into the Deck.`:c.fx==="boost"?`${c.name}: tap YOUR monster — +500 ATK.`:c.fx==="equip"?`${c.name}: tap YOUR face-up monster — +400 ATK and piercing.`:c.fx==="facedown"?`${c.name}: tap a face-up ENEMY monster to flip it face-down.`:c.fx==="destroy"?`${c.name}: tap an ENEMY monster to destroy it.`:c.fx==="banish"?`${c.name}: tap an ENEMY monster to banish it.`:`${c.name}: tap an enemy Set card or the Field Spell to destroy it.`;
  renderDuel();
 }
 async function activateSetSpell(z){
@@ -10128,9 +10163,10 @@ async function zoneTap(side,i){
   if(D.pvpServer){
    if(((p.fx==="destroy"||p.fx==="banish")&&side==="ai"&&D.ai.monsters[i])||
       (p.fx==="facedown"&&side==="ai"&&D.ai.monsters[i]&&D.ai.monsters[i].faceup)||
-      ((p.fx==="boost"||p.fx==="equip")&&side==="me"&&D.me.monsters[i]&&(p.fx!=="equip"||D.me.monsters[i].faceup))){
+      ((p.fx==="boost"||p.fx==="equip")&&side==="me"&&D.me.monsters[i]&&(p.fx!=="equip"||D.me.monsters[i].faceup))||
+      (p.fx==="relay"&&side==="me"&&D.me.monsters[i]&&D.me.monsters[i].faceup&&CARDS[D.me.monsters[i].id].pack==="litvm")){
     D.pending=null;pvpAction(p.setZone!==undefined?{type:"spell",setZone:p.setZone,cardId:p.id,targetZone:i}:{type:"spell",handUid:p.handUid,cardId:p.id,targetZone:i})}
-   else toast(p.fx==="boost"?"Wrong target — tap YOUR monster (+500 ATK)":p.fx==="equip"?"Wrong target — tap YOUR face-up monster":p.fx==="facedown"?"Wrong target — tap a face-up ENEMY monster":"Wrong target — tap an ENEMY monster");
+   else toast(p.fx==="relay"?"Wrong target — tap YOUR face-up LITVM Mascot monster":p.fx==="boost"?"Wrong target — tap YOUR monster (+500 ATK)":p.fx==="equip"?"Wrong target — tap YOUR face-up monster":p.fx==="facedown"?"Wrong target — tap a face-up ENEMY monster":"Wrong target — tap an ENEMY monster");
    return}
   if(p.fx==="destroy"&&side==="ai"&&D.ai.monsters[i]){
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
@@ -10146,6 +10182,26 @@ async function zoneTap(side,i){
    await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
    sendToGrave(D.me,p.id);missionTrack("spell");renderDuel();
    await banishFx("ai",i,`${CARDS[p.id].name} banishes ${_bn}!`);busyDone();checkEnd();return}
+  if(p.fx==="relay"&&side==="me"&&D.me.monsters[i]&&D.me.monsters[i].faceup&&CARDS[D.me.monsters[i].id].pack==="litvm"){
+   const _goneId=D.me.monsters[i].id;
+   D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
+   if(await allfatherNegateCheck("me",p.id,CARDS[_goneId].name)){sendToGrave(D.me,p.id);busyDone();return}
+   await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
+   sendToGrave(D.me,p.id);missionTrack("spell");
+   clearEquipsFor(D.me,i);D.me.monsters[i]=null;
+   D.me.deck.splice(Math.floor(Math.random()*(D.me.deck.length+1)),0,_goneId);
+   const _di=D.me.deck.findIndex(id=>CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4);
+   if(_di<0){D.log=`${CARDS[p.id].name} shuffles ${CARDS[_goneId].name} into the Deck — no Level 4 LITVM Mascot monster in Deck to Summon.`;busyDone();return}
+   const _newId=D.me.deck.splice(_di,1)[0];
+   const _zi=placeMonster(D.me,_newId,"atk",true,i);
+   if(_zi>=0){D.me.monsters[_zi].attacked=true;D.me.monsters[_zi].noAttackTurn=D.turnSeq}
+   D.justSummoned={side:"me",i:_zi};
+   D.log=`${CARDS[p.id].name} shuffles ${CARDS[_goneId].name} into the Deck and Special Summons ${CARDS[_newId].name}! It cannot attack this turn.`;
+   renderDuel();lfFlushDuelSnapshot();
+   await summonFx(_newId,"me",_zi);
+   if(_zi>=0&&D.me.monsters[_zi])delete D.me.monsters[_zi].summoning;
+   await summonFxThenVeil("me",_zi,_newId);
+   D.busy=false;D._snapHold=false;renderDuel();summonLanded("me",_zi,"#2f7bff");checkEnd();flushEndQueued();return}
   if(p.fx==="boost"&&side==="me"&&D.me.monsters[i]){
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
    if(await allfatherNegateCheck("me",p.id,CARDS[D.me.monsters[i].id].name)){sendToGrave(D.me,p.id);busyDone();return}
@@ -10388,32 +10444,33 @@ async function veilCheck(summonSide,zone,id){
  if(!m||!m.faceup||m.id!==id)return false;
  const hi=p.hand.findIndex(h=>CARDS[h.id].fx==="handtrap");
  if(hi<0)return false;
- let go=false;
+ let go=false,veilId=p.hand[hi].id;
  if(defSide==="me"){
   const opts=p.hand.filter(h=>CARDS[h.id].fx==="handtrap")
    .map(h=>({id:h.id,zone:h.uid}));
-  D.log=CARDS[id].name+" was Summoned — activate Veil of the Fallen Star?";renderDuel();
+  D.log=CARDS[id].name+" was Summoned — activate a Hand Trap?";renderDuel();
   const _gen=_duelGen;
   const pick=await trapPrompt(opts[0].id,CARDS[id].name,false,opts,null,
-   "<b>"+esc(CARDS[id].name)+"</b> (Lv."+CARDS[id].lv+") was Summoned. Discard Veil of the Fallen Star to negate its effects until the end of this turn?");
+   "<b>"+esc(CARDS[id].name)+"</b> (Lv."+CARDS[id].lv+") was Summoned. Discard a Hand Trap to negate its effects until the end of this turn?");
   if(!duelAlive(_gen))return true;
   if(!pick)return false;
   go=true;
   const idx=p.hand.findIndex(h=>h.uid===pick.zone);
   if(idx<0)return false;
+  veilId=p.hand[idx].id;
   p.hand.splice(idx,1);
  }else{
   if(!veilWorthIt(id))return false;
   go=true;p.hand.splice(hi,1);
  }
  if(!go)return false;
- sendToGrave(p,"veilfallenstar");
+ sendToGrave(p,veilId);
  D.log=(defSide==="me"?"You discard":""+foeName()+" discards")+
-  " Veil of the Fallen Star — "+CARDS[id].name+"'s effects are negated this turn!";
+  " "+CARDS[veilId].name+" — "+CARDS[id].name+"'s effects are negated this turn!";
  renderDuel();
- await spellCastFx("veilfallenstar",null,{side:defSide});
- if(await trapNegateCheck(defSide,"veilfallenstar")){
-  D.log="Veil of the Fallen Star is negated — "+CARDS[id].name+"'s effects apply!";
+ await spellCastFx(veilId,null,{side:defSide});
+ if(await trapNegateCheck(defSide,veilId)){
+  D.log=CARDS[veilId].name+" is negated — "+CARDS[id].name+"'s effects apply!";
   renderDuel();await sleep(420);return false}
  if(D[summonSide].monsters[zone]===m)m.negatedTurn=D.turnSeq;
  renderDuel();await sleep(420);
@@ -13632,9 +13689,9 @@ async function pvpPendingPrompt(view){
  const pick=await trapPrompt(opts[0].id,attName,pend.stage!=="trap",opts,
   pend.stage==="fieldcounter"&&pend.fieldId&&CARDS[pend.fieldId]?CARDS[pend.fieldId].name:null,
   pend.stage==="veil"&&pend.cardId&&CARDS[pend.cardId]
-   ?"<b>"+esc(CARDS[pend.cardId].name)+"</b> (Lv."+CARDS[pend.cardId].lv+") was Summoned. Discard Veil of the Fallen Star to negate its effects until the end of this turn?"
+   ?"<b>"+esc(CARDS[pend.cardId].name)+"</b> (Lv."+CARDS[pend.cardId].lv+") was Summoned. Discard a Hand Trap to negate its effects until the end of this turn?"
    :pend.stage==="veilcounter"
-   ?"Negate <b>Veil of the Fallen Star</b>?"
+   ?"Negate <b>"+esc(pend.trapId&&CARDS[pend.trapId]?CARDS[pend.trapId].name:"the Hand Trap")+"</b>?"
    :pend.stage==="wisp"
    ?"Grave Lantern Wisp was destroyed — add 1 Level 4 monster from your Deck to your hand:"
    :pend.stage==="flip"
