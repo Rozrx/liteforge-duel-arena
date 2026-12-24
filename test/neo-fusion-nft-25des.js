@@ -30,15 +30,10 @@ ck("forge Neo tetap belum dibuka untuk pemain",
   srv.includes('const FUSION_FORGE_CARDS = ["typhon", "allfather", "eclipsedragon",') &&
   !/FUSION_FORGE_CARDS = \[[^\]]*neosilverchainchampion/.test(srv) &&
   app.includes('const FUSION_FORGE_IDS=["typhon","allfather","eclipsedragon","omegaforge"]'));
-ck("endpoint dev: token hash + deploy hash dipin, akun+wallet tetap",
-  srv.includes("dev/neo-fusion-grant-25des") &&
-  srv.includes("c1066e95ff60d21225fe9d44059d80a0bb6f18c63c4fa7e8c5ed89972ae6ed98") &&
-  srv.includes("be544e0274ba00b9132876bca2d8d0c57efd8dcb7122c79f064f6a8a89fef07b") &&
-  srv.includes("lower(username) = 'rozrx'") &&
-  srv.includes("0x0c27f78f003579d2ee74685652c38e70ec0aabdd"));
-ck("endpoint dev idempoten: voucher sama, nonce deterministik",
-  srv.includes("deterministicVoucherNonce(\n          \"dev-neo-fusion-25des\"") &&
-  srv.includes("INSERT OR IGNORE INTO mint_vouchers"));
+ck("endpoint dev sekali pakai sudah dihapus sesudah Bos mint terverifikasi",
+  !srv.includes("dev/neo-fusion-grant-25des") &&
+  !srv.includes("c1066e95ff60d21225fe9d44059d80a0bb6f18c63c4fa7e8c5ed89972ae6ed98") &&
+  !srv.includes("be544e0274ba00b9132876bca2d8d0c57efd8dcb7122c79f064f6a8a89fef07b"));
 const meta = JSON.parse(fs.readFileSync(
   path.join(root, "metadata/neosilverchainchampion.json"), "utf8"));
 ck("metadata Neo Fusion NFT lengkap",
