@@ -14541,6 +14541,13 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
 .lf-profbg.celestial .lf-profbg-fx::after{content:"";position:absolute;top:-20%;bottom:-20%;width:90px;left:-30%;
  background:linear-gradient(100deg,transparent,rgba(255,226,170,.28),transparent);
  transform:skewX(-18deg);animation:lfProfSweep 6.5s ease-in-out infinite}
+.lf-profbg.mascot .lf-profbg-art{background-position:center 22%}
+.lf-profbg.mascot .lf-profbg-fx i{width:4px;height:4px;background:#bff3ff;
+ box-shadow:0 0 10px 2px rgba(80,210,255,.75);animation:lfProfStar 3.2s ease-in-out infinite}
+.lf-profbg.mascot .lf-profbg-fx i:nth-child(2n){animation-delay:-1.6s}
+.lf-profbg.mascot .lf-profbg-fx::after{content:"";position:absolute;top:-20%;bottom:-20%;width:90px;left:-30%;
+ background:linear-gradient(100deg,transparent,rgba(170,235,255,.24),transparent);
+ transform:skewX(-18deg);animation:lfProfSweep 7s ease-in-out infinite}
 @keyframes lfProfBgDrift{from{transform:scale(1.03) translateX(-1.2%)}to{transform:scale(1.08) translateX(1.2%)}}
 @keyframes lfProfCloud{from{transform:translateX(-24px);opacity:.45}to{transform:translateX(30px);opacity:.9}}
 @keyframes lfProfGlow{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}

@@ -4743,11 +4743,13 @@ const COSMETICS={
  "emote-pack":{cat:"emote",name:"Dragon Emote Pack",price:100,sub:"Chibi dragon emotes for duels"},
  "emote-litvm":{cat:"emote",name:"LitVM Emote Pack",price:150,sub:"Cartoon LitVM mascot emotes for duels"},
  /* lf-profile-backgrounds-23des (Bos "Ok coba"): konsep 2. */
+ "profilebg-mascot":{cat:"profilebg",name:"Mascot Profile BG",price:400,sub:"Vanguard · Animated profile"},
  "profilebg-olympus":{cat:"profilebg",name:"Olympus Throne",price:250,sub:"Animated profile"},
  "profilebg-dragonforge":{cat:"profilebg",name:"Dragonforge Abyss",price:400,sub:"Animated profile"},
  "profilebg-celestial":{cat:"profilebg",name:"Celestial Aegis",price:600,sub:"Animated profile"},
 };
 const PROFILE_BGS={
+ "profilebg-mascot":{name:"Mascot Profile BG",img:"assets/profilebg-mascot-vanguard.webp",cls:"mascot"},
  "profilebg-olympus":{name:"Olympus Throne",img:"assets/home-olympus-v2.webp",cls:"olympus"},
  "profilebg-dragonforge":{name:"Dragonforge Abyss",img:"assets/field-dragon.webp",cls:"dragonforge"},
  "profilebg-celestial":{name:"Celestial Aegis",img:"assets/aegisprime.webp",cls:"celestial"}};
@@ -4819,7 +4821,7 @@ function cosmeticsShopHTML(){
  const owned=(S.cosmetics&&S.cosmetics.owned)||[];
  const sec=(cat,title,sub)=>{
   const items=Object.keys(COSMETICS).filter(k=>COSMETICS[k].cat===cat)
-   .sort((a,b)=>cat==="emote"?(a==="emote-litvm"?-1:b==="emote-litvm"?1:COSMETICS[a].price-COSMETICS[b].price):cat==="sleeve"?(a==="sleeve-mascot"?-1:b==="sleeve-mascot"?1:COSMETICS[a].price-COSMETICS[b].price):cat==="frame"?(a==="frame-mascot"?-1:b==="frame-mascot"?1:COSMETICS[a].price-COSMETICS[b].price):COSMETICS[a].price-COSMETICS[b].price);
+   .sort((a,b)=>cat==="emote"?(a==="emote-litvm"?-1:b==="emote-litvm"?1:COSMETICS[a].price-COSMETICS[b].price):cat==="sleeve"?(a==="sleeve-mascot"?-1:b==="sleeve-mascot"?1:COSMETICS[a].price-COSMETICS[b].price):cat==="frame"?(a==="frame-mascot"?-1:b==="frame-mascot"?1:COSMETICS[a].price-COSMETICS[b].price):cat==="profilebg"?(a==="profilebg-mascot"?-1:b==="profilebg-mascot"?1:COSMETICS[a].price-COSMETICS[b].price):COSMETICS[a].price-COSMETICS[b].price);
   const eq=myCosmetic(cat);
   const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item&&!(cat==="arena"&&myMat());
    const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`

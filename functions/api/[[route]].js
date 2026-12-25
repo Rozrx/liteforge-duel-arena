@@ -4627,7 +4627,7 @@ async function playmatEquipped(db, userId) {
 
 /* ---------- kosmetik Gems (Bos 22 Des 18:50, harga murah) ----------
    Murni visual, permanen sekali beli, harga server yang berlaku.
-   Total semua item 4.800 Gems. Coin Flip Skin TIDAK dijual
+   Total semua item 5.200 Gems. Coin Flip Skin TIDAK dijual
    (Bos 22 Des 20:09) — slotnya diganti Emote Pack. */
 const COSMETICS = {
   "sleeve-mascot": { cat: "sleeve", price: 250 },
@@ -4645,6 +4645,7 @@ const COSMETICS = {
   "emote-pack": { cat: "emote", price: 100 },
   "emote-litvm": { cat: "emote", price: 150 },
   /* lf-profile-backgrounds-23des (Bos): konsep 2 full-artwork. */
+  "profilebg-mascot": { cat: "profilebg", price: 400 },
   "profilebg-olympus": { cat: "profilebg", price: 250 },
   "profilebg-dragonforge": { cat: "profilebg", price: 400 },
   "profilebg-celestial": { cat: "profilebg", price: 600 },
