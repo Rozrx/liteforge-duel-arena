@@ -12506,7 +12506,11 @@ function checkEnd(){
   tierAfter=tierOf(S.rp);syncGems();updateHomeBadges();
  })();
  const chap=storyIdx!==null?CHAPTERS[storyIdx]:null;
- Promise.all([claim,new Promise(r=>setTimeout(r,900))]).then(()=>{
+ /* lf-hasil-cepat-25des: hasil lokal tampil maks ~1,8 dtk sesudah
+   menang walau klaim reward server lambat; angka reward menyusul
+   di-render ulang begitu klaim mendarat bila popup masih terbuka. */
+ let _resShown=false,_claimDone=false;claim.then(()=>{_claimDone=true});
+ const _showRes=()=>{
   const acts=chap
    ?(win
      ?`${S.story<CHAPTERS.length?`<button class="actbtn" data-lf-onclick="h183" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(S.story)]))}">NEXT CHAPTER ›</button>`:`<button class="actbtn" data-lf-onclick="h184">STORY MAP</button>`}
@@ -12535,8 +12539,10 @@ function checkEnd(){
    rankUp:null,
    level:playerLevel(),xpAfter,progressFrom:(xpBefore%1000)/10,progressTo:(xpAfter%1000)/10,
    note:claimErr?"Reward not credited: "+esc(claimErr):capNote?esc(capNote):"",
-   acts}));
- });
+   acts}));_resShown=true};
+ Promise.all([Promise.race([claim,new Promise(r=>setTimeout(r,1800))]),
+   new Promise(r=>setTimeout(r,350))]).then(()=>{_showRes._earlyDone=_claimDone;_showRes()});
+ claim.then(()=>{if(_resShown&&!_showRes._earlyDone&&$("#result").classList.contains("on"))_showRes()});
  return true;
 }
 /* ================= PVP RANKED (server-authoritative) =================
@@ -12606,8 +12612,13 @@ function resultHTML(o){
  const progFrom=Math.max(0,Math.min(100,Number(o.progressFrom)||0));
  const progTo=Math.max(0,Math.min(100,Number.isFinite(o.progressTo)?o.progressTo:progFrom));
  const foeLine=o.foeName?`<p class="resfoe">${esc(o.modeLabel||"Duel")} · ${o.win?esc(o.foeName)+" defeated":"Defeated by "+esc(o.foeName)} · LP ${Number(o.lpMe||0).toLocaleString("en-US")} – ${Number(o.lpFoe||0).toLocaleString("en-US")}</p>`:"";
- const rewards=o.rewards||(o.chips||[]).filter(Boolean).map(c=>({
-  icon:c.icon,label:c.label,cls:c.cls,amount:parseInt(String(c.val).replace(/[^0-9-]/g,""),10)||0}));
+ /* lf-hasil-cepat-25des (Bos 25 Des 16:35: sudah menang lama pas
+    close): rewards berisi null (storyBonus kosong) dan _amt di
+    bawah membaca .label null -> resultHTML crash, popup hasil
+    TIDAK PERNAH tampil, layar berhenti di "Duel finished".
+    Saring null di sini sekali untuk semua pemakai. */
+ const rewards=(o.rewards||(o.chips||[]).filter(Boolean).map(c=>({
+  icon:c.icon,label:c.label,cls:c.cls,amount:parseInt(String(c.val).replace(/[^0-9-]/g,""),10)||0}))).filter(Boolean);
  const _amt=re=>{const r=rewards.find(x=>re.test(x.label||""));return r?Number(r.amount)||0:0};
  const _gems=_amt(/^Gems/),_coin=_amt(/^Coin/),_exp=_amt(/^EXP/),_chapter=_amt(/Chapter bonus/);
  const _breakdown=[
@@ -14253,7 +14264,7 @@ async function pvpApplyView(view,animate){
   await lfEndTurnBanner(false,"OPPONENT TURN",true);
  if(view.status==="finished"&&!PVP.resultShown){
   lfDuelLive(false);PVP.resultShown=true;pvpStopPoll();
-  setTimeout(()=>pvpShowResult(view),700);
+  setTimeout(()=>pvpShowResult(view),200); /* lf-hasil-cepat-25des (Bos: sudah menang lama pas close): jeda hasil dipangkas */
  }
 }
 /* Animasi serangan PvP dari event server. State final sudah ter-render;
@@ -14596,24 +14607,31 @@ async function pvpShowResult(view){
  /* Jaga-jaga balapan lama: finished tanpa myReward = reward server
     belum terbaca, ambil ulang state sampai reward datang (maks ~3 dtk)
     sebelum modal tampil, jangan kunci tampilan di +0. */
- for(let i=0;i<12&&view.status==="finished"&&!view.myReward;i++){
-  await sleep(250);
+ for(let i=0;i<6&&view.status==="finished"&&!view.myReward;i++){
+  await sleep(200); /* lf-hasil-cepat-25des: fallback reward maks ~1,2 dtk, bukan 3 dtk */
   try{const d=await pvpApi("/api/pvp/state?matchId="+encodeURIComponent(view.matchId));
    if(d.view&&d.view.myReward)view=d.view}catch(e){}
  }
  const win=view.winner==="me",r=view.myReward||{gems:0,coin:0,rp:0};
- try{
-  const me=await pvpApi("/api/me");
-  if(me.state)applyServerState(me.state);
- }catch(e){}
+ /* lf-hasil-cepat-25des (Bos 25 Des 16:35: sudah menang tapi lama
+    pas close battle end): popup hasil dulu menunggu /api/me penuh
+    (state akun besar) selesai — di 4G lambat itu detik-detik layar
+    "Duel finished" tanpa hasil. Sekarang /api/me ditunggu maks
+    500ms; lewat itu hasil tampil duluan (XP/RP dihitung dari
+    reward view) dan state menyusul di background. */
+ let _meApplied=false;
+ const _meP=pvpApi("/api/me").then(me=>{
+   if(me.state){applyServerState(me.state);_meApplied=true}
+   syncGems();updateHomeBadges()}).catch(()=>{});
+ await Promise.race([_meP,sleep(500)]);
  syncGems();updateHomeBadges();
  const reason=view.endReason==="surrender"?(win?esc(view.foe.name)+" surrendered.":"You surrendered.")
   :view.endReason==="timeout"?(win?esc(view.foe.name)+" ran out of time.":"You ran out of time.")
   :view.endReason==="deckout"?(win?esc(view.foe.name)+" cannot draw — their deck is empty.":"You cannot draw — your deck is empty.")
   :(win?"The arena roars your name, "+esc(S.name)+".":esc(view.foe.name)+" takes this duel. Shuffle up and strike back.");
- const tierNow=tierOf(S.rp),tierWas=tierOf(Math.max(0,S.rp-(r.rp||0)));
+ const _rpAfter=_meApplied?S.rp:S.rp+(view.mode==="ranked"?(r.rp||0):0);const tierNow=tierOf(_rpAfter),tierWas=tierOf(Math.max(0,_rpAfter-(r.rp||0)));
  const chap=view.mode==="story"&&view.storyIdx!==null&&view.storyIdx!==undefined?CHAPTERS[view.storyIdx]:null;
- const xpGain=(win?200:80)+(view.mode==="ranked"?(r.rp||0):0)+(r.firstClear?150:0),xpAfter=playerXP(),xpBefore=Math.max(0,xpAfter-xpGain);
+ const xpGain=(win?200:80)+(view.mode==="ranked"?(r.rp||0):0)+(r.firstClear?150:0),xpAfter=_meApplied?playerXP():playerXP()+xpGain,xpBefore=Math.max(0,xpAfter-xpGain);
  const modeLabel={ranked:"Ranked",casual:"Casual",story:"Story",tournament:"Tournament",bot:"Arena",private:"Private"}[view.mode]||"Duel";
  showResult(resultHTML({
   win,title:win?"VICTORY":"LOSE",
@@ -14629,7 +14647,7 @@ async function pvpShowResult(view){
   rankUp:tierNow!==tierWas?tierNow:null,
   level:playerLevel(),xpAfter,progressFrom:(xpBefore%1000)/10,progressTo:(xpAfter%1000)/10,
   rpDelta:view.mode==="ranked"?(r.rp||0):0,
-  rpBefore:Math.max(0,S.rp-(r.rp||0)),rpAfter:S.rp,
+  rpBefore:Math.max(0,_rpAfter-(r.rp||0)),rpAfter:_rpAfter,
   rankLine:tierLogo(tierNow,16)+" "+tierNow.name+" · Rank #"+myRankPos(),
   note:view.storyCompleteReplay?"Story complete — replay duels pay no Gems or Coin."
       :view.rewardCooldown?"Reward cooldown — wait a few seconds between duels."+(chap&&win?" Chapter bonus is kept — clear it again after the cooldown.":"")
