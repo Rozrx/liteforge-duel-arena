@@ -105,7 +105,7 @@ const CARDS={
     frame LiteForge yang sama sesuai jenis/rarity. Limit 2 ditegakkan
     Deck Builder, AUTO BUILD, duel lokal, state server, dan PvP. ===== */
  callancestors:{name:"Call of the Ancestors",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"callancestors-v4",desc:"Special Summon 1 non-Fusion, non-Ritual monster from your Graveyard, except Silverchain Vanguard, to a chosen empty Monster Zone. It cannot attack this turn. Limit 1.",pack:"myth",fx:"revive",limit:1},
- flipwoodtrickster:{name:"Flipwood Trickster",kind:"monster",lv:3,atk:1000,def:1400,attr:"EARTH",ac:"#8a5a1e",type:"Plant / Flip / Effect",rar:"SR",img:"flipwoodtrickster-v1",desc:"FLIP: Return 1 card your opponent controls to the hand. Limit 2.",pack:"myth",fx:"flipbounce",limit:2},
+ flipwoodtrickster:{name:"Flipwood Trickster",kind:"monster",lv:3,atk:1000,def:1400,attr:"EARTH",ac:"#8a5a1e",type:"Plant / Flip / Effect",rar:"SR",img:"flipwoodtrickster-v1",desc:"FLIP: Return 1 card your opponent controls to the hand (a Fusion monster returns to the Extra Deck). Limit 2.",pack:"myth",fx:"flipbounce",limit:2},
  gravelanternwisp:{name:"Grave Lantern Wisp",kind:"monster",lv:3,atk:900,def:1200,attr:"DARK",ac:"#5b2ea6",type:"Fiend / Effect",rar:"R",img:"gravelanternwisp-v4",desc:"When this card is destroyed and sent to the Graveyard: add 1 Level 4 monster from your Deck to your hand. Once per turn.",pack:"myth",fx:"gravesearch"},
  veilfallenstar:{name:"Veil of the Fallen Star",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Hand Trap Card",rar:"SR",img:"veilfallenstar-v4",desc:"Hand Trap: when your opponent Summons a Level 5 or higher monster, discard this card from your hand; negate that monster's effects until the end of this turn. Deck limit: \"Veil of the Fallen Star\" + \"Silverchain Veil\" max 2 total.",pack:"gods",fx:"handtrap",limit:2},
  moonlitshackles:{name:"Moonlit Shackles",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"moonlitshackles-v4",desc:"Change 1 face-up monster your opponent controls to face-down Defense Position. Limit 2.",pack:"gods",fx:"facedown",limit:2},
@@ -113,7 +113,7 @@ const CARDS={
  piercingwarhorn:{name:"Piercing Warhorn",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Equip Spell Card",rar:"R",img:"piercingwarhorn-v4",desc:"Equip to 1 face-up monster you control. It gains 400 ATK and inflicts piercing battle damage.",pack:"dragon",fx:"equip"},
  twinemberservants:{name:"Twin Ember Servants",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"twinemberservants-v5",desc:"Special Summon 2 Ember Tokens (Level 4, ATK/DEF 800) to chosen empty Monster Zones. They cannot attack this turn, but can be used as Fusion or Tribute material. Limit 1.",pack:"dragon",fx:"tokens",limit:1},
  sealedtome:{name:"Sealed Tome of Two Fates",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"sealedtome-v4",desc:"Discard 1 card from your hand, then draw 2 cards (if your Deck has fewer than 2 cards, you draw what remains and lose by deck-out). Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn.",pack:"mecha",fx:"discarddraw"},
- mirrorbackgolem:{name:"Mirrorback Golem",kind:"monster",lv:4,atk:1200,def:2100,attr:"EARTH",ac:"#8a5a1e",type:"Machine / Effect",rar:"SR",img:"mirrorbackgolem-v4",desc:"Once per turn, this card cannot be destroyed by battle. Battle damage is still applied. Limit 2.",pack:"mecha",fx:"battleprotect",limit:2},
+ mirrorbackgolem:{name:"Mirrorback Golem",kind:"monster",lv:4,atk:1200,def:2100,attr:"EARTH",ac:"#8a5a1e",type:"Machine / Effect",rar:"SR",img:"mirrorbackgolem-v4",desc:"Once per turn, while face-up, this card cannot be destroyed by battle (battle damage still applies). Battle damage is still applied. Limit 2.",pack:"mecha",fx:"battleprotect",limit:2},
  banishingrift:{name:"Banishing Rift",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"banishingrift-v2",desc:"Banish 1 monster your opponent controls. Limit 1.",pack:"mecha",fx:"banish",limit:1},
  oathdoubleoffering:{name:"Oath of the Double Offering",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"oathdoubleoffering-v1",desc:"During this turn, 1 monster you Tribute counts as 2 Tributes for a Tribute Summon. You can only activate 1 Oath of the Double Offering per turn.",pack:"dragon",fx:"oath",limit:2},
  embertoken:{name:"Ember Token",kind:"monster",token:true,lv:4,atk:800,def:800,attr:"FIRE",ac:"#e83a00",type:"Dragon / Token",rar:"R",img:"embertoken-v6",desc:"Token summoned by Twin Ember Servants. It cannot attack the turn it is summoned, but can be used as Fusion or Tribute material. It disappears when it leaves the field.",pack:"dragon",fx:"token"},
@@ -147,10 +147,10 @@ const CARDS={
     didapat dari pack Coin seri bahannya, BUKAN gratis untuk semua.
     Belum punya tetap terlihat terkunci; tidak bisa di-summon dari
     ketiadaan. NFT Fusion yang sama juga membuka kartu biasanya. ===== */
- typhon:{name:"Typhon, Labyrinth Chimera",kind:"monster",fusion:true,lv:9,atk:3500,def:3000,attr:"DARK",ac:"#5b2ea6",type:"Beast / Fusion / Effect",rar:"FUSION",img:"typhon-v2",desc:"Fusion: 1 face-up \"Lernaean Hydra\" or \"Cerberus, Hound of Hades\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn, this card cannot be destroyed by battle.",pack:"myth",fx:"fusionbattle",materials:["hydra","cerberus"]},
+ typhon:{name:"Typhon, Labyrinth Chimera",kind:"monster",fusion:true,lv:9,atk:3500,def:3000,attr:"DARK",ac:"#5b2ea6",type:"Beast / Fusion / Effect",rar:"FUSION",img:"typhon-v2",desc:"Fusion: 1 face-up \"Lernaean Hydra\" or \"Cerberus, Hound of Hades\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn, while face-up, this card cannot be destroyed by battle (battle damage still applies).",pack:"myth",fx:"fusionbattle",materials:["hydra","cerberus"]},
  allfather:{name:"Allfather Storm King",kind:"monster",fusion:true,lv:9,atk:3500,def:3200,attr:"LIGHT",ac:"#e8b400",type:"Divine-Beast / Fusion / Effect",rar:"FUSION",img:"allfather",desc:"Fusion: 1 face-up \"Zeus, King of Olympus\" or \"Odin, the All-Father\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn, negate an opponent Spell/Trap activation.",pack:"gods",fx:"fusionnegate",materials:["zeus","odin"]},
  eclipsedragon:{name:"Eclipse Dragon",kind:"monster",fusion:true,lv:9,atk:3600,def:3000,attr:"DARK",ac:"#5b2ea6",type:"Dragon / Fusion / Effect",rar:"FUSION",img:"eclipsedragon",desc:"Fusion: 1 face-up \"Aurelion, Dawnforged Dragon\" or \"Vexalith, the Void Dragon\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. When Fusion Summoned: inflict 300 damage.",pack:"dragon",fx:"fusionburn",materials:["aurelion","voidragon"]},
- omegaforge:{name:"Omega Forge Titan",kind:"monster",fusion:true,lv:9,atk:3400,def:3400,attr:"DARK",ac:"#123a6e",type:"Machine / Fusion / Effect",rar:"FUSION",img:"omegaforge",desc:"Fusion: 1 face-up \"Aegis Prime, Forgeheart Titan\" or \"Voidreaper, Eclipse Engine\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn, this card cannot be destroyed by card effects.",pack:"mecha",fx:"fusionimmune",materials:["aegisprime","voidreaper"]},
+ omegaforge:{name:"Omega Forge Titan",kind:"monster",fusion:true,lv:9,atk:3400,def:3400,attr:"DARK",ac:"#123a6e",type:"Machine / Fusion / Effect",rar:"FUSION",img:"omegaforge",desc:"Fusion: 1 face-up \"Aegis Prime, Forgeheart Titan\" or \"Voidreaper, Eclipse Engine\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn, while face-up, this card cannot be destroyed by card effects.",pack:"mecha",fx:"fusionimmune",materials:["aegisprime","voidreaper"]},
  neosilverchainchampion:{name:"Neo Silverchain Champion",kind:"monster",fusion:true,lv:9,atk:3400,def:3000,attr:"LIGHT",ac:"#2f7bff",type:"Character / Fusion / Effect",rar:"FUSION",img:"litvm-neochampion",desc:"Contact Fusion: 1 face-up \"LITVM Mascot, Silverchain Sovereign\", \"Void Circuit Phantom\", or \"Stormcoin Titan\" + 2 face-up Level 4 monsters you control. Shuffle the materials into the Deck. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn: negate an opponent Spell/Trap activation. Returns to the Extra Deck at the End Phase of your next turn, then, if possible, automatically Special Summon 1 Level 4 monster from your Deck (chosen automatically, not by you).",pack:"litvm",fx:"fusionnegate",materials:["silverchainsovereign","voidcircuitphantom","stormcointitan"]},
 };
 const PACKS={
@@ -1856,13 +1856,13 @@ function cardTermsHTML(id){
  if(c.fx==="equip")rows.push(["EQUIP","Attach it to a face-up monster; it leaves if that monster leaves or flips face-down."]);
  if(c.field)rows.push(["FIELD SPELL","Stays in your Field Zone. Monsters of its series that you control gain 300 ATK and lose 200 DEF (your opponent's monsters are not affected). Both players can have a Field Spell active."]);
  if(c.fx==="ritual")rows.push(["RITUAL SPELL","Ritual Summons only the Ritual Monster named in its text, from your hand. Tribute monsters from your hand/field with total Levels equal to or higher than that monster."]);
- if(c.ritual&&c.kind==="monster")rows.push(["RITUAL MONSTER","Summon it with its Ritual Spell and the required Tributes. It cannot be revived from the Graveyard without being Ritual Summoned first."]);
+ if(c.ritual&&c.kind==="monster")rows.push(["RITUAL MONSTER","Summon it with its Ritual Spell and the required Tributes. It cannot be revived from the Graveyard."]);
  if(c.fusion){
   rows.push(["FUSION","Summon from the Extra Deck with "+fusionSummonNeed(id)+" face-up. It cannot attack the turn it is Summoned. You can only Fusion Summon once per turn."]);
-  if(id==="neosilverchainchampion")rows.push(["TAG-OUT","At the End Phase of your next turn it returns to the Extra Deck, then Special Summons 1 Level 4 monster from your Deck."]);
+  if(id==="neosilverchainchampion")rows.push(["TAG-OUT","At the End Phase of your next turn it returns to the Extra Deck, then automatically Special Summons 1 Level 4 monster from your Deck, if possible."]);
  }else if(c.vanguard){
   rows.push(["SPECIAL SUMMON","Shuffle 1 face-up Silverchain Sovereign, Void Circuit Phantom, or Stormcoin Titan + 2 face-up Level 4 monsters you control into the Deck. Once per turn. It cannot attack the turn it is Summoned."]);
-  rows.push(["TAG-OUT","At the End Phase of your next turn it returns to your hand, then Special Summons 1 Level 4 monster from your Deck."]);
+  rows.push(["TAG-OUT","At the End Phase of your next turn it returns to your hand, then automatically Special Summons 1 Level 4 monster from your Deck, if possible."]);
  }
  if(["draw","brandguard","discarddraw"].includes(c.fx))rows.push(["DRAW + EXTRA SUMMON","After this draw, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster. It cannot attack this turn."]);
  if(id==="anubis")rows.push(["SPECIAL SUMMON","If your Monster Zones are empty, Special Summon it from hand without a Tribute. It cannot attack that turn, and your Normal Summon is not used."]);
@@ -1874,6 +1874,7 @@ function cardTermsHTML(id){
  if(/FLIP:/i.test(c.desc||""))rows.push(["FLIP","Its effect activates when it is flipped face-up."]);
  if(c.fx==="fusionnegate"||c.vanguard)rows.push(["NEGATE","Once per turn, negate an opponent Spell/Trap activation."]);
  if(c.limit&&c.fx!=="handtrap")rows.push(["LIMIT "+c.limit,"Maximum "+c.limit+" cop"+(c.limit===1?"y":"ies")+" in your deck."]);
+ if(c.kind==="monster"&&!c.fusion&&!c.vanguard&&!c.token)rows.push(["SUMMON",c.lv<=4?"Normal Summon or Set it once per turn; no Tribute needed.":c.lv<=6?"Tribute 1 monster you control to Normal Summon or Set it.":"Tribute 2 monsters you control to Normal Summon or Set it."]);
  if(c.desc)rows.push(["CARD TEXT",c.desc]);
  if(!rows.length){
   if(c.kind==="monster"){
@@ -8494,7 +8495,7 @@ function duelHint(){
   if(c.fx==="revive")return D.me.monsters.some(m=>!m)&&(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].ritual&&!CARDS[id].vanguard&&!CARDS[id].token);
   if(c.fx==="discarddraw")return D.me.hand.length>=2;
   if(c.fx==="tokens")return D.me.monsters.filter(m=>!m).length>=2;
-  if(c.fx==="relay")return mine.some(m=>m.faceup&&CARDS[m.id].pack==="litvm");
+  if(c.fx==="relay")return mine.some(m=>m.faceup&&CARDS[m.id].pack==="litvm"&&!CARDS[m.id].fusion);
   if(c.fx==="nectarsearch")return D.pvpServer?!!(D.me.nectarDeckIds||[]).length:D.me.deck.some(nectarTarget);
   if(c.fx==="oraclesearch")return D.pvpServer?!!(D.me.oracleDeckIds||[]).length:D.me.deck.some(oracleTarget);
   if(c.fx==="oath")return !oathUsed("me");
@@ -9133,7 +9134,9 @@ function handTap(i){
     :(c.fx==="destroy"||c.fx==="banish")&&!D.ai.monsters.some(Boolean)?"Needs an enemy monster to target."
     :c.fx==="stkill"&&!(D.ai.st||[]).some(st=>stkillTargetOk(h.id,st))&&!fieldOf("ai")?"Needs an enemy Set Spell/Trap or Field Spell."
     :c.fx==="boost"&&!D.me.monsters.some(Boolean)?"Needs your monster to boost."
-    :c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")?"Needs your face-up LITVM Mascot monster to relay."
+    :c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm"&&!CARDS[m.id].fusion)?"Needs your face-up LITVM Mascot monster (not Neo) to relay."
+    :c.fx==="nectarsearch"&&!(D.pvpServer?(D.me.nectarDeckIds||[]).length:D.me.deck.some(nectarTarget))?"No Nectar target left in your Deck."
+    :c.fx==="oraclesearch"&&!(D.pvpServer?(D.me.oracleDeckIds||[]).length:D.me.deck.some(oracleTarget))?"No Oracle target left in your Deck."
     :null;
    acts=(_illegal?`<span data-lf-style="font-weight:800;color:#ffd28a">${_illegal}</span>`
     :`<button class="actbtn activatebtn" data-lf-onclick="h177" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">ACTIVATE ${c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":"SPELL"}</button>`)
@@ -11263,7 +11266,7 @@ async function zoneTap(side,i){
    await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
    sendToGrave(D.me,p.id);missionTrack("spell");renderDuel();
    await banishFx("ai",i,`${CARDS[p.id].name} banishes ${_bn}!`);busyDone();checkEnd();return}
-  if(p.fx==="relay"&&side==="me"&&D.me.monsters[i]&&D.me.monsters[i].faceup&&CARDS[D.me.monsters[i].id].pack==="litvm"){
+  if(p.fx==="relay"&&side==="me"&&D.me.monsters[i]&&D.me.monsters[i].faceup&&CARDS[D.me.monsters[i].id].pack==="litvm"&&!CARDS[D.me.monsters[i].id].fusion){
    const _goneId=D.me.monsters[i].id;
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
    if(await allfatherNegateCheck("me",p.id,CARDS[_goneId].name)){sendToGrave(D.me,p.id);busyDone();return}
@@ -12041,11 +12044,11 @@ function duelAlive(gen){return gen===_duelGen&&!!D&&!D.over}
 /* lf-audit-ulang-26des: Shatter respon serangan lokal — pemain
    memilih Field atau Set bila dua-duanya ada. Skip/timeout = Field
    (perilaku lama). Return zone 0-2 Set, 3 Field. */
-async function chooseShatterTarget(trapId,attSide){
+async function chooseShatterTarget(trapId,attSide,defSide){
  const A=D[attSide],f=fieldOf(attSide);
  const setZones=A.st.map((s,i)=>stkillTargetOk(trapId,s)?i:-1).filter(i=>i>=0);
  if(!f)return setZones.length?setZones[0]:3;
- if(!setZones.length)return 3;
+ if(!setZones.length||defSide!=="me")return 3; /* bot pengendali: prioritas Field seperti server, pemain penyerang tidak memilih */
  const opts=[{id:f.id,zone:3,label:CARDS[f.id].name+" (Field Spell)",desc:"Destroy the active Field Spell."},
   ...setZones.map(i=>({id:trapId,img:"card-back-v3",zone:i,label:"Set Spell/Trap "+(i+1),desc:"Destroy this Set card instead of the Field Spell."}))];
  const pick=await trapPrompt(trapId,CARDS[trapId].name,false,opts,null,
@@ -12268,7 +12271,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
       destroyed:[{side:attSide,i:attIdx,id:att.id}],label:"DESTROYED",noFlash:true});
      await wispTrigger(attSide,att);busyDone();checkEnd();return}}
     else if(CARDS[trap.id].fx==="stkill"){
-     const _tz=await chooseShatterTarget(trap.id,attSide);
+     const _tz=await chooseShatterTarget(trap.id,attSide,defSide);
      if(_tz===3&&fieldOf(attSide)){const dead=clearField(attSide);sendToGrave(A,dead.id);
       D.log=`${CARDS[trap.id].name} destroys the Field Spell ${CARDS[dead.id].name}! The attack continues!`}
      else{const zi=_tz>=0&&_tz<3&&stkillTargetOk(trap.id,A.st[_tz])?_tz:A.st.findIndex(st=>stkillTargetOk(trap.id,st));if(zi>=0)sendStToGrave(A,zi);
@@ -12307,7 +12310,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
     destroyed:[{side:attSide,i:attIdx,id:att.id}],label:"DESTROYED",noFlash:true});
    await wispTrigger(attSide,att);busyDone();checkEnd();return}}
   else if(CARDS[trap.id].fx==="stkill"){
-   const _tz=await chooseShatterTarget(trap.id,attSide);
+   const _tz=await chooseShatterTarget(trap.id,attSide,defSide);
    if(_tz===3&&fieldOf(attSide)){const dead=clearField(attSide);sendToGrave(A,dead.id);
     D.log=`${CARDS[trap.id].name} destroys the Field Spell ${CARDS[dead.id].name}! The attack continues!`}
    else{const zi=_tz>=0&&_tz<3&&stkillTargetOk(trap.id,A.st[_tz])?_tz:A.st.findIndex(st=>stkillTargetOk(trap.id,st));if(zi>=0)sendStToGrave(A,zi);
@@ -12929,7 +12932,7 @@ async function aiTurnInner(){
  for(let _fi=0;_fi<D.ai.monsters.length;_fi++){const m=D.ai.monsters[_fi];
   if(!m||m.pos!=="def")continue;
   const foeBest=Math.max(0,...D.me.monsters.filter(t=>t&&t.faceup).map(atkOf));
-  if((CARDS[m.id].fx==="flipbounce"&&!m.faceup&&flipBounceTargets("ai").length&&(m.moonlitDown||m.posTurn===undefined||m.posTurn<D.turn))||(atkOf(m)>=1200&&(atkOf(m)>=1500||atkOf(m)>=foeBest-600)&&(m.posTurn===undefined||m.posTurn<D.turn))){const _wasDown=!m.faceup;m.pos="atk";m.faceup=true;m.posTurn=D.turn;m.moonlitDown=false;
+  if((CARDS[m.id].fx==="flipbounce"&&!m.faceup&&flipBounceTargets("ai").length&&(m.moonlitDown||m.posTurn===undefined||m.posTurn<D.turn))||(atkOf(m)>=1200&&(atkOf(m)>=1500||atkOf(m)>=foeBest-600)&&(m.moonlitDown||m.posTurn===undefined||m.posTurn<D.turn))){const _wasDown=!m.faceup;m.pos="atk";m.faceup=true;m.posTurn=D.turn;m.moonlitDown=false;
    D.log=`${foeName()} flips ${CARDS[m.id].name} to Attack Position!`;if(_wasDown){D.justSummoned={side:"ai",i:_fi};renderDuel();await summonFx(m.id,"ai",_fi);summonLanded("ai",_fi,"#ff9ec0");await summonFxThenVeil("ai",_fi,m.id);await flipBounceTrigger("ai",m)}
    D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();if(checkEnd())return;await sleep(480);D.aiSafe=false}}
  _go(14);renderDuel()}

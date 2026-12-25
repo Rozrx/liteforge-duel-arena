@@ -42,7 +42,7 @@
     },
     {
       "trait_type": "Effect",
-      "value": "Fusion: 1 face-up \"Lernaean Hydra\" or \"Cerberus, Hound of Hades\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn, this card cannot be destroyed by battle."
+      "value": "Fusion: 1 face-up \"Lernaean Hydra\" or \"Cerberus, Hound of Hades\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn, while face-up, this card cannot be destroyed by battle (battle damage still applies)."
     },
     {
       "trait_type": "Prediction Gems Bonus",

@@ -11047,7 +11047,7 @@ function pvpBrandAtk(state, m) {
   for (const pid of state.order) {
     const pl = state.players[pid];
     if (!pl || pl.monsters.indexOf(m) < 0) continue;
-    const n = pl.monsters.filter((x) => x && CARD_INFO[x.id] && CARD_INFO[x.id].pack === "litvm").length
+    const n = pl.monsters.filter((x) => x && ((CARD_INFO[x.id] && CARD_INFO[x.id].pack === "litvm") || FUSION_PACK[x.id] === "litvm")).length
       + (pl.st || []).filter((x) => x && CARD_INFO[x.id] && CARD_INFO[x.id].pack === "litvm").length
       + (pvpFieldOf(state, pid) && CARD_INFO[pvpFieldOf(state, pid).id].pack === "litvm" ? 1 : 0);
     return n >= 2 ? 100 : 0;
@@ -11117,7 +11117,8 @@ function pvpSummonFx(state, sideId, cardId, opt) {
   if (c.fx === "brandguard") {
     const pl = state.players[sideId];
     const others = pl.monsters.filter((m) => m && m.faceup &&
-      CARD_INFO[m.id] && CARD_INFO[m.id].pack === "litvm").length;
+      ((CARD_INFO[m.id] && CARD_INFO[m.id].pack === "litvm") ||
+       FUSION_PACK[m.id] === "litvm")).length;
     if (others < 2 || pl.brandTurn === state.turnCount) return null;
     pl.brandTurn = state.turnCount;
     if (!pvpDraw(state, pl, sideId))
