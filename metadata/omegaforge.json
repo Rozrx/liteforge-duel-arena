@@ -1,6 +1,6 @@
 {
   "name": "Omega Forge Titan \u2014 Fusion NFT",
-  "description": "LiteForge Duel Arena Fusion NFT for Omega Forge Titan (Mecha Forge). Created by permanently burning the two material UR NFTs (Aegis Prime + Voidreaper) plus 100 Coin in game (100% success). Fusion NFT holders earn 4x Prediction Gems bonus. Minted on LitVM LiteForge testnet.",
+  "description": "LiteForge Duel Arena Fusion NFT for Omega Forge Titan (Mecha Forge). Created by permanently burning the two material UR NFTs (Aegis Prime + Voidreaper) plus 1,000 AEGIS in game (100% success). Fusion NFT holders earn 4x Prediction Gems bonus. Minted on LitVM LiteForge testnet.",
   "image": "https://liteforge-duel-arena.pages.dev/assets/fusion-frame-omegaforge.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
   "attributes": [
@@ -22,7 +22,7 @@
     },
     {
       "trait_type": "Level",
-      "value": 10
+      "value": 9
     },
     {
       "trait_type": "ATK",

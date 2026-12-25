@@ -1,5 +1,5 @@
 {
-  "name": "Stormtitan, Railgun Colossus — UR NFT",
+  "name": "Stormtitan, Railgun Colossus \u2014 UR NFT",
   "description": "LiteForge Duel Arena UR foil NFT for Stormtitan, Railgun Colossus (Mecha Forge). Minted on LitVM LiteForge testnet by combining copies of the same UR card in game or via NFT Gacha.",
   "image": "https://liteforge-duel-arena.pages.dev/assets/stormtitan.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
@@ -23,6 +23,10 @@
     {
       "trait_type": "Type",
       "value": "Machine / Effect"
+    },
+    {
+      "trait_type": "Level",
+      "value": 7
     },
     {
       "trait_type": "ATK",

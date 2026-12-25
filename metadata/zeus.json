@@ -25,6 +25,10 @@
       "value": "Divine-Beast / Effect"
     },
     {
+      "trait_type": "Level",
+      "value": 8
+    },
+    {
       "trait_type": "ATK",
       "value": 2900
     },

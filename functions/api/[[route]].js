@@ -9896,7 +9896,7 @@ function pvpResponseOk(state,defender,x,target,attackerId){
  if(c.fx==="boost")return target!==null&&target!==undefined&&!!defender.monsters[target]&&defender.monsters[target].faceup;
  if(c.fx==="stkill"&&attackerId!==undefined&&attackerId!==null){
   const att=state.players[attackerId];
-  return !!(att&&(att.st.some(Boolean)||pvpFieldOf(state,attackerId)));}
+  return !!(att&&(att.st.some(st=>pvpStkillTargetOk(x.id,st))||pvpFieldOf(state,attackerId)));}
  return false;
 }
 /* lf-quickplay-window-22des: jendela Set Quick-Play pemain sebelum
@@ -9919,7 +9919,7 @@ function pvpQuickPlayCandidates(state, humanId) {
         return false;
       return c.fx === "destroy" ? foe.monsters.some(Boolean)
         : c.fx === "facedown" ? foe.monsters.some((m) => m && m.faceup)
-        : c.fx === "stkill" ? (foe.st.some(Boolean) ||
+        : c.fx === "stkill" ? (foe.st.some((st) => pvpStkillTargetOk(x.id, st)) ||
             !!pvpFieldOf(state, foeId))
         : me.monsters.some((m) => m && m.faceup); /* boost */
     })
@@ -10921,7 +10921,6 @@ function pvpView(match, userId) {
                     state.pending.stage === "veilcounter") && pvpAllfather(state, userId)
                 ? [{ id: pvpAllfather(state, userId).m.id, zone: -2 }] : []),
                ...state.players[userId].st.map((x, i) => x && (state.pending.stage === "counter" || state.pending.stage === "trapcounter" ||
-                    state.pending.stage === "oathcounter" ||
                     state.pending.stage === "countercounter" ||
                     state.pending.stage === "fieldcountercounter" ||
                     state.pending.stage === "veilcounter"
@@ -10962,10 +10961,16 @@ function pvpView(match, userId) {
       vanguardUsedTurn: me.vanguardUsedTurn ?? null,
       oathUsedTurn: me.oathUsedTurn ?? null,
       oathActiveTurn: me.oathActiveTurn ?? null,
-      ritualDeckIds: {
-        monster: me.deck.find((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster") || null,
-        spell: me.deck.find((id) => pvpCard(id).fx === "ritual") || null,
-      },
+      ritualDeckIds: (() => {
+        const pairRite = Object.keys(RITUAL_PAIRS).find((mon) =>
+          me.hand.some((x) => x.id === RITUAL_PAIRS[mon]) && me.deck.includes(mon));
+        const pairMon = Object.keys(RITUAL_PAIRS).find((mon) =>
+          me.hand.some((x) => x.id === mon) && me.deck.includes(RITUAL_PAIRS[mon]));
+        return {
+          monster: pairRite || me.deck.find((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster") || null,
+          spell: (pairMon && RITUAL_PAIRS[pairMon]) || me.deck.find((id) => pvpCard(id).fx === "ritual") || null,
+        };
+      })(),
       searchDeckIds: [...new Set(me.deck.filter((id) =>
         id === "silverchainsovereign" || id === "riteofsilverchain" ||
         (CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
@@ -11016,14 +11021,20 @@ const PVP_FIELD_MODS = { fieldmyth:[300,-200], fieldgods:[300,-200],
   fielddragon:[300,-200], fieldmecha:[300,-200], silverchainarena:[300,-200] };
 function pvpFieldMod(state, m) {
   if (!state || !m) return [0, 0];
-  const pack = CARD_INFO[m.id] ? CARD_INFO[m.id].pack : FUSION_PACK[m.id];
-  let a = 0, d = 0;
-  for (const f of Object.values(pvpFields(state))) {
-    if (pack && CARD_INFO[f.id] && CARD_INFO[f.id].pack === pack) {
-      const md = PVP_FIELD_MODS[f.id] || [0, 0]; a += md[0]; d += md[1];
-    }
+  const pack = CARD_INFO[m.id] ? CARD_INFO[m.id].pack
+    : m.id === "embertoken" ? "dragon" : FUSION_PACK[m.id];
+  for (const pid of state.order) {
+    const pl = state.players[pid];
+    if (!pl || pl.monsters.indexOf(m) < 0) continue;
+    const f = pvpFieldOf(state, pid);
+    if (f && pack && CARD_INFO[f.id] && CARD_INFO[f.id].pack === pack)
+      return PVP_FIELD_MODS[f.id] || [0, 0];
+    return [0, 0];
   }
-  return [a, d];
+  return [0, 0];
+}
+function pvpStkillTargetOk(spellId, st) {
+  return !!st && (spellId === "shatterthesilverseal" || !(st.continuous || st.equip));
 }
 function pvpBrandAtk(state, m) {
   if (!state || !m || m.id !== "brandsguardian" || !m.faceup) return 0;
@@ -11231,8 +11242,12 @@ function pvpResolveAttackDamage(state, attackerId, ai2, di) {
       const diff = pvpAtk(state, att) - pvpDef(state, def);
       if (diff > 0 && pvpBattleProtectReady(state, def)) {
         def.effTurn = state.turnCount;
+        const piercing = pvpHasPiercing(state, att);
+        const b = foe.lp;
+        if (piercing) foe.lp -= diff;
         pvpEvent(state, "attack", attackerId, att.id,
-          `${attName} attacks ${defName}! ${defName} survives by its effect — it cannot be destroyed by battle this turn!`,
+          `${attName} attacks ${defName}! ${defName} survives by its effect — it cannot be destroyed by battle this turn!` +
+          (piercing ? ` Piercing damage ${diff}!${pvpLpNote(state, foeId, b)}` : ""),
           { attZone: ai2, defZone: di, defId: def.id, wasFacedown });
       } else if (diff > 0) {
         const dead = pvpSendMonsterToGrave(foe, di);
@@ -11308,7 +11323,7 @@ function pvpApplyTrapEffect(state, pend) {
       pvpEvent(state, "spell", pend.defenderId, pend.trapId,
         `${trapName} destroys the Field Spell ${pvpCard(dead.id).name}! The attack continues!`, { fromSet: true, stZone: pend.trapZone });
     } else {
-      const zi = me.st.findIndex(Boolean);
+      const zi = me.st.findIndex((st) => pvpStkillTargetOk(pend.trapId, st));
       if (zi >= 0) pvpSendStToGrave(me, zi);
       pvpEvent(state, "spell", pend.defenderId, pend.trapId,
         `${trapName} destroys a Set card! The attack continues!`, { fromSet: true, stZone: pend.trapZone });
@@ -11615,7 +11630,7 @@ function pvpResolvePending(state, activate) {
         return;
       }
     }
-    if (activate) {
+    if (false) { // Counter Traps only negate Traps; Oath is a Spell
       const ctr = responder.st[pend.counterZone];
       if (ctr && pvpCard(ctr.id).fx === "counter" &&
           (ctr.setTurn === undefined || ctr.setTurn < state.turnCount)) {
@@ -11972,6 +11987,8 @@ function pvpApplyActionInner(state, userId, action) {
       if (wantCounter && pend.stage === "counter" && pend.trapId &&
           pvpCard(pend.trapId).kind !== "trap")
         return "Counter Traps only negate Trap Cards — use Allfather for a Quick-Play Spell.";
+      if (pend.stage === "oathcounter")
+        return "Counter Traps only negate Trap Cards — Oath is a Spell.";
       if (!mine || (wantCounter ? pvpCard(mine.id).fx !== "counter" ||
           (mine.setTurn !== undefined && mine.setTurn >= state.turnCount)
           : wantFieldCounter ? pvpCard(mine.id).fx !== "fieldcounter" ||
@@ -12443,7 +12460,7 @@ function pvpApplyActionInner(state, userId, action) {
       return "Choose an opponent monster to destroy.";
     if (c.fx === "banish" && !(tz >= 0 && tz < 3 && foe.monsters[tz]))
       return "Choose an opponent monster to banish.";
-    if (c.fx === "stkill" && !((tz >= 0 && tz < 3 && foe.st[tz]) ||
+    if (c.fx === "stkill" && !((tz >= 0 && tz < 3 && pvpStkillTargetOk(h.id, foe.st[tz])) ||
         (tz === 3 && pvpFieldOf(state, foeId))))
       return "Choose an opponent Set Spell/Trap or Field Spell to destroy.";
     if (c.fx === "boost" && !(tz >= 0 && tz < 3 && me.monsters[tz]))
@@ -12483,12 +12500,13 @@ function pvpApplyActionInner(state, userId, action) {
     if (c.fx === "revive") {
       const gi = action.graveIndex;
       if (!Number.isInteger(gi) || gi < 0 || gi >= me.graveCards.length)
-        return "Choose a non-Fusion monster in your Graveyard.";
+        return "Choose a non-Fusion, non-Ritual monster in your Graveyard.";
       reviveId = me.graveCards[gi];
       const rc = pvpCard(reviveId);
       if (!rc || rc.kind !== "monster" || FUSION_IDS.includes(reviveId) ||
+          rc.ritual || reviveId === "silverchainvanguard" ||
           reviveId === "embertoken")
-        return "Choose a non-Fusion monster in your Graveyard.";
+        return "Choose a non-Fusion, non-Ritual monster in your Graveyard (except Silverchain Vanguard).";
       if (!Number.isInteger(action.zone) || action.zone < 0 || action.zone > 2 ||
           me.monsters[action.zone])
         return "Choose an empty Monster Zone on your field.";
@@ -12524,26 +12542,19 @@ function pvpApplyActionInner(state, userId, action) {
         const ctrIdx = foe.st.findIndex((x) => x &&
           pvpCard(x.id).fx === "counter" &&
           (x.setTurn === undefined || x.setTurn < state.turnCount));
-        if (foeId === PVP_BOT_ID && (af || ctrIdx >= 0)) {
+        if (foeId === PVP_BOT_ID && af) {
           pvpConsumeActivation(state, userId, checked);
-          if (af) {
-            af.m.effTurn = state.turnCount;
-            pvpEvent(state, "trap", foeId, af.m.id,
-              `${pvpCard(af.m.id).name} negates ${c.name}! No Tribute effect this turn.`);
-          } else {
-            const ctr = foe.st[ctrIdx]; pvpSendStToGrave(foe, ctrIdx);
-            pvpEvent(state, "trap", foeId, ctr.id,
-              `Counter Trap ${pvpCard(ctr.id).name} negates ${c.name}! No Tribute effect this turn.`,
-              { fromSet: true, stZone: ctrIdx });
-          }
+          af.m.effTurn = state.turnCount;
+          pvpEvent(state, "trap", foeId, af.m.id,
+            `${pvpCard(af.m.id).name} negates ${c.name}! No Tribute effect this turn.`);
           return null;
         }
-        if (foeId !== PVP_BOT_ID && (af || ctrIdx >= 0)) {
+        if (foeId !== PVP_BOT_ID && af) {
           state.pending = {
             id: (state.eventSeq || 0) + 1, stage: "oathcounter",
             activatorId: userId, responderId: foeId, defenderId: foeId,
             cardId: h.id, trapId: h.id, spellAction: checked,
-            counterZone: ctrIdx, attackerZone: null, target: null,
+            counterZone: -2, attackerZone: null, target: null,
             ...pvpPendingFields(state),
           };
           pvpEvent(state, "spell", userId, h.id,
@@ -12586,8 +12597,8 @@ function pvpApplyActionInner(state, userId, action) {
     } else if (c.fx === "stkill") {
       const dead = foe.st[tz];
       pvpSendStToGrave(foe, tz);
-      pvpEvent(state, "spell", userId, h.id, dead && dead.continuous
-        ? `${c.name} destroys ${pvpCard(dead.id).name} — its ATK bonus ends!`
+      pvpEvent(state, "spell", userId, h.id, dead && (dead.continuous || dead.equip)
+        ? `${c.name} destroys ${pvpCard(dead.id).name}!`
         : `${c.name} destroys a Set card!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
     } else if (c.fx === "facedown") {
       const targetName = pvpCard(foe.monsters[tz].id).name;
@@ -13033,7 +13044,7 @@ function pvpBotAction(state) {
     const call = (!fxUsed("revive") && hand.find((h) => h.c.fx === "revive"));
     const graveBest = (me.graveCards || []).map((id, gi) => ({ id, gi }))
       .filter((x) => pvpCard(x.id).kind === "monster" &&
-        !FUSION_IDS.includes(x.id) && x.id !== "embertoken" && x.id !== "silverchainvanguard")
+        !FUSION_IDS.includes(x.id) && !pvpCard(x.id).ritual && x.id !== "embertoken" && x.id !== "silverchainvanguard")
       .sort((a, b) => pvpCard(b.id).atk - pvpCard(a.id).atk)[0];
     const freeZone = me.monsters.findIndex((m) => !m);
     const namedUr = myMons.some((x) => x.m.faceup &&
@@ -13198,12 +13209,12 @@ function pvpBotAction(state) {
     if (stkill && pvpFieldOf(state, foeId) &&
         (canAttackNow || foeFace.length >= 2))
       return { type: "spell", handUid: stkill.uid, cardId: stkill.id, targetZone: 3 };
-    if (stkill && foe.st.some(Boolean) && canAttackNow)
+    if (stkill && foe.st.some((st) => pvpStkillTargetOk(stkill.id, st)) && canAttackNow)
       return { type: "spell", handUid: stkill.uid, cardId: stkill.id,
                /* lf-bos-ai-tidak-intip-tangan: identitas Set card
                   pemain (termasuk continuous) tidak dipakai bot;
                   target Set pertama yang terlihat saja. */
-               targetZone: foe.st.findIndex(Boolean) };
+               targetZone: foe.st.findIndex((st) => pvpStkillTargetOk(stkill.id, st)) };
     // 6) Boost when it turns a clash into a kill (or lethal direct).
     const boost = (!fxUsed("boost") && hand.find((h) => h.c.fx === "boost"));
     if (boost) {

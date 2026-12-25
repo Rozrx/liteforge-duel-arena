@@ -27,7 +27,7 @@ const CARDS={
  griffin:{name:"Griffin of the Marble Cliffs",kind:"monster",lv:4,atk:1850,def:1600,attr:"LIGHT",ac:"#e8b400",type:"Winged Beast",rar:"R",img:"griffin",desc:"Half eagle, half lion, entirely unwilling to share its treasure.",pack:"myth"},
  sphinx:{name:"Sphinx of the Golden Sands",kind:"monster",lv:5,atk:2000,def:2300,attr:"EARTH",ac:"#8a5a1e",type:"Beast / Effect",rar:"R",img:"sphinx",desc:"When summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. Answer her riddle, or join the desert.",pack:"myth",fx:"draw"},
  harpy:{name:"Harpy of the Storm Cliffs",kind:"monster",lv:3,atk:1500,def:1100,attr:"LIGHT",ac:"#e8b400",type:"Winged Beast",rar:"R",img:"harpy",desc:"Her shriek rides the storm. Sailors hear it exactly once.",pack:"myth"},
- ritelabyrinth:{name:"Rite of the Ancient Labyrinth",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"rite-labyrinth",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"myth",fx:"ritual"},
+ ritelabyrinth:{name:"Rite of the Ancient Labyrinth",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"rite-labyrinth",desc:"Ritual Summon \"Fenrir, the World Wolf\" from your hand. Tribute monsters from your hand/field totaling Level 8 or more.",pack:"myth",fx:"ritual"},
  wratholympus:{name:"Wrath of Olympus",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"wrath-olympus",desc:"Destroy 1 monster your opponent controls. The mountain always collects.",pack:"myth",fx:"destroy"},
  shattersnare:{name:"Shatter the Snare",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"shatter-snare",desc:"Destroy 1 Spell/Trap Card your opponent controls (a Set card or the active Field Spell).",pack:"myth",fx:"stkill"},
  ambrosia:{name:"Ambrosia Blessing",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"ambrosia",desc:"1 monster you control gains 500 ATK until the end of this turn.",pack:"myth",fx:"boost"},
@@ -36,7 +36,7 @@ const CARDS={
  sealfates:{name:"Seal of the Fates",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"seal-fates",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"myth",fx:"counter"},
  webarachne:{name:"Web of Arachne",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"web-arachne",desc:"Negate an attack and switch the attacker to Defense Position.",pack:"myth",fx:"snare"},
  curselabyrinth:{name:"Curse of the Labyrinth",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"curse-labyrinth",desc:"When an opponent's monster declares an attack: it loses 800 ATK until the end of the turn.",pack:"myth",fx:"weaken"},
- fieldmyth:{name:"Marble Labyrinth",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"field-myth",desc:"Field Spell: Mythic Legends monsters gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"myth",fx:"field"},
+ fieldmyth:{name:"Marble Labyrinth",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"field-myth",desc:"Field Spell: Mythic Legends monsters you control gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"myth",fx:"field"},
  counterfieldmyth:{name:"Labyrinth Collapse",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"counterfieldmyth",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"myth",fx:"fieldcounter"},
  /* ===== SERIES 02 · PANTHEON OF GODS (monster dewa) ===== */
  zeus:{name:"Zeus, King of Olympus",kind:"monster",lv:8,atk:2900,def:2500,attr:"LIGHT",ac:"#e8b400",type:"Divine-Beast / Effect",rar:"UR",img:"zeus-v2",desc:"When summoned: inflict 200 damage. The sky itself kneels when he raises his bolt.",pack:"gods",fx:"burn"},
@@ -48,7 +48,7 @@ const CARDS={
  artemis:{name:"Artemis, Goddess of the Hunt",kind:"monster",lv:4,atk:1800,def:1500,attr:"EARTH",ac:"#8a5a1e",type:"Warrior / Effect",rar:"R",img:"artemis",desc:"When summoned: inflict 200 damage. Her arrow never misses under the moon.",pack:"gods",fx:"burn"},
  anubis:{name:"Anubis, Judge of Souls",kind:"monster",lv:5,atk:2150,def:2100,attr:"DARK",ac:"#5b2ea6",type:"Fiend / Effect",rar:"R",img:"anubis",desc:"If you control no monsters, you can Special Summon this card from your hand. It cannot attack the turn it is Special Summoned this way. When summoned: gain 500 LP.",pack:"gods",fx:"heal"},
  amaterasu:{name:"Amaterasu, Sun Goddess",kind:"monster",lv:4,atk:1800,def:1500,attr:"LIGHT",ac:"#e8b400",type:"Fairy / Effect",rar:"R",img:"amaterasu",desc:"When summoned: inflict 200 damage. When she smiles, the world wakes.",pack:"gods",fx:"burn"},
- ritepantheon:{name:"Rite of the Pantheon",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"rite-pantheon",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"gods",fx:"ritual"},
+ ritepantheon:{name:"Rite of the Pantheon",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"rite-pantheon",desc:"Ritual Summon \"Odin, the All-Father\" from your hand. Tribute monsters from your hand/field totaling Level 8 or more.",pack:"gods",fx:"ritual"},
  divinethunderbolt:{name:"Divine Thunderbolt",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"divine-thunderbolt",desc:"Destroy 1 monster your opponent controls. Judgment falls from a clear sky.",pack:"gods",fx:"destroy"},
  banishomen:{name:"Banish the Omen",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"banish-omen",desc:"Destroy 1 Spell/Trap Card your opponent controls (a Set card or the active Field Spell).",pack:"gods",fx:"stkill"},
  blessingathena:{name:"Blessing of Athena",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"blessing-athena",desc:"1 monster you control gains 500 ATK until the end of this turn.",pack:"gods",fx:"boost"},
@@ -57,7 +57,7 @@ const CARDS={
  decreefate:{name:"Decree of Fate",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"decree-fate",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"gods",fx:"counter"},
  chainshades:{name:"Chains of Hades",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"chains-hades",desc:"Negate an attack and switch the attacker to Defense Position.",pack:"gods",fx:"snare"},
  cursetartarus:{name:"Curse of Tartarus",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"curse-tartarus",desc:"When an opponent's monster declares an attack: it loses 800 ATK until the end of the turn.",pack:"gods",fx:"weaken"},
- fieldgods:{name:"Mount Olympus",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"field-gods",desc:"Field Spell: Pantheon of Gods monsters gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"gods",fx:"field"},
+ fieldgods:{name:"Mount Olympus",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"field-gods",desc:"Field Spell: Pantheon of Gods monsters you control gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"gods",fx:"field"},
  counterfieldgods:{name:"Olympus Shattered",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"counterfieldgods",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"gods",fx:"fieldcounter"},
  /* ===== SERIES 03 · DRAGONFORGE ASCENDANT (monster naga) ===== */
  aurelion:{name:"Aurelion, Dawnforged Dragon",kind:"monster",ritual:true,lv:8,atk:2900,def:2600,attr:"LIGHT",ac:"#e8b400",type:"Dragon / Ritual / Effect",rar:"UR",img:"aurelion",desc:"Ritual Summon with \"Rite of the First Dawn\". On summon: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn.",pack:"dragon",fx:"draw"},
@@ -69,16 +69,16 @@ const CARDS={
  dunefang:{name:"Dunefang, Ashen Marauder",kind:"monster",lv:4,atk:1900,def:1500,attr:"EARTH",ac:"#8a5a1e",type:"Dragon",rar:"R",img:"dunefang",desc:"He hunts beneath the dunes and strikes with the sunset.",pack:"dragon"},
  pyrewing:{name:"Pyrewing, the Ashen Dragon",kind:"monster",lv:4,atk:1800,def:1400,attr:"FIRE",ac:"#e83a00",type:"Dragon / Effect",rar:"R",img:"pyrewing-v2",desc:"When summoned: inflict 200 damage. Every ending feeds his next beginning.",pack:"dragon",fx:"burn"},
  emberwhelp:{name:"Emberwhelp, Hoardling Spark",kind:"monster",lv:3,atk:1450,def:1200,attr:"FIRE",ac:"#e83a00",type:"Dragon / Effect",rar:"R",img:"emberwhelp-v2",desc:"When summoned: gain 500 LP. Small claws, enormous ambitions.",pack:"dragon",fx:"heal"},
- riteofdawn:{name:"Rite of the First Dawn",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"riteofdawn",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"dragon",fx:"ritual"},
+ riteofdawn:{name:"Rite of the First Dawn",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"riteofdawn",desc:"Ritual Summon \"Aurelion, Dawnforged Dragon\" from your hand. Tribute monsters from your hand/field totaling Level 8 or more.",pack:"dragon",fx:"ritual"},
  dragonfirejudgment:{name:"Dragonfire Judgment",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"thunder",desc:"Destroy 1 monster your opponent controls. The sky signs the verdict in fire.",pack:"dragon",fx:"destroy"},
  shatterthechain:{name:"Shatter the Chain",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"staticcage",desc:"Destroy 1 Spell/Trap Card your opponent controls (a Set card or the active Field Spell).",pack:"dragon",fx:"stkill"},
  scaleancients:{name:"Scale of the Ancients",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"shield",desc:"1 monster you control gains 500 ATK until the end of this turn.",pack:"dragon",fx:"boost"},
- calldragonwood:{name:"Call of the Dragonwood",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"verdant",desc:"Add 1 Ritual Monster or 1 Ritual Spell from your Deck to your hand.",pack:"dragon",fx:"ritualsearch"},
+ calldragonwood:{name:"Call of the Dragonwood",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"verdant",desc:"Choose Ritual Monster or Ritual Spell: add the first matching Ritual card in your Deck to your hand (if you hold one half of a Ritual pair, its matching partner is added instead).",pack:"dragon",fx:"ritualsearch"},
  mirrordragonglass:{name:"Mirror of Dragon Glass",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"SR",img:"mirror",desc:"When an opponent's monster declares an attack: destroy that monster.",pack:"dragon",fx:"mirror"},
  voidscaledecree:{name:"Voidscale Decree",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"voidtrap",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"dragon",fx:"counter"},
  lotussnare:{name:"Lotus Snare",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"lotus",desc:"Negate an attack and switch the attacker to Defense Position.",pack:"dragon",fx:"snare"},
  fallingstarcurse:{name:"Falling Star Curse",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"starfall",desc:"When an opponent's monster declares an attack: it loses 800 ATK until the end of the turn.",pack:"dragon",fx:"weaken"},
- fielddragon:{name:"Dragonforge Ascendant",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"field-dragon",desc:"Field Spell: Dragonforge monsters gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"dragon",fx:"field"},
+ fielddragon:{name:"Dragonforge Ascendant",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"field-dragon",desc:"Field Spell: Dragonforge monsters you control gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"dragon",fx:"field"},
  counterfielddragon:{name:"Forgefire Reversal",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"counterfielddragon",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"dragon",fx:"fieldcounter"},
  /* ===== SERIES 04 · MECHA FORGE (monster mecha) ===== */
  aegisprime:{name:"Aegis Prime, Forgeheart Titan",kind:"monster",ritual:true,lv:8,atk:2900,def:2600,attr:"LIGHT",ac:"#e8b400",type:"Machine / Ritual / Effect",rar:"UR",img:"aegisprime",desc:"Ritual Summon with \"Rite of the Forgeheart\". On summon: inflict 400 damage.",pack:"mecha",fx:"ritualburn"},
@@ -90,24 +90,24 @@ const CARDS={
  dunestriker:{name:"Dunestriker, Scorpion Engine",kind:"monster",lv:4,atk:1900,def:1500,attr:"EARTH",ac:"#8a5a1e",type:"Machine",rar:"R",img:"dunestriker",desc:"It hunts beneath the dunes and strikes with the sunset.",pack:"mecha"},
  pyrejet:{name:"Pyrejet, Ashwing Interceptor",kind:"monster",lv:4,atk:1800,def:1400,attr:"FIRE",ac:"#e83a00",type:"Machine / Effect",rar:"R",img:"pyrejet",desc:"When summoned: inflict 200 damage. Every ending feeds its next ignition.",pack:"mecha",fx:"burn"},
  emberbot:{name:"Emberbot, Hoardling Spark",kind:"monster",lv:3,atk:1450,def:1200,attr:"FIRE",ac:"#e83a00",type:"Machine / Effect",rar:"R",img:"emberbot",desc:"When summoned: gain 500 LP. Small claws, enormous ambition.",pack:"mecha",fx:"heal"},
- riteofforge:{name:"Rite of the Forgeheart",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"riteofforge",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"mecha",fx:"ritual"},
+ riteofforge:{name:"Rite of the Forgeheart",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"riteofforge",desc:"Ritual Summon \"Aegis Prime, Forgeheart Titan\" from your hand. Tribute monsters from your hand/field totaling Level 8 or more.",pack:"mecha",fx:"ritual"},
  orbitaljudgment:{name:"Orbital Judgment",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"orbitaljudgment",desc:"Destroy 1 monster your opponent controls. The sky signs the verdict in fire.",pack:"mecha",fx:"destroy"},
  shattercircuit:{name:"Shatter the Circuit",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"shattercircuit",desc:"Destroy 1 Spell/Trap Card your opponent controls (a Set card or the active Field Spell).",pack:"mecha",fx:"stkill"},
  titanplating:{name:"Titan Plating",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"titanplating",desc:"1 monster you control gains 500 ATK until the end of this turn.",pack:"mecha",fx:"boost"},
- callforge:{name:"Call of the Forge",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"callforge",desc:"Add 1 Ritual Monster or 1 Ritual Spell from your Deck to your hand.",pack:"mecha",fx:"ritualsearch"},
+ callforge:{name:"Call of the Forge",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"callforge",desc:"Choose Ritual Monster or Ritual Spell: add the first matching Ritual card in your Deck to your hand (if you hold one half of a Ritual pair, its matching partner is added instead).",pack:"mecha",fx:"ritualsearch"},
  mirrormech:{name:"Mirror Mech Aegis",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"SR",img:"mirrormech",desc:"When an opponent's monster declares an attack: destroy that monster.",pack:"mecha",fx:"mirror"},
  voidcircuitdecree:{name:"Void Circuit Decree",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"voidcircuitdecree",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"mecha",fx:"counter"},
  magnetsnare:{name:"Magnet Snare",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"magnetsnare",desc:"Negate an attack and switch the attacker to Defense Position.",pack:"mecha",fx:"snare"},
  orbitalcurse:{name:"Orbital Curse",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"orbitalcurse",desc:"When an opponent's monster declares an attack: it loses 800 ATK until the end of the turn.",pack:"mecha",fx:"weaken"},
- fieldmecha:{name:"Mecha Forgeworks",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"field-mecha",desc:"Field Spell: Mecha Forge monsters gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"mecha",fx:"field"},
+ fieldmecha:{name:"Mecha Forgeworks",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"field-mecha",desc:"Field Spell: Mecha Forge monsters you control gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"mecha",fx:"field"},
  counterfieldmecha:{name:"Circuit Breaker Decree",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"counterfieldmecha",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"mecha",fx:"fieldcounter"},
  /* ===== CORE GAMEPLAY EXPANSION (Bos 19 Des): 2 kartu baru per seri,
     frame LiteForge yang sama sesuai jenis/rarity. Limit 2 ditegakkan
     Deck Builder, AUTO BUILD, duel lokal, state server, dan PvP. ===== */
- callancestors:{name:"Call of the Ancestors",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"callancestors-v4",desc:"Special Summon 1 non-Fusion monster from your Graveyard to a chosen empty Monster Zone. It cannot attack this turn. Limit 1.",pack:"myth",fx:"revive",limit:1},
+ callancestors:{name:"Call of the Ancestors",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"callancestors-v4",desc:"Special Summon 1 non-Fusion, non-Ritual monster from your Graveyard, except Silverchain Vanguard, to a chosen empty Monster Zone. It cannot attack this turn. Limit 1.",pack:"myth",fx:"revive",limit:1},
  flipwoodtrickster:{name:"Flipwood Trickster",kind:"monster",lv:3,atk:1000,def:1400,attr:"EARTH",ac:"#8a5a1e",type:"Plant / Flip / Effect",rar:"SR",img:"flipwoodtrickster-v1",desc:"FLIP: Return 1 card your opponent controls to the hand. Limit 2.",pack:"myth",fx:"flipbounce",limit:2},
  gravelanternwisp:{name:"Grave Lantern Wisp",kind:"monster",lv:3,atk:900,def:1200,attr:"DARK",ac:"#5b2ea6",type:"Fiend / Effect",rar:"R",img:"gravelanternwisp-v4",desc:"When this card is destroyed and sent to the Graveyard: add 1 Level 4 monster from your Deck to your hand. Once per turn.",pack:"myth",fx:"gravesearch"},
- veilfallenstar:{name:"Veil of the Fallen Star",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Hand Trap Card",rar:"SR",img:"veilfallenstar-v4",desc:"Hand Trap: when your opponent Summons a Level 5 or higher monster, discard this card from your hand; negate that monster's effects until the end of this turn. Limit 2.",pack:"gods",fx:"handtrap",limit:2},
+ veilfallenstar:{name:"Veil of the Fallen Star",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Hand Trap Card",rar:"SR",img:"veilfallenstar-v4",desc:"Hand Trap: when your opponent Summons a Level 5 or higher monster, discard this card from your hand; negate that monster's effects until the end of this turn. Deck limit: \"Veil of the Fallen Star\" + \"Silverchain Veil\" max 2 total.",pack:"gods",fx:"handtrap",limit:2},
  moonlitshackles:{name:"Moonlit Shackles",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"moonlitshackles-v4",desc:"Change 1 face-up monster your opponent controls to face-down Defense Position. Limit 2.",pack:"gods",fx:"facedown",limit:2},
  eternalbanner:{name:"Eternal Banner",kind:"spell",continuous:true,attr:"SPELL",ac:"#0b8a6e",type:"Continuous Spell Card",rar:"SR",img:"eternalbanner-v1",desc:"While this card is face-up, monsters you control gain 300 ATK. Limit 2.",pack:"gods",fx:"banner",limit:2},
  piercingwarhorn:{name:"Piercing Warhorn",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Equip Spell Card",rar:"R",img:"piercingwarhorn-v4",desc:"Equip to 1 face-up monster you control. It gains 400 ATK and inflicts piercing battle damage.",pack:"dragon",fx:"equip"},
@@ -123,15 +123,15 @@ const CARDS={
  voidcircuitphantom:{name:"LITVM Mascot, Void Circuit Phantom",kind:"monster",lv:8,atk:2850,def:2400,attr:"DARK",ac:"#5b2ea6",type:"Character / Effect",rar:"UR",img:"litvm-phantom",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
  stormcointitan:{name:"LITVM Mascot, Stormcoin Titan",kind:"monster",lv:7,atk:2650,def:2200,attr:"LIGHT",ac:"#e8b400",type:"Character / Effect",rar:"UR",img:"litvm-stormcoin",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
  tesseractmage:{name:"LITVM Mascot, Tesseract Mage",kind:"monster",lv:6,atk:2300,def:2100,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-tesseract",desc:"When summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn.",pack:"litvm",fx:"draw"},
- brandsguardian:{name:"LITVM Mascot, The Brand's Guardian",kind:"monster",lv:4,atk:1800,def:1200,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-guardian",desc:"If you control another LITVM Mascot monster: draw 1 card (once per turn). Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. While you control 2+ LITVM Mascot cards, this card gains 100 ATK. Limit 2.",pack:"litvm",fx:"brandguard",limit:2},
- riteofsilverchain:{name:"Rite of the Silverchain",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"litvm-rite",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"litvm",fx:"ritual"},
+ brandsguardian:{name:"LITVM Mascot, The Brand's Guardian",kind:"monster",lv:4,atk:1800,def:1200,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-guardian",desc:"When this card is Summoned, if you control another face-up LITVM Mascot monster: draw 1 card (once per turn). Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. While you control 2+ LITVM Mascot cards (including this card and Set cards), this card gains 100 ATK. Limit 2.",pack:"litvm",fx:"brandguard",limit:2},
+ riteofsilverchain:{name:"Rite of the Silverchain",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"litvm-rite",desc:"Ritual Summon \"LITVM Mascot, Silverchain Sovereign\" from your hand. Tribute monsters from your hand/field totaling Level 8 or more.",pack:"litvm",fx:"ritual"},
  silverchainjudgment:{name:"Silverchain Judgment",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"litvm-judgment",desc:"Destroy 1 monster your opponent controls.",pack:"litvm",fx:"destroy"},
- silverchainarena:{name:"Silverchain Arena",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"litvm-arena",desc:"Field Spell: LITVM Mascot monsters gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"litvm",fx:"field"},
- neocontactrelay:{name:"Neo Contact Relay",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"litvm-relay",desc:"Shuffle 1 LITVM Mascot monster you control into the Deck, then Special Summon 1 Level 4 LITVM Mascot monster from your Deck. Limit 2.",pack:"litvm",fx:"relay",limit:2},
+ silverchainarena:{name:"Silverchain Arena",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"litvm-arena",desc:"Field Spell: LITVM Mascot monsters you control gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"litvm",fx:"field"},
+ neocontactrelay:{name:"Neo Contact Relay",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"litvm-relay",desc:"Shuffle 1 face-up LITVM Mascot monster you control into the Deck, then Special Summon the first Level 4 LITVM Mascot monster found in your Deck (no choice; it can attack this turn). If there is none, only the shuffle happens. Limit 2.",pack:"litvm",fx:"relay",limit:2},
  mirrorofsilverchain:{name:"Mirror of the Silverchain",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"SR",img:"litvm-mirror",desc:"When an opponent's monster declares an attack: destroy that monster.",pack:"litvm",fx:"mirror"},
  silverchaindecree:{name:"Silverchain Decree",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"litvm-decree",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"litvm",fx:"counter"},
  arenacollapse:{name:"Arena Collapse",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"litvm-collapse",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"litvm",fx:"fieldcounter"},
- silverchainveil:{name:"Silverchain Veil",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Hand Trap Card",rar:"SR",img:"litvm-veil",desc:"Hand Trap: when your opponent Summons a Level 5 or higher monster, discard this card from your hand; negate that monster's effects and it loses 500 ATK until the end of this turn. Limit 2.",pack:"litvm",fx:"handtrap",limit:2},
+ silverchainveil:{name:"Silverchain Veil",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Hand Trap Card",rar:"SR",img:"litvm-veil",desc:"Hand Trap: when your opponent Summons a Level 5 or higher monster, discard this card from your hand; negate that monster's effects and it loses 500 ATK until the end of this turn. Deck limit: \"Veil of the Fallen Star\" + \"Silverchain Veil\" max 2 total.",pack:"litvm",fx:"handtrap",limit:2},
  skylinechainrunner:{name:"LITVM Mascot, Skyline Chain Runner",kind:"monster",lv:6,atk:2350,def:1900,attr:"LIGHT",ac:"#1d6fe0",type:"Character",rar:"R",img:"litvm-runner",desc:"He runs the silver chain between the towers, and the city holds its breath.",pack:"litvm"},
  anchorchainhauler:{name:"LITVM Mascot, Anchorchain Hauler",kind:"monster",lv:4,atk:1900,def:1500,attr:"WATER",ac:"#1d6fe0",type:"Character",rar:"R",img:"litvm-anchor",desc:"He swings the harbor anchor through the ice, and the whole port wakes.",pack:"litvm"},
  embercircuitrunner:{name:"LITVM Mascot, Ember Circuit Runner",kind:"monster",lv:4,atk:1800,def:1400,attr:"FIRE",ac:"#ff5a2f",type:"Character / Effect",rar:"R",img:"litvm-ember",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
@@ -142,16 +142,16 @@ const CARDS={
  curseofsilverchain:{name:"Curse of the Silverchain",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"litvm-curse",desc:"When an opponent's monster declares an attack: That monster loses 800 ATK until the end of this turn.",pack:"litvm",fx:"weaken"},
  mascotrally:{name:"Mascot Rally",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"litvm-rally",desc:"Target 1 monster you control; it gains 500 ATK until the end of this turn.",pack:"litvm",fx:"boost"},
  guardianknight:{name:"LITVM Mascot, Guardian Knight",kind:"monster",lv:5,atk:2250,def:2300,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"R",img:"litvm-knight",desc:"When summoned: gain 500 LP.",pack:"litvm",fx:"heal"},
- silverchainvanguard:{name:"Silverchain Vanguard",kind:"monster",vanguard:true,lv:8,atk:3000,def:2600,attr:"LIGHT",ac:"#2f7bff",type:"Character / Effect",rar:"UR",img:"litvm-vanguard",desc:"Cannot be Normal Summoned/Set. Special Summon from your hand by shuffling 1 UR LITVM Mascot + 2 Level 4 monsters you control into the Deck. Cannot attack the turn it is Summoned. Once per turn: negate an opponent Spell/Trap activation. Returns to your hand at the End Phase of your next turn, then Special Summon 1 Level 4 monster from your Deck.",pack:"litvm",fx:"fusionnegate",materials:["silverchainsovereign","voidcircuitphantom","stormcointitan"]},
+ silverchainvanguard:{name:"Silverchain Vanguard",kind:"monster",vanguard:true,lv:8,atk:3000,def:2600,attr:"LIGHT",ac:"#2f7bff",type:"Character / Effect",rar:"UR",img:"litvm-vanguard",desc:"Cannot be Normal Summoned/Set. Special Summon from your hand by shuffling 1 face-up \"LITVM Mascot, Silverchain Sovereign\", \"Void Circuit Phantom\", or \"Stormcoin Titan\" + 2 face-up Level 4 monsters you control into the Deck. You can only Special Summon \"Silverchain Vanguard\" once per turn. Cannot attack the turn it is Summoned. Once per turn: negate an opponent Spell/Trap activation. Returns to your hand at the End Phase of your next turn, then, if possible, automatically Special Summon 1 Level 4 monster from your Deck (chosen automatically, not by you).",pack:"litvm",fx:"fusionnegate",materials:["silverchainsovereign","voidcircuitphantom","stormcointitan"]},
  /* ===== FUSION EXTRA DECK (Bos 19 Des 22:48): kartu Fusion biasa
     didapat dari pack Coin seri bahannya, BUKAN gratis untuk semua.
     Belum punya tetap terlihat terkunci; tidak bisa di-summon dari
     ketiadaan. NFT Fusion yang sama juga membuka kartu biasanya. ===== */
- typhon:{name:"Typhon, Labyrinth Chimera",kind:"monster",fusion:true,lv:9,atk:3500,def:3000,attr:"DARK",ac:"#5b2ea6",type:"Beast / Fusion / Effect",rar:"FUSION",img:"typhon-v2",desc:"Fusion: 1 Lernaean Hydra or Cerberus, Hound of Hades + 2 Level 4 monsters. Once per turn, this card cannot be destroyed by battle.",pack:"myth",fx:"fusionbattle",materials:["hydra","cerberus"]},
+ typhon:{name:"Typhon, Labyrinth Chimera",kind:"monster",fusion:true,lv:9,atk:3500,def:3000,attr:"DARK",ac:"#5b2ea6",type:"Beast / Fusion / Effect",rar:"FUSION",img:"typhon-v2",desc:"Fusion: 1 face-up \"Lernaean Hydra\" or \"Cerberus, Hound of Hades\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn, this card cannot be destroyed by battle.",pack:"myth",fx:"fusionbattle",materials:["hydra","cerberus"]},
  allfather:{name:"Allfather Storm King",kind:"monster",fusion:true,lv:9,atk:3500,def:3200,attr:"LIGHT",ac:"#e8b400",type:"Divine-Beast / Fusion / Effect",rar:"FUSION",img:"allfather",desc:"Fusion: 1 Zeus, King of Olympus or Odin, the All-Father + 2 Level 4 monsters. Once per turn, negate an opponent Spell/Trap activation.",pack:"gods",fx:"fusionnegate",materials:["zeus","odin"]},
  eclipsedragon:{name:"Eclipse Dragon",kind:"monster",fusion:true,lv:9,atk:3600,def:3000,attr:"DARK",ac:"#5b2ea6",type:"Dragon / Fusion / Effect",rar:"FUSION",img:"eclipsedragon",desc:"Fusion: 1 Aurelion, Dawnforged Dragon or Vexalith, the Void Dragon + 2 Level 4 monsters. When Fusion Summoned: inflict 300 damage.",pack:"dragon",fx:"fusionburn",materials:["aurelion","voidragon"]},
  omegaforge:{name:"Omega Forge Titan",kind:"monster",fusion:true,lv:9,atk:3400,def:3400,attr:"DARK",ac:"#123a6e",type:"Machine / Fusion / Effect",rar:"FUSION",img:"omegaforge",desc:"Fusion: 1 Aegis Prime, Forgeheart Titan or Voidreaper, Eclipse Engine + 2 Level 4 monsters. Once per turn, this card cannot be destroyed by card effects.",pack:"mecha",fx:"fusionimmune",materials:["aegisprime","voidreaper"]},
- neosilverchainchampion:{name:"Neo Silverchain Champion",kind:"monster",fusion:true,lv:9,atk:3400,def:3000,attr:"LIGHT",ac:"#2f7bff",type:"Character / Fusion / Effect",rar:"FUSION",img:"litvm-neochampion",desc:"Contact Fusion: 1 UR LITVM Mascot + 2 Level 4 monsters. Shuffle the materials into the Deck. Cannot attack the turn it is Summoned. Once per turn: negate an opponent Spell/Trap activation. Returns to the Extra Deck at the End Phase of your next turn, then Special Summon 1 Level 4 monster from your Deck.",pack:"litvm",fx:"fusionnegate",materials:["silverchainsovereign","voidcircuitphantom","stormcointitan"]},
+ neosilverchainchampion:{name:"Neo Silverchain Champion",kind:"monster",fusion:true,lv:9,atk:3400,def:3000,attr:"LIGHT",ac:"#2f7bff",type:"Character / Fusion / Effect",rar:"FUSION",img:"litvm-neochampion",desc:"Contact Fusion: 1 face-up \"LITVM Mascot, Silverchain Sovereign\", \"Void Circuit Phantom\", or \"Stormcoin Titan\" + 2 face-up Level 4 monsters you control. Shuffle the materials into the Deck. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn: negate an opponent Spell/Trap activation. Returns to the Extra Deck at the End Phase of your next turn, then, if possible, automatically Special Summon 1 Level 4 monster from your Deck (chosen automatically, not by you).",pack:"litvm",fx:"fusionnegate",materials:["silverchainsovereign","voidcircuitphantom","stormcointitan"]},
 };
 const PACKS={
  litvm:{name:"LITVM Mascot",tag:"SERIES 05 · LITVM MASCOT",img:"litvm-sovereign-revamp-pack",chase:"silverchainsovereign",acc:"#2f7bff",desc:"Silverchain Sovereign, Void Circuit Phantom and Stormcoin Titan. 24 cards plus the Neo Silverchain Champion Fusion chase, with Ritual Summon, Neo Contact Relay, Counter Traps and a Hand Trap."},
@@ -1853,13 +1853,13 @@ function cardTermsHTML(id){
  if(c.continuous)rows.push(["CONTINUOUS","Stays face-up and keeps applying while it remains on the field."]);
  if(c.fx==="equip")rows.push(["EQUIP","Attach it to a face-up monster; it leaves if that monster leaves or flips face-down."]);
  if(c.field)rows.push(["FIELD SPELL","Stays in your Field Zone. Both players can have a Field Spell active."]);
- if(c.fx==="ritual")rows.push(["RITUAL SPELL","Tribute monsters from your hand/field with total Levels equal to or higher than the Ritual Monster."]);
+ if(c.fx==="ritual")rows.push(["RITUAL SPELL","Ritual Summons only its own series' Ritual Monster named in its text. Tribute monsters from your hand/field with total Levels equal to or higher than that monster."]);
  if(c.ritual)rows.push(["RITUAL MONSTER","Summon it with its Ritual Spell and the required Tributes."]);
  if(c.fusion){
-  rows.push(["FUSION","Summon from the Extra Deck with "+fusionSummonNeed(id)+" face-up. It cannot attack the turn it is Summoned."]);
+  rows.push(["FUSION","Summon from the Extra Deck with "+fusionSummonNeed(id)+" face-up. It cannot attack the turn it is Summoned. You can only Fusion Summon once per turn."]);
   if(id==="neosilverchainchampion")rows.push(["TAG-OUT","At the End Phase of your next turn it returns to the Extra Deck, then Special Summons 1 Level 4 monster from your Deck."]);
  }else if(c.vanguard){
-  rows.push(["SPECIAL SUMMON","Shuffle 1 UR LITVM Mascot + 2 Level 4 monsters you control into the Deck. It cannot attack the turn it is Summoned."]);
+  rows.push(["SPECIAL SUMMON","Shuffle 1 face-up Silverchain Sovereign, Void Circuit Phantom, or Stormcoin Titan + 2 face-up Level 4 monsters you control into the Deck. Once per turn. It cannot attack the turn it is Summoned."]);
   rows.push(["TAG-OUT","At the End Phase of your next turn it returns to your hand, then Special Summons 1 Level 4 monster from your Deck."]);
  }
  if(["draw","brandguard","discarddraw"].includes(c.fx))rows.push(["DRAW + EXTRA SUMMON","After this draw, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster. It cannot attack this turn."]);
@@ -1870,7 +1870,7 @@ function cardTermsHTML(id){
  if(c.fx==="handtrap")rows.push(["HAND TRAP LIMIT","Veil of the Fallen Star + Silverchain Veil: maximum 2 total in your deck (2+0, 1+1, or 0+2)."]);
  if(c.token)rows.push(["TOKEN","A Token is not a real card; it disappears when it leaves the field."]);
  if(/FLIP:/i.test(c.desc||""))rows.push(["FLIP","Its effect activates when it is flipped face-up."]);
- if(c.limit)rows.push(["LIMIT "+c.limit,"Maximum "+c.limit+" cop"+(c.limit===1?"y":"ies")+" in your deck."]);
+ if(c.limit&&c.fx!=="handtrap")rows.push(["LIMIT "+c.limit,"Maximum "+c.limit+" cop"+(c.limit===1?"y":"ies")+" in your deck."]);
  if(!rows.length){
   if(c.kind==="monster"){
    rows.push(["SUMMON",c.lv<=4?"Normal Summon or Set it once per turn; no Tribute needed.":
@@ -8198,10 +8198,13 @@ function normalizeFields(){if(!D)return{me:null,ai:null};
 function fieldOf(side){return normalizeFields()[side]||null}
 function setField(side,id){normalizeFields();D.fields[side]=id?{id,side}:null;return D.fields[side]}
 function clearField(side){const f=fieldOf(side);if(D&&D.fields)D.fields[side]=null;return f}
-function fieldMod(m){if(!D||!CARDS[m.id])return[0,0];let a=0,d=0;
- for(const sd of["me","ai"]){const f=fieldOf(sd);
-  if(f&&CARDS[f.id].pack===CARDS[m.id].pack){const md=FIELD_MODS[f.id]||[0,0];a+=md[0];d+=md[1]}}
- return[a,d]}
+function fieldMod(m){if(!D||!CARDS[m.id])return[0,0];
+ for(const sd of["me","ai"]){if(D[sd].monsters.indexOf(m)<0)continue;
+  const f=fieldOf(sd);
+  if(f&&CARDS[f.id].pack===CARDS[m.id].pack)return FIELD_MODS[f.id]||[0,0];
+  return[0,0]}
+ return[0,0]}
+function stkillTargetOk(spellId,st){return !!st&&(spellId==="shatterthesilverseal"||!(st.continuous||st.equip))}
 /* ===== Graveyard nyata + Equip/Token (8 kartu inti) =====
    grave tetap angka tampilan; graveCards isi sebenarnya untuk Call
    of the Ancestors. Snapshot lama tanpa graveCards dinormalisasi:
@@ -8351,7 +8354,7 @@ function stHTML(side,i){
  if(!s)return `<div class="zone st ${side==="ai"?"opp":""}" data-st="${side}-${i}"><span class="diamond" aria-hidden="true">✧</span></div>`;
  const just=D.justSet&&D.justSet.side===side&&D.justSet.i===i?" justset":"";
  const trig=D.trapFx&&D.trapFx.side===side&&D.trapFx.i===i?" traptrigger":"";
- const tgt=D.pending&&D.pending.fx==="stkill"&&side==="ai";
+ const tgt=D.pending&&D.pending.fx==="stkill"&&side==="ai"&&stkillTargetOk(D.pending.id,s);
  if(s.continuous&&s.id){
   const tap=tgt?` data-lf-onclick="h157" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}"`:side==="me"?` data-lf-onclick="h158" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}"`:` data-lf-onclick="h128" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(s.id)]))}"`;
   return `<div class="zone st occupied equipzone ${side==="ai"?"opp":"ownset"}${just}${trig}${tgt?" spelltgt":""}" data-st="${side}-${i}"${tap}><div class="mini">${cardHTML(s.id,{small:true})}</div><div class="stplate">CONTINUOUS · +300</div></div>`}
@@ -8484,7 +8487,7 @@ function duelHint(){
   if(c.fx==="destroy"||c.fx==="banish")return D.ai.monsters.some(Boolean)||stFree;
   if(c.fx==="facedown")return D.ai.monsters.some(m=>m&&m.faceup)||stFree;
   if(c.fx==="equip")return mine.some(m=>m.faceup)&&stFree;
-  if(c.fx==="revive")return D.me.monsters.some(m=>!m)&&(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion);
+  if(c.fx==="revive")return D.me.monsters.some(m=>!m)&&(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].ritual&&!CARDS[id].vanguard&&!CARDS[id].token);
   if(c.fx==="discarddraw")return D.me.hand.length>=2;
   if(c.fx==="tokens")return D.me.monsters.filter(m=>!m).length>=2;
   if(c.fx==="relay")return mine.some(m=>m.faceup&&CARDS[m.id].pack==="litvm");
@@ -8493,7 +8496,7 @@ function duelHint(){
   if(c.fx==="oath")return !oathUsed("me");
   if(c.fx==="banner")return stFree;
   if(c.fx==="boost")return mine.some(m=>m.faceup)||stFree;
-  if(c.fx==="stkill")return D.ai.st.some(Boolean)||fieldOf("ai")||stFree;
+  if(c.fx==="stkill")return D.ai.st.some(st=>stkillTargetOk(h.id,st))||fieldOf("ai")||stFree;
   return true});
  if(playable)return D.summonUsed?`Normal/Tribute Summon used — play a Spell/Trap, ${next}.`:"Tap a Spell/Trap in hand, or "+next+".";
  if(mine.some(m=>m.pos==="def"&&canSwitchPos(m)))
@@ -9114,9 +9117,9 @@ function handTap(i){
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Field Spells activate from your hand during your Main Phase.</span>`;
   }else if(c.kind==="spell"){
    const _freeZ=D.me.monsters.filter(m=>!m).length;
-   const _graveMon=(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].token);
+   const _graveMon=(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].ritual&&!CARDS[id].vanguard&&!CARDS[id].token);
    const _illegal=
-    c.fx==="revive"&&!(_graveMon&&_freeZ)?"Needs a non-Fusion monster in your Graveyard and an empty Monster Zone."
+    c.fx==="revive"&&!(_graveMon&&_freeZ)?"Needs a non-Fusion, non-Ritual monster in your Graveyard (except Silverchain Vanguard) and an empty Monster Zone."
     :c.fx==="discarddraw"&&D.me.hand.length<2?"Needs another card in hand to discard."
     :c.fx==="facedown"&&!D.ai.monsters.some(m=>m&&m.faceup)?"Needs a face-up enemy monster."
     :c.fx==="equip"&&!(D.me.monsters.some(m=>m&&m.faceup)&&D.me.st.some(s=>!s))?"Needs your face-up monster and an empty Spell/Trap Zone for the Equip."
@@ -9124,7 +9127,7 @@ function handTap(i){
     :c.fx==="oath"&&oathUsed("me")?"You can only activate 1 Oath of the Double Offering per turn."
     :c.fx==="banner"&&!D.me.st.some(s=>!s)?"Spell/Trap Zones are full — Eternal Banner needs an empty Spell/Trap Zone."
     :(c.fx==="destroy"||c.fx==="banish")&&!D.ai.monsters.some(Boolean)?"Needs an enemy monster to target."
-    :c.fx==="stkill"&&!(D.ai.st||[]).some(Boolean)&&!fieldOf("ai")?"Needs an enemy Set Spell/Trap or Field Spell."
+    :c.fx==="stkill"&&!(D.ai.st||[]).some(st=>stkillTargetOk(h.id,st))&&!fieldOf("ai")?"Needs an enemy Set Spell/Trap or Field Spell."
     :c.fx==="boost"&&!D.me.monsters.some(Boolean)?"Needs your monster to boost."
     :c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")?"Needs your face-up LITVM Mascot monster to relay."
     :null;
@@ -10811,7 +10814,7 @@ async function activateSpell(i){
   if(c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")){toast("Needs your face-up LITVM Mascot monster");sfx("error");return}
   if(c.fx==="facedown"&&!D.ai.monsters.some(m=>m&&m.faceup)){toast("Needs a face-up enemy monster");sfx("error");return}
   if(c.fx==="equip"&&(!D.me.monsters.some(m=>m&&m.faceup)||!D.me.st.some(x=>!x))){toast("Needs your face-up monster and an empty Spell/Trap Zone");sfx("error");return}
-  if(c.fx==="stkill"&&!(D.ai.st||[]).some(Boolean)&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");sfx("error");return}
+  if(c.fx==="stkill"&&!(D.ai.st||[]).some(st=>stkillTargetOk(h.id,st))&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");sfx("error");return}
   closeDetail();
   if(["destroy","banish","boost","stkill","facedown","equip","relay"].includes(c.fx)){
    D.pending={handIndex:i,handUid:h.uid,fx:c.fx,id:h.id,matchId:D.matchId,turnCount:D.turnCount};
@@ -10851,11 +10854,11 @@ async function activateSpell(i){
    }else pvpAction({type:"spell",handUid:h.uid,cardId:h.id,ritualChoice:_dm?"monster":"spell"});
   }else if(c.fx==="revive"){
    const _grave=(D.me.graveCards||[]).map((id,gi)=>({id,gi}))
-    .filter(x=>CARDS[x.id].kind==="monster"&&!CARDS[x.id].fusion&&!CARDS[x.id].vanguard&&!CARDS[x.id].token);
+    .filter(x=>CARDS[x.id].kind==="monster"&&!CARDS[x.id].fusion&&!CARDS[x.id].ritual&&!CARDS[x.id].vanguard&&!CARDS[x.id].token);
    const _uniq=[...new Map(_grave.map(x=>[x.id,x])).values()];
-   if(!_uniq.length||!D.me.monsters.some(m=>!m)){toast("Needs a non-Fusion monster in your Graveyard and an empty Monster Zone.");return}
+   if(!_uniq.length||!D.me.monsters.some(m=>!m)){toast("Needs a non-Fusion, non-Ritual monster in your Graveyard (except Silverchain Vanguard) and an empty Monster Zone.");return}
    const _pick=await cardChoicePrompt(c.name,
-    "Choose 1 non-Fusion monster from your Graveyard to Special Summon:",
+    "Choose 1 non-Fusion, non-Ritual monster from your Graveyard (except Silverchain Vanguard) to Special Summon:",
     _uniq.map(x=>({id:x.id,zone:x.gi})),"SUMMON");
    if(!_pick||!D||D.over)return;
    const _zone=await zonePicker({legal:legalSummonZones([]),
@@ -10888,8 +10891,8 @@ async function activateSpell(i){
  if(c.fx==="nectarsearch"&&!D.me.deck.some(nectarTarget)){toast("No Nectar target left in your Deck");return}
  if(c.fx==="oraclesearch"&&!D.me.deck.some(oracleTarget)){toast("No Oracle target left in your Deck");return}
  if(c.fx==="ritualsearch"&&!D.me.deck.some(id=>CARDS[id].ritual||CARDS[id].fx==="ritual")){toast("No Ritual card left in your Deck");return}
- if(c.fx==="stkill"&&!D.ai.st.some(Boolean)&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");return}
- if(c.fx==="revive"&&(!D.me.monsters.some(m=>!m)||!(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].token))){toast("Needs a non-Fusion monster in your Graveyard and an empty Monster Zone");return}
+ if(c.fx==="stkill"&&!D.ai.st.some(st=>stkillTargetOk(h.id,st))&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");return}
+ if(c.fx==="revive"&&(!D.me.monsters.some(m=>!m)||!(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].ritual&&!CARDS[id].vanguard&&!CARDS[id].token))){toast("Needs a non-Fusion, non-Ritual monster in your Graveyard (except Silverchain Vanguard) and an empty Monster Zone");return}
  if(c.fx==="discarddraw"&&D.me.hand.length<2){toast("Needs another card in hand to discard");return}
  if(c.fx==="facedown"&&!D.ai.monsters.some(m=>m&&m.faceup)){toast("Needs a face-up enemy monster");return}
  if(c.fx==="equip"&&(!D.me.monsters.some(m=>m&&m.faceup)||!D.me.st.some(x=>!x))){toast("Needs your face-up monster and an empty Spell/Trap Zone");return}
@@ -10924,8 +10927,10 @@ async function activateSpell(i){
   _oracleChoice=_cands[_pick.zone]}
  let _ritualChoice=null;
  if(c.fx==="ritualsearch"){
-  const _deckMon=D.me.deck.find(id=>CARDS[id].ritual&&CARDS[id].kind==="monster");
-  const _deckRite=D.me.deck.find(id=>CARDS[id].fx==="ritual");
+  const _pairRite=Object.keys(RITUAL_PAIRS).find(mon=>D.me.hand.some(x=>x.id===RITUAL_PAIRS[mon])&&D.me.deck.includes(mon));
+  const _pairMon=Object.keys(RITUAL_PAIRS).find(mon=>D.me.hand.some(x=>x.id===mon)&&D.me.deck.includes(RITUAL_PAIRS[mon]));
+  const _deckMon=_pairRite||D.me.deck.find(id=>CARDS[id].ritual&&CARDS[id].kind==="monster");
+  const _deckRite=(_pairMon&&RITUAL_PAIRS[_pairMon])||D.me.deck.find(id=>CARDS[id].fx==="ritual");
   if(_deckMon&&_deckRite&&typeof trapPrompt==="function"){
    const _pick=await trapPrompt(h.id,c.name,false,
     [{id:_deckMon,zone:1},{id:_deckRite,zone:2}],null,
@@ -10937,10 +10942,10 @@ async function activateSpell(i){
  let _coreChoice=null;
  if(c.fx==="revive"){
   const _grave=(D.me.graveCards||[]).map((id,gi)=>({id,gi}))
-   .filter(x=>CARDS[x.id].kind==="monster"&&!CARDS[x.id].fusion&&!CARDS[x.id].vanguard&&!CARDS[x.id].token);
+   .filter(x=>CARDS[x.id].kind==="monster"&&!CARDS[x.id].fusion&&!CARDS[x.id].ritual&&!CARDS[x.id].vanguard&&!CARDS[x.id].token);
   const _uniq=[...new Map(_grave.map(x=>[x.id,x])).values()];
   const _pick=await cardChoicePrompt(c.name,
-   "Choose 1 non-Fusion monster from your Graveyard to Special Summon:",
+   "Choose 1 non-Fusion, non-Ritual monster from your Graveyard (except Silverchain Vanguard) to Special Summon:",
    _uniq.map(x=>({id:x.id,zone:x.gi})),"SUMMON");
   if(!_pick||!D||D.over)return;
   const _zone=await zonePicker({legal:legalSummonZones([]),
@@ -10965,7 +10970,7 @@ async function activateSpell(i){
  D.busy=true;if(c.fx==="oath")D._snapHold=true;renderDuel();
  /* Spell bertarget: Allfather dicek saat target dipilih (zoneTap/
     stTap), bukan blind sebelum target diumumkan. */
- if(c.fx!=="oath"&&!["destroy","banish","boost","stkill","facedown","equip","relay"].includes(c.fx)&&await allfatherNegateCheck("me",h.id)){
+ if(c.fx!=="oath"&&!["destroy","banish","boost","stkill","facedown","equip","relay","banner"].includes(c.fx)&&await allfatherNegateCheck("me",h.id)){
   const _hi=D.me.hand.findIndex(x=>x.uid===h.uid);if(_hi>=0)D.me.hand.splice(_hi,1);
   sendToGrave(D.me,h.id);busyDone();return}
  if(c.fx==="beaconsearch"){
@@ -10998,8 +11003,10 @@ async function activateSpell(i){
   /* teks kartu: Ritual Monster ATAU Ritual Spell — ambil potongan
      yang belum ada di tangan; bila dua-duanya ada/belum, Ritual
      Spell dulu (Mat: teks bilang Ritual Spell, efek ambil Odin) */
-  let idx=_choice==="monster"?D.me.deck.findIndex(id=>CARDS[id].ritual&&CARDS[id].kind==="monster")
-    :_choice==="spell"?D.me.deck.findIndex(id=>CARDS[id].fx==="ritual")
+  const _pairRite2=Object.keys(RITUAL_PAIRS).find(mon=>D.me.hand.some(x=>x.id===RITUAL_PAIRS[mon])&&D.me.deck.includes(mon));
+  const _pairMon2=Object.keys(RITUAL_PAIRS).find(mon=>D.me.hand.some(x=>x.id===mon)&&D.me.deck.includes(RITUAL_PAIRS[mon]));
+  let idx=_choice==="monster"?(_pairRite2?D.me.deck.indexOf(_pairRite2):D.me.deck.findIndex(id=>CARDS[id].ritual&&CARDS[id].kind==="monster"))
+    :_choice==="spell"?(_pairMon2?D.me.deck.indexOf(RITUAL_PAIRS[_pairMon2]):D.me.deck.findIndex(id=>CARDS[id].fx==="ritual"))
     :hasRite&&!hasMon?D.me.deck.findIndex(id=>CARDS[id].ritual&&CARDS[id].kind==="monster")
     :D.me.deck.findIndex(id=>CARDS[id].fx==="ritual");
   if(idx<0)idx=D.me.deck.findIndex(id=>CARDS[id].ritual&&CARDS[id].kind==="monster");
@@ -11066,7 +11073,7 @@ async function activateSpell(i){
   if(c.fx==="revive"){
    const _gi=_coreChoice.graveIndex,_zone=_coreChoice.zone;
    const _id=D.me.graveCards[_gi];
-   if(!_id||CARDS[_id].kind!=="monster"||CARDS[_id].fusion||D.me.monsters[_zone]){busyDone();return}
+   if(!_id||CARDS[_id].kind!=="monster"||CARDS[_id].fusion||CARDS[_id].ritual||CARDS[_id].vanguard||CARDS[_id].token||D.me.monsters[_zone]){busyDone();return}
    D.me.graveCards.splice(_gi,1);syncGrave(D.me);
    const _zi=placeMonster(D.me,_id,"atk",true,_zone);
    if(_zi>=0){D.me.monsters[_zi].attacked=true;D.me.monsters[_zi].noAttackTurn=D.turnSeq}
@@ -11114,7 +11121,7 @@ async function activateSetSpell(z){
  if(s.setTurn!==undefined&&s.setTurn>=(D.pvpServer?(D.turnCount||D.turn||1):(D.turnSeq||1))){toast(c.continuous?"A Set Continuous Spell cannot activate the turn it was Set.":"A Set Quick-Play cannot activate the turn it was Set.");sfx("error");return}
  if(c.fx==="destroy"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to destroy");return}
  if(c.fx==="boost"&&!D.me.monsters.some(Boolean)){toast("You need a monster first");return}
- if(c.fx==="stkill"&&!D.ai.st.some(Boolean)&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");return}
+ if(c.fx==="stkill"&&!D.ai.st.some(st=>stkillTargetOk(s.id,st))&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");return}
  if(c.fx==="facedown"&&!D.ai.monsters.some(m=>m&&m.faceup)){toast("Needs a face-up enemy monster");return}
  closeDetail();
  if(c.continuous){
@@ -11330,7 +11337,7 @@ async function zoneTap(side,i){
 }
 async function stTap(i){
  if(D&&D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy&&!D.pending)return;
- if(!D||D.busy||D.over||!D.pending||D.pending.fx!=="stkill"||(i===3?!fieldOf("ai"):!D.ai.st[i]))return;
+ if(!D||D.busy||D.over||!D.pending||D.pending.fx!=="stkill"||(i===3?!fieldOf("ai"):!stkillTargetOk(D.pending.id,D.ai.st[i])))return;
  if(D.pvpServer){const p=D.pending;D.pending=null;
   pvpAction(p.setZone!==undefined?{type:"spell",setZone:p.setZone,cardId:p.id,targetZone:i}:{type:"spell",handUid:p.handUid,cardId:p.id,targetZone:i});return}
  const p=D.pending,dead=D.ai.st[i];
@@ -11341,7 +11348,7 @@ async function stTap(i){
  const el=document.querySelector(i===3?`[data-field="ai"]`:`[data-st="ai-${i}"]`);
  if(el){el.classList.add("dying");fxDestroyParticles(el,i===3?fieldOf("ai").id:(dead&&dead.id));const d=document.createElement("div");d.className="dmgpop";d.textContent=i===3?"FIELD DESTROYED":"TRAP DESTROYED";el.appendChild(d)}
  fxShake(false);sfx("destroy");
- D.log=i===3?`${CARDS[p.id].name} destroys the Field Spell ${CARDS[fieldOf("ai").id].name}!`:dead&&dead.continuous?`${CARDS[p.id].name} destroys ${CARDS[dead.id].name} — its ATK bonus ends!`:`${CARDS[p.id].name} destroys the Set card!`;
+ D.log=i===3?`${CARDS[p.id].name} destroys the Field Spell ${CARDS[fieldOf("ai").id].name}!`:dead&&(dead.continuous||dead.equip)?`${CARDS[p.id].name} destroys ${CARDS[dead.id].name}!`:`${CARDS[p.id].name} destroys the Set card!`;
  await sleep(760);if(i===3){const _fd=clearField("ai");sendToGrave(D.ai,_fd.id)}else sendStToGrave(D.ai,i);busyDone();
 }
 function directAttackPick(){
@@ -11987,7 +11994,7 @@ function shortFx(d){let t=String(d||"");const i=t.indexOf(":");
 async function opponentQuickPlayWindow(){
  if(!D||D.over||D.myTurn||D.pvpServer)return;
  const cand=D.me.st.map((x,z)=>x?{x,z}:null).filter(Boolean).filter(({x})=>{const c=CARDS[x.id];return isQuickPlay(c)&&(x.setTurn===undefined||x.setTurn<(D.turnSeq||1))&&
-  (c.fx==="destroy"?D.ai.monsters.some(Boolean):c.fx==="facedown"?D.ai.monsters.some(m=>m&&m.faceup):c.fx==="stkill"?(D.ai.st.some(Boolean)||fieldOf("ai")):D.me.monsters.some(m=>m&&m.faceup))});
+  (c.fx==="destroy"?D.ai.monsters.some(Boolean):c.fx==="facedown"?D.ai.monsters.some(m=>m&&m.faceup):c.fx==="stkill"?(D.ai.st.some(st=>stkillTargetOk(x.id,st))||fieldOf("ai")):D.me.monsters.some(m=>m&&m.faceup))});
  if(!cand.length)return;
  D.log="Set Quick-Play window — you may respond!";renderDuel();
  const _gen=_duelGen;
@@ -12087,7 +12094,7 @@ async function allfatherNegateCheck(activatorSide,cardId,targetName){
 async function trapNegateCheck(activatorSide,cardId){
  const defSide=activatorSide==="me"?"ai":"me";
  const af=allfatherOf(defSide);
- const counters=D[defSide].st.map((x,i)=>x&&CARDS[x.id].fx==="counter"&&
+ const counters=CARDS[cardId].kind!=="trap"?[]:D[defSide].st.map((x,i)=>x&&CARDS[x.id].fx==="counter"&&
   (x.setTurn===undefined||x.setTurn<(D.turnSeq||1))?{id:x.id,zone:i}:null).filter(Boolean);
  if(!af&&!counters.length)return false;
  let useAf=false,ctrZone=-1;
@@ -12152,7 +12159,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
   if(c.kind==="trap")return c.fx!=="counter"&&c.fx!=="fieldcounter"&&c.fx!=="handtrap";
   return isQuickPlay(c)&&(x.setTurn===undefined||x.setTurn<(D.turnSeq||1))&&
    (c.fx==="destroy"||c.fx==="facedown"||(c.fx==="boost"&&defIdx!==null&&B.monsters[defIdx]&&B.monsters[defIdx].faceup)||
-    (c.fx==="stkill"&&(A.st.some(Boolean)||fieldOf(attSide))))};
+    (c.fx==="stkill"&&(A.st.some(st=>stkillTargetOk(x.id,st))||fieldOf(attSide))))};
  const respOpts=B.st.map((x,i)=>respOk(x)?{id:x.id,zone:i}:null).filter(Boolean)
   .sort((a,b)=>{const rank=id=>CARDS[id].fx==="destroy"||CARDS[id].fx==="mirror"?0:CARDS[id].fx==="snare"||CARDS[id].fx==="facedown"?1:2;return rank(a.id)-rank(b.id)});
  let trapIdx=respOpts.length?respOpts[0].zone:-1;
@@ -12241,7 +12248,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
     else if(CARDS[trap.id].fx==="stkill"){
      if(fieldOf(attSide)){const dead=clearField(attSide);sendToGrave(A,dead.id);
       D.log=`${CARDS[trap.id].name} destroys the Field Spell ${CARDS[dead.id].name}! The attack continues!`}
-     else{const zi=A.st.findIndex(Boolean);if(zi>=0)sendStToGrave(A,zi);
+     else{const zi=A.st.findIndex(st=>stkillTargetOk(trap.id,st));if(zi>=0)sendStToGrave(A,zi);
       D.log=`${CARDS[trap.id].name} destroys a Set card! The attack continues!`}
      renderDuel();fxShake(false);sfx("destroy");await sleep(520)}
     else if(CARDS[trap.id].fx==="facedown"){
@@ -12279,7 +12286,7 @@ async function resolveAttackInner(attSide,attIdx,defIdx){
   else if(CARDS[trap.id].fx==="stkill"){
    if(fieldOf(attSide)){const dead=clearField(attSide);sendToGrave(A,dead.id);
     D.log=`${CARDS[trap.id].name} destroys the Field Spell ${CARDS[dead.id].name}! The attack continues!`}
-   else{const zi=A.st.findIndex(Boolean);if(zi>=0)sendStToGrave(A,zi);
+   else{const zi=A.st.findIndex(st=>stkillTargetOk(trap.id,st));if(zi>=0)sendStToGrave(A,zi);
     D.log=`${CARDS[trap.id].name} destroys a Set card! The attack continues!`}
    renderDuel();fxShake(false);sfx("destroy");await sleep(520)}
   else if(CARDS[trap.id].fx==="facedown"){
@@ -12523,7 +12530,7 @@ async function aiCoreSpells(phase){
     renderDuel();await sleep(450);if(checkEnd())return}}
   si=handIdx("revive");
   const grave=(D.ai.graveCards||[]).map((id,gi)=>({id,gi}))
-   .filter(x=>CARDS[x.id].kind==="monster"&&!CARDS[x.id].fusion&&!CARDS[x.id].vanguard&&!CARDS[x.id].token)
+   .filter(x=>CARDS[x.id].kind==="monster"&&!CARDS[x.id].fusion&&!CARDS[x.id].ritual&&!CARDS[x.id].vanguard&&!CARDS[x.id].token)
    .sort((a,b)=>CARDS[b.id].atk-CARDS[a.id].atk)[0];
   const freeZone=D.ai.monsters.findIndex(m=>!m);
   const namedUr=D.ai.monsters.some(m=>m&&m.faceup&&CARDS[m.id].rar==="UR");
@@ -12685,7 +12692,7 @@ async function aiTurnInner(){
  /* trap-breaker spell on player's Set card */
  if(_st()<=5){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
  si=D.ai.hand.findIndex(h=>CARDS[h.id].fx==="stkill");
- const setIdx=D.me.st.findIndex(s=>s);
+ const setIdx=si>=0?D.me.st.findIndex(s=>stkillTargetOk(D.ai.hand[si].id,s)):-1;
  if(si>=0&&fieldOf("me")&&await allfatherNegateCheck("ai",D.ai.hand[si].id,CARDS[fieldOf("me").id].name)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
  else if(si>=0&&fieldOf("me")){
@@ -17006,7 +17013,7 @@ function renderProfile(){
   <p>Missions ${claimed}/${MISSIONS.length} claimed · Story ${Math.min(S.story,CHAPTERS.length)}/${CHAPTERS.length} chapters · <span class="dia">◆</span> ${S.gems.toLocaleString("en-US")} Gems.</p>
   <button class="bigbtn blue" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h249">View Progress</button></div>`;
  }
- const xLink=`<div class="panel" data-lf-style="text-align:center;padding:16px 14px"><h3 data-lf-style="margin:0 0 6px">Follow LiteForge Duel Arena</h3><p data-lf-style="margin:0 0 12px">Announcements, updates and tester news on X.</p><a href="https://x.com/Playlitforge" target="_blank" rel="noopener noreferrer" aria-label="LiteForge Duel Arena on X, @Playlitforge" data-lf-style="display:inline-flex;align-items:center;gap:9px;padding:10px 18px;border-radius:999px;background:#000;color:#fff;border:1px solid rgba(255,255,255,.55);font-weight:800;text-decoration:none"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>@Playlitforge</a></div>`;
+ const xLink=`<div class="panel" data-lf-style="text-align:center;padding:16px 14px"><h3 data-lf-style="margin:0 0 6px">Follow LiteForge Duel Arena</h3><p data-lf-style="margin:0 0 12px">Announcements, updates and tester news on X.</p><a href="https://x.com/Playliteforge" target="_blank" rel="noopener noreferrer" aria-label="LiteForge Duel Arena on X, @Playliteforge" data-lf-style="display:inline-flex;align-items:center;gap:9px;padding:10px 18px;border-radius:999px;background:#000;color:#fff;border:1px solid rgba(255,255,255,.55);font-weight:800;text-decoration:none"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>@Playliteforge</a></div>`;
  const docsLink=`<a class="profdocs" href="/docs" aria-label="Open Docs"><span class="profdocs-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10.7 4.9 8.9 4.2 6.7 4.2c-1 0-1.9.15-2.7.45v13.7c.8-.3 1.7-.45 2.7-.45 2.2 0 4 .7 5.3 2 1.3-1.3 3.1-2 5.3-2 1 0 1.9.15 2.7.45V4.65c-.8-.3-1.7-.45-2.7-.45-2.2 0-4 .7-5.3 2Z"/><path d="M12 6.2v13.7"/></svg></span><span class="profdocs-txt"><b>DOCS</b><small>How to play \u00b7 Earn \u00b7 Cards &amp; NFT \u00b7 AEGIS</small></span><span class="profdocs-chev" aria-hidden="true">\u203a</span></a>`;
  lfSetHTML($("#profilebody"),banner+tabs+docsLink+accountBarHTML()+body+xLink);
  if(S.profTab==="history")loadAegisHistory(); /* lf-history-profile */
