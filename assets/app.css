@@ -16833,3 +16833,24 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  .lf-emote-picker{animation:none}.lfbusy-spin{animation-duration:1.6s}}
 #duellogov{z-index:80} /* banner giliran (z72) tidak menimpa Duel Log */
 .sbbubble{text-align:left}
+
+/* lf-grid-serasi-25des (Bos 25 Des 08:11): semua grid kartu timpang
+   dirapikan. Sel setinggi baris, caption beda panjang tidak lagi
+   menggeser tombol: tombol aksi nempel bawah satu garis. */
+.mktgrid,.shopcards,.nftdirect,.deckgrid,.gridcards,.nftgrid,.wnfts,.products{align-items:stretch}
+.mktgrid>.cell,.shopcards>.cell,.nftdirect>.cell,.deckgrid>.cell,.gridcards>.cell{
+ display:flex;flex-direction:column;height:100%;min-width:0;box-sizing:border-box}
+.mktgrid>.cell>.sellbtn,.mktgrid>.cell>.burnbtn,.mktgrid>.cell>.mktbtn,
+.shopcards>.cell>.burnbtn,.shopcards>.cell>.sellbtn,.shopcards>.cell>.listedbadge,
+.nftdirect>.cell>.directbtn,.deckgrid>.cell>.cellstep{margin-top:auto;flex:0 0 auto}
+.shopcards>.cell>.burnbtn+.sellbtn,.shopcards>.cell>.sellbtn+.burnbtn,
+.mktgrid>.cell>.burnbtn+.sellbtn,.mktgrid>.cell>.sellbtn+.burnbtn{margin-top:7px}
+.mktgrid>.cell>.sellbtn,.mktgrid>.cell>.burnbtn{height:44px;min-height:44px}
+.nftgrid>.slot{display:flex;flex-direction:column;height:100%;min-width:0;box-sizing:border-box}
+.nftgrid>.slot>.burnbtn,.nftgrid>.slot>.sellbtn,.nftgrid>.slot>.listedbadge{margin-top:auto;flex:0 0 auto}
+.nftgrid>.slot>.burnbtn+.sellbtn,.nftgrid>.slot>.sellbtn+.burnbtn{margin-top:7px}
+.wnfts>.wnft{display:flex;flex-direction:column;height:100%;min-width:0;box-sizing:border-box}
+.wnfts>.wnft>a{margin-top:auto;padding-top:6px}
+.products>.product{display:flex;flex-direction:column;height:100%;min-width:0;box-sizing:border-box}
+.products>.product>.pricebtn{margin-top:auto}
+.products>.product>.perpack,.products>.product>.needmore{flex:0 0 auto}
