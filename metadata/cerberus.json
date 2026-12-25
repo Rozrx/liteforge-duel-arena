@@ -1,6 +1,6 @@
 {
-  "name": "Cerberus, Hound of Hades \u2014 UR NFT",
-  "description": "LiteForge Duel Arena UR foil NFT for Cerberus, Hound of Hades (Mythic Legends). Minted on LitVM LiteForge testnet by combining copies of the same UR card in game.",
+  "name": "Cerberus, Hound of Hades — UR NFT",
+  "description": "LiteForge Duel Arena UR foil NFT for Cerberus, Hound of Hades (Mythic Legends). Burning this NFT in game pays 1,000 AEGIS (server-verified, once per token). Capped supply: 100. Minted on LitVM LiteForge testnet by combining copies of the same UR card in game or via NFT Gacha.",
   "image": "https://liteforge-duel-arena.pages.dev/assets/cerberus.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
   "attributes": [
@@ -35,6 +35,14 @@
     {
       "trait_type": "DEF",
       "value": 2100
+    },
+    {
+      "trait_type": "Effect",
+      "value": "When summoned: inflict 200 damage. Three heads guard the gate no soul leaves."
+    },
+    {
+      "trait_type": "Prediction Gems Bonus",
+      "value": "2x"
     }
   ]
 }

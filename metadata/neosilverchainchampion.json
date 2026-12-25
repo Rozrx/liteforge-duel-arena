@@ -1,17 +1,48 @@
 {
   "name": "Neo Silverchain Champion — Fusion NFT",
-  "description": "LiteForge Duel Arena Fusion NFT for Neo Silverchain Champion (LITVM Mascot). Contact Fusion chase: 1 UR LITVM Mascot + 2 Level 4 monsters, materials shuffle into the Deck, cannot attack the turn it is Summoned, once per turn negates an opponent Spell/Trap activation, returns to the Extra Deck at the End Phase of your next turn, then Special Summons 1 Level 4 monster from your Deck. Fusion NFT holders earn 4x Prediction Gems bonus. Capped supply: 10. Minted on LitVM LiteForge testnet.",
+  "description": "LiteForge Duel Arena Fusion NFT for Neo Silverchain Champion (LITVM Mascot). Contact Fusion chase: 1 face-up Silverchain Sovereign, Void Circuit Phantom, or Stormcoin Titan + 2 face-up Level 4 monsters you control, materials shuffle into the Deck, cannot attack the turn it is Summoned, once per turn negates an opponent Spell/Trap activation, returns to the Extra Deck at the End Phase of your next turn, then Special Summons 1 Level 4 monster from your Deck. Fusion NFT holders earn 4x Prediction Gems bonus. Capped supply: 10. Burning this NFT in game pays 2,500 AEGIS (server-verified, once per token). Capped supply: 10. Minted on LitVM LiteForge testnet.",
   "image": "https://liteforge-duel-arena.pages.dev/assets/litvm-frame-neochampion.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
   "attributes": [
-    { "trait_type": "Card ID", "value": "neosilverchainchampion" },
-    { "trait_type": "Series", "value": "LITVM Mascot" },
-    { "trait_type": "Rarity", "value": "Fusion" },
-    { "trait_type": "Attribute", "value": "LIGHT" },
-    { "trait_type": "Type", "value": "Character / Fusion / Effect" },
-    { "trait_type": "Level", "value": 9 },
-    { "trait_type": "ATK", "value": 3400 },
-    { "trait_type": "DEF", "value": 3000 },
-    { "trait_type": "Prediction Gems Bonus", "value": "4x" }
+    {
+      "trait_type": "Card ID",
+      "value": "neosilverchainchampion"
+    },
+    {
+      "trait_type": "Series",
+      "value": "LITVM Mascot"
+    },
+    {
+      "trait_type": "Rarity",
+      "value": "Fusion"
+    },
+    {
+      "trait_type": "Attribute",
+      "value": "LIGHT"
+    },
+    {
+      "trait_type": "Type",
+      "value": "Character / Fusion / Effect"
+    },
+    {
+      "trait_type": "Level",
+      "value": 9
+    },
+    {
+      "trait_type": "ATK",
+      "value": 3400
+    },
+    {
+      "trait_type": "DEF",
+      "value": 3000
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Contact Fusion: 1 face-up \"LITVM Mascot, Silverchain Sovereign\", \"Void Circuit Phantom\", or \"Stormcoin Titan\" + 2 face-up Level 4 monsters you control. Shuffle the materials into the Deck. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn: negate an opponent Spell/Trap activation. Returns to the Extra Deck at the End Phase of your next turn, then, if possible, automatically Special Summon 1 Level 4 monster from your Deck (chosen automatically, not by you)."
+    },
+    {
+      "trait_type": "Prediction Gems Bonus",
+      "value": "4x"
+    }
   ]
 }

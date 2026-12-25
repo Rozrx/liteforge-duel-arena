@@ -1,6 +1,6 @@
 {
-  "name": "Allfather Storm King \u2014 Fusion NFT",
-  "description": "LiteForge Duel Arena Fusion NFT for Allfather Storm King (Pantheon of Gods). Created by permanently burning the two material UR NFTs (Zeus + Odin) plus 1,000 AEGIS in game (100% success). Fusion NFT holders earn 4x Prediction Gems bonus. Minted on LitVM LiteForge testnet.",
+  "name": "Allfather Storm King — Fusion NFT",
+  "description": "LiteForge Duel Arena Fusion NFT for Allfather Storm King (Pantheon of Gods). Created by permanently burning the two material UR NFTs (Zeus + Odin) plus 1,000 AEGIS in game (100% success). Fusion NFT holders earn 4x Prediction Gems bonus. Burning this NFT in game pays 2,500 AEGIS (server-verified, once per token). Capped supply: 10. Minted on LitVM LiteForge testnet.",
   "image": "https://liteforge-duel-arena.pages.dev/assets/fusion-frame-allfather.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
   "attributes": [
@@ -15,6 +15,14 @@
     {
       "trait_type": "Rarity",
       "value": "Fusion"
+    },
+    {
+      "trait_type": "Attribute",
+      "value": "LIGHT"
+    },
+    {
+      "trait_type": "Type",
+      "value": "Divine-Beast / Fusion / Effect"
     },
     {
       "trait_type": "Materials",
@@ -34,7 +42,7 @@
     },
     {
       "trait_type": "Effect",
-      "value": "Once per turn, negate an opponent Spell or Trap."
+      "value": "Fusion: 1 face-up \"Zeus, King of Olympus\" or \"Odin, the All-Father\" + 2 face-up Level 4 monsters you control. Cannot attack the turn it is Summoned. You can only Fusion Summon once per turn. Once per turn, negate an opponent Spell/Trap activation."
     },
     {
       "trait_type": "Prediction Gems Bonus",

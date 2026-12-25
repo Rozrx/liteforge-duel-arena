@@ -1,6 +1,6 @@
 {
   "name": "Vexalith, the Void Dragon — UR NFT",
-  "description": "LiteForge Duel Arena UR foil NFT for Vexalith, the Void Dragon (Dragonforge Ascendant). Minted on LitVM LiteForge testnet by combining copies of the same UR dragon card in game. Burning this NFT in game pays AEGIS (server-verified, once per token).",
+  "description": "LiteForge Duel Arena UR foil NFT for Vexalith, the Void Dragon (Dragonforge Ascendant). Capped supply: 100. Minted on LitVM LiteForge testnet by combining copies of the same UR card in game or via NFT Gacha. Burning this NFT in game pays 1,000 AEGIS (server-verified, once per token).",
   "image": "https://liteforge-duel-arena.pages.dev/assets/voidragon.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
   "attributes": [
@@ -10,7 +10,7 @@
     },
     {
       "trait_type": "Series",
-      "value": "Dragonforge Ascendant"
+      "value": "Dragonforge"
     },
     {
       "trait_type": "Rarity",
@@ -35,6 +35,14 @@
     {
       "trait_type": "DEF",
       "value": 2400
+    },
+    {
+      "trait_type": "Effect",
+      "value": "When summoned: inflict 200 damage. It nests in the silence between stars."
+    },
+    {
+      "trait_type": "Prediction Gems Bonus",
+      "value": "2x"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
-  "name": "Odin, the All-Father \u2014 UR NFT",
-  "description": "LiteForge Duel Arena UR foil NFT for Odin, the All-Father (Pantheon of Gods). Minted on LitVM LiteForge testnet by combining copies of the same UR card in game.",
+  "name": "Odin, the All-Father — UR NFT",
+  "description": "LiteForge Duel Arena UR foil NFT for Odin, the All-Father (Pantheon of Gods). Burning this NFT in game pays 1,000 AEGIS (server-verified, once per token). Capped supply: 100. Minted on LitVM LiteForge testnet by combining copies of the same UR card in game or via NFT Gacha.",
   "image": "https://liteforge-duel-arena.pages.dev/assets/odin.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
   "attributes": [
@@ -35,6 +35,14 @@
     {
       "trait_type": "DEF",
       "value": 2600
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Ritual Summon with \"Rite of the Pantheon\". On summon: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn."
+    },
+    {
+      "trait_type": "Prediction Gems Bonus",
+      "value": "2x"
     }
   ]
 }

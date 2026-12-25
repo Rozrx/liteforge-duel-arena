@@ -1,6 +1,6 @@
 {
-  "name": "Zeus, King of Olympus \u2014 UR NFT",
-  "description": "LiteForge Duel Arena UR foil NFT for Zeus, King of Olympus (Pantheon of Gods). Minted on LitVM LiteForge testnet by combining copies of the same UR card in game.",
+  "name": "Zeus, King of Olympus — UR NFT",
+  "description": "LiteForge Duel Arena UR foil NFT for Zeus, King of Olympus (Pantheon of Gods). Burning this NFT in game pays 1,000 AEGIS (server-verified, once per token). Capped supply: 100. Minted on LitVM LiteForge testnet by combining copies of the same UR card in game or via NFT Gacha.",
   "image": "https://liteforge-duel-arena.pages.dev/assets/zeus.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
   "attributes": [
@@ -35,6 +35,14 @@
     {
       "trait_type": "DEF",
       "value": 2500
+    },
+    {
+      "trait_type": "Effect",
+      "value": "When summoned: inflict 200 damage. The sky itself kneels when he raises his bolt."
+    },
+    {
+      "trait_type": "Prediction Gems Bonus",
+      "value": "2x"
     }
   ]
 }

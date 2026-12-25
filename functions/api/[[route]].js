@@ -104,7 +104,7 @@ const NFT_LITVM_CONTRACT_ADDRESS = "0x57C306a529725E14854a52ef4F53d1BF5588c0bd";
    LFNFT/LFLITVM/LFFUSION yang immutable, jadi instance
    LiteForgeNFTv2 sendiri khusus Neo Silverchain Champion,
    cap voucher 10 (sama Fusion lain), owner Safe, signer server.
-   Forge Neo dibuka Bos 25 Des: burn 1 UR LITVM Mascot NFT +
+   Forge Neo dibuka Bos 25 Des: burn 1 Sovereign/Phantom/Stormcoin UR NFT +
    2 kartu Lv.4 LITVM Mascot. Alamat = CREATE signer nonce 6, diverifikasi
    endpoint dev sekali pakai sebelum voucher terbit. */
 const NFT_NEO_FUSION_CONTRACT_ADDRESS = "0x020Ee5AD8BA4ee1033dC82e50135c0c160129032"; // LFLITVMF, owner Safe, cap 10
@@ -134,7 +134,7 @@ const FUSION_CARDS = ["typhon", "allfather", "eclipsedragon", "omegaforge",
 const FUSION_FORGE_CARDS = ["typhon", "allfather", "eclipsedragon",
   "omegaforge", "neosilverchainchampion"];
 /* lf-forge-neo-25des (Bos 25 Des "Ok lah"): resep Fusion NFT Neo =
-   burn 1 UR LITVM Mascot NFT (Sovereign/Phantom/Stormcoin, on-chain)
+   burn 1 Sovereign/Phantom/Stormcoin UR NFT (Sovereign/Phantom/Stormcoin, on-chain)
    + burn 2 kartu Lv.4 LITVM Mascot dari koleksi. Tanpa AEGIS:
    resep yang Bos setujui persis itu. Cap LFLITVMF tetap 10. */
 const NEO_FORGE_UR_CARDS = ["silverchainsovereign",
@@ -9475,7 +9475,7 @@ function pvpBotExtra(deckList){const lv4=deckList.filter(id=>{const c=pvpCard(id
    FUSION_RECIPES tetap resep NFT Fusion: burn 2 NFT bahan persis. */
 function pvpFusionNeedText(id) {
   if (id === "neosilverchainchampion")
-    return "1 UR LITVM Mascot + 2 Level 4 monsters";
+    return "1 Sovereign, Phantom, or Stormcoin + 2 Level 4 monsters";
   return FUSION_MATS[id].map((m) => pvpShortName(pvpCard(m))).join(" or ")
     + " + 2 Level 4 monsters";
 }
@@ -9729,10 +9729,13 @@ function pvpSendStToGrave(p, zone) {
   const st = p.st[zone]; if (!st) return null;
   p.st[zone] = null; pvpSendToGrave(p, st.id); return st;
 }
-function pvpFlipFaceDown(p, zone) {
+function pvpFlipFaceDown(state, p, zone) {
   const m = p.monsters[zone]; if (!m || !m.faceup) return false;
   pvpClearEquips(p, zone);
+  /* lf-audit-ulang-26des: Moonlit tidak bisa dibatalkan Flip Summon
+     giliran sama — posTurn dikunci seperti client lokal. */
   m.faceup = false; m.pos = "def"; m.atkMod = 0;
+  m.posTurn = state.turnCount; m.moonlitDown = true;
   return true;
 }
 function pvpEquipAtk(state, m) {
@@ -10967,8 +10970,10 @@ function pvpView(match, userId) {
         const pairMon = Object.keys(RITUAL_PAIRS).find((mon) =>
           me.hand.some((x) => x.id === mon) && me.deck.includes(RITUAL_PAIRS[mon]));
         return {
-          monster: pairRite || me.deck.find((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster") || null,
-          spell: (pairMon && RITUAL_PAIRS[pairMon]) || me.deck.find((id) => pvpCard(id).fx === "ritual") || null,
+          monster: pairMon ? null
+            : pairRite || me.deck.find((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster") || null,
+          spell: pairRite ? null
+            : (pairMon && RITUAL_PAIRS[pairMon]) || me.deck.find((id) => pvpCard(id).fx === "ritual") || null,
         };
       })(),
       searchDeckIds: [...new Set(me.deck.filter((id) =>
@@ -11291,7 +11296,7 @@ function pvpApplyTrapEffect(state, pend) {
     pvpEvent(state, "spell", pend.defenderId, pend.trapId, `${trapName} destroys ${attName}!`, { targetZone: pend.attackerZone, targetMine: false, fromSet: true, stZone: pend.trapZone });
     pvpQueueWisp(state, pend.attackerId, dead);
   } else if (fx === "facedown") {
-    pvpFlipFaceDown(me, pend.attackerZone);
+    pvpFlipFaceDown(state, me, pend.attackerZone);
     pvpEvent(state, "spell", pend.defenderId, pend.trapId,
       `${trapName} flips ${attName} face-down in Defense Position — the attack is negated!`,
       { targetZone: pend.attackerZone, targetMine: false, fromSet: true, stZone: pend.trapZone });
@@ -11314,16 +11319,22 @@ function pvpApplyTrapEffect(state, pend) {
     pvpEvent(state, "trap", pend.defenderId, pend.trapId, `${trapName}: ${attName} loses 800 ATK (${before} → ${pvpAtk(state, att)})!`, { targetZone: pend.attackerZone, targetMine: false, fromSet: true, stZone: pend.trapZone });
     pvpResolveAttackDamage(state, pend.attackerId, pend.attackerZone, pend.target);
   } else if (fx === "stkill") {
-    // Set Quick-Play Shatter/Banish merespons serangan: hancurkan
-    // Field Spell penyerang (prioritas) atau 1 kartu Set-nya, lalu
-    // serangan tetap lanjut.
-    if (pvpFieldOf(state, pend.attackerId)) {
+    /* lf-audit-ulang-26des: target respon serangan PILIHAN pemain
+       (pend.stkillTargetZone: 0-2 Set, 3 Field); bot/tanpa pilihan
+       tetap prioritas Field. Serangan tetap lanjut. */
+    const _wantField = pend.stkillTargetZone === 3 ||
+      (pend.stkillTargetZone === undefined && pvpFieldOf(state, pend.attackerId));
+    if (_wantField && pvpFieldOf(state, pend.attackerId)) {
       const dead = pvpClearField(state, pend.attackerId);
       pvpSendToGrave(me, dead.id);
       pvpEvent(state, "spell", pend.defenderId, pend.trapId,
         `${trapName} destroys the Field Spell ${pvpCard(dead.id).name}! The attack continues!`, { fromSet: true, stZone: pend.trapZone });
     } else {
-      const zi = me.st.findIndex((st) => pvpStkillTargetOk(pend.trapId, st));
+      const zi = Number.isInteger(pend.stkillTargetZone) &&
+          pend.stkillTargetZone >= 0 && pend.stkillTargetZone < 3 &&
+          pvpStkillTargetOk(pend.trapId, me.st[pend.stkillTargetZone])
+        ? pend.stkillTargetZone
+        : me.st.findIndex((st) => pvpStkillTargetOk(pend.trapId, st));
       if (zi >= 0) pvpSendStToGrave(me, zi);
       pvpEvent(state, "spell", pend.defenderId, pend.trapId,
         `${trapName} destroys a Set card! The attack continues!`, { fromSet: true, stZone: pend.trapZone });
@@ -11996,7 +12007,16 @@ function pvpApplyActionInner(state, userId, action) {
           : !pvpResponseOk(state,state.players[userId],mine,pend.target,pend.attackerId)))
         return "That response card is not available.";
       if (wantCounter || wantFieldCounter) pend.counterZone = action.zone;
-      else { pend.trapZone = action.zone; pend.trapId = mine.id; }
+      else { pend.trapZone = action.zone; pend.trapId = mine.id;
+        if (pvpCard(mine.id).fx === "stkill" &&
+            Number.isInteger(action.targetZone)) {
+          const foeP = state.players[pend.attackerId];
+          if (!((action.targetZone >= 0 && action.targetZone < 3 &&
+                  pvpStkillTargetOk(mine.id, foeP.st[action.targetZone])) ||
+                (action.targetZone === 3 && pvpFieldOf(state, pend.attackerId))))
+            return "Choose an opponent Set Spell/Trap or Field Spell to destroy.";
+          pend.stkillTargetZone = action.targetZone;
+        } }
     }
     pvpResolvePending(state, !!action.activate);
     return null;
@@ -12364,9 +12384,9 @@ function pvpApplyActionInner(state, userId, action) {
     if (me.vanguardUsedTurn === state.turnCount)
       return "Silverchain Vanguard already Special Summoned this turn.";
     if (!pvpFusionZones(me, h.id))
-      return "Silverchain Vanguard needs 1 UR LITVM Mascot + 2 Level 4 monsters face-up on your field.";
+      return "Silverchain Vanguard needs 1 Sovereign, Phantom, or Stormcoin + 2 Level 4 monsters face-up on your field.";
     if (!pvpFusionMaterialsValid(me, h.id, action.materials))
-      return "Vanguard materials must be exactly 1 UR LITVM Mascot + 2 Level 4 monsters, all face-up on your field.";
+      return "Vanguard materials must be exactly 1 Sovereign, Phantom, or Stormcoin + 2 Level 4 monsters, all face-up on your field.";
     const zones = [...action.materials];
     const zr = pvpSummonZone(userId, action, me, zones);
     if (zr.error) return zr.error;
@@ -12602,7 +12622,7 @@ function pvpApplyActionInner(state, userId, action) {
         : `${c.name} destroys a Set card!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
     } else if (c.fx === "facedown") {
       const targetName = pvpCard(foe.monsters[tz].id).name;
-      pvpFlipFaceDown(foe, tz);
+      pvpFlipFaceDown(state, foe, tz);
       pvpEvent(state, "spell", userId, h.id,
         `${c.name} flips ${targetName} face-down in Defense Position!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz, targetMine: false });
     } else if (c.fx === "equip") {
@@ -12634,7 +12654,7 @@ function pvpApplyActionInner(state, userId, action) {
       pvpEvent(state, "spell", userId, h.id, drew2
         ? `${c.name}: ${myName} discards ${pvpCard(gone.id).name} and draws 2 cards.` +
           (extra ? " Additional Level 4 or lower Normal Summon/Set available this turn (cannot attack)." : "")
-        : `${c.name}: ${myName} discards ${pvpCard(gone.id).name} — deck is empty, cannot draw!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+        : `${c.name}: ${myName} discards ${pvpCard(gone.id).name}, draws what remains — deck is empty, cannot draw the rest!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
       pvpCheckEnd(state, userId);
     } else if (c.fx === "tokens") {
       tokenZones.forEach((z) => {
@@ -12769,7 +12789,11 @@ function pvpApplyActionInner(state, userId, action) {
         me.hand.some((x) => x.id === RITUAL_PAIRS[mon]) && me.deck.includes(mon));
       const hasRite = me.hand.some((x) => pvpCard(x.id).fx === "ritual");
       const hasMon = me.hand.some((x) => pvpCard(x.id).ritual && pvpCard(x.id).kind === "monster");
-      let idx = action.ritualChoice === "monster"
+      /* lf-audit-ulang-26des: pegang separuh pasangan -> partner
+         pasangan SELALU menang, pilihan tipe tidak mengalihkan. */
+      let idx = pairMon ? me.deck.indexOf(RITUAL_PAIRS[pairMon])
+        : pairRite ? me.deck.indexOf(pairRite)
+        : action.ritualChoice === "monster"
         ? (pairRite ? me.deck.indexOf(pairRite)
            : me.deck.findIndex((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster"))
         : action.ritualChoice === "spell"
@@ -18177,7 +18201,7 @@ export async function onRequest(context) {
        approvals); server verifies each burn; then exactly one Fusion
        mint voucher is issued. 100% success. Cancel refunds AEGIS only
        before any material burn.
-       Neo (Bos 25 Des): 1 UR LITVM Mascot NFT dibakar on-chain +
+       Neo (Bos 25 Des): 1 Sovereign/Phantom/Stormcoin UR NFT dibakar on-chain +
        2 kartu Lv.4 LITVM Mascot dibakar dari koleksi saat order
        dibuat (atomik, mat2_burn_tx='lv4-burned'), tanpa AEGIS.
        Cancel sebelum UR dibakar mengembalikan 2 kartu Lv.4. */
@@ -18202,7 +18226,7 @@ export async function onRequest(context) {
       const matsIn = Array.isArray(body.materials) ? body.materials : [];
       if (matsIn.length !== (isNeoForge ? 1 : 2))
         return json({ error: isNeoForge
-          ? "Pick exactly 1 UR LITVM Mascot NFT."
+          ? "Pick exactly 1 Sovereign/Phantom/Stormcoin UR NFT."
           : "Pick exactly the 2 material NFTs." }, 400);
       const wallet = await linkedWallet(db, user.id);
       if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
@@ -18228,7 +18252,7 @@ export async function onRequest(context) {
           : recipe.indexOf(record.card_id);
         if (slot < 0 || !cardValidOnContract(record.card_id, contract))
           return json({ error: isNeoForge
-            ? "Material must be 1 UR LITVM Mascot NFT (Silverchain Sovereign, Void Circuit Phantom or Stormcoin Titan)."
+            ? "Material must be 1 Sovereign/Phantom/Stormcoin UR NFT (Silverchain Sovereign, Void Circuit Phantom or Stormcoin Titan)."
             : "Materials must be exactly " +
               recipe.join(" + ") + " for this Fusion." }, 400);
         if (slots[slot])

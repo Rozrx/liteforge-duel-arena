@@ -1,6 +1,6 @@
 {
-  "name": "Poseidon, Lord of the Seas \u2014 UR NFT",
-  "description": "LiteForge Duel Arena UR foil NFT for Poseidon, Lord of the Seas (Pantheon of Gods). Minted on LitVM LiteForge testnet by combining copies of the same UR card in game.",
+  "name": "Poseidon, Lord of the Seas — UR NFT",
+  "description": "LiteForge Duel Arena UR foil NFT for Poseidon, Lord of the Seas (Pantheon of Gods). Burning this NFT in game pays 1,000 AEGIS (server-verified, once per token). Capped supply: 100. Minted on LitVM LiteForge testnet by combining copies of the same UR card in game or via NFT Gacha.",
   "image": "https://liteforge-duel-arena.pages.dev/assets/poseidon.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
   "attributes": [
@@ -35,6 +35,14 @@
     {
       "trait_type": "DEF",
       "value": 2200
+    },
+    {
+      "trait_type": "Effect",
+      "value": "When summoned: inflict 200 damage. Every wave is a soldier in his army."
+    },
+    {
+      "trait_type": "Prediction Gems Bonus",
+      "value": "2x"
     }
   ]
 }

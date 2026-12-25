@@ -1,6 +1,6 @@
 {
-  "name": "LITVM Mascot, Stormcoin Titan \u2014 UR NFT",
-  "description": "LiteForge Duel Arena UR foil NFT for LITVM Mascot, Stormcoin Titan (LITVM Mascot Series). Minted on LitVM LiteForge testnet by combining copies of the same UR card in game. Capped supply: 100 per card; LITVM Mascot series totals 410 NFT including Vanguard and Neo Fusion.",
+  "name": "LITVM Mascot, Stormcoin Titan — UR NFT",
+  "description": "LiteForge Duel Arena UR foil NFT for LITVM Mascot, Stormcoin Titan (LITVM Mascot Series). Minted on LitVM LiteForge testnet by combining copies of the same UR card in game or via NFT Gacha. Burning this NFT in game pays 1,000 AEGIS (server-verified, once per token). Capped supply: 100 per card; LITVM Mascot series totals 410 NFT including Vanguard and Neo Fusion.",
   "image": "https://liteforge-duel-arena.pages.dev/assets/litvm-frame-stormcoin.webp",
   "external_url": "https://liteforge-duel-arena.pages.dev",
   "attributes": [
@@ -10,7 +10,7 @@
     },
     {
       "trait_type": "Series",
-      "value": "LITVM Mascot Series"
+      "value": "LITVM Mascot"
     },
     {
       "trait_type": "Rarity",
@@ -35,6 +35,14 @@
     {
       "trait_type": "DEF",
       "value": 2200
+    },
+    {
+      "trait_type": "Effect",
+      "value": "When summoned: inflict 200 damage."
+    },
+    {
+      "trait_type": "Prediction Gems Bonus",
+      "value": "2x"
     }
   ]
 }
