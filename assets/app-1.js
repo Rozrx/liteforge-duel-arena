@@ -210,7 +210,7 @@ function repairRitualDeck(deck,owned){
  return deck}
 const FUSION_BY_SERIES={myth:"typhon",gods:"allfather",dragon:"eclipsedragon",mecha:"omegaforge",litvm:"neosilverchainchampion"};
 function fusionOrdinaryQty(id){return Math.max(0,Math.floor(+((S.fusionOwned||{})[id])||0))}
-function fusionNftMine(id){return (S.nfts||[]).filter(n=>n&&n.id===id&&n.onchain&&!n.listed)}
+function fusionNftMine(id){return (S.nfts||[]).filter(n=>n&&n.id===id&&n.onchain&&!n.listed&&!n.rented)}
 function fusionUnlocked(id){
  /* Server state is the truth for logged-in accounts: fusionOwned is
     the pack copy, fusionUnlocked also includes Fusion NFT unlocks.
@@ -1967,11 +1967,12 @@ function nftMetaHTML(n){const pk=CARDS[n.id]&&CARDS[n.id].pack;
  const jenis=nftIsNeoFusion(n)?"LFLITVMF · 4x Gems":nftIsLitvm(n)?"LFLITVM":nftIsV2(n)?"NFT v2"+(nftIsFusion(n)?" · 4x Gems":""):nftIsFusion(n)?"Fusion · 4x Gems":nftIsMecha(n)?"LFMECHA":nftIsDragon(n)?"LFDRAGON":"NFT v1";
  return `<span class="nftmeta"><span>${seri}</span><span>${jenis} · #${n.token}</span></span>`}
 function burnBtnHTML(n){if(!n||!n.onchain)return "";
+ if(n.rented)return `<button class="listedbadge" data-lf-onclick="h46">◈ IN PLAYER RENT · ${esc(n.rented.status||"open")}</button>`;
  if(n.listed)return `<button class="listedbadge" data-lf-onclick="h46">◈ LISTED · ${n.listed.currency==="aegis"?AEGIS_IC+" ":""}${n.listed.price} ${n.listed.currency==="aegis"?"AEGIS":"zkLTC"}</button>`;
  return `<button class="burnbtn" data-lf-onclick="h47" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">🔥 BURN → ${AEGIS_IC} ${nftIsFusion(n)?"2,500":"1,000"} AEGIS</button>`}
-function sellBtnHTML(n){if(!n||!n.onchain||n.listed)return "";
+function sellBtnHTML(n){if(!n||!n.onchain||n.listed||n.rented)return "";
  return `<button class="sellbtn" data-lf-onclick="h48" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">◈ SELL NFT</button>`}
-function migrateBtnHTML(n){if(!n||!n.onchain||n.listed||!nftIsLegacy(n))return "";
+function migrateBtnHTML(n){if(!n||!n.onchain||n.listed||n.rented||!nftIsLegacy(n))return "";
  return `<button class="sellbtn" data-lf-onclick="h264" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">⬡ MIGRATE TO v2</button>`}
 function clearApprovalBtnHTML(n){
  try{const p=JSON.parse(localStorage.getItem("lf_pending_migrate")||"null");
@@ -5699,7 +5700,7 @@ function fusionCfg(){return LF_CFG.fusionCombine||
  {cost:1000,currency:"aegis",odds:100,cards:FUSION_FORGE_IDS,bonusMult:4,holderBonusMult:2,
   recipes:Object.fromEntries(FUSION_FORGE_IDS.map(id=>[id,CARDS[id].materials]))}}
 function fusionMatsOwned(cardId){
- return S.nfts.filter(n=>n.id===cardId&&n.onchain&&!n.listed)}
+ return S.nfts.filter(n=>n.id===cardId&&n.onchain&&!n.listed&&!n.rented)}
 function fusionActiveOrder(fid){
  return LF_FUSION.orders.find(o=>o.fusionCardId===fid&&
   (o.status==="awaiting_burns"||o.status==="voucher_issued"))}
@@ -5719,7 +5720,7 @@ async function loadFusionOrders(force){
  LF_FUSION.loading=false;
  if(ok&&S.colTab==="fusion"&&document.querySelector("#scr-collection.on"))renderCollection();
 }
-function neoForgeUrOwned(){return S.nfts.filter(n=>NEO_FORGE_UR_IDS.includes(n.id)&&n.onchain&&!n.listed)}
+function neoForgeUrOwned(){return S.nfts.filter(n=>NEO_FORGE_UR_IDS.includes(n.id)&&n.onchain&&!n.listed&&!n.rented)}
 function neoForgeLv4Total(){return NEO_FORGE_LV4_IDS.reduce((a,id)=>a+(S.owned[id]||0),0)}
 function neoForgeLv4Picks(){
  const picks=[];
@@ -6732,7 +6733,7 @@ async function renderNftMarket(){
    ${S.wallet&&S.wallet.linked?`Your wallet: <b>${shortAddr(S.wallet.addr)}</b> · AEGIS balance <b>${fmtLedgerAegis(S.token)}</b>`
     :`<button class="walletbtn" data-lf-style="margin-top:8px" data-lf-onclick="h147">CONNECT WALLET</button>`}
    <br>Sell yours below with <b>SELL NFT</b>, or from Collection → NFT Foil.</div>
-  ${(()=>{const sellable=mascotFirstNfts((S.nfts||[]).filter(n=>n.onchain&&!n.listed&&CARDS[n.id]));
+  ${(()=>{const sellable=mascotFirstNfts((S.nfts||[]).filter(n=>n.onchain&&!n.listed&&!n.rented&&CARDS[n.id]));
    return `<div class="decksec">YOUR NFTS TO SELL <small>${sellable.length} ready · tap SELL NFT</small></div>`+
    (sellable.length?`<div class="mktgrid">${sellable.map(n=>`<div class="cell">
      <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>
@@ -7176,7 +7177,7 @@ function sellNftForm(token,contract){
  const n=S.nfts.find(x=>x.token===token&&(!contract||!x.contract||
   x.contract.toLowerCase()===String(contract).toLowerCase()));
  if(!n||!n.onchain){toast("That NFT is not in your collection");sfx("error");return}
- if(n.listed){marketTab("nft");go("market",true);return}
+ if(n.listed||n.rented){marketTab("nft");go("market",true);return}
  sellCur="aegis";
  showDetail(n.id,`<div class="sellform">
   <b data-lf-style="color:#fff">◈ Sell ${esc(CARDS[n.id].name)} NFT #${token}</b>
@@ -14510,8 +14511,8 @@ function predOpenCount(){
  n+=(((PRED.tourn&&PRED.tourn.duels)||[]).filter(d=>d.myPick).length);
  return n;
 }
-function predIsHolder(){if(S.holderTier)return S.holderTier!=="free";return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&n.onchain&&!n.listed)}
-function predIsFusionHolder(){if(S.holderTier)return S.holderTier==="fusion";return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&n.onchain&&!n.listed&&nftIsFusion(n))}
+function predIsHolder(){if(S.holderTier)return S.holderTier!=="free";return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&n.onchain&&!n.listed&&!n.rented)}
+function predIsFusionHolder(){if(S.holderTier)return S.holderTier==="fusion";return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&n.onchain&&!n.listed&&!n.rented&&nftIsFusion(n))}
 function predBonusMult(){return predIsFusionHolder()?4:2}
 /* lf-security-fix-21des-round2: bonus holder dari profit NYATA —
    raw = min(stake, floor(profit)) * mult, sama dengan server.

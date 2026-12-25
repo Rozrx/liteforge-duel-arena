@@ -1999,6 +1999,16 @@ async function activeNftListing(db, contract, tokenId) {
                      'sold_pending_release','returning')`)
     .bind(contract, tokenId).first();
 }
+/* lf-sell-rented-25des (Bos: "Di rental kok bisa di sell"): NFT yang
+   sedang di Player Rent (listing aktif / sedang disewa) terkunci di
+   rent escrow — tidak boleh tampil bisa dijual/dibakar, dan server
+   menolak list-intent-nya (awaiting_escrow ownerOf masih wallet). */
+async function activeRentListing(db, contract, tokenId) {
+  return db.prepare(`SELECT * FROM nft_player_rent_listings
+    WHERE contract_address = ? AND token_id = ?
+      AND status IN ('awaiting_escrow','open','rent_pending','rented')`)
+    .bind(contract, tokenId).first().catch(() => null);
+}
 /* Move the collection record to the buyer so Collection / holder /
    burn follow the NFT. Provenance stays in the ledger + listing row. */
 async function transferNftRecord(db, listing) {
@@ -6396,6 +6406,21 @@ async function syncMirror(db, user) {
         price: l.currency === "aegis" ? l.price_tenths / 10 : fmtScaled(l.price_wei, 18) };
     }
   } catch (e) { /* pre-v10 database: no marketplace yet */ }
+  // Player Rent: tandai NFT yang sedang direntalkan keluar supaya UI
+  // tidak menawarkan SELL/BURN (NFT terkunci di rent escrow).
+  try {
+    const rented = await db.prepare(`SELECT id, contract_address, token_id,
+      status FROM nft_player_rent_listings
+      WHERE owner_id = ? AND status IN ('awaiting_escrow','open',
+        'rent_pending','rented')`).bind(user.id).all();
+    const byKey = {};
+    for (const r of rented.results || [])
+      byKey[r.contract_address.toLowerCase() + ":" + r.token_id] = r;
+    for (const n of state.nfts) {
+      const r = byKey[String(n.contract || "").toLowerCase() + ":" + n.token];
+      if (r) n.rented = { listingId: r.id, status: r.status };
+    }
+  } catch (e) { /* pre-player-rent database */ }
   if (state.deck && typeof state.deck === "object")
     for (const k of Object.keys(state.deck)) {
       if (!CARD_INFO[k]) { delete state.deck[k]; continue; }
@@ -20737,6 +20762,8 @@ export async function onRequest(context) {
         if (burned) return json({ error: "That NFT was already burned." }, 409);
         if (await activeNftListing(db, contract, tokenId))
           return json({ error: "That NFT already has an active listing." }, 409);
+        if (await activeRentListing(db, contract, tokenId))
+          return json({ error: "That NFT is in Player Rent. Cancel the rent listing first, then sell it." }, 409);
         const id = "n" + randomHex(10), now = Date.now();
         try {
           await db.prepare(`INSERT INTO nft_market_listings
