@@ -131,7 +131,7 @@ const CARDS={
  mirrorofsilverchain:{name:"Mirror of the Silverchain",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"SR",img:"litvm-mirror",desc:"When an opponent's monster declares an attack: destroy that monster.",pack:"litvm",fx:"mirror"},
  silverchaindecree:{name:"Silverchain Decree",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"litvm-decree",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"litvm",fx:"counter"},
  arenacollapse:{name:"Arena Collapse",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"litvm-collapse",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"litvm",fx:"fieldcounter"},
- silverchainveil:{name:"Silverchain Veil",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Hand Trap Card",rar:"SR",img:"litvm-veil",desc:"Hand Trap: when your opponent Summons a Level 5 or higher monster, discard this card from your hand; negate that monster's effects until the end of this turn. Limit 2.",pack:"litvm",fx:"handtrap",limit:2},
+ silverchainveil:{name:"Silverchain Veil",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Hand Trap Card",rar:"SR",img:"litvm-veil",desc:"Hand Trap: when your opponent Summons a Level 5 or higher monster, discard this card from your hand; negate that monster's effects and it loses 500 ATK until the end of this turn. Limit 2.",pack:"litvm",fx:"handtrap",limit:2},
  skylinechainrunner:{name:"LITVM Mascot, Skyline Chain Runner",kind:"monster",lv:6,atk:2350,def:1900,attr:"LIGHT",ac:"#1d6fe0",type:"Character",rar:"R",img:"litvm-runner",desc:"He runs the silver chain between the towers, and the city holds its breath.",pack:"litvm"},
  anchorchainhauler:{name:"LITVM Mascot, Anchorchain Hauler",kind:"monster",lv:4,atk:1900,def:1500,attr:"WATER",ac:"#1d6fe0",type:"Character",rar:"R",img:"litvm-anchor",desc:"He swings the harbor anchor through the ice, and the whole port wakes.",pack:"litvm"},
  embercircuitrunner:{name:"LITVM Mascot, Ember Circuit Runner",kind:"monster",lv:4,atk:1800,def:1400,attr:"FIRE",ac:"#ff5a2f",type:"Character / Effect",rar:"R",img:"litvm-ember",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
@@ -8981,7 +8981,7 @@ function handTap(i){
     +(isQuickPlay(c)?(D.me.st.some(s=>!s)?`<button class="actbtn blue" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SET QUICK-PLAY</button><span class="nftnote">Set it to activate on your opponent's turn — not the turn it was Set.</span>`:`<span class="nftnote">Spell/Trap Zones are full — cannot Set this Quick-Play.</span>`):"")
     +(c.continuous&&D.me.st.some(s=>!s)?`<button class="actbtn blue" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SET CONTINUOUS SPELL</button><span class="nftnote">Set it face-down, then activate it in a later Main Phase.</span>`:"");
   }else if(c.fx==="handtrap"){
-   acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Hand Trap — keep it in hand. When your opponent Summons a Level 5+ monster, you will be asked to discard it to negate that monster's effects until the end of the turn.</span>`;
+   acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Hand Trap — keep it in hand. When your opponent Summons a Level 5+ monster, you will be asked to discard it to negate that monster's effects${h.id==="silverchainveil"?" and make it lose 500 ATK":""} until the end of the turn.</span>`;
   }else{
    acts=D.me.st.some(s=>!s)?`<button class="actbtn" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${(c.fx==="counter"||c.fx==="fieldcounter")?"SET COUNTER TRAP":"SET TRAP"}</button>`
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Spell/Trap Zones are full</span>`;
@@ -11015,7 +11015,7 @@ async function veilCheck(summonSide,zone,id){
   D.log=CARDS[id].name+" was Summoned — activate a Hand Trap?";renderDuel();
   const _gen=_duelGen;
   const pick=await trapPrompt(opts[0].id,CARDS[id].name,false,opts,null,
-   "<b>"+esc(CARDS[id].name)+"</b> (Lv."+CARDS[id].lv+") was Summoned. Discard a Hand Trap to negate its effects until the end of this turn?");
+   "<b>"+esc(CARDS[id].name)+"</b> (Lv."+CARDS[id].lv+") was Summoned. Discard a Hand Trap to negate its effects until the end of this turn? Silverchain Veil also makes it lose 500 ATK.");
   if(!duelAlive(_gen))return true;
   if(!pick)return false;
   go=true;
@@ -11030,13 +11030,15 @@ async function veilCheck(summonSide,zone,id){
  if(!go)return false;
  sendToGrave(p,veilId);
  D.log=(defSide==="me"?"You discard":""+foeName()+" discards")+
-  " "+CARDS[veilId].name+" — "+CARDS[id].name+"'s effects are negated this turn!";
+  " "+CARDS[veilId].name+" — "+CARDS[id].name+"'s effects are negated"+(veilId==="silverchainveil"?" and it loses 500 ATK":"")+" this turn!";
  renderDuel();
  await spellCastFx(veilId,null,{side:defSide});
  if(await trapNegateCheck(defSide,veilId)){
   D.log=CARDS[veilId].name+" is negated — "+CARDS[id].name+"'s effects apply!";
   renderDuel();await sleep(420);return false}
- if(D[summonSide].monsters[zone]===m)m.negatedTurn=D.turnSeq;
+ if(D[summonSide].monsters[zone]===m){m.negatedTurn=D.turnSeq;
+  if(veilId==="silverchainveil"){m.atkMod=(m.atkMod||0)-500;
+   renderDuel();dmgPop(summonSide,"-500 ATK")}}
  renderDuel();await sleep(420);
  return true}
 async function summonFxThenVeil(side,zone,id){
@@ -13740,14 +13742,16 @@ async function pvpApplyView(view,animate){
     ["me","ai"].forEach(sd=>D[sd].monsters.forEach(m=>{if(m)m.atkMod=0}));
     renderDuel()}
    const _atkDelta=/gains 500 ATK/.test(ev.msg||"")?500
-    :/loses 800 ATK/.test(ev.msg||"")?-800:0;
-   if(_atkDelta&&["spell","trap"].includes(ev.type)){
+    :/loses 800 ATK/.test(ev.msg||"")?-800
+    :/loses 500 ATK/.test(ev.msg||"")?-500:0;
+   if(_atkDelta&&["spell","trap","summon"].includes(ev.type)){
     const sd=ev.targetMine===false?(ev.mine?"ai":"me"):(ev.mine?"me":"ai");
     let mon=Number.isInteger(ev.targetZone)?D[sd].monsters[ev.targetZone]:null;
-    if(!mon){const nm=(ev.msg||"").match(/: (.+?) (?:gains 500|loses 800) ATK/);
-     if(nm)for(const s2 of ["me","ai"]){
+    if(!mon){const nm=(ev.msg||"").match(/: (.+?) (?:gains 500|loses 800|loses 500) ATK/);
+     for(const s2 of ["me","ai"]){
       mon=D[s2].monsters.find(m=>m&&m.id&&CARDS[m.id]&&
-       CARDS[m.id].name===nm[1]);if(mon)break}}
+       ((nm&&CARDS[m.id].name===nm[1])||(ev.msg||"").includes(CARDS[m.id].name)));
+      if(mon)break}}
     if(mon){mon.atkMod=(mon.atkMod||0)+_atkDelta;renderDuel();
      dmgPop(sd,(_atkDelta>0?"+":"")+_atkDelta+" ATK")}}
    if(!_stagedDead.length)return;

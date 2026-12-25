@@ -11312,6 +11312,17 @@ function pvpAllfatherGate(state, activatorId, cardId, action) {
    tangan saat Lv.5+ di-Summon face-up. Summon belum diterapkan
    selama prompt; aktivasi Veil bisa dibalas Counter/Allfather
    summoner. Return true bila summon ditangani gate. */
+function pvpVeilFxMsg(action) {
+  return action._veilNegated
+    ? `Its effects are negated${action._veilId === "silverchainveil" ? " and it loses 500 ATK" : ""} this turn.`
+    : "";
+}
+function pvpApplyVeil(mon, state, action) {
+  if (!mon || !action._veilNegated) return;
+  mon.negatedTurn = state.turnCount;
+  if (action._veilId === "silverchainveil")
+    mon.atkMod = (mon.atkMod || 0) - 500;
+}
 function pvpVeilWorthIt(id) {
   const c = pvpCard(id);
   return !!(c.fx || FUSION_IDS.includes(id) || c.ritual || c.atk >= 2600);
@@ -11324,7 +11335,7 @@ function pvpVeilChainGate(state, summonerId, defenderId, summonedId, action, vei
     (x.setTurn === undefined || x.setTurn < state.turnCount));
   const checked = { ...action, _veilChecked: true };
   if (!af && ctrIdx < 0) {
-    pvpApplyAction(state, summonerId, { ...checked, _veilNegated: true });
+    pvpApplyAction(state, summonerId, { ...checked, _veilNegated: true, _veilId: veilId });
     return true;
   }
   if (summonerId === PVP_BOT_ID) {
@@ -11368,7 +11379,7 @@ function pvpVeilGate(state, summonerId, summonedId, action) {
     defender.hand.splice(hi, 1);
     pvpSendToGrave(defender, veilId);
     pvpEvent(state, "handtrap", defenderId, veilId,
-      `${state.names[defenderId]} discards ${pvpCard(veilId).name} — ${c.name}'s effects are negated this turn!`);
+      `${state.names[defenderId]} discards ${pvpCard(veilId).name} — ${c.name}'s effects are negated${veilId === "silverchainveil" ? " and it loses 500 ATK" : ""} this turn!`);
     return pvpVeilChainGate(state, summonerId, defenderId, summonedId, checked, veilId);
   }
   state.pending = {
@@ -11465,7 +11476,7 @@ function pvpResolvePending(state, activate) {
     defender.hand.splice(hi, 1);
     pvpSendToGrave(defender, veilId);
     pvpEvent(state, "handtrap", pend.responderId, veilId,
-      `${state.names[pend.responderId]} discards ${pvpCard(veilId).name} — ${pvpCard(pend.summonedId).name}'s effects are negated this turn!`);
+      `${state.names[pend.responderId]} discards ${pvpCard(veilId).name} — ${pvpCard(pend.summonedId).name}'s effects are negated${veilId === "silverchainveil" ? " and it loses 500 ATK" : ""} this turn!`);
     pvpVeilChainGate(state, pend.activatorId, pend.responderId,
       pend.summonedId, pend.spellAction, veilId);
     return;
@@ -11477,7 +11488,7 @@ function pvpResolvePending(state, activate) {
       if (af) {
         af.m.effTurn = state.turnCount;
         pvpEvent(state, "trap", pend.responderId, af.m.id,
-          `${pvpCard(af.m.id).name} negates ${pvpCard(veilId).name}! ${pvpCard(pend.summonedId).name}'s effects apply!`);
+          `${pvpCard(af.m.id).name} negates ${pvpCard(pend.veilId || pend.cardId).name}! ${pvpCard(pend.summonedId).name}'s effects apply!`);
         pvpApplyAction(state, pend.responderId, pend.spellAction);
         return;
       }
@@ -11488,14 +11499,14 @@ function pvpResolvePending(state, activate) {
           (ctr.setTurn === undefined || ctr.setTurn < state.turnCount)) {
         pvpSendStToGrave(summoner, pend.counterZone);
         pvpEvent(state, "trap", pend.responderId, ctr.id,
-          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(veilId).name}! ${pvpCard(pend.summonedId).name}'s effects apply!`,
+          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.veilId || pend.cardId).name}! ${pvpCard(pend.summonedId).name}'s effects apply!`,
           { fromSet: true, stZone: pend.counterZone });
         pvpApplyAction(state, pend.responderId, pend.spellAction);
         return;
       }
     }
     pvpApplyAction(state, pend.responderId,
-      { ...pend.spellAction, _veilNegated: true });
+      { ...pend.spellAction, _veilNegated: true, _veilId: pend.veilId || pend.cardId });
     return;
   }
   if (pend.stage === "flip") {
@@ -12043,10 +12054,9 @@ function pvpApplyActionInner(state, userId, action) {
     me.hand = me.hand.filter((x) => x.uid !== h.uid);
     state.summonUsed = true;
     pvpPlaceMonster(me, h.id, pos, state.turnCount, zr.zone);
-    if (pos === "atk" && action._veilNegated)
-      me.monsters[zr.zone].negatedTurn = state.turnCount;
+    if (pos === "atk") pvpApplyVeil(me.monsters[zr.zone], state, action);
     if (pos === "atk") {
-      const fxMsg = action._veilNegated ? "Its effects are negated this turn."
+      const fxMsg = action._veilNegated ? pvpVeilFxMsg(action)
         : pvpSummonFx(state, userId, h.id);
       pvpEvent(state, "summon", userId, h.id, `${myName} summoned ${c.name}!${fxMsg ? " " + fxMsg : ""}`,
         { zone: zr.zone, materials: [...chosen] }); /* lf-staging-material: bahan Tribute ditahan klien sampai event ini */
@@ -12126,8 +12136,8 @@ function pvpApplyActionInner(state, userId, action) {
     plan.sel.filter((m) => m.src === "hand")
       .forEach((m) => pvpSendToGrave(me, m.id));
     pvpPlaceMonster(me, target.id, "atk", state.turnCount, zr.zone);
-    if (action._veilNegated) me.monsters[zr.zone].negatedTurn = state.turnCount;
-    const fxMsg = action._veilNegated ? "Its effects are negated this turn."
+    pvpApplyVeil(me.monsters[zr.zone], state, action);
+    const fxMsg = action._veilNegated ? pvpVeilFxMsg(action)
       : pvpSummonFx(state, userId, target.id);
     /* lf-ritual-popup-22des (Bos: Rite of the First Dawn tidak ada
        popup kartu): jalur server dulu hanya mengirim event summon,
@@ -12158,8 +12168,8 @@ function pvpApplyActionInner(state, userId, action) {
     m.posTurn = state.turnCount;
     if (!m.faceup) { // Flip Summon: Set Defense monster rises to Attack
       m.faceup = true; m.pos = "atk";
-      if (action._veilNegated) m.negatedTurn = state.turnCount;
-      const fxMsg = action._veilNegated ? "Its effects are negated this turn."
+      pvpApplyVeil(m, state, action);
+      const fxMsg = action._veilNegated ? pvpVeilFxMsg(action)
         : pvpSummonFx(state, userId, m.id);
       pvpEvent(state, "position", userId, m.id,
         `Flip Summon! ${myName}'s ${pvpCard(m.id).name} rises in Attack Position!${fxMsg ? " " + fxMsg : ""}`,
@@ -12279,10 +12289,10 @@ function pvpApplyActionInner(state, userId, action) {
       me.monsters[zi].attacked = true;
       me.monsters[zi].noAttackTurn = state.turnCount;
       me.monsters[zi].returnExtraTurn = state.turnCount + 2;
-      if (action._veilNegated) me.monsters[zi].negatedTurn = state.turnCount;
+      pvpApplyVeil(me.monsters[zi], state, action);
     }
     pvpEvent(state, "summon", userId, h.id,
-      `Special Summon! ${myName} shuffles ${matNames.join(" + ")} into the Deck — ${c.name} descends! It cannot attack this turn; at the End Phase of your next turn it returns to the hand and Special Summons 1 Level 4 monster from the Deck.${action._veilNegated ? " Its effects are negated this turn." : ""}`,
+      `Special Summon! ${myName} shuffles ${matNames.join(" + ")} into the Deck — ${c.name} descends! It cannot attack this turn; at the End Phase of your next turn it returns to the hand and Special Summons 1 Level 4 monster from the Deck.${action._veilNegated ? " " + pvpVeilFxMsg(action) : ""}`,
       { zone: zr.zone, materials: [...zones] });
     pvpCheckEnd(state, userId);
     return null;
@@ -12321,9 +12331,9 @@ function pvpApplyActionInner(state, userId, action) {
       me.monsters[zi].noAttackTurn = state.turnCount;
       if (id === "neosilverchainchampion")
         me.monsters[zi].returnExtraTurn = state.turnCount + 2;
-      if (action._veilNegated) me.monsters[zi].negatedTurn = state.turnCount;
+      pvpApplyVeil(me.monsters[zi], state, action);
     }
-    const fxMsg = action._veilNegated ? "Its effects are negated this turn."
+    const fxMsg = action._veilNegated ? pvpVeilFxMsg(action)
       : pvpSummonFx(state, userId, id);
     pvpEvent(state, "summon", userId, id,
       id === "neosilverchainchampion"
@@ -12507,9 +12517,9 @@ function pvpApplyActionInner(state, userId, action) {
       if (zi >= 0) {
         me.monsters[zi].attacked = true;
         me.monsters[zi].noAttackTurn = state.turnCount;
-        if (action._veilNegated) me.monsters[zi].negatedTurn = state.turnCount;
+        pvpApplyVeil(me.monsters[zi], state, action);
       }
-      const fxMsg = action._veilNegated ? "Its effects are negated this turn."
+      const fxMsg = action._veilNegated ? pvpVeilFxMsg(action)
         : pvpSummonFx(state, userId, reviveId);
       pvpEvent(state, "spell", userId, h.id,
         `${c.name} Special Summons ${pvpCard(reviveId).name} from ${myName}'s Graveyard! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`,
