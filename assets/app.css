@@ -16599,3 +16599,22 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #packopen .cardback:not([class*="sleeve-"]){
   background-image:url(card-sm/card-back-v3.webp)}
 }
+
+/* lf-fusion-popup-rapi-25des (Bos 25 Des 07:32 screenshot popup Fusion):
+   nama panjang (Neo/Allfather) dulu memaksa kolom grid melebar
+   (min-width auto) sehingga kartu Typhon/Eclipse menyempit dan
+   ukuran tidak serasi; teks nama/status kepotong ellipsis dan
+   tombol Close sticky menimpa baris bawah. Kolom dikunci sama
+   lebar, semua gambar satu kotak 59/86, nama/status wrap penuh
+   dengan tinggi baris seragam, ruang bawah scroll untuk Close. */
+#detail:has(.xpanel) .detailwrap{padding-bottom:12px}
+#detail:has(.xpanel) #detailacts{position:static}
+.xpanel{box-sizing:border-box;width:min(94vw,430px);padding:14px 12px 12px}
+.xpanel .xsub{line-height:1.4;overflow-wrap:break-word}
+.xgrid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.xcell{min-width:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch}
+.xcell img.fusionframe,.xcell img.litvmfusionframe{width:100%;aspect-ratio:59/86;object-fit:fill}
+.xcell .xname{display:flex;align-items:center;justify-content:center;min-height:2.3em;
+ white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+.xcell .xreq{display:flex;align-items:flex-start;justify-content:center;min-height:2.6em;
+ line-height:1.3;white-space:normal;overflow-wrap:break-word}
