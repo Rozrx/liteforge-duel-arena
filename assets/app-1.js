@@ -7969,7 +7969,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "litvm-stormcoin":"litvm-stormcoin-besar",
  "litvm-ember":"litvm-ember-bersih1",
  "litvm-neochampion":"litvm-neo-mat1" /* lf-holo-neo-kembali-25des (Bos 25 Des 21:34 animasi summon hologram kembalikan): hologram Neo sebelum kristal, nama baru anti-cache */,
- "litvm-vanguard":"litvm-vanguard-bos1" /* lf-vanguard-bos-26des (Bos pasang gambar Vanguard-nya): hologram/summon karakter rantai api sama kartu 025 */,
+ "litvm-vanguard":"litvm-vanguard-bos2" /* lf-vanguard-bos-26des (Bos pasang gambar Vanguard-nya): hologram/summon karakter rantai api sama kartu 025 */,
  /* lf-holo-maskot-revamp7-25des (Bos 25 Des 07:19 "Ok lah" sesudah preview arena asli 3 zona): 7 hologram lama disamakan kartu revamp, transparan 512/320, nama baru anti-cache; ukuran serasi di HOLO_FIT. */
  /* lf-holo-sovereign-kembali-25des (Bos 25 Des 21:50 "Kembalikan"): hologram Sovereign kembali semula revamp1 sesudah kartu 001 dikembalikan, transparan 512/320; ukuran tetap HOLO_FIT 1,20x. */
  "litvm-sovereign":"litvm-sovereign-revamp1",
@@ -8298,7 +8298,7 @@ function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
    Vanguard, Brand, Tesseract kurang ke bawah, "Ok" preview meja):
    ukuran tetap, geserY +11 poin (turun ~11-12px HP390), kaki di atas
    nameplate. */
-const HOLO_FIT={"litvm-sovereign":[1.2,0,-0.55],"litvm-tesseract":[1.28,0,-0.58],"litvm-guardian":[1.25,0,6],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-1.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,27.5],"litvm-vanguard":[1.25,0,6],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.08,0,-1]};
+const HOLO_FIT={"litvm-sovereign":[1.2,0,-0.55],"litvm-tesseract":[1.28,0,-0.58],"litvm-guardian":[1.25,0,6],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-1.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,27.5],"litvm-vanguard":[1.28,0,8],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.08,0,-1]};
 /* lf-holo-audit-semua: zona kartu turun persisten antar-renderDuel;
    kelas DOM saja hilang saat baris zona digambar ulang, hologram+
    nameplate lalu muncul menimpa kartu besar yang masih turun. */
