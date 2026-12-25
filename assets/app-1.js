@@ -7958,7 +7958,8 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "embertoken-hammer-v5":"embertoken-hammer-v9", /* lf-embertoken-versi-lain (Bos 21 Des 02:15 ok): kartu versi lain pose beda + hologram hammer/spear revamp transparan badan utuh, HD 1024/512 */
  "embertoken-spear-v5":"embertoken-spear-v9",
  /* lf-holo-maskot-bersih-25des (Bos 25 Des 06:50 "G apap" sesudah preview meja arena): hologram bersih Phantom/Stormcoin besar/Ember/Neo/Vanguard pilihan Bos, transparan 512/320, nama baru anti-cache. */
- "litvm-phantom":"litvm-phantom-bersih1",
+ /* lf-holo-phantom-ungu-25des (Bos 25 Des 21:19 "Ok" preview meja): hologram Phantom ikut kartu 002 ungu-perak gambar Bos, transparan 512/320, nama baru anti-cache; ukuran tetap HOLO_FIT 1,08x. */
+ "litvm-phantom":"litvm-phantom-ungu1",
  "litvm-stormcoin":"litvm-stormcoin-besar",
  "litvm-ember":"litvm-ember-bersih1",
  "litvm-neochampion":"litvm-neo-bersih1",
