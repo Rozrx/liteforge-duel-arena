@@ -8166,7 +8166,9 @@ function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
    monster sama tinggi visualnya, kakinya sejajar, badannya tepat di
    tengah kolom, dan lebarnya tidak lewat kotak hologramnya. */
 /* lf-holo-maskot-revamp7-25des: faktor ukuran serasi pilihan Bos di arena asli 3 zona (001/004 besar, 015 besar, 014/016/018 kecil). */
-const HOLO_FIT={"litvm-sovereign":[1.12,0,-5.55],"litvm-tesseract":[1.12,0,-5.58],"litvm-guardian":[1,0,0],"litvm-runner":[0.9,0,4.49],"litvm-knight":[1.18,0,-8.37],"litvm-anchor":[1.02,0,-0.93],"litvm-sprout":[0.75,0,11.08]};
+/* lf-holo-neo-besar-25des (Bos 25 Des 14:29 "Ok" preview meja 01d):
+   Neo +40% dan diturunkan sampai kakinya di atas nameplate. */
+const HOLO_FIT={"litvm-sovereign":[1.12,0,-5.55],"litvm-tesseract":[1.12,0,-5.58],"litvm-guardian":[1,0,0],"litvm-runner":[0.9,0,4.49],"litvm-knight":[1.18,0,-8.37],"litvm-anchor":[1.02,0,-0.93],"litvm-sprout":[0.75,0,11.08],"litvm-neochampion":[1.4,0,6.5]};
 /* lf-holo-audit-semua: zona kartu turun persisten antar-renderDuel;
    kelas DOM saja hilang saat baris zona digambar ulang, hologram+
    nameplate lalu muncul menimpa kartu besar yang masih turun. */
