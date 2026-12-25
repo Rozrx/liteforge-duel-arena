@@ -104,8 +104,8 @@ const NFT_LITVM_CONTRACT_ADDRESS = "0x57C306a529725E14854a52ef4F53d1BF5588c0bd";
    LFNFT/LFLITVM/LFFUSION yang immutable, jadi instance
    LiteForgeNFTv2 sendiri khusus Neo Silverchain Champion,
    cap voucher 10 (sama Fusion lain), owner Safe, signer server.
-   Forge Neo tetap BELUM dibuka untuk pemain; kontrak ini hanya
-   wadah NFT-nya. Alamat = CREATE signer nonce 6, diverifikasi
+   Forge Neo dibuka Bos 25 Des: burn 1 UR LITVM Mascot NFT +
+   2 kartu Lv.4 LITVM Mascot. Alamat = CREATE signer nonce 6, diverifikasi
    endpoint dev sekali pakai sebelum voucher terbit. */
 const NFT_NEO_FUSION_CONTRACT_ADDRESS = "0x020Ee5AD8BA4ee1033dC82e50135c0c160129032"; // LFLITVMF, owner Safe, cap 10
 const NFT_NEO_FUSION_NAME = "LiteForge LITVM Fusion NFT";
@@ -124,7 +124,14 @@ const ALL_UR_CARDS = [...UR_CARDS, ...DRAGON_CARDS, ...MECHA_CARDS,
 const FUSION_CARDS = ["typhon", "allfather", "eclipsedragon", "omegaforge",
   "neosilverchainchampion"];
 const FUSION_FORGE_CARDS = ["typhon", "allfather", "eclipsedragon",
-  "omegaforge"]; // Neo Fusion NFT forge recipe belum ditentukan Bos
+  "omegaforge", "neosilverchainchampion"];
+/* lf-forge-neo-25des (Bos 25 Des "Ok lah"): resep Fusion NFT Neo =
+   burn 1 UR LITVM Mascot NFT (Sovereign/Phantom/Stormcoin, on-chain)
+   + burn 2 kartu Lv.4 LITVM Mascot dari koleksi. Tanpa AEGIS:
+   resep yang Bos setujui persis itu. Cap LFLITVMF tetap 10. */
+const NEO_FORGE_UR_CARDS = [...LITVM_CARDS];
+const NEO_FORGE_LV4_CARDS = ["brandsguardian", "anchorchainhauler",
+  "embercircuitrunner"];
 /* Ordinary Fusion cards (Bos 20 Des): NOT in any Shop pack
    (normal/premium/box, Coin/AEGIS/zkLTC). The only pull source is
    the NFT Gacha Box (0.10 zkLTC): 10% per Box for 1 random Fusion
@@ -144,6 +151,9 @@ const FUSION_RECIPES = {
   allfather: ["zeus", "odin"],
   eclipsedragon: ["aurelion", "voidragon"],
   omegaforge: ["aegisprime", "voidreaper"],
+  // Neo: daftar ini = pilihan UR (salah satu), bukan semua dibakar;
+  // 2 Lv.4-nya di NEO_FORGE_LV4_CARDS. Jalur order Neo khusus.
+  neosilverchainchampion: [...NEO_FORGE_UR_CARDS],
 };
 /* Bahan SUMMON dipisah dari resep forge NFT: Neo Contact Fusion
    memakai salah satu dari 3 UR LITVM Mascot + 2 Lv.4. */
@@ -223,7 +233,8 @@ function cardValidOnContract(cardId, contract) {
     return LITVM_CARDS.includes(cardId);
   if (c === NFT_V2_CONTRACT_ADDRESS)
     return [...UR_CARDS, ...DRAGON_CARDS, ...MECHA_CARDS]
-      .includes(cardId) || FUSION_FORGE_CARDS.includes(cardId);
+      .includes(cardId) || (FUSION_FORGE_CARDS.includes(cardId) &&
+        cardId !== "neosilverchainchampion"); // Neo hanya LFLITVMF
   return legacyContractForCard(cardId) === c;
 }
 function canonicalNftContract(addr) {
@@ -333,7 +344,9 @@ const NFT_MARKET_ZKLTC_MAX_WEI = 10000000000000000000n; // 10 zkLTC
    Harga AEGIS in-game, debit atomik + split revenue
    Marketplace 20 burn / 60 treasury / 20 Holder Pool. Sewa kartu
    yang sama memperpanjang dari expiry aktif, tidak tumpang tindih. */
-const NFT_RENT_CARDS = [...ALL_UR_CARDS, ...FUSION_FORGE_CARDS];
+const NFT_RENT_CARDS = [...ALL_UR_CARDS,
+  ...FUSION_FORGE_CARDS.filter((id) => id !== "neosilverchainchampion")];
+  // Neo belum masuk Rent treasury (whitelist LFLITVMF belum)
 const NFT_RENT_DURATIONS = [1, 7, 30];
 const NFT_RENT_BONUS_MULT = 2;            // sewa Fusion pun maks 2x (holder Fusion asli 4x)
 const NFT_RENT_BONUS_DAILY_CAP = 500;     // cap bonus Gems sewa/hari (biasa 1.000, Fusion asli 2.000)
@@ -979,6 +992,9 @@ function publicConfig() {
     fusionCombine: { cost: FUSION_COMBINE_COST, currency: "aegis",
       aegisCost: FUSION_COMBINE_COST, odds: FUSION_COMBINE_ODDS,
       cards: FUSION_FORGE_CARDS, recipes: FUSION_RECIPES,
+      neoForge: { urCards: NEO_FORGE_UR_CARDS,
+        lv4Cards: NEO_FORGE_LV4_CARDS, lv4Count: 2, aegisCost: 0,
+        contractAddress: NFT_NEO_FUSION_CONTRACT_ADDRESS },
       bonusMult: FUSION_BONUS_MULT, holderBonusMult: PRED_BONUS_MULT,
       contractAddress: NFT_V2_CONTRACT_ADDRESS },
     dragonCards: DRAGON_CARDS,
@@ -8342,7 +8358,11 @@ async function completeFusionOrder(db, user, voucher) {
 }
 function fusionOrderPublic(o, voucher) {
   if (!o) return null;
+  const neoLv4 = o.fusion_card_id === "neosilverchainchampion" &&
+    String(o.mat2_card_id || "").startsWith("lv4:")
+    ? String(o.mat2_card_id).slice(4).split("+") : null;
   return { id: o.id, fusionCardId: o.fusion_card_id, wallet: o.wallet,
+    neoLv4Cards: neoLv4,
     materials: [
       { slot: 1, cardId: o.mat1_card_id, contractAddress: o.mat1_contract,
         tokenId: o.mat1_token_id, burnTxHash: o.mat1_burn_tx,
@@ -8362,6 +8382,9 @@ function fusionOrderPublic(o, voucher) {
     createdAt: o.created_at, updatedAt: o.updated_at };
 }
 async function fusionVoucherFor(db, user, order) {
+  const targetContract = contractForCard(order.fusion_card_id);
+  // Neo -> LFLITVMF, Fusion lain -> LFNFT v2. Tanda tangan voucher
+  // mengikat kontrak ini; baris DB wajib kontrak yang sama.
   // Exactly one live voucher per order: reuse while valid, reissue
   // only after expiry (old one marked expired so it can never mint).
   if (order.voucher_id) {
@@ -8388,11 +8411,11 @@ async function fusionVoucherFor(db, user, order) {
         SET status = 'pending', contract_address = ?, expiry = ?,
             signature = ?
         WHERE id = ? AND status IN ('pending','expired')`)
-        .bind(NFT_V2_CONTRACT_ADDRESS, expiry0, signature0, v.id).run();
+        .bind(targetContract, expiry0, signature0, v.id).run();
       await db.prepare(`UPDATE fusion_combine_orders
         SET status = 'voucher_issued', updated_at = ? WHERE id = ?`)
         .bind(Date.now(), order.id).run();
-      return { id: v.id, contractAddress: NFT_V2_CONTRACT_ADDRESS,
+      return { id: v.id, contractAddress: targetContract,
         chainId: CHAIN_ID, to: v.wallet, cardId: v.card_id,
         nonce: v.nonce, expiry: expiry0, signature: signature0,
         status: "pending", tokenId: null };
@@ -8412,7 +8435,7 @@ async function fusionVoucherFor(db, user, order) {
     (user_id, wallet, card_id, nonce, expiry, signature, status, created_at, contract_address)
     VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
     .bind(user.id, order.wallet, order.fusion_card_id, nonce, expiry,
-      signature, Date.now(), NFT_V2_CONTRACT_ADDRESS).run();
+      signature, Date.now(), targetContract).run();
   const vrow = await db.prepare("SELECT * FROM mint_vouchers WHERE nonce = ?")
     .bind(nonce).first();
   if (!vrow) return null;
@@ -8424,14 +8447,14 @@ async function fusionVoucherFor(db, user, order) {
   if (upd.meta && upd.meta.changes === 1)
     await ledger(db, user.id, "fusion_voucher_issued",
       { orderId: order.id, fusionCardId: order.fusion_card_id,
-        voucherId: vrow.id, contract: NFT_V2_CONTRACT_ADDRESS });
+        voucherId: vrow.id, contract: targetContract });
   order.voucher_id = vrow.id;
   order.status = "voucher_issued";
   if (vrow.status === "pending" &&
-      canonicalNftContract(vrow.contract_address) !== NFT_V2_CONTRACT_ADDRESS)
+      canonicalNftContract(vrow.contract_address) !== targetContract)
     return convertPendingVoucherToV2(db, vrow);
   return voucherPublic(vrow, canonicalNftContract(vrow.contract_address) ||
-    NFT_V2_CONTRACT_ADDRESS);
+    targetContract);
 }
 /* Verify one material burn tx on-chain. Returns {ok} or {error,status}.
    Same fail-closed checks as the ordinary NFT burn claim. */
@@ -17850,7 +17873,11 @@ export async function onRequest(context) {
        Player burns each material on-chain (value 0, gas only, no
        approvals); server verifies each burn; then exactly one Fusion
        mint voucher is issued. 100% success. Cancel refunds AEGIS only
-       before any material burn. */
+       before any material burn.
+       Neo (Bos 25 Des): 1 UR LITVM Mascot NFT dibakar on-chain +
+       2 kartu Lv.4 LITVM Mascot dibakar dari koleksi saat order
+       dibuat (atomik, mat2_burn_tx='lv4-burned'), tanpa AEGIS.
+       Cancel sebelum UR dibakar mengembalikan 2 kartu Lv.4. */
     if (route === "fusion-combine/order" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
@@ -17861,9 +17888,19 @@ export async function onRequest(context) {
       const fusionCardId = String(body.fusionCardId || "");
       const recipe = Object.hasOwn(FUSION_RECIPES, fusionCardId) ? FUSION_RECIPES[fusionCardId] : null;
       if (!recipe) return json({ error: "Pick a Fusion monster." }, 400);
+      const isNeoForge = fusionCardId === "neosilverchainchampion";
+      const lv4In = isNeoForge
+        ? (Array.isArray(body.lv4Cards) ? body.lv4Cards.map(String) : [])
+        : [];
+      if (isNeoForge && (lv4In.length !== 2 ||
+          lv4In.some((id) => !NEO_FORGE_LV4_CARDS.includes(id))))
+        return json({ error: "Pick exactly 2 Level 4 LITVM Mascot cards (Brand's Guardian, Anchorchain Hauler or Ember Circuit Runner)." }, 400);
+      const lv4Cards = [...lv4In].sort();
       const matsIn = Array.isArray(body.materials) ? body.materials : [];
-      if (matsIn.length !== 2)
-        return json({ error: "Pick exactly the 2 material NFTs." }, 400);
+      if (matsIn.length !== (isNeoForge ? 1 : 2))
+        return json({ error: isNeoForge
+          ? "Pick exactly 1 UR LITVM Mascot NFT."
+          : "Pick exactly the 2 material NFTs." }, 400);
       const wallet = await linkedWallet(db, user.id);
       if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
       const signerKey = await signerKeyValidated();
@@ -17883,16 +17920,23 @@ export async function onRequest(context) {
           .bind(user.id, tokenId, CONTRACT_ADDRESS, contract).first();
         if (!record)
           return json({ error: "A material NFT is not in this account's collection." }, 404);
-        const slot = recipe.indexOf(record.card_id);
+        const slot = isNeoForge
+          ? (NEO_FORGE_UR_CARDS.includes(record.card_id) ? 0 : -1)
+          : recipe.indexOf(record.card_id);
         if (slot < 0 || !cardValidOnContract(record.card_id, contract))
-          return json({ error: "Materials must be exactly " +
-            recipe.join(" + ") + " for this Fusion." }, 400);
+          return json({ error: isNeoForge
+            ? "Material must be 1 UR LITVM Mascot NFT (Silverchain Sovereign, Void Circuit Phantom or Stormcoin Titan)."
+            : "Materials must be exactly " +
+              recipe.join(" + ") + " for this Fusion." }, 400);
         if (slots[slot])
           return json({ error: "Pick one NFT of each material card." }, 400);
         if (record.wallet.toLowerCase() !== wallet.address.toLowerCase())
           return json({ error: "A material NFT was minted to a different wallet than the one linked now." }, 409);
         slots[slot] = { contract, tokenId, cardId: record.card_id };
       }
+      if (isNeoForge && slots[0])
+        slots[1] = { contract: "lv4-cards", tokenId: 0,
+          cardId: "lv4:" + lv4Cards.join("+") };
       if (!slots[0] || !slots[1])
         return json({ error: "Materials must be exactly " + recipe.join(" + ") + "." }, 400);
       // Idempotent retry: same materials already in an active order.
@@ -17916,8 +17960,17 @@ export async function onRequest(context) {
         return json({ error: "Could not verify NFT v2 supply. Nothing was charged — try again shortly." }, 503);
       if (fusionCapLeft <= 0)
         return json({ error: "This Fusion NFT has reached its capped supply. Nothing was charged and no material was burned." }, 409);
+      // Order aktif yang belum jadi voucher ikut memesan cap, supaya
+      // bahan tidak terbakar untuk voucher yang tak bisa terbit.
+      const activeForge = await db.prepare(
+        `SELECT COUNT(*) AS n FROM fusion_combine_orders
+         WHERE fusion_card_id = ? AND status = 'awaiting_burns'`)
+        .bind(fusionCardId).first().catch(() => null);
+      if (activeForge && fusionCapLeft - (activeForge.n || 0) <= 0)
+        return json({ error: "This Fusion NFT capped supply is fully reserved by active forge orders. Nothing was charged and no material was burned." }, 409);
       // Materials must be unburned, unlisted, unreserved, owned on-chain.
-      for (const m of slots) {
+      // Neo slot 2 = kartu Lv.4 koleksi, bukan NFT: tanpa cek on-chain.
+      for (const m of (isNeoForge ? slots.slice(0, 1) : slots)) {
         const burned = await db.prepare(
           `SELECT status FROM nft_burn_claims_v2
            WHERE contract_address = ? AND token_id = ?`)
@@ -17944,11 +17997,12 @@ export async function onRequest(context) {
         if (card !== m.cardId)
           return json({ error: "On-chain material card does not match this account's record." }, 400);
       }
+      const costTenths = isNeoForge ? 0 : FUSION_COMBINE_COST_TENTHS;
       const econ = await ensureEconomy(db, user);
-      if ((econ.token_tenths || 0) < FUSION_COMBINE_COST_TENTHS)
+      if ((econ.token_tenths || 0) < costTenths)
         return json({ error: `Need ${FUSION_COMBINE_COST.toLocaleString()} AEGIS for Fusion (you have ${((econ.token_tenths || 0) / 10).toLocaleString()}).` }, 400);
       const req = await econRequestBegin(db, user.id, body.requestId,
-        "fusion-combine-order", { fusionCardId,
+        "fusion-combine-order", { fusionCardId, lv4Cards,
           materials: slots.map((m) => [m.contract, m.tokenId]) });
       if (req.error) return json({ error: req.error }, req.status);
       if (req.replay) {
@@ -17964,34 +18018,45 @@ export async function onRequest(context) {
         await econRequestPlan(db, user.id, req, plan); }
       const id = plan.orderId, now = Date.now();
       const gate = econGate(user.id, req).sql;
+      const lv4Counts = {};
+      for (const cid0 of lv4Cards) lv4Counts[cid0] = (lv4Counts[cid0] || 0) + 1;
+      const lv4Prereq = Object.entries(lv4Counts).map(([cid, n]) =>
+        `EXISTS (SELECT 1 FROM cards_owned WHERE user_id = ${user.id}
+          AND card_id = '${cid}' AND qty >= ${n})`).join(" AND ");
       const stmts = [
         econRequestDoneStmt(db, user.id, req, { ok: true, orderId: id },
           `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-            AND token_tenths >= ${FUSION_COMBINE_COST_TENTHS})`),
+            AND token_tenths >= ${costTenths})` +
+            (lv4Prereq ? ` AND ${lv4Prereq}` : "")),
         db.prepare(`INSERT INTO fusion_combine_orders
           (id, user_id, wallet, fusion_card_id,
            mat1_contract, mat1_token_id, mat1_card_id,
-           mat2_contract, mat2_token_id, mat2_card_id,
+           mat2_contract, mat2_token_id, mat2_card_id, mat2_burn_tx,
            coin_cost, cost_currency, aegis_cost_tenths,
            status, created_at, updated_at)
-          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'aegis', ?,
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'aegis', ?,
             'awaiting_burns', ?, ? WHERE ${gate}`)
           .bind(id, user.id, wallet.address, fusionCardId,
             slots[0].contract, slots[0].tokenId, slots[0].cardId,
             slots[1].contract, slots[1].tokenId, slots[1].cardId,
-            FUSION_COMBINE_COST_TENTHS, now, now),
+            isNeoForge ? "lv4-burned" : null,
+            costTenths, now, now),
       ];
-      for (const [i, m] of slots.entries())
+      for (const [i, m] of (isNeoForge ? slots.slice(0, 1) : slots).entries())
         stmts.push(db.prepare(`INSERT INTO fusion_material_reservations
           (contract_address, token_id, order_id, slot, created_at)
           SELECT ?, ?, ?, ?, ? WHERE ${gate}`)
           .bind(m.contract, m.tokenId, id, i + 1, now));
+      for (const [cid, n] of Object.entries(lv4Counts))
+        stmts.push(db.prepare(`UPDATE cards_owned SET qty = qty - ?
+          WHERE user_id = ? AND card_id = ? AND qty >= ? AND ${gate}`)
+          .bind(n, user.id, cid, n));
       stmts.push(gatedBalanceStmt(db, user.id, req, "token_tenths",
-        -FUSION_COMBINE_COST_TENTHS));
+        -costTenths));
       stmts.push(gatedLedgerStmt(db, user.id, req, "fusion_combine_order",
-        { orderId: id, fusionCardId, aegis: FUSION_COMBINE_COST,
+        { orderId: id, fusionCardId, aegis: costTenths / 10,
           currency: "aegis", odds: FUSION_COMBINE_ODDS,
-          bonusMult: FUSION_BONUS_MULT,
+          bonusMult: FUSION_BONUS_MULT, lv4Cards,
           materials: slots.map((m) => ({ cardId: m.cardId,
             contract: m.contract, tokenId: m.tokenId })) }));
       let res;
@@ -18002,7 +18067,9 @@ export async function onRequest(context) {
       }
       if (!res[0].meta || res[0].meta.changes !== 1) {
         await econRequestAbort(db, user.id, req);
-        return json({ error: "Not enough AEGIS on the server." }, 409);
+        return json({ error: isNeoForge
+          ? "Your Level 4 Mascot cards changed. Nothing was burned — refresh and try again."
+          : "Not enough AEGIS on the server." }, 409);
       }
       const order = await db.prepare(
         "SELECT * FROM fusion_combine_orders WHERE id = ?").bind(id).first();
@@ -18177,7 +18244,11 @@ export async function onRequest(context) {
         return json({ ok: true, already: true,
           order: fusionOrderPublic(order, null),
           state: await syncMirror(db, user) });
-      if (order.mat1_burn_tx || order.mat2_burn_tx ||
+      const isNeoOrder =
+        order.fusion_card_id === "neosilverchainchampion";
+      // Neo: mat2_burn_tx='lv4-burned' sejak order dibuat; cancel
+      // tetap boleh selama UR NFT belum dibakar, Lv.4 dikembalikan.
+      if (order.mat1_burn_tx || (!isNeoOrder && order.mat2_burn_tx) ||
           order.status === "voucher_issued" || order.status === "completed")
         return json({ error: "A material NFT is already burned — this Fusion cannot be cancelled. Resume it instead." }, 409);
       const req = await econRequestBegin(db, user.id,
@@ -18190,16 +18261,38 @@ export async function onRequest(context) {
             `EXISTS (SELECT 1 FROM fusion_combine_orders
               WHERE id = '${order.id.replace(/'/g, "")}' AND user_id = ${user.id}
                 AND status = 'awaiting_burns'
-                AND mat1_burn_tx IS NULL AND mat2_burn_tx IS NULL)`),
+                AND mat1_burn_tx IS NULL
+                ${isNeoOrder ? "" : "AND mat2_burn_tx IS NULL"})`),
           db.prepare(`UPDATE fusion_combine_orders
             SET status = 'cancelled', updated_at = ?
             WHERE id = ? AND status = 'awaiting_burns'
-              AND mat1_burn_tx IS NULL AND mat2_burn_tx IS NULL AND ${gate}`)
+              AND mat1_burn_tx IS NULL
+              ${isNeoOrder ? "" : "AND mat2_burn_tx IS NULL"} AND ${gate}`)
             .bind(Date.now(), order.id),
           db.prepare(`DELETE FROM fusion_material_reservations
             WHERE order_id = ? AND ${gate}`).bind(order.id),
         ];
-        if (order.cost_currency === "aegis") {
+        if (isNeoOrder) {
+          const lv4Back = String(order.mat2_card_id || "")
+            .startsWith("lv4:")
+            ? String(order.mat2_card_id).slice(4).split("+")
+              .filter((cid) => NEO_FORGE_LV4_CARDS.includes(cid))
+            : [];
+          const backCounts = {};
+          for (const cid of lv4Back)
+            backCounts[cid] = (backCounts[cid] || 0) + 1;
+          for (const [cid, n] of Object.entries(backCounts))
+            stmts.push(db.prepare(`INSERT INTO cards_owned
+              (user_id, card_id, qty) SELECT ?, ?, ? WHERE ${gate}
+              ON CONFLICT(user_id, card_id)
+              DO UPDATE SET qty = qty + excluded.qty`)
+              .bind(user.id, cid, n));
+          stmts.push(gatedLedgerStmt(db, user.id, req,
+            "fusion_combine_cancelled",
+            { orderId: order.id, fusionCardId: order.fusion_card_id,
+              aegisRefunded: 0, lv4Refunded: lv4Back,
+              currency: "aegis" }));
+        } else if (order.cost_currency === "aegis") {
           stmts.push(db.prepare(`UPDATE economy
             SET token_tenths = token_tenths + ?, updated_at = ?
             WHERE user_id = ? AND ${gate}

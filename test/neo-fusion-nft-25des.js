@@ -1,5 +1,5 @@
 /* Neo Fusion NFT (Bos dev testnet 25 Des): kontrak LFLITVMF khusus
-   Neo cap 10, forge pemain tetap belum dibuka, voucher dev sekali
+   Neo cap 10, forge pemain dibuka Bos 25 Des (1 UR + 2 Lv4), voucher dev sekali
    pakai hanya akun rozrx. node test/neo-fusion-nft-25des.js */
 const fs = require("fs"); const path = require("path");
 let pass = 0, fail = 0;
@@ -26,10 +26,9 @@ ck("Fusion unlock mengenal Neo",
 ck("holder tier + Holder Pool menghitung LFLITVMF",
   srv.includes("NFT_NEO_FUSION_CONTRACT_ADDRESS]") &&
   srv.includes("fusion += balOf(neoOut)"));
-ck("forge Neo tetap belum dibuka untuk pemain",
-  srv.includes('const FUSION_FORGE_CARDS = ["typhon", "allfather", "eclipsedragon",') &&
-  !/FUSION_FORGE_CARDS = \[[^\]]*neosilverchainchampion/.test(srv) &&
-  app.includes('const FUSION_FORGE_IDS=["typhon","allfather","eclipsedragon","omegaforge"]'));
+ck("forge Neo dibuka untuk pemain (Bos 25 Des)",
+  /FUSION_FORGE_CARDS = \[[^\]]*"neosilverchainchampion"\]/.test(srv) &&
+  app.includes('"omegaforge","neosilverchainchampion"]'));
 ck("endpoint dev sekali pakai sudah dihapus sesudah Bos mint terverifikasi",
   !srv.includes("dev/neo-fusion-grant-25des") &&
   !srv.includes("c1066e95ff60d21225fe9d44059d80a0bb6f18c63c4fa7e8c5ed89972ae6ed98") &&

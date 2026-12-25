@@ -175,7 +175,9 @@ const STARTER={pegasus:2,harpy:2,amaterasu:2,pyrewing:2,emberwhelp:2,pyrejet:2,e
 const ATTR_ICON={LIGHT:"☀",DARK:"☾",FIRE:"♨",WATER:"≈",EARTH:"◆",SPELL:"✦",TRAP:"✧"};
 let S={gems:1000,coin:50,owned:{...STARTER},deck:{...STARTER},fusionOwned:{},fusionUnlocked:[],nftRentals:[],wins:0,losses:0,pack:"litvm",sound:true,music:true,homeBgmVolume:45,bgmStyle:"dark",filter:"all",deckFilter:"all",deckSearch:"",deckSortMode:"atk",marketTab:"buy",shopTab:"shop",itemCat:"emote",shopRar:"all",banner:"litvm",history:[],colTab:"coin",wallet:null,nfts:[],nftSeq:0,minting:false,rp:0,story:0,missions:null,name:"Guest",avatar:"assets/default-avatar.webp",profTab:"overview",predTab:"market",token:0,predStake:0,predTokenStake:0,predHist:[]};
 const FUSION_IDS=["typhon","allfather","eclipsedragon","omegaforge","neosilverchainchampion"];
-const FUSION_FORGE_IDS=["typhon","allfather","eclipsedragon","omegaforge"]; /* Neo Fusion NFT forge recipe belum ditentukan Bos: ordinary Extra Deck saja, jangan janjikan resep NFT */
+const FUSION_FORGE_IDS=["typhon","allfather","eclipsedragon","omegaforge","neosilverchainchampion"]; /* lf-forge-neo-25des Bos: Neo burn 1 UR maskot NFT + 2 Lv.4 maskot, tanpa AEGIS, cap LFLITVMF 10 */
+const NEO_FORGE_UR_IDS=["silverchainsovereign","voidcircuitphantom","stormcointitan"];
+const NEO_FORGE_LV4_IDS=["brandsguardian","anchorchainhauler","embercircuitrunner"];
 const BASE_CARD_IDS=Object.keys(CARDS).filter(id=>!CARDS[id].fusion&&!CARDS[id].token); /* 116 kartu utama (maskot 24 + 4 seri x23); +5 Fusion chase Extra Deck, Token bukan kartu koleksi */
 /* Definisi kartu beku (Mat 20 Des: ATK terbawa antar-duel): modifier
    duel hanya hidup di instance monster (atkMod), definisi global
@@ -4922,7 +4924,7 @@ function renderShop(){
    <p>Extra Deck holds <b>1 copy</b>. Duplicates above 1 burn for <b>1,000 Gems</b> each under the daily duplicate cap. Owning a matching <b>Fusion NFT</b> also unlocks its ordinary card where Fusion NFT forge is open.</p></div>`})()}
   <div class="panel premium shopfusion"><h3>◈ NFT Fusion — 4x Prediction Gems</h3>
    <p>Burn 2 material UR NFTs + <b>${AEGIS_IC} 1,000 AEGIS</b> → 1 Fusion NFT, <b>100% success</b>. Fusion holders win Prediction Gems <b>4x</b> (UR NFT 2x).</p>
-   <div class="shopfusion-recipes"><div class="shopfusion-row"><b>Neo Silverchain Champion</b><span>Fusion NFT forge not open yet — ordinary Extra Deck card from NFT Gacha Box</span><em>ATK 3,400</em></div>${FUSION_FORGE_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>${fusionMatNames(id)}</span><em>ATK ${CARDS[id].atk.toLocaleString("en-US")}</em></div>`).join("")}</div>
+   <div class="shopfusion-recipes"><div class="shopfusion-row"><b>Neo Silverchain Champion</b><span>Burn 1 UR LITVM Mascot NFT + 2 Lv.4 LITVM Mascot cards · no AEGIS · cap 10</span><em>ATK 3,400</em></div>${FUSION_FORGE_IDS.filter(id=>id!=="neosilverchainchampion").map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>${fusionMatNames(id)}</span><em>ATK ${CARDS[id].atk.toLocaleString("en-US")}</em></div>`).join("")}</div>
    <button class="bigbtn shopfusion-btn" data-lf-onclick="h18">GO TO FUSION · 1,000 AEGIS · 100%</button></div>
   <div class="rarfilter" role="tablist" aria-label="Filter by rarity">${[["all","All Cards"],["UR","★ Ultra Rare"],["SR","Super Rare"],["R","Rare"]].map(([r,l])=>`<button class="${S.shopRar===r?"on":""}" data-lf-onclick="h111" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(r)]))}">${l}</button>`).join("")}</div>
   ${Object.entries(PACKS).map(([k,pk])=>{const all=BASE_CARD_IDS.filter(id=>CARDS[id].pack===k);
@@ -5629,6 +5631,23 @@ async function loadFusionOrders(force){
  LF_FUSION.loading=false;
  if(ok&&S.colTab==="fusion"&&document.querySelector("#scr-collection.on"))renderCollection();
 }
+function neoForgeUrOwned(){return S.nfts.filter(n=>NEO_FORGE_UR_IDS.includes(n.id)&&n.onchain&&!n.listed)}
+function neoForgeLv4Total(){return NEO_FORGE_LV4_IDS.reduce((a,id)=>a+(S.owned[id]||0),0)}
+function neoForgeLv4Picks(){
+ const picks=[];
+ for(const key of ["lv4a","lv4b"]){
+  const idx=LF_FUSION.sel["neosilverchainchampion:"+key];
+  if(Number.isInteger(idx)&&NEO_FORGE_LV4_IDS[idx])picks.push(NEO_FORGE_LV4_IDS[idx]);
+ }
+ if(picks.length===2){
+  const cnt={};picks.forEach(id=>cnt[id]=(cnt[id]||0)+1);
+  if(Object.entries(cnt).every(([id,n])=>(S.owned[id]||0)>=n))return picks;
+ }
+ const auto=[];
+ for(const id of NEO_FORGE_LV4_IDS)
+  for(let i=0;i<Math.min(2,S.owned[id]||0)&&auto.length<2;i++)auto.push(id);
+ return auto;
+}
 function fusionCombineHTML(){
  const cfg=fusionCfg(),cost=cfg.cost,odds=cfg.odds;
  if(!LF_FUSION.loaded)loadFusionOrders();
@@ -5640,6 +5659,32 @@ function fusionCombineHTML(){
     <small>Ordinary Extra Deck card from the NFT Gacha Box. Fusion NFT forge is not open yet.</small>
     <small>${c.atk}/${c.def} · Contact Fusion · returns to Extra Deck</small></div>
    <button class="combinebtn" disabled>FORGE NOT OPEN YET</button></div>`;
+  if(fid==="neosilverchainchampion"){
+   const urOwned=neoForgeUrOwned(),lv4Total=neoForgeLv4Total(),picks=neoForgeLv4Picks();
+   const wantTok=LF_FUSION.sel[fid+":ur"],wantCon=LF_FUSION.sel[fid+":urc"];
+   const urSel=urOwned.find(n=>n.token===wantTok&&(!wantCon||n.contract===wantCon))||urOwned[0];
+   const readyNeo=!order&&urOwned.length>0&&lv4Total>=2&&S.wallet&&S.wallet.linked;
+   const urLine=urOwned.length
+    ?`✓ UR Mascot NFT <select data-lf-onchange="h120" data-lf-args-change="${encodeURIComponent(JSON.stringify([String(fid),"ur",String(fid),"ur"]))}">`+
+      urOwned.map(n=>`<option value="${n.token}" data-contract="${n.contract||""}" ${urSel&&urSel.token===n.token&&urSel.contract===n.contract?"selected":""}>${CARDS[n.id].name.split(",")[1]?.trim()||CARDS[n.id].name} #${n.token}</option>`).join("")+`</select>`
+    :`<span data-lf-style="color:#ff9d9d">✕ 1 UR LITVM Mascot NFT</span>`;
+   const lv4Sel=(key,cur)=>`<select data-lf-onchange="h120" data-lf-args-change="${encodeURIComponent(JSON.stringify([String(fid),key,String(fid),key]))}">`+
+    NEO_FORGE_LV4_IDS.map((id,i)=>`<option value="${i}" ${cur===id?"selected":""}>${CARDS[id].name.split(",")[1]?.trim()||CARDS[id].name} ×${S.owned[id]||0}</option>`).join("")+`</select>`;
+   const lv4Line=lv4Total>=2
+    ?`✓ 2 Lv.4 Mascot cards ${lv4Sel("lv4a",picks[0])} + ${lv4Sel("lv4b",picks[1])}`
+    :`<span data-lf-style="color:#ff9d9d">✕ 2 Lv.4 LITVM Mascot cards (have ${lv4Total})</span>`;
+   const orderLineNeo=order?`<small data-lf-style="color:#ffe9a8">In progress · Lv.4 cards burned${order.materials[0].burned?" · UR NFT burned":" · burn the UR NFT next"}</small>`:"";
+   const btnsNeo=order
+    ?`<div class="fusionbtns"><button class="combinebtn" data-lf-onclick="h121" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(order.id)]))}">RESUME</button>${!order.materials[0].burned?`<button class="fusioncancel" data-lf-onclick="h122" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(order.id)]))}">Cancel · refund 2 Lv.4 cards</button>`:""}</div>`
+    :`<button class="combinebtn" ${readyNeo?"":"disabled"} data-lf-onclick="h123" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}">FUSION<br>1 UR NFT + 2 Lv.4 · ${odds}%</button>`;
+   return `<div class="fusionrow">
+   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img class="litvmfusionframe" src="${fusionFrameSrc(fid)}" alt="${c.name}" loading="lazy"></button>
+   <div class="cbinfo"><b>${c.name}</b>
+    <small>${urLine} &nbsp;+&nbsp; ${lv4Line}</small>
+    <small>${c.atk}/${c.def} · <b>4x</b> · cap 10 · no AEGIS</small>
+    ${orderLineNeo}</div>
+   ${btnsNeo}</div>`;
+  }
   const owned=mats.map(m=>fusionMatsOwned(m));
   const missing=mats.filter((m,i)=>!owned[i].length)
    .map(m=>CARDS[m].name.split(",")[0]+" NFT");
@@ -5670,17 +5715,26 @@ function fusionCombineHTML(){
  const w=S.wallet;
  return `<div class="combinepanel fusioncombine">
   <h3><img src="assets/fusion-logo.webp" alt="" data-lf-style="width:26px;height:26px;border-radius:50%;vertical-align:-6px"> FUSION → Fusion NFT — 100% Success</h3>
-  <p>Burn <b>2 material NFTs</b> + <b>${AEGIS_IC} ${cost.toLocaleString("en-US")} AEGIS</b> → <b>Fusion NFT</b> · 100% · <b>4x Gems</b>. Balance: <b>${fmtLedgerAegis(S.token)} AEGIS</b>.</p>
+  <p>Burn <b>2 material NFTs</b> + <b>${AEGIS_IC} ${cost.toLocaleString("en-US")} AEGIS</b> → <b>Fusion NFT</b> · 100% · <b>4x Gems</b>. Neo Silverchain Champion: burn <b>1 UR LITVM Mascot NFT + 2 Lv.4 LITVM Mascot cards</b>, no AEGIS, cap 10. Balance: <b>${fmtLedgerAegis(S.token)} AEGIS</b>.</p>
   <p>${w&&w.linked?`Wallet: <b>${esc(shortAddr(w.addr))}</b>`
       :`<button class="walletbtn" data-lf-onclick="h117">Connect Wallet</button>`}</p>
   <div class="fusiongrid">${rows}</div></div>`;
 }
 async function fusionApi(path,body){
+ /* Order Fusion wajib requestId stabil (server menolak tanpa itu);
+    retry klik yang sama = replay, bukan order/debit dobel. */
+ const payload=body?Object.assign({},body):null;
+ let reqKey=null;
+ if(payload&&path.endsWith("/fusion-combine/order")&&!payload.requestId){
+  reqKey=path+":"+JSON.stringify(payload);
+  payload.requestId=lfStableReqId(reqKey);
+ }
  const r=await fetch(path,{method:body?"POST":"GET",
   headers:body?{"content-type":"application/json"}:undefined,
-  body:body?JSON.stringify(body):undefined});
+  body:body?JSON.stringify(payload):undefined});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){const e=new Error(d.error||"Fusion server error");e.status=r.status;e.data=d;throw e}
+ if(reqKey)lfClearReqId(reqKey);
  if(d.state)applyServerState(d.state);
  if(d.order){
   const i=LF_FUSION.orders.findIndex(o=>o.id===d.order.id);
@@ -5774,6 +5828,39 @@ async function fusionCombineNft(fid){
  if(LF_FUSION.busy||S.minting)return;
  await loadLfConfig();
  const cfg=fusionCfg(),c=CARDS[fid],recipe=(cfg.recipes&&cfg.recipes[fid])||c.materials;
+ if(fid==="neosilverchainchampion"){
+  const urOwned=neoForgeUrOwned(),picks=neoForgeLv4Picks();
+  const wantTok=LF_FUSION.sel[fid+":ur"],wantCon=LF_FUSION.sel[fid+":urc"];
+  const ur=urOwned.find(n=>n.token===wantTok&&(!wantCon||n.contract===wantCon))||urOwned[0];
+  if(!ur){toast("You need 1 UR LITVM Mascot NFT, unlisted, in your linked wallet");sfx("error");return}
+  if(picks.length!==2){toast("You need 2 Level 4 LITVM Mascot cards in your collection");sfx("error");return}
+  if(!S.wallet||!S.wallet.linked){
+   const ok=await connectWallet();if(!ok)return;
+   renderCollection();toast("Wallet linked \u2014 tap FUSION again");return}
+  if(!(await lfConfirm(
+   "Fusion "+c.name+"?\n\n"+
+   "Burned permanently:\n\u2022 "+CARDS[ur.id].name+" NFT #"+ur.token+
+   "\n\u2022 "+picks.map(id=>CARDS[id].name).join("\n\u2022 ")+
+   "\n\nNo AEGIS. Receive 1 "+c.name+" Fusion NFT (cap 10) \u00b7 100% success\n"+
+   "4x Prediction Gems\n\n"+
+   "Wallet asks 2 times (gas only, no approval).\nCannot be undone.",
+   "FUSION NEO")))return;
+  LF_FUSION.busy=true;S.minting=true;renderCollection();
+  try{
+   const d=await fusionApi("/api/fusion-combine/order",
+    {fusionCardId:fid,materials:[{contractAddress:ur.contract,tokenId:ur.token}],
+     lv4Cards:picks});
+   renderCollection();
+   await runFusionOrder(d.order);
+  }catch(e){
+   sfx("error");
+   toast((e&&e.code===4001)
+    ?"Rejected in wallet \u2014 tap RESUME to continue safely. Cancel before burning the UR NFT refunds your 2 Lv.4 cards."
+    :("Fusion: "+((e&&e.message)||e)),9000);
+   await loadFusionOrders(true);
+  }finally{LF_FUSION.busy=false;S.minting=false;renderCollection()}
+  return;
+ }
  const mats=recipe.map((m,i)=>{
   const owned=fusionMatsOwned(m);
   const want=LF_FUSION.sel[fid+":"+i];
@@ -5832,13 +5919,16 @@ async function cancelFusionOrder(orderId){
  const ord=LF_FUSION.orders.find(o=>o.id===orderId);
  const cur=ord&&ord.costCurrency==="aegis"?"AEGIS":"Coin";
  const amt=ord?(ord.cost??(cur==="AEGIS"?1000:100)):1000;
- if(!(await lfConfirm(
+ const isNeoOrd=ord&&ord.fusionCardId==="neosilverchainchampion";
+ if(!(await lfConfirm(isNeoOrd
+  ?"Cancel this Neo Fusion order?\n\nThe UR NFT has not been burned yet, so your 2 Level 4 Mascot cards are refunded in full and the UR NFT is released."
+  :
   "Cancel this Fusion order?\n\nNo material NFT has been burned yet, so your "+amt.toLocaleString("en-US")+" "+cur+" is refunded in full and both material NFTs are released.",
-  "REFUND "+cur.toUpperCase())))return;
+  isNeoOrd?"REFUND LV.4 CARDS":"REFUND "+cur.toUpperCase())))return;
  LF_FUSION.busy=true;
  try{
   await fusionApi("/api/fusion-combine/cancel",{orderId});
-  sfx("gacha");toast("Fusion order cancelled — "+cur+" refunded, materials released.");
+  sfx("gacha");toast(isNeoOrd?"Neo Fusion order cancelled \u2014 2 Lv.4 cards refunded, UR NFT released.":"Fusion order cancelled — "+cur+" refunded, materials released.");
   await loadFusionOrders(true);
  }catch(e){sfx("error");toast("Cancel failed: "+((e&&e.message)||e),8000)}
  finally{LF_FUSION.busy=false;renderCollection()}
@@ -5928,7 +6018,7 @@ function renderCollection(){
    +cardHTML(id,{small:true})+`</div>`
    +`<div class="colextrainfo"><div><b>${unlocked?"In your Extra Deck":"Locked — visible, not summonable"}</b> \u2014 ordinary Fusion cards drop <b>only from the NFT Gacha Box</b> (0.10 zkLTC, ${o.box}% per Box, 1 random Fusion of the ${FUSION_IDS.length}). Shop packs never contain Fusion. ${FUSION_FORGE_IDS.includes(id)?"The matching Fusion NFT also unlocks it.":"Its Fusion NFT forge is not open yet."}</div>`
    +`<div>Fusion Summon materials face-up on your field: ${mats}</div>`
-   +`<div>ATK ${c.atk.toLocaleString("en-US")} / DEF ${c.def.toLocaleString("en-US")} \u00b7 ${FUSION_FORGE_IDS.includes(id)?"Fusion NFT forge: burn both material NFTs + 1,000 AEGIS in the <b>Fusion NFT</b> tab \u00b7 4x Prediction Gems.":"Fusion NFT forge is not open yet for Neo Silverchain Champion."} Duplicates above 1 ordinary copy burn for 1,000 Gems.</div></div>`;
+   +`<div>ATK ${c.atk.toLocaleString("en-US")} / DEF ${c.def.toLocaleString("en-US")} \u00b7 ${id==="neosilverchainchampion"?"Fusion NFT forge: burn 1 UR LITVM Mascot NFT + 2 Lv.4 LITVM Mascot cards in the <b>Fusion NFT</b> tab \u00b7 no AEGIS \u00b7 cap 10 \u00b7 4x Prediction Gems.":FUSION_FORGE_IDS.includes(id)?"Fusion NFT forge: burn both material NFTs + 1,000 AEGIS in the <b>Fusion NFT</b> tab \u00b7 4x Prediction Gems.":"Fusion NFT forge is not open yet."} Duplicates above 1 ordinary copy burn for 1,000 Gems.</div></div>`;
  };
  lfSetHTML($("#colgrid"),colBanner("fenrir-v2","COIN CARDS",BASE_CARD_IDS.length+" cards \u00b7 5 series")+Object.keys(PACKS).map(pk=>{
   const list=ids.filter(id=>CARDS[id].pack===pk);
@@ -6560,7 +6650,7 @@ async function renderNftMarket(){
 /* lf-nft-litvm-24des: katalog rent = semua UR semua seri + Fusion,
    turunan CARDS — seri baru otomatis ikut, tidak hardcode lagi. */
 const RENT_NFT_IDS=[...Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"&&id!=="silverchainvanguard"),
- ...FUSION_FORGE_IDS]; /* Neo belum punya Fusion NFT/treasury rent */
+ ...FUSION_FORGE_IDS.filter(id=>id!=="neosilverchainchampion")]; /* Neo belum masuk Rent treasury */
 let NFTRENT={days:7,catalog:[],mine:[],loaded:false,busy:false,mode:"treasury"};
 function rentPrice(id,days){
  const row=NFTRENT.catalog.find(x=>x.cardId===id);
