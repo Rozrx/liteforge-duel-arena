@@ -324,3 +324,27 @@ mint). Marketplace/Player-Rent escrow whitelist for LFLITVMF still
 needs the Safe 2-of-3 `setNftWhitelisted` step; listings fail closed
 409 until then. Mint, Collection, Fusion unlock, holder tier,
 Holder Pool weight and burn already recognise the contract.
+
+## Silverchain Vanguard UR NFT (25 Dec 2026, Bos order)
+
+Vanguard is the fourth LITVM Mascot UR, so it cannot live in LFLITVM
+(3 UR x 100, immutable). It uses its own `LiteForgeNFTv2` instance:
+
+- Contract: `0xf7D006313498BB908933dCf2916d3a1700E5fFeF`
+  (LiteForge LITVM Vanguard NFT / LFLITVMV), chain 4441
+- Deploy tx: `0xc10962861e3ac763bbe3b13a566565307fd71dc53fe6e6a10e391f6bf135e061`
+  (block 84,918,660, gasUsed 3,325,947)
+- Owner: Safe 2-of-3 `0x2c7a661d9BE4C55965Ad293bB0036cb1cc00c92c`
+- Signer: server `0x87267CdAA4F7AA5F55D74BD7F9Ba629496a79eB7`, epoch 1
+- Card: silverchainvanguard, voucherCap 100 (same as other UR),
+  migrationCap 0, no legacy contracts
+- baseURI: https://liteforge-duel-arena.pages.dev/metadata/
+- Metadata: `metadata/silverchainvanguard.json`
+
+Integrated in NFT Gacha (LITVM Mascot pool now 4 UR), Combine,
+Collection/Wallet, holder tier, Holder Pool, treasury Rent catalog
+(21 NFT, ordinary UR price 10/50/150 AEGIS) and Marketplace labels.
+Marketplace/Player-Rent listing still needs the Safe 2-of-3
+`setNftWhitelisted` step (Safe nonce 4 Marketplace, nonce 5 Rent;
+page `assets/safe-whitelist.html`); listings fail closed 409 until
+then. The Neo forge recipe is unchanged (3 old UR only).

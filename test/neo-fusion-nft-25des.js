@@ -20,11 +20,11 @@ ck("client mint Neo -> LFLITVMF",
 ck("server cardValidOnContract Neo hanya LFLITVMF",
   srv.includes("if (c === NFT_NEO_FUSION_CONTRACT_ADDRESS)\n    return cardId === \"neosilverchainchampion\";"));
 ck("kontrak masuk NFT_CONTRACTS (Collection/burn/market/rent gate)",
-  srv.includes("NFT_LITVM_CONTRACT_ADDRESS, NFT_NEO_FUSION_CONTRACT_ADDRESS]"));
+  srv.includes("NFT_LITVM_CONTRACT_ADDRESS, NFT_NEO_FUSION_CONTRACT_ADDRESS,"));
 ck("Fusion unlock mengenal Neo",
   srv.includes("'omegaforge','neosilverchainchampion'"));
 ck("holder tier + Holder Pool menghitung LFLITVMF",
-  srv.includes("NFT_NEO_FUSION_CONTRACT_ADDRESS]") &&
+  srv.includes("NFT_NEO_FUSION_CONTRACT_ADDRESS,") &&
   srv.includes("fusion += balOf(neoOut)"));
 ck("forge Neo dibuka untuk pemain (Bos 25 Des)",
   /FUSION_FORGE_CARDS = \[[^\]]*"neosilverchainchampion"\]/.test(srv) &&

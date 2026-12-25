@@ -17,7 +17,7 @@ ck("server forge list memuat Neo",
 ck("client forge list memuat Neo",
   app.includes('"omegaforge","neosilverchainchampion"]'));
 ck("resep UR = 3 UR maskot saja",
-  srv.includes('const NEO_FORGE_UR_CARDS = [...LITVM_CARDS];') &&
+  srv.includes('const NEO_FORGE_UR_CARDS = ["silverchainsovereign",') &&
   srv.includes('const LITVM_CARDS = ["silverchainsovereign", "voidcircuitphantom",'));
 ck("resep Lv4 = Guardian/Anchor/Ember",
   srv.includes('const NEO_FORGE_LV4_CARDS = ["brandsguardian", "anchorchainhauler",') &&
@@ -49,7 +49,7 @@ ck("Neo tidak valid di LFNFT v2, hanya LFLITVMF",
   srv.includes('cardId !== "neosilverchainchampion"); // Neo hanya LFLITVMF'));
 ck("Neo ikut Rent treasury+Player Rent server+client (whitelist true)",
   srv.includes("const NFT_RENT_CARDS = [...ALL_UR_CARDS, ...FUSION_FORGE_CARDS];") &&
-  app.includes("...FUSION_FORGE_IDS]; /* lf-rent-neo-25des"));
+  app.includes("...FUSION_FORGE_IDS]; /* lf-vanguard-nft-25des"));
 ck("config membuka resep Neo",
   srv.includes("neoForge: { urCards: NEO_FORGE_UR_CARDS,"));
 ck("UI Fusion baris Neo pilihan UR + 2 Lv4",

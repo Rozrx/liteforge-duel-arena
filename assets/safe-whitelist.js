@@ -1,10 +1,10 @@
 const RPC='https://rpc.testnet.liteforge.zeeve.net',CHAIN='0x1159';
 const SAFE='0x2c7a661d9be4c55965ad293bB0036cb1cc00c92c'.toLowerCase();
 const OWNERS=['0x9cfcedb785094e9c49adb8a40173647a9a594a86','0x16ab253d7ba45d9be8a23c478bf75d729e36c228','0xb68921f738ec6d6253a31656c0905085d71868f9'];
-const DATA='0x5e503ccd000000000000000000000000020ee5ad8ba4ee1033dc82e50135c0c1601290320000000000000000000000000000000000000000000000000000000000000001';
+const DATA='0x5e503ccd000000000000000000000000f7d006313498bb908933dcf2916d3a1700e5ffef0000000000000000000000000000000000000000000000000000000000000001';
 const TXS=[
- {name:'Marketplace',to:'0xc2d42303bb5f513cf2f8248b1619b6ada9ad88f3',nonce:2,hash:'0xa5740bdd6d6de8b827ad010d9de540b7e08d3a5a7b06660b93f5d0e15bc4391e'},
- {name:'Rent',to:'0x28a0972fed453143e5586140ca6494559788d3a4',nonce:3,hash:'0x8634260ee4737338399d8d066d867749eb1412b83445e18f7cf37be207c48644'}];
+ {name:'Marketplace',to:'0xc2d42303bb5f513cf2f8248b1619b6ada9ad88f3',nonce:4,hash:'0x92d33fe378fb10923c2feca7d49c080dce39074e3b8ca15beda994ccd4b926b4'},
+ {name:'Rent',to:'0x28a0972fed453143e5586140ca6494559788d3a4',nonce:5,hash:'0xcba806b53a20f9effbb1a80933bc56ce6ef679a03d1a0c788ea366fd092ef0c1'}];
 let account=null,state=null;
 const $=s=>document.querySelector(s),word=n=>BigInt(n).toString(16).padStart(64,'0'),addr=a=>'0'.repeat(24)+a.slice(2).toLowerCase();
 function dyn(hex){const b=hex.slice(2);return word(b.length/2)+b.padEnd(Math.ceil(b.length/64)*64,'0')}
@@ -40,7 +40,7 @@ async function send(data){const chain=await ethereum.request({method:'eth_chainI
 $('#connect').onclick=()=>connect().catch(e=>alert(e.message));
 if(window.ethereum&&ethereum.on){ethereum.on('accountsChanged',a=>{account=a&&a[0]?a[0].toLowerCase():null;showWho();refresh().catch(()=>{})});ethereum.on('chainChanged',()=>refresh().catch(()=>{}))}
 document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=async()=>{try{const tx=TXS[+b.dataset.approve];
- if(!confirm('Approve SafeTxHash '+tx.name+'?\n'+tx.hash+'\nTarget: '+tx.to+'\nAksi: setNftWhitelisted(Neo LFLITVMF, true), value 0'))return;
+ if(!confirm('Approve SafeTxHash '+tx.name+'?\n'+tx.hash+'\nTarget: '+tx.to+'\nAksi: setNftWhitelisted(Vanguard LFLITVMV, true), value 0'))return;
  const h=await send('0xd4d9bdcd'+tx.hash.slice(2));alert('Tx terkirim: '+h+'\nTunggu sukses lalu refresh.');setTimeout(()=>refresh().catch(()=>{}),8000)}catch(e){alert(e.message)}});
 document.querySelectorAll('[data-exec]').forEach(b=>b.onclick=async()=>{try{const i=+b.dataset.exec,tx=TXS[i];
  const chosen=[...state.rows[i].appr].sort().slice(0,2);
