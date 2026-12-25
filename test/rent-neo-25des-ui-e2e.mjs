@@ -1,5 +1,5 @@
 /* Rent Neo (Bos 25 Des "Mana g ada di daftar klo neo bisa di rent"):
-   Neo tampil di katalog Rent treasury HP390, 20 NFT, harga Fusion.
+   Neo tampil di katalog Rent treasury HP390, 21 NFT, harga Fusion.
      node test/rent-neo-25des-ui-e2e.mjs */
 import { spawn } from "child_process";
 import fs from "fs";
@@ -53,8 +53,8 @@ try {
       overflow:document.documentElement.scrollWidth>390};
   })()`);
   console.log(JSON.stringify(out, null, 1));
-  ck("RENT_NFT_IDS 20 termasuk Neo", out.count === 20);
-  ck("grid Rent 20 sel", out.cells === 20, String(out.cells));
+  ck("RENT_NFT_IDS 21 termasuk Vanguard+Neo", out.count === 21);
+  ck("grid Rent 21 sel", out.cells === 21, String(out.cells));
   ck("Neo tampil nama + harga Fusion 7D 125 AEGIS", out.neoText.includes("Neo Silverchain Champion") && out.neoText.includes("125 AEGIS"), out.neoText);
   ck("gambar Neo termuat frame revamp", out.neoLoaded && out.neoImg.includes("litvm-frame-neochampion"), out.neoImg);
   ck("tidak overflow HP390", !out.overflow);
