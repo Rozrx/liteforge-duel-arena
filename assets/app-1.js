@@ -836,8 +836,8 @@ function cardHTML(id,opt){
  /* lf-duel-perf2: kartu kecil di arena (mini/tangan/Field) memakai
     thumbnail 192px, bukan art 576px/frame Fusion 800px — decode dan
     tekstur GPU HP jauh lebih ringan, tampilan ukuran arena sama. */
- if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6);return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${c.fusion?" fusion":""}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v=buffmaskot-25des1605":A+lf+".webp?v=buffmaskot-25des1605"}" alt="${c.name}${c.fusion?" — Fusion":""}" loading="${eager?"eager":"lazy"}" decoding="async"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
- if(c.fusion)return `<div class="card monster fusion fusionframe${nft?" nft":""}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram":fusionFrameSrc(id)}" alt="${c.name} — Fusion" loading="${eager?"eager":"lazy"}" decoding="async" data-lf-onerror="h0" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(fusionFrameSrc(id))]))}"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div>'+artFxHTML(id):""}</div>`;
+ if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6);return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${c.fusion?" fusion":""}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v=buffmaskot-25des1605":A+lf+".webp?v=buffmaskot-25des1605"}" alt="${c.name}${c.fusion?" — Fusion":""}" loading="${eager?"eager":"lazy"}" decoding="${eager?"sync":"async"}"${eager?' fetchpriority="high"':""}><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
+ if(c.fusion)return `<div class="card monster fusion fusionframe${nft?" nft":""}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram":fusionFrameSrc(id)}" alt="${c.name} — Fusion" loading="${eager?"eager":"lazy"}" decoding="${eager?"sync":"async"}"${eager?' fetchpriority="high"':""} data-lf-onerror="h0" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(fusionFrameSrc(id))]))}"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div>'+artFxHTML(id):""}</div>`;
  const stars=c.kind==="monster"?Array.from({length:c.lv},()=>"<i>★</i>").join(""):`<span class="kind">${c.field?"FIELD SPELL":c.fx==="handtrap"?"HAND TRAP":c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":c.ritual?"RITUAL":c.kind==="spell"?"SPELL":(c.fx==="counter"||c.fx==="fieldcounter")?"COUNTER TRAP":"TRAP"}</span>`;
  const stats=c.kind==="monster"?`<div class="cstats"><span>ATK/${c.atk}</span><span>DEF/${c.def}</span></div>`:"";
  const nftSameArt=nft; /* semua NFT gambar sama kartu bukan NFT (Bos 21 Des 09:43) */ /* lf-nft-art-sama-asli */
@@ -7804,8 +7804,39 @@ function lfDuelIntro(txt,enemy,onDone,coin){
 /* fade-out overlay FX: konten ditahan selama fade supaya tidak hilang
    mendadak; token menjaga clear lama tidak menghapus FX berikutnya */
 function lfFadeClear(fx,host){if(!fx)return;fx.classList.remove("on");
- if(!host)return;const tok=host._lfTok=(host._lfTok||0)+1;
- setTimeout(()=>{if(host._lfTok===tok)host.innerHTML=""},320)}
+ if(!host){setTimeout(()=>fx.classList.remove("lf-bs-overlay-out"),320);return}
+ const tok=host._lfTok=(host._lfTok||0)+1;
+ setTimeout(()=>{if(host._lfTok===tok){host.innerHTML="";
+  host.classList.remove("lf-bs-cardout");
+  fx.classList.remove("lf-bs-overlay-out")}},320)}
+/* lf-summon-besar-allfather-fix-25des: tunggu gambar showcase
+   Fusion benar-benar ter-decode sebelum overlay tampil. Tanpa
+   gerbang ini frame Allfather frame0-7 cuma kotak hitam karena
+   frame Fusion 800px belum selesai dimuat, lalu kartu baru
+   muncul tepat saat kilatan. Timeout menjaga duel tidak macet
+   bila jaringan lambat; pemanggil boleh fallback thumbnail. */
+async function lfWaitImgReady(im,ms){
+ if(!im)return false;
+ if(im.complete&&im.naturalWidth>0){
+  try{await Promise.race([im.decode?im.decode():Promise.resolve(),
+   sleep(ms||900)])}catch(e){}
+  return im.naturalWidth>0}
+ return await Promise.race([
+  new Promise(res=>{
+   const done=()=>res(im.naturalWidth>0);
+   im.addEventListener("load",done,{once:true});
+   im.addEventListener("error",()=>res(false),{once:true})}),
+  sleep(ms||900).then(()=>im.naturalWidth>0)])}
+/* lf-summon-besar-hd-25des (Bos 25 Des 17:41 "gambar nya sudah
+   pecah"): monster besar 94vw di HP DPR tinggi, hologram 512px
+   Neo/Eclipse ter-upscale ~2x jadi pecah. Jalur monster besar
+   memakai assets/holo-hd/ 1024px kelima Fusion; hologram zona
+   tetap ringan. Gagal muat HD = fallback holo biasa. */
+function lfFusionHdPreload(img){
+ const im=new Image();im.decoding="async";im.alt="";
+ im.src=A+"holo-hd/"+lfHoloImg(img)+".webp";
+ if(im.decode)im.decode().catch(()=>{});
+ return im}
 /* LP menghitung halus (easeOutCubic) untuk semua sumber perubahan LP,
    bukan hanya attackFx: burn/heal/spell/PvP poll tidak lompat lagi */
 function lfAnimateLp(side,from,to){
@@ -9266,6 +9297,258 @@ async function lfTributeFx(side,captured,targetZone){
   {duration:1050,delay:620,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}));
  try{await Promise.all(anims.map(a=>a.finished))}catch(e){}
  fx.remove()}
+
+/* lf-summon-besar-fusion-25des (Bos 25 Des 16:43 "Ok mantap"
+   preview v5, lalu "aplikasikan semua Fusion" + "preview satu
+   satu Fusion"): sesudah kartu Fusion tampil besar, kartu yang
+   sama TURUN terlihat ke zona tujuan (Bos 25 Des 17:15 "kartu
+   nya g keliatan pas turun" — jalur Fusion sebelumnya melompati
+   lfDescendSummonCard sehingga kartu showcase langsung hilang
+   saat kilatan), BARU kilatan layar, segel summon halus di
+   lantai (ring emas-cyan kontinu tipis, tanpa segmen/tick/
+   diamond kasar), partikel BULAT emas-cyan (bukan bintang),
+   portal LANTAI di bawah kaki membuka (Bos 17:37, portal
+   tegak tengah ditolak), monster besar keluar naik dari
+   portal lantai + banner nama, lalu mengecil
+   masuk zonanya dan tinggal hologram + nameplate. Berlaku
+   kelima Fusion saja; summon biasa/UR/Vanguard tetap jalur
+   cepat lama. */
+async function lfFusionCardDescend(side,zoneNode,fx,host){
+ if(!host||!zoneNode)return null;
+ const cardNode=host.querySelector(".card");
+ if(!cardNode)return null;
+ const a=host.getBoundingClientRect(),b=zoneNode.getBoundingClientRect();
+ if(!a.width||!b.width)return null;
+ const clone=cardNode.cloneNode(true);
+ clone.querySelectorAll(".foil,.foilshine,.glitter,.artfx,.nftaction")
+  .forEach(e=>e.remove());
+ clone.querySelectorAll("img").forEach(im=>{
+  im.loading="eager";im.decoding="sync";
+  im.removeAttribute("data-lf-onerror")});
+ const fly=document.createElement("div");
+ fly.className="lf-monster-flying lf-bs-card-descend";
+ fly.setAttribute("aria-hidden","true");
+ fly.appendChild(clone);
+ fly.style.left=a.left+"px";fly.style.top=a.top+"px";
+ fly.style.width=a.width+"px";
+ document.body.appendChild(fly);
+ /* Bos 25 Des 17:32 "Kartunya jangan begitu turunnya kayak
+    yang normal itu" (portal/flat ditolak): turunnya PERSIS
+    summon normal lfDescendSummonCard — kartu diam 320ms
+    selagi latar memudar sambil mengecil ke ukuran kartu
+    Field di tengah layar, lalu terbang 980ms easing
+    cubic-bezier(.45,.05,.25,1) ke tengah zona, mendarat
+    seukuran zona opacity .62. Tanpa rebah flat, tanpa
+    portal, tanpa glow khusus. Salinan terbang menutupi
+    showcase persis di posisi awalnya, jadi tidak ada frame
+    kosong. */
+ host.classList.add("lf-bs-cardout");
+ if(fx)fx.classList.add("lf-summon-descend");
+ const fieldW=lfFieldCardWidth(),sField=fieldW/a.width;
+ const cx=innerWidth/2-(a.left+a.width/2),
+       cy=innerHeight/2-(a.top+a.height/2);
+ const dx=(b.left+b.width/2)-(a.left+a.width/2),
+       dy=(b.top+b.height/2)-(a.top+a.height/2),
+       sEnd=Math.max(.16,b.width/a.width),
+       rot=side==="ai"?180:0;
+ window._lfDescendN=(window._lfDescendN||0)+1;
+ document.body.classList.add("lf-descending");
+ const anim=fly.animate([
+  {transform:"translate3d(0,0,0) rotate(0deg) scale(1)",opacity:.92,offset:0},
+  {transform:`translate3d(${cx}px,${cy}px,0) rotate(0deg) scale(${sField})`,
+   opacity:.92,offset:320/1300},
+  {transform:`translate3d(${cx+(dx-cx)*.55}px,${cy+(dy-cy)*.42}px,0) rotate(${rot*.55}deg) scale(${(sField+sEnd)/2})`,
+   opacity:.92,offset:320/1300+(980/1300)*.55},
+  {transform:`translate3d(${dx}px,${dy}px,0) rotate(${rot}deg) scale(${sEnd})`,
+   opacity:.62,offset:1}],
+  {duration:1300,easing:"cubic-bezier(.45,.05,.25,1)",fill:"forwards"});
+ try{await anim.finished}catch(e){}
+ window._lfDescendN=Math.max(0,(window._lfDescendN||1)-1);
+ if(!window._lfDescendN)document.body.classList.remove("lf-descending");
+ if(fx)fx.classList.remove("lf-summon-descend");
+ return fly}
+async function lfBigFusionSummon(id,side,zone,fx,host){
+ const c=CARDS[id];
+ const zs=(Array.isArray(zone)?zone:[zone])
+  .filter(z=>Number.isInteger(z)&&z>=0&&z<=2);
+ if(!c||!c.fusion||!zs.length||reducedMotion()||
+    !document.querySelector("#scr-duel.on"))return false;
+ const z=zs[0],zoneNode=zoneEl(side,z);
+ if(!zoneNode)return false;
+ const m=D&&D[side]?D[side].monsters[z]:null;
+ const img=m?holoImgOf(side,z,m,c):lfHoloImg(c.img);
+ /* Kartu turun terlihat dulu ke zona; salinannya tetap di zona
+    sampai kilatan + monster besar mengambil alih. */
+ const landedCard=await lfFusionCardDescend(side,zoneNode,fx,host);
+ const ov=document.createElement("div");
+ ov.className="lf-bigsummon";ov.setAttribute("aria-hidden","true");
+ const seal=document.createElement("div");seal.className="lf-bs-seal";
+ /* Bulatan persis acuan Neo v5: SVG elips 476x120, ring emas
+    tipis + ring 0.965 + ring cyan dalam 0.84 + 24 titik cahaya
+    halus + aksen cahaya berjalan di ring (bukan segmen kasar). */
+ let _dots="";
+ for(let k=0;k<24;k++){const a=k*Math.PI/12;
+  _dots+='<circle cx="'+(238+Math.cos(a)*199.9).toFixed(1)+
+   '" cy="'+(60+Math.sin(a)*50.4).toFixed(1)+
+   '" r="1.5" fill="rgba(220,245,255,.67)"/>'}
+ seal.innerHTML='<svg viewBox="0 0 476 120" aria-hidden="true">'+
+  '<defs><radialGradient id="lfBsDisc" cx="50%" cy="50%" r="50%">'+
+  '<stop offset="0%" stop-color="rgba(70,160,255,.07)"/>'+
+  '<stop offset="70%" stop-color="rgba(70,160,255,.03)"/>'+
+  '<stop offset="100%" stop-color="rgba(70,160,255,0)"/>'+
+  '</radialGradient></defs>'+
+  '<ellipse cx="238" cy="60" rx="237" ry="59" fill="url(#lfBsDisc)"/>'+
+  '<ellipse cx="238" cy="60" rx="237" ry="59" fill="none" stroke="rgba(255,205,120,.16)" stroke-width="7"/>'+
+  '<ellipse cx="238" cy="60" rx="237" ry="59" fill="none" stroke="rgba(255,222,160,.92)" stroke-width="1.6"/>'+
+  '<ellipse cx="238" cy="60" rx="228.7" ry="56.9" fill="none" stroke="rgba(255,205,120,.47)" stroke-width="1"/>'+
+  '<ellipse cx="238" cy="60" rx="199.9" ry="50.4" fill="none" stroke="rgba(150,225,255,.75)" stroke-width="1.2"/>'+
+  '<ellipse class="lf-bs-accent" cx="238" cy="60" rx="237" ry="59" fill="none" stroke="rgba(255,244,205,.85)" stroke-width="2.6" stroke-linecap="round"/>'+
+  '<ellipse class="lf-bs-accent cyan" cx="238" cy="60" rx="199.9" ry="50.4" fill="none" stroke="rgba(190,240,255,.7)" stroke-width="2" stroke-linecap="round"/>'+
+  _dots+'</svg>';
+ const sealFront=seal.cloneNode(true);
+ sealFront.classList.add("front");
+ const mon=document.createElement("img");mon.className="lf-bs-monster";
+ mon.alt="";mon.decoding="sync";
+ mon.src=A+"holo-hd/"+img+".webp?v=summonportal-25des1741";
+ mon.onerror=()=>{mon.onerror=null;mon.src=A+"holo/"+img+".webp"};
+ const banner=document.createElement("div");banner.className="lf-bs-banner";
+ banner.innerHTML="<b></b><span></span>";
+ banner.querySelector("b").textContent=c.name.toUpperCase();
+ banner.querySelector("span").textContent=
+  "FUSION · Lv"+c.lv+" · ATK "+c.atk+" / DEF "+c.def;
+ const flash=document.createElement("div");flash.className="lf-bs-flash";
+ const rays=document.createElement("div");rays.className="lf-bs-rays";
+ /* Portal membuka SESUDAH kartu mendarat di zona, SEBELUM
+    monster besar keluar (Bos 25 Des 17:35). */
+ const portal=document.createElement("div");portal.className="lf-bs-portal";
+ portal.innerHTML='<i class="disc"></i><i class="swirl"></i>'+
+  '<i class="ring2"></i><i class="ring1"></i>'+
+  '<i class="arc"></i><i class="arc rev"></i>';
+ const beam=document.createElement("div");beam.className="lf-bs-portal-beam";
+ mon.style.opacity="0";seal.style.opacity="0";sealFront.style.opacity="0";
+ ov.append(rays,beam,portal,seal,mon,sealFront,banner,flash);
+ for(let k=0;k<30;k++){
+  const pt=document.createElement("i");pt.className="lf-bs-part";
+  const sz=4+Math.random()*6;
+  pt.style.left=(5+Math.random()*90)+"%";
+  pt.style.top=(10+Math.random()*72)+"%";
+  pt.style.width=sz+"px";pt.style.height=sz+"px";
+  if(k%3===0)pt.classList.add("cyan");
+  ov.appendChild(pt);
+  pt.animate([
+   {opacity:0,transform:"translate3d(0,26px,0) scale(.6)"},
+   {opacity:.95,offset:.25},
+   {opacity:.7,offset:.7},
+   {opacity:0,transform:`translate3d(${(Math.random()-.5)*46}px,${-120-Math.random()*130}px,0) scale(1.15)`}],
+   {duration:2700+Math.random()*700,delay:850+Math.random()*420,
+    easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"});
+ }
+ document.body.appendChild(ov);
+ window._lfDescendN=(window._lfDescendN||0)+1;
+ document.body.classList.add("lf-descending");
+ if(host)host.classList.add("lf-bs-cardout");
+ if(fx)fx.classList.add("lf-bs-overlay-out");
+ /* Fase portal LANTAI 850ms (Bos 17:37 "di bawah kaki"):
+    celah elips sempit di lantai membuka melebar jadi portal
+    pipih penuh persis di bawah kaki, cahaya naik dari
+    portal. Monster/seal/banner masih sembunyi sampai portal
+    lantai terbuka penuh. */
+ const portalIn=portal.animate([
+  {opacity:0,transform:"translate(-50%,-50%) scale(.06,.16)"},
+  {opacity:1,transform:"translate(-50%,-50%) scale(.55,.72)",offset:.45},
+  {opacity:1,transform:"translate(-50%,-50%) scale(1.04,1.14)",offset:.78},
+  {opacity:1,transform:"translate(-50%,-50%) scale(1,1)"}],
+  {duration:850,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"});
+ beam.animate([{opacity:0},{opacity:.85,offset:.55},{opacity:.6}],
+  {duration:850,easing:"ease-out",fill:"forwards"});
+ try{await portalIn.finished}catch(e){}
+ flash.animate([{opacity:0},{opacity:.92,offset:.18},{opacity:0}],
+  {duration:520,easing:"ease-out",fill:"forwards"});
+ /* Kartu yang sudah mendarat di zona larut di balik kilatan
+    selagi monster besar muncul — tidak hilang mendadak dan
+    tidak tertinggal sebagai kartu hantu. */
+ if(landedCard){
+  const _fade=landedCard.animate([{opacity:.62},{opacity:0}],
+   {duration:300,delay:150,easing:"ease-out",fill:"forwards"});
+  _fade.onfinish=()=>landedCard.remove();
+  setTimeout(()=>landedCard.remove(),700)}
+ const inAnims=[
+  /* monster NAIK keluar dari portal lantai di bawah kakinya */
+  mon.animate([
+   {opacity:0,transform:"translate(-50%,-36%) scale(.55)"},
+   {opacity:1,transform:"translate(-50%,-52%) scale(1.04)",offset:.62},
+   {opacity:1,transform:"translate(-50%,-50%) scale(1)"}],
+   {duration:620,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}),
+  ...[seal,sealFront].map(s=>s.animate([
+   {opacity:0,transform:"translate(-50%,-50%) scale(.55)"},
+   {opacity:1,transform:"translate(-50%,-50%) scale(1.03)",offset:.65},
+   {opacity:1,transform:"translate(-50%,-50%) scale(1)"}],
+   {duration:620,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"})),
+  banner.animate([
+   {opacity:0,transform:"translate(-50%,16px)"},
+   {opacity:1,transform:"translate(-50%,0)"}],
+   {duration:480,delay:180,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}),
+  /* monster keluar: portal lantai melebar pipih + memudar,
+     berubah jadi segel halus di tempat yang sama */
+  portal.animate([
+   {opacity:1,transform:"translate(-50%,-50%) scale(1,1)"},
+   {opacity:0,transform:"translate(-50%,-50%) scale(1.16,1.4)"}],
+   {duration:620,easing:"ease-out",fill:"forwards"}),
+  beam.animate([{opacity:.6},{opacity:0}],
+   {duration:520,easing:"ease-out",fill:"forwards"})];
+ try{await Promise.all(inAnims.map(a=>a.finished))}catch(e){}
+ /* idle naik-turun sebentar di tengah arena */
+ const idle=mon.animate([
+  {transform:"translate(-50%,-50%) scale(1)"},
+  {transform:"translate(-50%,-51.6%) scale(1)"},
+  {transform:"translate(-50%,-50%) scale(1)"}],
+  {duration:900,easing:"ease-in-out"});
+ try{await idle.finished}catch(e){}
+ /* mengecil masuk zona tujuan. lf-summon-besar-allfather-fix:
+    hologram + nameplate zona diungkap SEBELUM monster besar
+    mengecil (crossfade), bukan sesudah overlay hilang. Dulu
+    justsummoned masih delay .35s sehingga frame akhir arena
+    kosong/gelap dan banner terasa yatim. */
+ window._lfDescendN=Math.max(0,(window._lfDescendN||1)-1);
+ if(!window._lfDescendN)document.body.classList.remove("lf-descending");
+ if(D&&D[side]){const mm=D[side].monsters[z];if(mm)mm.summoning=false}
+ _lfLandingZones.delete(lfLandingKey(side,z));
+ if(typeof renderDuel==="function"&&D)renderDuel();
+ const zLand=zoneEl(side,z)||zoneNode;
+ zLand.classList.remove("lf-card-landing");
+ zLand.classList.add("lf-bs-landed");
+ if(zLand.classList.contains("justsummoned")){
+  zLand.classList.remove("justsummoned");void zLand.offsetWidth;
+  zLand.classList.add("justsummoned")}
+ const zr=zLand.getBoundingClientRect();
+ const mr=mon.getBoundingClientRect();
+ const dx=(zr.left+zr.width/2)-(mr.left+mr.width/2);
+ const dy=(zr.top+zr.height/2)-(mr.top+mr.height/2);
+ const sEnd=Math.max(.12,(zr.width*1.25)/Math.max(1,mr.width));
+ const outAnims=[
+  mon.animate([
+   {opacity:1,transform:"translate(-50%,-50%) scale(1)"},
+   {opacity:.25,transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(${sEnd})`}],
+   {duration:650,easing:"cubic-bezier(.45,.05,.25,1)",fill:"forwards"}),
+  ...[seal,sealFront].map(s=>s.animate([{opacity:1},{opacity:0}],
+   {duration:600,easing:"ease-out",fill:"forwards"})),
+  banner.animate([{opacity:1},{opacity:0,transform:"translate(-50%,10px)"}],
+   {duration:650,easing:"ease-out",fill:"forwards"})];
+ try{await Promise.all(outAnims.map(a=>a.finished))}catch(e){}
+ const zNow=zoneEl(side,z)||zLand;
+ zNow.classList.remove("lf-card-landing");
+ /* Crossfade selesai: kunci hologram/nameplate terlihat sebelum
+    override landed dilepas, supaya delay justsummoned lama tidak
+    membuat zona kosong lagi satu frame pun. */
+ zNow.querySelectorAll(".holo,.nameplate").forEach(el=>{
+  el.style.animation="none";el.style.opacity="1";el.style.visibility="visible"});
+ zNow.classList.remove("lf-bs-landed");
+ ov.remove();
+ /* host tetap lf-bs-cardout sampai lfFadeClear membersihkan
+    sesudah fade; melepasnya di sini membuat kartu hantu muncul
+    lagi di bawah overlay yang sedang memudar. */
+ lfFadeClear(fx,host);
+ return true}
 async function summonFx(id,side,zone){
  const c=CARDS[id];
  const nft=(side!=="ai"&&typeof S!=="undefined"&&Array.isArray(S.nfts))?
@@ -9275,7 +9558,8 @@ async function summonFx(id,side,zone){
  if(c&&c.kind==="monster"){
   const _z0=(Array.isArray(zone)?zone:[zone]).find(z=>Number.isInteger(z));
   const _m0=_z0!==undefined&&D&&D[side]?D[side].monsters[_z0]:null;
-  lfPreloadHolo(_m0?holoImgOf(side,_z0,_m0,c):c.img,true,LF_BATTLE_LIGHT())}
+  lfPreloadHolo(_m0?holoImgOf(side,_z0,_m0,c):c.img,true,LF_BATTLE_LIGHT());
+  if(c.fusion)lfPreloadHolo(_m0?holoImgOf(side,_z0,_m0,c):c.img,true,false)}
  document.body.classList.add("lf-fx-busy");
  /* lf-flip-kartu-dulu-22des: justSummoned dipasang SEBELUM showcase/
     render landing, bukan sesudah descend. Dulu hologram tampil penuh
@@ -9291,7 +9575,18 @@ async function summonFx(id,side,zone){
   _lfLandingZones.add(lfLandingKey(side,z));
   const ze=zoneEl(side,z);
   if(ze)ze.classList.add("lf-card-landing")});
- host.innerHTML=cardHTML(id,nft?{nft:true,token:nft.token}:undefined);
+ host.innerHTML=cardHTML(id,{...(nft?{nft:true,token:nft.token}:{}),
+  eager:!!(c&&c.fusion)});
+ if(c&&c.fusion){
+  const _cardImg=host.querySelector("img");
+  let _ready=await lfWaitImgReady(_cardImg,1200);
+  if(!_ready&&_cardImg){
+   _cardImg.src=cardFaceSrc(id);
+   _ready=await lfWaitImgReady(_cardImg,700)}
+  const _z1=(Array.isArray(zone)?zone:[zone]).find(z=>Number.isInteger(z));
+  const _m1=_z1!==undefined&&D&&D[side]?D[side].monsters[_z1]:null;
+  const _holo=lfFusionHdPreload(_m1?holoImgOf(side,_z1,_m1,c):c.img);
+  await lfWaitImgReady(_holo,1200)}
  /* lf-sfx-zeus-khusus + lf-sfx-cerberus-khusus +
     lf-sfx-hydra-khusus + lf-sfx-fenrir-khusus +
     lf-sfx-odin-khusus (Bos 21 Des 19:26-20:36: efek khusus
@@ -9311,8 +9606,14 @@ async function summonFx(id,side,zone){
     hologram meja tetap diam. Monster lain tetap bunyi
     summon biasa sampai Bos menyetujui SFX berikutnya. */
  fx.classList.add("on");sfx(id==="zeus"?"zeus":id==="cerberus"?"cerberus":id==="hydra"?"hydra":id==="fenrir"?"fenrir":id==="odin"?"odin":"summon");
- await sleep(reducedMotion()?220:1300);
- if(!await lfDescendSummonCard(id,side,zone,host,fx,host)){
+ /* Fusion: showcase dipadatkan 1300 -> 900ms karena sesudahnya
+    kartu turun normal 1300ms ke zona sebelum monster besar;
+    total summon tidak membengkak. Summon lain tetap 1300ms. */
+ await sleep(reducedMotion()?220:(c&&c.fusion?900:1300));
+ /* lf-summon-besar-fusion-25des: Fusion memakai monster besar
+    v5; gagal/tidak layak = jalur kartu turun lama. */
+ if(!(c&&c.fusion&&await lfBigFusionSummon(id,side,zone,fx,host))&&
+    !await lfDescendSummonCard(id,side,zone,host,fx,host)){
   lfClearLanding(side,zone);lfFadeClear(fx,host)}
  document.body.classList.remove("lf-fx-busy");
 }

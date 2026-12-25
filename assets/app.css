@@ -16970,3 +16970,79 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  .lf-act-detail{width:min(44vw,340px)}
  #result .lf-result-final .resbreakdown{width:min(390px,88%)}
 }
+
+/* lf-summon-besar-fusion-25des (Bos 25 Des 16:43 preview v5
+   "Ok mantap"): monster Fusion besar di tengah arena, segel
+   ring halus kontinu emas-cyan, partikel bulat, kilatan,
+   banner nama; lalu mengecil ke zona. */
+.lf-bigsummon{position:fixed;inset:0;z-index:460;pointer-events:none;overflow:hidden}
+.lf-bs-flash{position:absolute;inset:0;background:radial-gradient(ellipse 92% 62% at 50% 46%,rgba(255,248,226,.96) 0,rgba(255,233,176,.58) 34%,rgba(255,233,176,0) 72%);opacity:0}
+.lf-bs-rays{position:absolute;left:50%;top:44.5%;width:min(150vw,900px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:repeating-conic-gradient(from 8deg,rgba(255,220,140,.16) 0deg .7deg,transparent .7deg 24deg);-webkit-mask:radial-gradient(circle,transparent 0 18%,#000 42%,transparent 72%);mask:radial-gradient(circle,transparent 0 18%,#000 42%,transparent 72%);animation:lf-bs-raysspin 26s linear infinite}
+@keyframes lf-bs-raysspin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.lf-bs-monster{position:absolute;z-index:2;left:50%;top:44.5%;width:min(94vw,560px);height:min(50vh,560px);object-fit:contain;transform:translate(-50%,-50%);filter:drop-shadow(0 18px 34px rgba(0,0,0,.55)) drop-shadow(0 0 26px rgba(255,205,90,.35));will-change:transform,opacity}
+/* Bulatan PERSIS acuan Neo v5 (Bos 25 Des 16:59 "Bulatan nya
+   g sama"): elips lebar 476x120 di kanvas 540 (88vw, aspek
+   3.97), pusat 64% tinggi layar, ring emas TIPIS kontinu +
+   ring emas kedua 0.965 + ring cyan dalam 0.84 + titik cahaya
+   halus di ring dalam, disc tengah nyaris transparan. Bukan
+   piring tebal berisi. Bagian depan (front) digambar di atas
+   kaki monster seperti acuan. */
+.lf-bs-seal{position:absolute;z-index:1;left:50%;top:64%;width:min(88vw,540px);aspect-ratio:476/120;transform:translate(-50%,-50%);filter:drop-shadow(0 0 6px rgba(255,205,120,.35)) drop-shadow(0 0 14px rgba(120,210,255,.18))}
+.lf-bs-seal.front{z-index:3;clip-path:inset(50% 0 0 0)}
+.lf-bs-seal svg{display:block;width:100%;height:100%;overflow:visible}
+.lf-bs-accent{stroke-dasharray:46 760;animation:lf-bs-accentmove 5.5s linear infinite}
+.lf-bs-accent.cyan{stroke-dasharray:34 640;animation-duration:7s;animation-direction:reverse}
+@keyframes lf-bs-accentmove{to{stroke-dashoffset:-806}}
+.lf-bs-banner{position:absolute;z-index:4;left:50%;top:76%;transform:translate(-50%,0);width:min(92vw,560px);box-sizing:border-box;padding:10px 14px 9px;border:2px solid rgba(255,214,120,.9);border-radius:14px;background:linear-gradient(180deg,rgba(10,22,54,.94),rgba(4,10,30,.94));box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 24px rgba(255,205,90,.25);text-align:center;opacity:0}
+.lf-bs-banner b{display:block;color:#ffe9a8;font-size:clamp(15px,4.6vw,24px);font-weight:900;letter-spacing:.3px;line-height:1.15;white-space:nowrap}
+.lf-bs-banner span{display:block;margin-top:3px;color:#8fd8ff;font-size:clamp(12px,3.8vw,17px);font-weight:900;letter-spacing:1.4px}
+.lf-bs-part{position:absolute;z-index:3;border-radius:50%;background:radial-gradient(circle,#fff6d8 0,#ffd75e 55%,rgba(255,215,94,0) 78%);box-shadow:0 0 10px rgba(255,215,94,.8);opacity:0}
+.lf-bs-part.cyan{background:radial-gradient(circle,#e8fbff 0,#7ee7ff 55%,rgba(126,231,255,0) 78%);box-shadow:0 0 10px rgba(126,231,255,.8)}
+/* Portal summon LANTAI (Bos 25 Des 17:37 "Portal di bawah
+   kaki lah" — portal tegak di tengah ditolak): kartu turun
+   NORMAL ke zona dulu, baru portal elips pipih membuka di
+   LANTAI persis di bawah kaki monster (pusat 64% + lebar
+   88vw + aspek 476/120, geometri sama bulatan v5 supaya
+   portal berubah mulus jadi segel), cahaya naik dari portal,
+   monster besar keluar naik dari portal lantai, portal
+   memudar tinggal segel halus. Tanpa ungu pekat/segmen
+   kasar portal preview lama yang Bos bilang jelek. */
+.lf-bs-portal{position:absolute;z-index:1;left:50%;top:64%;width:min(88vw,540px);aspect-ratio:476/120;transform:translate(-50%,-50%);opacity:0;will-change:transform,opacity;filter:drop-shadow(0 0 10px rgba(120,210,255,.35)) drop-shadow(0 0 22px rgba(255,205,90,.22))}
+.lf-bs-portal i{position:absolute;border-radius:50%;pointer-events:none}
+.lf-bs-portal .disc{inset:2% 1%;background:radial-gradient(ellipse at center,rgba(4,10,34,.72) 0,rgba(10,34,92,.62) 42%,rgba(40,110,200,.34) 68%,rgba(120,210,255,.14) 86%,rgba(120,210,255,0) 100%)}
+.lf-bs-portal .swirl{inset:9% 5%;background:radial-gradient(ellipse at center,transparent 46%,rgba(150,225,255,.28) 66%,rgba(255,222,160,.16) 78%,transparent 90%);animation:lf-bs-floorpulse 1.6s ease-in-out infinite alternate}
+@keyframes lf-bs-floorpulse{from{transform:scale(.94);opacity:.65}to{transform:scale(1.02);opacity:1}}
+.lf-bs-portal .ring1{inset:0;border:2px solid rgba(255,222,160,.95);box-shadow:0 0 14px rgba(255,205,90,.55),inset 0 0 14px rgba(255,205,90,.28)}
+.lf-bs-portal .ring2{inset:7% 3.5%;border:1.5px solid rgba(150,225,255,.85);box-shadow:0 0 12px rgba(120,210,255,.5),inset 0 0 12px rgba(120,210,255,.3)}
+.lf-bs-portal .arc{inset:-3% -1%;border:3px solid transparent;border-top-color:rgba(255,244,205,.9);border-right-color:rgba(190,240,255,.65);animation:lf-bs-floorpulse 1.15s ease-in-out infinite alternate}
+.lf-bs-portal .arc.rev{inset:4% 2%;border-width:2px;border-top-color:transparent;border-right-color:transparent;border-bottom-color:rgba(255,222,160,.75);border-left-color:rgba(150,225,255,.6);animation-duration:1.45s;animation-direction:alternate-reverse}
+/* tanpa pilar/kerucut cahaya: cahaya sorot trapesium sudah
+   ditolak Bos di v1; portal lantai + partikel bulat saja */
+.lf-bs-portal-beam{display:none}
+/* lf-summon-besar-allfather-fix-25des: kartu showcase hilang
+   SEKETIKA saat kilatan (bukan fade .22s yang meninggalkan
+   persegi kartu hantu di belakang monster), backdrop overlay
+   ikut memudar supaya arena tidak tertutup slab gelap, dan
+   hologram/nameplate zona crossfade tanpa delay .35s lama
+   selama monster besar mengecil masuk zona. */
+#summoncard.lf-bs-cardout{opacity:0!important;visibility:hidden!important;transition:none!important}
+/* lf-summon-besar-fusion-25des: salinan kartu Fusion yang turun
+   terlihat ke zona sebelum kilatan/monster besar (Bos 17:15).
+   Di bawah overlay monster besar (460) supaya kilatan menutup
+   transisinya, di atas arena/zona. */
+/* turun normal seperti summon biasa: tanpa glow khusus */
+.lf-bs-card-descend{z-index:455;filter:none}
+#summonfx.lf-bs-overlay-out{opacity:0!important;transition:opacity .28s ease!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#scr-duel .zrow .zone.justsummoned.lf-bs-landed .holo,
+#scr-duel .zrow.opp .zone.justsummoned.lf-bs-landed .holo,
+body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .holo{
+ animation:holoraise .65s cubic-bezier(.25,.1,.25,1) both,
+           holofloat 4.4s cubic-bezier(.37,0,.63,1) .7s infinite alternate!important;
+ animation-delay:0s,.7s!important;animation-play-state:running,running!important}
+#scr-duel .zone.justsummoned.lf-bs-landed .nameplate,
+body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
+ animation:lfNameplateFade .45s cubic-bezier(.25,.1,.25,1) both!important;
+ animation-delay:.2s!important;animation-play-state:running!important}
+@media(max-height:700px){.lf-bs-monster{height:min(48vh,430px)}.lf-bs-seal{top:64%}.lf-bs-banner{top:74.5%}}
+@media(min-width:768px){.lf-bs-monster{height:min(58vh,620px)}}
+@media(prefers-reduced-motion:reduce){.lf-bigsummon{display:none}}
