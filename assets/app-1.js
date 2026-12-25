@@ -127,7 +127,7 @@ const CARDS={
  riteofsilverchain:{name:"Rite of the Silverchain",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"litvm-rite",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"litvm",fx:"ritual"},
  silverchainjudgment:{name:"Silverchain Judgment",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"litvm-judgment",desc:"Destroy 1 monster your opponent controls.",pack:"litvm",fx:"destroy"},
  silverchainarena:{name:"Silverchain Arena",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"litvm-arena",desc:"Field Spell: LITVM Mascot monsters gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"litvm",fx:"field"},
- neocontactrelay:{name:"Neo Contact Relay",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"litvm-relay",desc:"Shuffle 1 LITVM Mascot monster you control into the Deck, then Special Summon 1 Level 4 LITVM Mascot monster from your Deck. It cannot attack this turn. Limit 2.",pack:"litvm",fx:"relay",limit:2},
+ neocontactrelay:{name:"Neo Contact Relay",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"litvm-relay",desc:"Shuffle 1 LITVM Mascot monster you control into the Deck, then Special Summon 1 Level 4 LITVM Mascot monster from your Deck. Limit 2.",pack:"litvm",fx:"relay",limit:2},
  mirrorofsilverchain:{name:"Mirror of the Silverchain",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"SR",img:"litvm-mirror",desc:"When an opponent's monster declares an attack: destroy that monster.",pack:"litvm",fx:"mirror"},
  silverchaindecree:{name:"Silverchain Decree",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"litvm-decree",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"litvm",fx:"counter"},
  arenacollapse:{name:"Arena Collapse",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"litvm-collapse",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"litvm",fx:"fieldcounter"},
@@ -135,9 +135,9 @@ const CARDS={
  skylinechainrunner:{name:"LITVM Mascot, Skyline Chain Runner",kind:"monster",lv:6,atk:2350,def:1900,attr:"LIGHT",ac:"#1d6fe0",type:"Character",rar:"R",img:"litvm-runner",desc:"He runs the silver chain between the towers, and the city holds its breath.",pack:"litvm"},
  anchorchainhauler:{name:"LITVM Mascot, Anchorchain Hauler",kind:"monster",lv:4,atk:1900,def:1500,attr:"WATER",ac:"#1d6fe0",type:"Character",rar:"R",img:"litvm-anchor",desc:"He swings the harbor anchor through the ice, and the whole port wakes.",pack:"litvm"},
  embercircuitrunner:{name:"LITVM Mascot, Ember Circuit Runner",kind:"monster",lv:4,atk:1800,def:1400,attr:"FIRE",ac:"#ff5a2f",type:"Character / Effect",rar:"R",img:"litvm-ember",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
- pocketsproutkeeper:{name:"LITVM Mascot, Pocket Sprout Keeper",kind:"monster",lv:3,atk:1450,def:1200,attr:"EARTH",ac:"#2fae5f",type:"Character / Effect",rar:"R",img:"litvm-sprout",desc:"When summoned: gain 500 LP.",pack:"litvm",fx:"heal"},
+ pocketsproutkeeper:{name:"LITVM Mascot, Pocket Sprout Keeper",kind:"monster",lv:3,atk:1600,def:1200,attr:"EARTH",ac:"#2fae5f",type:"Character / Effect",rar:"R",img:"litvm-sprout",desc:"When summoned: gain 500 LP.",pack:"litvm",fx:"heal"},
  shatterthesilverseal:{name:"Shatter the Silver Seal",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"litvm-seal",desc:"Destroy 1 Spell or Trap your opponent controls.",pack:"litvm",fx:"stkill"},
- silverchainbeacon:{name:"Silverchain Beacon",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"litvm-beacon",desc:"Add 1 Level 4 \"LITVM Mascot\" monster from your Deck to your hand.",pack:"litvm",fx:"beaconsearch"},
+ silverchainbeacon:{name:"Silverchain Beacon",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"litvm-beacon",desc:"Add 1 Level 4 \"LITVM Mascot\" monster, \"Silverchain Sovereign\", or \"Rite of the Silverchain\" from your Deck to your hand.",pack:"litvm",fx:"beaconsearch"},
  silverchainsnare:{name:"Silverchain Snare",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"litvm-snare",desc:"When an opponent's monster declares an attack: Negate the attack, and if you do, change that monster to Defense Position.",pack:"litvm",fx:"snare"},
  curseofsilverchain:{name:"Curse of the Silverchain",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"litvm-curse",desc:"When an opponent's monster declares an attack: That monster loses 800 ATK until the end of this turn.",pack:"litvm",fx:"weaken"},
  mascotrally:{name:"Mascot Rally",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"litvm-rally",desc:"Target 1 monster you control; it gains 500 ATK until the end of this turn.",pack:"litvm",fx:"boost"},
@@ -829,14 +829,14 @@ function artFxHTML(id){
   default:return "";}
 }
 function fusionFrameFile(id){return id==="typhon"?"typhon-v2":id} /* lf-typhon-seram (Bos 21 Des 06:19 ok mantap): frame Fusion Typhon pose seram, template sama persis */
-function fusionFrameSrc(id){return id==="neosilverchainchampion"?A+"litvm-frame-neochampion.webp?v=neovanguardtagout-25des1415":A+"fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram"}
-function cardFaceSrc(id){const c=CARDS[id];if(!c)return A+"aegis-watermark.webp";if(c.pack==="litvm")return "assets/card-sm/litvm-frame-"+c.img.slice(6)+".webp?v=neovanguardtagout-25des1415";if(c.fusion)return "assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram";return A+"card-sm/"+c.img+".webp"} /* lf-combine-gambar-revamp-25des (Bos: "Di combine juga belom update gambar nya"): thumbnail wajah kartu di Combine/Burn/Wallet NFT/Deck tray/material picker/trap prompt/profil showcase wajib frame revamp yang sama dengan kartu, bukan artwork lama c.img; seri lain tetap thumbnail artwork-nya. */
+function fusionFrameSrc(id){return id==="neosilverchainchampion"?A+"litvm-frame-neochampion.webp?v=buffmaskot-25des1605":A+"fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram"}
+function cardFaceSrc(id){const c=CARDS[id];if(!c)return A+"aegis-watermark.webp";if(c.pack==="litvm")return "assets/card-sm/litvm-frame-"+c.img.slice(6)+".webp?v=buffmaskot-25des1605";if(c.fusion)return "assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram";return A+"card-sm/"+c.img+".webp"} /* lf-combine-gambar-revamp-25des (Bos: "Di combine juga belom update gambar nya"): thumbnail wajah kartu di Combine/Burn/Wallet NFT/Deck tray/material picker/trap prompt/profil showcase wajib frame revamp yang sama dengan kartu, bukan artwork lama c.img; seri lain tetap thumbnail artwork-nya. */
 function cardHTML(id,opt){
  const c=CARDS[id],nft=!!(opt&&opt.nft),small=!!(opt&&opt.small),eager=!!(opt&&opt.eager);
  /* lf-duel-perf2: kartu kecil di arena (mini/tangan/Field) memakai
     thumbnail 192px, bukan art 576px/frame Fusion 800px — decode dan
     tekstur GPU HP jauh lebih ringan, tampilan ukuran arena sama. */
- if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6);return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${c.fusion?" fusion":""}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v=neovanguardtagout-25des1415":A+lf+".webp?v=neovanguardtagout-25des1415"}" alt="${c.name}${c.fusion?" — Fusion":""}" loading="${eager?"eager":"lazy"}" decoding="async"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
+ if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6);return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${c.fusion?" fusion":""}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v=buffmaskot-25des1605":A+lf+".webp?v=buffmaskot-25des1605"}" alt="${c.name}${c.fusion?" — Fusion":""}" loading="${eager?"eager":"lazy"}" decoding="async"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
  if(c.fusion)return `<div class="card monster fusion fusionframe${nft?" nft":""}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=20261221typhonseram":fusionFrameSrc(id)}" alt="${c.name} — Fusion" loading="${eager?"eager":"lazy"}" decoding="async" data-lf-onerror="h0" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(fusionFrameSrc(id))]))}"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div>'+artFxHTML(id):""}</div>`;
  const stars=c.kind==="monster"?Array.from({length:c.lv},()=>"<i>★</i>").join(""):`<span class="kind">${c.field?"FIELD SPELL":c.fx==="handtrap"?"HAND TRAP":c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":c.ritual?"RITUAL":c.kind==="spell"?"SPELL":(c.fx==="counter"||c.fx==="fieldcounter")?"COUNTER TRAP":"TRAP"}</span>`;
  const stats=c.kind==="monster"?`<div class="cstats"><span>ATK/${c.atk}</span><span>DEF/${c.def}</span></div>`:"";
@@ -10442,9 +10442,9 @@ async function activateSpell(i){
    D.log=c.name+(c.fx==="relay"?": tap YOUR LITVM Mascot monster to shuffle it into the Deck.":c.fx==="boost"?": tap YOUR monster (+500 ATK).":c.fx==="equip"?": tap YOUR face-up monster to equip (+400 ATK, piercing).":c.fx==="facedown"?": tap a face-up ENEMY monster to flip it face-down.":c.fx==="destroy"?": tap an ENEMY monster to destroy it.":c.fx==="banish"?": tap an ENEMY monster to banish it.":": tap an enemy Set card or the Field Spell to destroy it.");sfx("click");renderDuel();
   }else if(c.fx==="beaconsearch"){
    const _cands=[...new Set(D.me.searchDeckIds||[])].filter(id=>CARDS[id]);
-   if(!_cands.length){toast("No Level 4 LITVM Mascot monster left in your Deck");sfx("error");return}
+   if(!_cands.length){toast("No Beacon target left in your Deck");sfx("error");return}
    const _pick=await cardChoicePrompt(c.name,
-    "Choose 1 Level 4 LITVM Mascot monster to add to your hand:",
+    "Choose 1 card to add to your hand:",
     _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
    if(!_pick||!D||D.over)return;
    pvpAction({type:"spell",handUid:h.uid,cardId:h.id,searchChoice:_cands[_pick.zone]});
@@ -10492,7 +10492,7 @@ async function activateSpell(i){
  if(c.fx==="banish"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to banish");return}
  if(c.fx==="boost"&&!D.me.monsters.some(Boolean)){toast("You need a monster first");return}
  if(c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")){toast("Needs your face-up LITVM Mascot monster");return}
- if(c.fx==="beaconsearch"&&!D.me.deck.some(id=>CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4)){toast("No Level 4 LITVM Mascot monster left in your Deck");return}
+ if(c.fx==="beaconsearch"&&!D.me.deck.some(id=>id==="silverchainsovereign"||id==="riteofsilverchain"||(CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4))){toast("No Beacon target left in your Deck");return}
  if(c.fx==="ritualsearch"&&!D.me.deck.some(id=>CARDS[id].ritual||CARDS[id].fx==="ritual")){toast("No Ritual card left in your Deck");return}
  if(c.fx==="stkill"&&!D.ai.st.some(Boolean)&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");return}
  if(c.fx==="revive"&&(!D.me.monsters.some(m=>!m)||!(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].token))){toast("Needs a non-Fusion monster in your Graveyard and an empty Monster Zone");return}
@@ -10506,9 +10506,9 @@ async function activateSpell(i){
     membatalkan aktivasi (sama seperti PvP), bukan auto-pilih. */
  let _beaconChoice=null;
  if(c.fx==="beaconsearch"){
-  const _cands=[...new Set(D.me.deck.filter(id=>CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4))];
+  const _cands=[...new Set(D.me.deck.filter(id=>id==="silverchainsovereign"||id==="riteofsilverchain"||(CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4)))];
   const _pick=await cardChoicePrompt(c.name,
-   "Choose 1 Level 4 LITVM Mascot monster to add to your hand:",
+   "Choose 1 card to add to your hand:",
    _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
   if(!_pick||!D||D.over)return;
   _beaconChoice=_cands[_pick.zone]}
@@ -10562,11 +10562,11 @@ async function activateSpell(i){
   await spellCastFx(h.id);
   const _hiB2=D.me.hand.findIndex(x=>x.uid===h.uid);if(_hiB2>=0)D.me.hand.splice(_hiB2,1);sendToGrave(D.me,h.id);
   let idx=D.me.deck.indexOf(_beaconChoice);
-  if(idx<0)idx=D.me.deck.findIndex(id=>CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4);
+  if(idx<0)idx=D.me.deck.findIndex(id=>id==="silverchainsovereign"||id==="riteofsilverchain"||(CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4));
   const got=idx>=0?D.me.deck.splice(idx,1)[0]:null;
   if(got)D.me.hand.push({uid:uidC++,id:got});
   missionTrack("spell");
-  D.log=got?`${c.name} lights the way — ${CARDS[got].name} added to your hand.`:`${c.name} lights the way — no Level 4 LITVM Mascot monster left in your Deck.`;
+  D.log=got?`${c.name} lights the way — ${CARDS[got].name} added to your hand.`:`${c.name} lights the way — no Beacon target left in your Deck.`;
   sfx("draw");busyDone();return;
  }
  if(c.fx==="ritualsearch"){
@@ -10833,9 +10833,8 @@ async function zoneTap(side,i){
    if(_di<0){D.log=`${CARDS[p.id].name} shuffles ${CARDS[_goneId].name} into the Deck — no Level 4 LITVM Mascot monster in Deck to Summon.`;busyDone();return}
    const _newId=D.me.deck.splice(_di,1)[0];
    const _zi=placeMonster(D.me,_newId,"atk",true,i);
-   if(_zi>=0){D.me.monsters[_zi].attacked=true;D.me.monsters[_zi].noAttackTurn=D.turnSeq}
    D.justSummoned={side:"me",i:_zi};
-   D.log=`${CARDS[p.id].name} shuffles ${CARDS[_goneId].name} into the Deck and Special Summons ${CARDS[_newId].name}! It cannot attack this turn.`;
+   D.log=`${CARDS[p.id].name} shuffles ${CARDS[_goneId].name} into the Deck and Special Summons ${CARDS[_newId].name}!`;
    renderDuel();lfFlushDuelSnapshot();
    await summonFx(_newId,"me",_zi);
    if(_zi>=0&&D.me.monsters[_zi])delete D.me.monsters[_zi].summoning;
@@ -12301,14 +12300,15 @@ async function aiTurnInner(){
  /* beacon search: fetch strongest Lv4 LITVM Mascot (bahan Neo) */
  if(_st()<=7){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
  si=D.ai.hand.findIndex(h=>CARDS[h.id].fx==="beaconsearch");
- const _bIdx=D.ai.deck.map((id,di)=>({id,di})).filter(x=>CARDS[x.id].pack==="litvm"&&CARDS[x.id].kind==="monster"&&CARDS[x.id].lv===4)
-  .sort((a,b)=>CARDS[b.id].atk-CARDS[a.id].atk)[0];
+ const _bRitual=!D.ai.hand.some(h=>h.id==="silverchainsovereign")&&D.ai.hand.some(h=>h.id==="riteofsilverchain")?"silverchainsovereign":D.ai.hand.some(h=>h.id==="silverchainsovereign")&&!D.ai.hand.some(h=>h.id==="riteofsilverchain")?"riteofsilverchain":null;
+ const _bIdx=(_bRitual&&D.ai.deck.includes(_bRitual)?{id:_bRitual}:D.ai.deck.map((id,di)=>({id,di})).filter(x=>CARDS[x.id].pack==="litvm"&&CARDS[x.id].kind==="monster"&&CARDS[x.id].lv===4)
+  .sort((a,b)=>CARDS[b.id].atk-CARDS[a.id].atk)[0]);
  if(si>=0&&_bIdx){
   if(await allfatherNegateCheck("ai",D.ai.hand[si].id)){
    {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
   else{const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
    const got=D.ai.deck.splice(D.ai.deck.indexOf(_bIdx.id),1)[0];D.ai.hand.push({uid:uidC++,id:got});
-   D.log=`${foeName()}'s ${CARDS[sp.id].name} searches a Level 4 LITVM Mascot monster.`;renderDuel();await sleep(420)}}
+   D.log=`${foeName()}'s ${CARDS[sp.id].name} searches ${CARDS[got].name}.`;renderDuel();await sleep(420)}}
  _go(8);renderDuel()}
  /* ritual summon if the rite is complete */
  if(_st()<=8){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;

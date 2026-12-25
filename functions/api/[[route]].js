@@ -9315,7 +9315,7 @@ const PVP_CARDS = {
   skylinechainrunner:["monster",6,2350,1900,null,0,"LITVM Mascot, Skyline Chain Runner"],
   anchorchainhauler:["monster",4,1900,1500,null,0,"LITVM Mascot, Anchorchain Hauler"],
   embercircuitrunner:["monster",4,1800,1400,"burn",0,"LITVM Mascot, Ember Circuit Runner"],
-  pocketsproutkeeper:["monster",3,1450,1200,"heal",0,"LITVM Mascot, Pocket Sprout Keeper"],
+  pocketsproutkeeper:["monster",3,1600,1200,"heal",0,"LITVM Mascot, Pocket Sprout Keeper"],
   shatterthesilverseal:["spell",0,0,0,"stkill",0,"Shatter the Silver Seal"],
   silverchainbeacon:["spell",0,0,0,"beaconsearch",0,"Silverchain Beacon"],
   silverchainsnare:["trap",0,0,0,"snare",0,"Silverchain Snare"],
@@ -10943,8 +10943,9 @@ function pvpView(match, userId) {
         spell: me.deck.find((id) => pvpCard(id).fx === "ritual") || null,
       },
       searchDeckIds: [...new Set(me.deck.filter((id) =>
-        CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
-        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4))],
+        id === "silverchainsovereign" || id === "riteofsilverchain" ||
+        (CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
+        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))],
       st: me.st.map((s) => (s ? { id: s.id, setTurn: s.setTurn ?? null,
         equip: !!s.equip, equipZone: s.equipZone ?? null,
         continuous: !!s.continuous } : null)),
@@ -12378,9 +12379,10 @@ function pvpApplyActionInner(state, userId, action) {
         CARD_INFO[me.monsters[tz].id].pack === "litvm"))
       return "Choose a face-up LITVM Mascot monster you control.";
     if (c.fx === "beaconsearch" && !me.deck.some((id) =>
-        CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
-        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4))
-      return "No Level 4 LITVM Mascot monster left in your Deck.";
+        id === "silverchainsovereign" || id === "riteofsilverchain" ||
+        (CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
+        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))
+      return "No Beacon target left in your Deck.";
     if (c.fx === "ritualsearch" && !me.deck.some((id) => pvpCard(id).ritual || pvpCard(id).fx === "ritual"))
       return "No Ritual card left in your Deck.";
     if (c.fx === "facedown" && !(tz >= 0 && tz < 3 && foe.monsters[tz] && foe.monsters[tz].faceup))
@@ -12567,13 +12569,9 @@ function pvpApplyActionInner(state, userId, action) {
       } else {
         const newId = me.deck.splice(di, 1)[0];
         const zi = pvpPlaceMonster(me, newId, "atk", state.turnCount, tz);
-        if (zi >= 0) {
-          me.monsters[zi].attacked = true;
-          me.monsters[zi].noAttackTurn = state.turnCount;
-        }
         const fxMsg = pvpSummonFx(state, userId, newId);
         pvpEvent(state, "spell", userId, h.id,
-          `${c.name} shuffles ${pvpCard(gone.id).name} into the Deck and Special Summons ${pvpCard(newId).name}! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`,
+          `${c.name} shuffles ${pvpCard(gone.id).name} into the Deck and Special Summons ${pvpCard(newId).name}!${fxMsg ? " " + fxMsg : ""}`,
           { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz, zone: tz, summonedId: newId });
         pvpCheckEnd(state, userId);
       }
@@ -12584,18 +12582,27 @@ function pvpApplyActionInner(state, userId, action) {
       const b = me.lp; me.lp += 700;
       pvpEvent(state, "spell", userId, h.id, `${c.name}: ${myName} gains 700 LP.${pvpLpNote(state, userId, b)}`, { fromSet, stZone: fromSet ? action.setZone : undefined });
     } else if (c.fx === "beaconsearch") {
+      const beaconTarget = (id) => id === "silverchainsovereign" ||
+        id === "riteofsilverchain" || (CARD_INFO[id] &&
+        CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
+        pvpCard(id).lv === 4);
       let idx = me.deck.indexOf(action.searchChoice);
-      if (idx < 0 || !CARD_INFO[me.deck[idx]] ||
-          CARD_INFO[me.deck[idx]].pack !== "litvm" ||
-          pvpCard(me.deck[idx]).kind !== "monster" || pvpCard(me.deck[idx]).lv !== 4)
-        idx = me.deck.findIndex((id) => CARD_INFO[id] &&
-          CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
-          pvpCard(id).lv === 4);
+      if (idx < 0 || !beaconTarget(me.deck[idx])) {
+        const hasSovereign = me.hand.some((x) => x.id === "silverchainsovereign");
+        const hasRite = me.hand.some((x) => x.id === "riteofsilverchain");
+        const want = !hasSovereign && hasRite ? "silverchainsovereign"
+          : hasSovereign && !hasRite ? "riteofsilverchain" : null;
+        idx = want ? me.deck.indexOf(want) : -1;
+        if (idx < 0) idx = me.deck.findIndex(beaconTarget);
+      }
+      let got = null;
       if (idx >= 0) {
-        const got = me.deck.splice(idx, 1)[0];
+        got = me.deck.splice(idx, 1)[0];
         me.hand.push({ uid: state.uidSeq++, id: got });
       }
-      pvpEvent(state, "spell", userId, h.id, `${c.name} adds a Level 4 LITVM Mascot monster to ${myName}'s hand.`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+      pvpEvent(state, "spell", userId, h.id, got
+        ? `${c.name} adds ${pvpCard(got).name} to ${myName}'s hand.`
+        : `${c.name} finds no Beacon target in ${myName}'s Deck.`, { fromSet, stZone: fromSet ? action.setZone : undefined });
     } else if (c.fx === "ritualsearch") {
       /* lf-restorasi-22des: cari pasangan yang COCOK (pack sama):
          pegang monster Ritual -> Rite pasangannya; pegang Rite ->
@@ -13072,9 +13079,10 @@ function pvpBotAction(state) {
     if (search && ritualIncomplete)
       return { type: "spell", handUid: search.uid, cardId: search.id };
     const beacon = (!fxUsed("beaconsearch") && hand.find((h) => h.c.fx === "beaconsearch"));
-    if (beacon && me.deck.some((id) => CARD_INFO[id] &&
-        CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
-        pvpCard(id).lv === 4))
+    if (beacon && me.deck.some((id) =>
+        id === "silverchainsovereign" || id === "riteofsilverchain" ||
+        (CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
+        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))
       return { type: "spell", handUid: beacon.uid, cardId: beacon.id };
     // 7b) Flip Defense monsters that can fight into Attack Position.
     const flip = myMons.find((x) => x.m.pos === "def" && !x.m.attacked &&
