@@ -16720,3 +16720,115 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 .fusionrow .lf-fusion-sel .lf-sel-chev{width:20px;height:20px;font-size:12px}
 .fusionrow .lf-fusion-sel .lf-sel-ic{width:22px;height:31px}
 .fusionrow .lf-fusion-sel .lf-sel-lab{font-size:11px;overflow-wrap:normal;word-break:normal}
+
+/* lf-popup-revamp-25des (Bos 25 Des 07:49): Duel Log, Emote picker,
+   Busy pill, Story dialog diseragamkan navy-emas custom select. */
+/* --- Duel Log --- */
+#duellogov .lf-duellog{width:min(92vw,430px);max-height:80dvh;display:flex;flex-direction:column;
+ text-align:left;padding:18px 16px 14px;box-sizing:border-box}
+.lf-duellog-head{display:flex;align-items:flex-start;gap:10px;flex:none;
+ padding-bottom:12px;border-bottom:1px solid rgba(240,201,94,.28)}
+.lf-duellog-head>div{flex:1;min-width:0}
+.lf-duellog-head .rt{font-size:21px;line-height:1.15;text-align:left}
+.lf-duellog-head p{margin:3px 0 0;font-size:12px;font-weight:650;color:#aebbd6}
+.lf-duellog-x{flex:none;width:34px;height:34px;border-radius:50%;cursor:pointer;
+ border:1px solid rgba(240,201,94,.5);background:rgba(10,16,44,.9);
+ color:#ffe9a8;font-size:14px;font-weight:900}
+.lf-duellog-list{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;min-height:0;
+ display:flex;flex-direction:column;gap:7px;margin-top:12px;padding-right:2px;
+ scrollbar-width:thin;scrollbar-color:rgba(240,201,94,.55) rgba(10,16,44,.6)}
+.lf-duellog-list::-webkit-scrollbar{width:5px}
+.lf-duellog-list::-webkit-scrollbar-thumb{background:rgba(240,201,94,.55);border-radius:99px}
+.lf-duellog-list::-webkit-scrollbar-track{background:rgba(10,16,44,.6);border-radius:99px}
+.lf-duellog-row{display:flex;gap:10px;align-items:flex-start;box-sizing:border-box;
+ padding:9px 11px;border-radius:13px;color:#c7d3ec;
+ background:linear-gradient(180deg,rgba(24,32,78,.72),rgba(8,12,38,.86));
+ border:1px solid rgba(140,160,255,.22)}
+.lf-duellog-row p{margin:0;flex:1;min-width:0;font-size:13.5px;font-weight:650;line-height:1.4;overflow-wrap:break-word}
+.lf-duellog-no{flex:none;min-width:24px;height:24px;padding:0 4px;box-sizing:border-box;
+ border-radius:99px;display:grid;place-items:center;font-size:11.5px;font-weight:900;
+ color:#ffe9a8;background:radial-gradient(circle at 35% 30%,#2a3f8f,#0a1438);
+ border:1px solid rgba(240,201,94,.5)}
+.lf-duellog-row.latest{color:#fff;border-color:rgba(240,201,94,.75);
+ background:linear-gradient(180deg,rgba(96,68,12,.5),rgba(34,24,6,.66));
+ box-shadow:0 0 0 1px rgba(240,201,94,.35),0 6px 18px rgba(0,0,0,.35)}
+.lf-duellog-row.latest .lf-duellog-no{background:linear-gradient(180deg,#ffe9a3,#f2a81d);
+ color:#2a1a00;border-color:#ffe9a3}
+.lf-duellog-acts{flex:none;justify-content:center;margin-top:13px}
+.lf-duellog-close{flex:none;width:auto;min-width:150px;padding:11px 34px;cursor:pointer;
+ border-radius:999px;background:linear-gradient(180deg,#1b3a75,#0a2247);
+ border:1.5px solid rgba(240,201,94,.7);color:#ffe9b0;
+ font-size:14px;font-weight:900;letter-spacing:1.2px}
+/* --- Emote picker: background transparan (Bos 25 Des 07:53), arena tetap kelihatan --- */
+.lf-emote-picker{display:block;width:min(92vw,340px);box-sizing:border-box;padding:13px 13px 14px;
+ background:transparent;border:none;border-radius:20px;box-shadow:none;
+ animation:lf-emote-up .24s cubic-bezier(.22,1.2,.36,1) both}
+@keyframes lf-emote-up{from{transform:translate(-50%,36px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
+.lf-emote-head{display:flex;align-items:flex-start;gap:10px;
+ padding:0 2px 10px;border-bottom:1px solid rgba(240,201,94,.25);background:transparent}
+.lf-emote-head>div{flex:1;min-width:0}
+.lf-emote-head b{display:block;font-family:Cinzel,serif;font-size:16px;letter-spacing:1.4px;color:#ffe9a8;
+ text-shadow:0 2px 8px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.75)}
+.lf-emote-head small{display:block;margin-top:2px;font-size:11.5px;font-weight:650;color:#d7e1f5;
+ text-shadow:0 2px 8px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.8)}
+.lf-emote-picker .lf-emote-close{flex:none;width:34px;height:34px;min-height:34px;padding:0;
+ border-radius:50%;border:1px solid rgba(240,201,94,.5);background:transparent;
+ color:#ffe9a8;font-size:14px;font-weight:900;cursor:pointer;text-shadow:0 2px 8px rgba(0,0,0,.9)}
+.lf-emote-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:11px;background:transparent}
+.lf-emote-grid button{display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;
+ border:1px solid rgba(240,201,94,.28);border-radius:15px;padding:7px 4px 6px;
+ background:transparent;box-shadow:none;
+ color:#f3d98b;font-size:12.5px;font-weight:850;min-height:0;
+ text-shadow:0 2px 8px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.8)}
+.lf-emote-grid button img{filter:drop-shadow(0 5px 10px rgba(0,0,0,.55))}
+.lf-emote-grid button:active{transform:scale(.97);border-color:rgba(240,201,94,.8)}
+.lf-emote-grid button img{width:56px;height:56px;object-fit:contain;pointer-events:none}
+/* --- Busy pill: spinner cincin emas, di atas toast --- */
+#lfbusy{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top,0px));
+ transform:translateX(-50%);z-index:10070;display:none;align-items:center;gap:9px;
+ background:linear-gradient(180deg,rgba(16,24,66,.97),rgba(5,9,30,.97));
+ border:1px solid rgba(240,201,94,.65);color:#ffe9a8;padding:9px 18px 9px 13px;
+ border-radius:999px;font-weight:850;font-size:14px;letter-spacing:.3px;
+ pointer-events:none;opacity:0;transition:opacity .18s;
+ box-shadow:0 12px 32px rgba(0,0,0,.6),0 0 22px rgba(245,183,73,.22)}
+.lfbusy-spin{flex:none;width:17px;height:17px;border-radius:50%;
+ border:2.5px solid rgba(240,201,94,.28);border-top-color:#f5b749;
+ animation:lfbusy-rot .8s linear infinite}
+@keyframes lfbusy-rot{to{transform:rotate(360deg)}}
+/* --- Story dialog --- */
+.storybox{width:min(92vw,440px);box-sizing:border-box;padding:17px 16px 15px;
+ background:linear-gradient(180deg,rgba(16,24,66,.98),rgba(5,9,30,.98));
+ border:1px solid rgba(240,201,94,.55);border-radius:22px;
+ box-shadow:0 22px 54px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,233,163,.28)}
+.sbhead{display:flex;align-items:center;gap:10px;padding-bottom:11px;
+ border-bottom:1px solid rgba(240,201,94,.25)}
+.sbhead .sbchap{flex:1;min-width:0;margin:0;font-size:11px;letter-spacing:2px;line-height:1.35}
+.sbdots{display:flex;gap:5px;flex:none}
+.sbdots i{width:7px;height:7px;border-radius:50%;background:rgba(174,187,214,.35)}
+.sbdots i.done{background:rgba(240,201,94,.55)}
+.sbdots i.on{background:#f5b749;box-shadow:0 0 8px rgba(245,183,73,.8)}
+.storybox .sbrow{display:flex;gap:12px;align-items:flex-start;min-height:0;margin-top:13px}
+.sbavawrap{flex:none;width:78px;height:78px;border-radius:18px;padding:2px;box-sizing:border-box;
+ background:linear-gradient(160deg,#ffe9a3,#b8860b 55%,#5c4306);
+ box-shadow:0 8px 22px rgba(0,0,0,.5)}
+.storybox .sbava{width:100%;height:100%;border:none;border-radius:15px;display:block}
+.sbbubble{flex:1;min-width:0;box-sizing:border-box;padding:11px 13px;border-radius:4px 16px 16px 16px;
+ background:linear-gradient(180deg,rgba(24,32,78,.88),rgba(8,12,38,.94));
+ border:1px solid rgba(140,160,255,.3)}
+.storybox .sbname{font-size:17px}
+.storybox .sbtext{font-size:15.5px;line-height:1.45}
+.storybox .sbacts{display:flex;gap:9px;margin-top:14px}
+.sbclose{flex:0 1 auto;min-width:104px;padding:12px 18px;cursor:pointer;border-radius:999px;
+ background:linear-gradient(180deg,#1b3a75,#0a2247);
+ border:1.5px solid rgba(240,201,94,.55);color:#ffe9b0;
+ font-size:14px;font-weight:900;letter-spacing:1px}
+.sbnext{flex:1;padding:12px 18px;cursor:pointer;border-radius:999px;
+ background:linear-gradient(180deg,#ffe9a3,#f2a81d 58%,#c47a08);
+ border:1.5px solid #ffe9a3;color:#2a1a00;
+ font-size:15px;font-weight:900;letter-spacing:.8px;
+ box-shadow:0 8px 22px rgba(242,168,29,.35)}
+.sbclose:active,.sbnext:active,.lf-duellog-close:active{transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){
+ .lf-emote-picker{animation:none}.lfbusy-spin{animation-duration:1.6s}}
+#duellogov{z-index:80} /* banner giliran (z72) tidak menimpa Duel Log */
+.sbbubble{text-align:left}

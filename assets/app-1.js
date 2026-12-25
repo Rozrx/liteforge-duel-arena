@@ -1340,13 +1340,14 @@ function renderStoryDlg(){
  const c=CHAPTERS[storyDlg.chap],[who,text]=c.intro[storyDlg.line];
  const last=storyDlg.line>=c.intro.length-1,me=who==="me";
  $("#storybox").innerHTML=`
-  <div class="sbchap">CHAPTER ${storyDlg.chap+1} · ${c.title.toUpperCase()}</div>
-  <div class="sbrow"><img class="sbava" src="${me?esc(S.avatar):A+c.img+".webp"}" alt="">
-   <div><div class="sbname">${me?esc(S.name):c.foe}</div><div class="sbtext">${esc(text)}</div></div></div>
+  <div class="sbhead"><div class="sbchap">CHAPTER ${storyDlg.chap+1} · ${c.title.toUpperCase()}</div>
+   <div class="sbdots" aria-label="Line ${storyDlg.line+1} of ${c.intro.length}">${c.intro.map((_,di)=>`<i class="${di===storyDlg.line?"on":di<storyDlg.line?"done":""}"></i>`).join("")}</div></div>
+  <div class="sbrow"><span class="sbavawrap"><img class="sbava" src="${me?esc(S.avatar):A+c.img+".webp"}" alt=""></span>
+   <div class="sbbubble"><div class="sbname">${me?esc(S.name):c.foe}</div><div class="sbtext">${esc(text)}</div></div></div>
   <div class="sbacts">
-   <button class="claimbtn blue" data-lf-style="flex:0 1 auto" data-lf-onclick="h12">CLOSE</button>
-   ${last?`<button class="claimbtn" data-lf-onclick="h13">▶ START DUEL</button>`
-         :`<button class="claimbtn" data-lf-onclick="h14">NEXT ›</button>`}
+   <button class="sbclose" data-lf-onclick="h12">CLOSE</button>
+   ${last?`<button class="sbnext" data-lf-onclick="h13">▶ START DUEL</button>`
+         :`<button class="sbnext" data-lf-onclick="h14">NEXT ›</button>`}
   </div>`;
 }
 function nextStoryLine(){storyDlg.line++;sfx("click");renderStoryDlg()}
@@ -4712,8 +4713,9 @@ function openEmotePicker(){
  const pre=pack==="emote-litvm"?"litvm-":"";
  document.querySelectorAll(".lf-emote-picker").forEach(x=>x.remove());
  const o=document.createElement("div");o.className="lf-emote-picker";
- o.innerHTML=EMOTES.map(e=>`<button data-lf-onclick="h273" data-lf-args-click="${encodeURIComponent(JSON.stringify([pre+e[0]]))}" aria-label="${e[1]}"><img src="${emoteImg(pre+e[0])}" alt=""><span>${e[1]}</span></button>`).join("")
-  +`<button class="lf-emote-close" data-lf-onclick="h274">✕</button>`;
+ o.innerHTML=`<div class="lf-emote-head"><div><b>EMOTES</b><small>Tap to send · max 1 per 5 seconds</small></div><button class="lf-emote-close" data-lf-onclick="h274" aria-label="Close emotes">✕</button></div><div class="lf-emote-grid">`
+  +EMOTES.map(e=>`<button data-lf-onclick="h273" data-lf-args-click="${encodeURIComponent(JSON.stringify([pre+e[0]]))}" aria-label="${e[1]}"><img src="${emoteImg(pre+e[0])}" alt=""><span>${e[1]}</span></button>`).join("")
+  +`</div>`;
  document.body.appendChild(o)}
 async function sendEmote(id){
  document.querySelectorAll(".lf-emote-picker").forEach(x=>x.remove());
@@ -5395,15 +5397,15 @@ function lfBusyReset(){_lfBusyN=0;_lfBusySince=0;clearTimeout(_lfBusyT);clearTim
 function lfBusy(on){
  _lfBusyN=Math.max(0,_lfBusyN+(on?1:-1));
  let el=document.getElementById("lfbusy");
- if(!el){el=document.createElement("div");el.id="lfbusy";el.textContent="⏳ Processing…";
-  el.style.cssText="position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:999;background:rgba(6,14,38,.94);border:1.5px solid #ffd28a;color:#ffe9a8;padding:8px 18px;border-radius:99px;font-weight:800;font-size:14px;pointer-events:none;opacity:0;transition:opacity .18s";
+ if(!el){el=document.createElement("div");el.id="lfbusy";el.setAttribute("role","status");
+  el.innerHTML='<span class="lfbusy-spin" aria-hidden="true"></span><span>Processing…</span>';
   document.body.appendChild(el)}
  clearTimeout(_lfBusyT);
  if(_lfBusyN>0){
   if(!_lfBusySince)_lfBusySince=Date.now();
   /* lf-gameplay-feel-22des: Processing hanya bila server lambat
      >450ms — muncul-hilang sekejap tiap tap terasa lag/flicker. */
-  _lfBusyT=setTimeout(()=>{if(_lfBusyN>0){el.style.display="block";el.style.opacity="1"}},450);
+  _lfBusyT=setTimeout(()=>{if(_lfBusyN>0){el.style.display="flex";el.style.opacity="1"}},450);
   /* watchdog keras dari awal tampil: maks 2,5 dtk, panggilan
      berulang TIDAK memperpanjang (Mat 20 Des: basi >15 dtk di PvP
      padahal giliran sudah jalan). Timer yang ter-throttle di tab
@@ -8205,12 +8207,13 @@ function duelLogOpen(){
  if(ov&&ov.classList.contains("on")){ov.classList.remove("on");sfx("click");return}
  const lines=(D&&D.logHist&&D.logHist.length)?D.logHist:[(D&&D.log)||"No events yet."];
  if(!ov){ov=document.createElement("div");ov.id="duellogov";ov.className="overlay";document.body.appendChild(ov)}
- ov.innerHTML=`<div class="resultbox" data-lf-style="max-height:78vh;overflow:auto;text-align:left">
-  <div class="rt" data-lf-style="font-size:20px">DUEL LOG</div>
-  ${lines.map((l,i)=>`<p data-lf-style="margin:6px 0;opacity:${i===lines.length-1?1:.75}">${i+1}. ${esc(l)}</p>`).join("")}
-  <div class="actrow" data-lf-style="justify-content:center"><button class="actbtn" data-lf-style="flex:none;width:auto;padding:9px 34px;border-radius:10px;background:linear-gradient(180deg,#123a6e,#0a2247);border:1.5px solid #d9b45c;color:#ffe9b0;font-size:14px;letter-spacing:1px" data-lf-onclick="h164">CLOSE</button></div></div>`;
+ ov.innerHTML=`<div class="resultbox lf-duellog">
+  <div class="lf-duellog-head"><div><div class="rt">DUEL LOG</div><p>${lines.length} event${lines.length===1?"":"s"} · latest at the bottom</p></div>
+   <button class="lf-duellog-x" data-lf-onclick="h164" aria-label="Close duel log">✕</button></div>
+  <div class="lf-duellog-list">${lines.map((l,i)=>`<div class="lf-duellog-row${i===lines.length-1?" latest":""}"><span class="lf-duellog-no">${i+1}</span><p>${esc(l)}</p></div>`).join("")}</div>
+  <div class="actrow lf-duellog-acts"><button class="lf-duellog-close" data-lf-onclick="h164">CLOSE</button></div></div>`;
  ov.classList.add("on");sfx("click");
- const box=ov.querySelector(".resultbox");if(box)box.scrollTop=box.scrollHeight}
+ const box=ov.querySelector(".lf-duellog-list");if(box)box.scrollTop=box.scrollHeight}
 /* Hint duel selalu dari keadaan nyata (Bos 19 Des): sesudah summon
    tidak lagi menyuruh summon, Battle tanpa monster tidak lagi
    menyuruh tap monster. Satu sumber untuk render + tap attacker. */
