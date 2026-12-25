@@ -4674,6 +4674,7 @@ function playmatShopHTML(){
    harga murah total 2.250, permanen, murni visual. Harga server
    yang berlaku; katalog ini hanya tampilan. */
 const COSMETICS={
+ "sleeve-mascot":{cat:"sleeve",name:"Silverchain · Neo",price:250,sub:"LITVM Mascot"},
  "sleeve-cosmic":{cat:"sleeve",name:"Cosmic · Typhon",price:150,sub:"Mythic Legends"},
  "sleeve-aegis":{cat:"sleeve",name:"AEGIS · Allfather",price:200,sub:"Pantheon of Gods"},
  "sleeve-litvm":{cat:"sleeve",name:"LitVM · Omega",price:250,sub:"Mecha Forge"},
@@ -4762,7 +4763,7 @@ function cosmeticsShopHTML(){
  const owned=(S.cosmetics&&S.cosmetics.owned)||[];
  const sec=(cat,title,sub)=>{
   const items=Object.keys(COSMETICS).filter(k=>COSMETICS[k].cat===cat)
-   .sort((a,b)=>cat==="emote"?(a==="emote-litvm"?-1:b==="emote-litvm"?1:COSMETICS[a].price-COSMETICS[b].price):COSMETICS[a].price-COSMETICS[b].price);
+   .sort((a,b)=>cat==="emote"?(a==="emote-litvm"?-1:b==="emote-litvm"?1:COSMETICS[a].price-COSMETICS[b].price):cat==="sleeve"?(a==="sleeve-mascot"?-1:b==="sleeve-mascot"?1:COSMETICS[a].price-COSMETICS[b].price):COSMETICS[a].price-COSMETICS[b].price);
   const eq=myCosmetic(cat);
   const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item&&!(cat==="arena"&&myMat());
    const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`

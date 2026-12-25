@@ -4630,6 +4630,7 @@ async function playmatEquipped(db, userId) {
    Total semua item 2.600 Gems. Coin Flip Skin TIDAK dijual
    (Bos 22 Des 20:09) — slotnya diganti Emote Pack. */
 const COSMETICS = {
+  "sleeve-mascot": { cat: "sleeve", price: 250 },
   "sleeve-cosmic": { cat: "sleeve", price: 150 },
   "sleeve-aegis": { cat: "sleeve", price: 200 },
   "sleeve-litvm": { cat: "sleeve", price: 250 },
@@ -4805,7 +4806,7 @@ async function cosmeticState(db, userId) {
 async function cosmeticEquipped(db, userId) {
   if (!userId || userId <= 0) {
     const pick = (arr) => arr[Math.floor(rand01() * arr.length)];
-    return { sleeve: pick([null, "sleeve-cosmic", "sleeve-aegis", "sleeve-litvm",
+    return { sleeve: pick([null, "sleeve-mascot", "sleeve-cosmic", "sleeve-aegis", "sleeve-litvm",
         "sleeve-dragonforge"]),
       arena: null,
       frame: pick([null, "frame-silver", "frame-gold",
@@ -9996,7 +9997,7 @@ async function pvpCreateMatch(db, a, b, mode, opts) {
     state.avatars[PVP_BOT_ID] = { avatar: opts.persona.profile.avatar,
       border: opts.persona.profile.border };
     state.cosmetics[PVP_BOT_ID] = {
-      sleeve: ["sleeve-cosmic","sleeve-aegis","sleeve-litvm","sleeve-dragonforge"][lbHash(opts.persona.name) % 4],
+      sleeve: ["sleeve-mascot","sleeve-cosmic","sleeve-aegis","sleeve-litvm","sleeve-dragonforge"][lbHash(opts.persona.name) % 5],
       arena: opts.persona.mat === "forge" ? "arena-obsidian" : "arena-nebula",
       frame: opts.persona.tier >= 3 ? "frame-prismatic" : opts.persona.tier >= 1 ? "frame-gold" : "frame-silver" };
   }
