@@ -43,16 +43,16 @@ const CARDS={
  odin:{name:"Odin, the All-Father",kind:"monster",ritual:true,lv:8,atk:2850,def:2600,attr:"DARK",ac:"#5b2ea6",type:"Divine-Beast / Ritual / Effect",rar:"UR",img:"odin-v2",desc:"Ritual Summon with \"Rite of the Pantheon\". On summon: draw 1 card.",pack:"gods",fx:"draw"},
  poseidon:{name:"Poseidon, Lord of the Seas",kind:"monster",lv:7,atk:2600,def:2200,attr:"WATER",ac:"#0b7fd4",type:"Divine-Beast / Effect",rar:"UR",img:"poseidon",desc:"When summoned: inflict 200 damage. Every wave is a soldier in his army.",pack:"gods",fx:"burn"},
  hades:{name:"Hades, King of the Dead",kind:"monster",lv:7,atk:2550,def:2300,attr:"DARK",ac:"#5b2ea6",type:"Divine-Beast / Effect",rar:"SR",img:"hades",desc:"When summoned: draw 1 card. The dead whisper every secret to their king.",pack:"gods",fx:"draw"},
- athena:{name:"Athena, Goddess of Wisdom",kind:"monster",lv:6,atk:2200,def:2400,attr:"LIGHT",ac:"#e8b400",type:"Warrior / Effect",rar:"R",img:"athena-v2",desc:"When summoned: gain 500 LP. Wars are won in her mind before the field.",pack:"gods",fx:"heal"},
+ athena:{name:"Athena, Goddess of Wisdom",kind:"monster",lv:4,atk:1850,def:2100,attr:"LIGHT",ac:"#e8b400",type:"Warrior / Effect",rar:"R",img:"athena-v2",desc:"When summoned: gain 500 LP. Wars are won in her mind before the field.",pack:"gods",fx:"heal"},
  ares:{name:"Ares, God of War",kind:"monster",lv:6,atk:2400,def:1600,attr:"FIRE",ac:"#e83a00",type:"Warrior",rar:"R",img:"ares",desc:"He does not start wars. He simply arrives, and wars follow.",pack:"gods"},
  artemis:{name:"Artemis, Goddess of the Hunt",kind:"monster",lv:4,atk:1800,def:1500,attr:"EARTH",ac:"#8a5a1e",type:"Warrior / Effect",rar:"R",img:"artemis",desc:"When summoned: inflict 200 damage. Her arrow never misses under the moon.",pack:"gods",fx:"burn"},
- anubis:{name:"Anubis, Judge of Souls",kind:"monster",lv:5,atk:2150,def:2100,attr:"DARK",ac:"#5b2ea6",type:"Fiend / Effect",rar:"R",img:"anubis",desc:"When summoned: gain 500 LP. Every heart is weighed against a feather.",pack:"gods",fx:"heal"},
+ anubis:{name:"Anubis, Judge of Souls",kind:"monster",lv:5,atk:2150,def:2100,attr:"DARK",ac:"#5b2ea6",type:"Fiend / Effect",rar:"R",img:"anubis",desc:"If you control no monsters, you can Special Summon this card from your hand. It cannot attack the turn it is Special Summoned this way. When summoned: gain 500 LP.",pack:"gods",fx:"heal"},
  amaterasu:{name:"Amaterasu, Sun Goddess",kind:"monster",lv:4,atk:1800,def:1500,attr:"LIGHT",ac:"#e8b400",type:"Fairy / Effect",rar:"R",img:"amaterasu",desc:"When summoned: inflict 200 damage. When she smiles, the world wakes.",pack:"gods",fx:"burn"},
  ritepantheon:{name:"Rite of the Pantheon",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"rite-pantheon",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"gods",fx:"ritual"},
  divinethunderbolt:{name:"Divine Thunderbolt",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"divine-thunderbolt",desc:"Destroy 1 monster your opponent controls. Judgment falls from a clear sky.",pack:"gods",fx:"destroy"},
  banishomen:{name:"Banish the Omen",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"banish-omen",desc:"Destroy 1 Spell/Trap Card your opponent controls (a Set card or the active Field Spell).",pack:"gods",fx:"stkill"},
  blessingathena:{name:"Blessing of Athena",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"blessing-athena",desc:"1 monster you control gains 500 ATK until the end of this turn.",pack:"gods",fx:"boost"},
- nectargods:{name:"Nectar of the Gods",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"nectar-gods",desc:"Gain 700 LP. One sip, and mortality feels very far away.",pack:"gods",fx:"healspell"},
+ nectargods:{name:"Nectar of the Gods",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"nectar-gods",desc:"Add 1 Level 4 Pantheon of Gods monster, \"Odin, the All-Father\", or \"Rite of the Pantheon\" from your Deck to your hand, then gain 700 LP. Limit 2.",pack:"gods",fx:"nectarsearch",limit:2},
  mirroraegis:{name:"Mirror Aegis",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"SR",img:"mirror-aegis",desc:"When an opponent's monster declares an attack: destroy that monster.",pack:"gods",fx:"mirror"},
  decreefate:{name:"Decree of Fate",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"decree-fate",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"gods",fx:"counter"},
  chainshades:{name:"Chains of Hades",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"chains-hades",desc:"Negate an attack and switch the attacker to Defense Position.",pack:"gods",fx:"snare"},
@@ -1854,6 +1854,8 @@ function cardTermsHTML(id){
   rows.push(["SPECIAL SUMMON","Shuffle 1 UR LITVM Mascot + 2 Level 4 monsters you control into the Deck. It cannot attack the turn it is Summoned."]);
   rows.push(["TAG-OUT","At the End Phase of your next turn it returns to your hand, then Special Summons 1 Level 4 monster from your Deck."]);
  }
+ if(id==="anubis")rows.push(["SPECIAL SUMMON","If your Monster Zones are empty, Special Summon it from hand without a Tribute. It cannot attack that turn, and your Normal Summon is not used."]);
+ if(c.fx==="nectarsearch")rows.push(["SEARCH + HEAL","Choose a Level 4 Pantheon of Gods monster, Odin, or Rite of the Pantheon from your Deck, then gain 700 LP."]);
  if(c.token)rows.push(["TOKEN","A Token is not a real card; it disappears when it leaves the field."]);
  if(/FLIP:/i.test(c.desc||""))rows.push(["FLIP","Its effect activates when it is flipped face-up."]);
  if(c.limit)rows.push(["LIMIT "+c.limit,"Maximum "+c.limit+" cop"+(c.limit===1?"y":"ies")+" in your deck."]);
@@ -6442,7 +6444,7 @@ async function clearDeck(){if(!deckTotal())return;if(!(await lfConfirm("Clear yo
 function cardScore(id){const c=CARDS[id];
  let v={UR:300,SR:180,R:80}[c.rar];
  if(c.kind==="monster")v+=c.atk/10+c.def/25-Math.max(0,c.lv-4)*16;
- const fxv={destroy:130,mirror:125,counter:110,fieldcounter:115,ritualsearch:70,beaconsearch:75,snare:65,weaken:60,stkill:75,boost:55,draw:65,burn:45,heal:40,healspell:35,ritualburn:60,handtrap:125,revive:120,discarddraw:105,facedown:115,gravesearch:95,battleprotect:90,equip:85,tokens:110,oath:100,banish:125,flipbounce:120,banner:95,relay:105,brandguard:80};
+ const fxv={destroy:130,mirror:125,counter:110,fieldcounter:115,ritualsearch:70,beaconsearch:75,nectarsearch:85,snare:65,weaken:60,stkill:75,boost:55,draw:65,burn:45,heal:40,healspell:35,ritualburn:60,handtrap:125,revive:120,discarddraw:105,facedown:115,gravesearch:95,battleprotect:90,equip:85,tokens:110,oath:100,banish:125,flipbounce:120,banner:95,relay:105,brandguard:80};
  if(c.fx)v+=fxv[c.fx]||40;
  return v}
 async function autoBuildDeck(series){
@@ -6472,7 +6474,7 @@ async function autoBuildDeck(series){
  if(rMon&&rSpell){add(rSpell,1);add(rMon,1)}
  /* 4) Spell maks 6, Trap maks 4 */
  owned.filter(id=>CARDS[id].kind==="spell"&&!CARDS[id].ritual&&(CARDS[id].fx!=="ritualsearch"||(rMon&&rSpell))).sort(byScore)
-   .forEach(id=>{if(kindCount("spell")<8)add(id,["revive","discarddraw","facedown","tokens","oath","banner"].includes(CARDS[id].fx)?2:1)});
+   .forEach(id=>{if(kindCount("spell")<8)add(id,["revive","discarddraw","facedown","tokens","oath","banner","nectarsearch"].includes(CARDS[id].fx)?2:1)});
  owned.filter(id=>CARDS[id].kind==="trap").sort(byScore)
    .forEach(id=>{if(kindCount("trap")<5)add(id,CARDS[id].fx==="handtrap"?2:1)});
  /* 5) isi sampai 24 dengan kartu terbaik yang tersisa — potongan
@@ -8427,9 +8429,10 @@ function duelHint(){
  if(!D.me.extraUsed&&(D.me.extra||[]).some(id=>fusionZones(D.me,id)))
   return "Fusion ready — tap your Extra Deck!";
  const own=mine.length,free=D.me.monsters.some(m=>!m),stFree=D.me.st.some(x=>!x);
- const summonable=!D.summonUsed&&D.me.hand.some(h=>{const c=CARDS[h.id];
+ const summonable=(!D.summonUsed&&D.me.hand.some(h=>{const c=CARDS[h.id];
   if(!c||c.kind!=="monster"||c.ritual)return false;
-  const need=tributeMonstersNeeded(c,"me");return need<=own&&(free||need>0)});
+  const need=tributeMonstersNeeded(c,"me");return need<=own&&(free||need>0)}))
+  ||D.me.hand.some(h=>anubisSpecialReady(h.id,"me"));
  if(oathActive("me")&&summonable&&D.me.hand.some(h=>{const c=CARDS[h.id];
    return c&&c.kind==="monster"&&!c.ritual&&c.lv>=7}))
   return "Oath active — 1 Tribute counts as 2: tap your Lv.7+ monster!";
@@ -8451,6 +8454,7 @@ function duelHint(){
   if(c.fx==="discarddraw")return D.me.hand.length>=2;
   if(c.fx==="tokens")return D.me.monsters.filter(m=>!m).length>=2;
   if(c.fx==="relay")return mine.some(m=>m.faceup&&CARDS[m.id].pack==="litvm");
+  if(c.fx==="nectarsearch")return D.pvpServer?!!(D.me.nectarDeckIds||[]).length:D.me.deck.some(nectarTarget);
   if(c.fx==="oath")return !oathUsed("me");
   if(c.fx==="banner")return stFree;
   if(c.fx==="boost")return mine.some(m=>m.faceup)||stFree;
@@ -8947,6 +8951,12 @@ function oathActive(side){return !!(D&&D[side]&&D[side].oathActiveTurn===duelTur
 function oathUsed(side){return !!(D&&D[side]&&D[side].oathUsedTurn===duelTurnSeq())}
 function tributeMonstersNeeded(c,side){const need=tributeNeeded(c);
  return need===2&&oathActive(side||"me")?1:need}
+/* lf-buff-gods-25des (Bos 25 Des ok): Anubis Special Summon
+   dari tangan bila meja kosong; Nectar searcher Gods + heal. */
+function anubisSpecialReady(id,side){const p=D&&D[side||"me"];
+ return id==="anubis"&&!!p&&!p.monsters.some(Boolean)}
+function nectarTarget(id){return id==="odin"||id==="ritepantheon"||
+ (CARDS[id]&&CARDS[id].pack==="gods"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4)}
 /* lf-antre-summon-animasi-23des (Bos timeout karena tidak bisa
    summon): tap summon/set saat replay animasi diantrekan, bukan
    dibuang; dieksekusi begitu animasi selesai dan masih Main
@@ -8985,14 +8995,15 @@ function handTap(i){
    showDetail(h.id,D.me.st.some(s=>!s)
     ?`<button class="actbtn" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${c.kind==="trap"?"SET TRAP":isQuickPlay(c)?"SET QUICK-PLAY":"SET CONTINUOUS SPELL"}</button><span class="nftnote">Animation is finishing — this Set is queued and will be sent automatically.</span>`
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Spell/Trap Zones are full</span>`);
-  }else if(c.kind==="monster"&&!c.ritual&&D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||c.vanguard)){
+  }else if(c.kind==="monster"&&!c.ritual&&D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||c.vanguard||anubisSpecialReady(h.id,"me"))){
    sfx("click");
-   const _need=c.vanguard?0:tributeMonstersNeeded(c,"me"),_own=D.me.monsters.filter(Boolean).length;
+   const _need=c.vanguard||anubisSpecialReady(h.id,"me")?0:tributeMonstersNeeded(c,"me"),_own=D.me.monsters.filter(Boolean).length;
    showDetail(h.id,c.vanguard&&!fusionZones(D.me,h.id)
     ?`<span data-lf-style="font-weight:800;color:#ffd28a">Silverchain Vanguard needs 1 UR LITVM Mascot + 2 Level 4 monsters face-up on your field</span>`
     :_need>_own
     ?`<span data-lf-style="font-weight:800;color:#ffd28a">Lv.${c.lv} needs ${_need} Tribute${_need>1?"s":""} on your field (you have ${_own})</span>`
     :c.vanguard?`<button class="actbtn summonbtn" data-lf-onclick="h173" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SPECIAL SUMMON · ATK</button><span class="nftnote">Animation is finishing — this Summon is queued and opens automatically.</span>`
+    :anubisSpecialReady(h.id,"me")?`<button class="actbtn summonbtn" data-lf-onclick="h331" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SPECIAL SUMMON · ATK</button>`+`<span class="nftnote">Special Summon needs no Tribute and does not use your Normal Summon, but Anubis cannot attack this turn. Animation is finishing — this Summon is queued and opens automatically.</span>`
     :`<button class="actbtn summonbtn" data-lf-onclick="h173" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${_need?"TRIBUTE SUMMON":"SUMMON"} · ATK</button><button class="actbtn blue" data-lf-onclick="h174" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SET · DEF</button><span class="nftnote">Animation is finishing — this Summon is queued and opens automatically.</span>`);
   }else if(D._lfOppReplay||!D.myTurn)
    toast("Opponent's turn — wait for your turn to Summon/Set.");
@@ -9021,7 +9032,8 @@ function handTap(i){
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Cannot be Normal Summoned/Set — needs 1 UR LITVM Mascot + 2 Level 4 monsters face-up on your field.</span>`;
   }else if(c.kind==="monster"){
    const need=tributeMonstersNeeded(c,"me"),own=D.me.monsters.filter(Boolean).length,free=D.me.monsters.some(m=>!m);
-   if(D.summonUsed)acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Normal Summon already used this turn — 1 Normal/Tribute Summon per turn. ${need?"Lv."+c.lv+" needs "+need+" Tribute"+(need>1?"s":"")+" already on the field from an earlier turn.":""}</span>`;
+   if(anubisSpecialReady(h.id,"me"))acts=`<button class="actbtn summonbtn" data-lf-onclick="h331" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SPECIAL SUMMON · ATK</button>`+`<span class="nftnote">Special Summon needs no Tribute and does not use your Normal Summon, but Anubis cannot attack this turn.</span>`;
+   else if(D.summonUsed)acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Normal Summon already used this turn — 1 Normal/Tribute Summon per turn. ${need?"Lv."+c.lv+" needs "+need+" Tribute"+(need>1?"s":"")+" already on the field from an earlier turn.":""}</span>`;
    else if(need>own)acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Lv.${c.lv} needs ${need} Tribute${need>1?"s":""} on your field (you have ${own}) — summon a weaker monster this turn, Tribute Summon next turn</span>`;
    else if(!free&&need===0)acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Monster Zones are full</span>`;
    else acts=`<button class="actbtn summonbtn" data-lf-onclick="h173" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${need?"TRIBUTE SUMMON":"SUMMON"} · ATK</button>
@@ -10285,17 +10297,19 @@ function materialPicker(o){
  });
 }
 async function summonFromHand(uid,pos){
+ const _special=pos==="special";if(_special)pos="atk";
  if(D&&!D.over&&D.myTurn&&D.phase==="battle"){
   toast("Battle Phase — Summon only during your Main Phase.");sfx("error");return}
  if(D&&(D.busy||(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy))&&
-    D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||(D.me.hand.find(x=>x.uid===uid)&&CARDS[D.me.hand.find(x=>x.uid===uid).id].vanguard))){
-  closeDetail();lfQueueHandAction("summon",uid,pos);return}
+    D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||(D.me.hand.find(x=>x.uid===uid)&&(CARDS[D.me.hand.find(x=>x.uid===uid).id].vanguard||(_special&&anubisSpecialReady(D.me.hand.find(x=>x.uid===uid).id,"me")))))){
+  closeDetail();lfQueueHandAction("summon",uid,_special?"special":pos);return}
  if(!D||D.busy||D.over||!D.myTurn||D.phase!=="main"||D.pending)return;
  const h=D.me.hand.find(x=>x.uid===uid);if(!h)return;
  const c=CARDS[h.id];if(!c||c.kind!=="monster"||c.ritual||c.fusion)return;
  if(c.vanguard)return vanguardSummon(uid);
- if(D.summonUsed)return;
- const needBase=tributeNeeded(c),need=tributeMonstersNeeded(c,"me"),
+ if(_special&&!anubisSpecialReady(h.id,"me")){toast("Anubis can only Special Summon itself while you control no monsters");sfx("error");return}
+ if(D.summonUsed&&!_special)return;
+ const needBase=_special?0:tributeNeeded(c),need=_special?0:tributeMonstersNeeded(c,"me"),
   oathDouble=needBase===2&&need===1,own=D.me.monsters.filter(Boolean).length;
  if(need>own||(!need&&!D.me.monsters.some(m=>!m)))return;
  closeDetail();
@@ -10321,10 +10335,11 @@ async function summonFromHand(uid,pos){
  const zone=await zonePicker({legal:legalSummonZones(tributeZones||[]),
   cardName:cardShortName(c)});
  if(zone===null)return; /* cancel pemain sendiri: senyap */
- if(!D||D.over||D.busy||!D.myTurn||D.phase!=="main"||D.summonUsed){
+ if(!D||D.over||D.busy||!D.myTurn||D.phase!=="main"||(D.summonUsed&&!_special)||(_special&&!anubisSpecialReady(h.id,"me"))){
   toast("Summon cancelled — the duel state changed. Your card stays in hand.");sfx("error");return}
  if(!D.me.hand.some(x=>x.uid===uid)){toast("Summon cancelled — card is no longer in hand.");sfx("error");return}
  if(D.pvpServer){pvpAction({type:"summon",handUid:h.uid,cardId:h.id,pos,zone,
+  ...(_special?{special:true}:{}),
   ...(tributeZones?{tributes:tributeZones}:{})});return}
  D.busy=true;
  /* Commit summon ke state + snapshot SEBELUM animasi (Bos 19 Des):
@@ -10336,8 +10351,9 @@ async function summonFromHand(uid,pos){
  if(need){tributeZones.forEach(j=>sendMonsterToGrave(D.me,j));
   D.log=oathDouble?"Tributed 1 monster — counts as 2 Tributes (Oath)…"
    :`Tributed ${need} monster${need>1?"s":""}…`}
- D.me.hand.splice(hi,1);D.summonUsed=true;missionTrack("summon");
+ D.me.hand.splice(hi,1);if(!_special)D.summonUsed=true;missionTrack("summon");
  const zi=placeMonster(D.me,h.id,pos,pos==="atk",zone);
+ if(_special&&zi>=0){D.me.monsters[zi].attacked=true;D.me.monsters[zi].noAttackTurn=D.turnSeq}
  if(pos==="atk")D._summonFx={side:"me",id:h.id,zone:zi};
  renderDuel();lfFlushDuelSnapshot();
  if(need){ /* lf-tumbal-v3-22des: material larut dulu, monster
@@ -10349,7 +10365,7 @@ async function summonFromHand(uid,pos){
  if(pos==="atk")await summonFx(h.id,"me",zi);
  if(zi>=0&&D.me.monsters[zi])delete D.me.monsters[zi].summoning;
  D.justSummoned={side:"me",i:zi};
- D.log=pos==="atk"?`You summoned ${c.name}!`:`You set a monster face-down.`;
+ D.log=_special?`You Special Summoned ${c.name}! It cannot attack this turn.`:pos==="atk"?`You summoned ${c.name}!`:`You set a monster face-down.`;
  if(pos==="atk")await summonFxThenVeil("me",zi,h.id);
  D.busy=false;renderDuel();summonLanded("me",zi,"#8fe3ff");checkEnd();flushEndQueued();
 }
@@ -10749,6 +10765,14 @@ async function activateSpell(i){
     _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
    if(!_pick||!D||D.over)return;
    pvpAction({type:"spell",handUid:h.uid,cardId:h.id,searchChoice:_cands[_pick.zone]});
+  }else if(c.fx==="nectarsearch"){
+   const _cands=[...new Set(D.me.nectarDeckIds||[])].filter(id=>CARDS[id]);
+   if(!_cands.length){toast("No Nectar target left in your Deck");sfx("error");return}
+   const _pick=await cardChoicePrompt(c.name,
+    "Choose 1 card to add to your hand, then gain 700 LP:",
+    _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
+   if(!_pick||!D||D.over)return;
+   pvpAction({type:"spell",handUid:h.uid,cardId:h.id,searchChoice:_cands[_pick.zone]});
   }else if(c.fx==="ritualsearch"){
    const _dm=(D.me.ritualDeckIds||{}).monster||null;
    const _dr=(D.me.ritualDeckIds||{}).spell||null;
@@ -10794,6 +10818,7 @@ async function activateSpell(i){
  if(c.fx==="boost"&&!D.me.monsters.some(Boolean)){toast("You need a monster first");return}
  if(c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")){toast("Needs your face-up LITVM Mascot monster");return}
  if(c.fx==="beaconsearch"&&!D.me.deck.some(id=>id==="silverchainsovereign"||id==="riteofsilverchain"||(CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4))){toast("No Beacon target left in your Deck");return}
+ if(c.fx==="nectarsearch"&&!D.me.deck.some(nectarTarget)){toast("No Nectar target left in your Deck");return}
  if(c.fx==="ritualsearch"&&!D.me.deck.some(id=>CARDS[id].ritual||CARDS[id].fx==="ritual")){toast("No Ritual card left in your Deck");return}
  if(c.fx==="stkill"&&!D.ai.st.some(Boolean)&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");return}
  if(c.fx==="revive"&&(!D.me.monsters.some(m=>!m)||!(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].token))){toast("Needs a non-Fusion monster in your Graveyard and an empty Monster Zone");return}
@@ -10813,6 +10838,14 @@ async function activateSpell(i){
    _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
   if(!_pick||!D||D.over)return;
   _beaconChoice=_cands[_pick.zone]}
+ let _nectarChoice=null;
+ if(c.fx==="nectarsearch"){
+  const _cands=[...new Set(D.me.deck.filter(nectarTarget))];
+  const _pick=await cardChoicePrompt(c.name,
+   "Choose 1 card to add to your hand, then gain 700 LP:",
+   _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
+  if(!_pick||!D||D.over)return;
+  _nectarChoice=_cands[_pick.zone]}
  let _ritualChoice=null;
  if(c.fx==="ritualsearch"){
   const _deckMon=D.me.deck.find(id=>CARDS[id].ritual&&CARDS[id].kind==="monster");
@@ -10926,12 +10959,17 @@ async function activateSpell(i){
   D.log=`${c.name} activates — monsters you control gain 300 ATK while it stays face-up!`;
   busyDone();dmgPop("me","+300 ATK");return;
  }
- if(c.fx==="healspell"){
+ if(c.fx==="nectarsearch"){
   await spellCastFx(h.id);
-  const _hi3=D.me.hand.findIndex(x=>x.uid===h.uid);if(_hi3>=0)D.me.hand.splice(_hi3,1);sendToGrave(D.me,h.id);D.me.lp+=700;missionTrack("spell");
-  D.log=`${c.name}: +700 LP.`;renderDuel();
+  const _hi3=D.me.hand.findIndex(x=>x.uid===h.uid);if(_hi3>=0)D.me.hand.splice(_hi3,1);sendToGrave(D.me,h.id);
+  let _idx=D.me.deck.indexOf(_nectarChoice);
+  if(_idx<0||!nectarTarget(D.me.deck[_idx]))_idx=D.me.deck.findIndex(nectarTarget);
+  const _got=_idx>=0?D.me.deck.splice(_idx,1)[0]:null;
+  if(_got)D.me.hand.push({uid:uidC++,id:_got});
+  D.me.lp+=700;missionTrack("spell");
+  D.log=_got?`${c.name} adds ${CARDS[_got].name} to your hand, then +700 LP.`:`${c.name}: +700 LP.`;renderDuel();
   await petalFx("me");hudPop("me","+700 LP",true);
-  busyDone();return;
+  sfx("draw");busyDone();return;
  }
  if(c.fx==="revive"||c.fx==="discarddraw"||c.fx==="tokens"){
   await spellCastFx(h.id);
@@ -12576,12 +12614,21 @@ async function aiTurnInner(){
   fxShake(false);sfx("destroy");D.log=`${foeName()}'s ${CARDS[sp.id].name} destroys your Set card!`;
   await sleep(760);sendStToGrave(D.me,setIdx);renderDuel();await sleep(350)}
  _go(6);renderDuel()}
- /* heal spell if hurt */
+ /* Nectar: searcher anti-brick + heal (buff Gods 25 Des) */
  if(_st()<=6){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
- si=D.ai.hand.findIndex(h=>CARDS[h.id].fx==="healspell");
- if(si>=0&&D.ai.lp<=3250&&await allfatherNegateCheck("ai",D.ai.hand[si].id)){
+ si=D.ai.hand.findIndex(h=>CARDS[h.id].fx==="nectarsearch");
+ const _nWant=!D.ai.hand.some(h=>h.id==="odin")&&D.ai.hand.some(h=>h.id==="ritepantheon")?"odin"
+  :D.ai.hand.some(h=>h.id==="odin")&&!D.ai.hand.some(h=>h.id==="ritepantheon")?"ritepantheon":null;
+ const _nIdx=_nWant&&D.ai.deck.includes(_nWant)?D.ai.deck.indexOf(_nWant)
+  :D.ai.deck.map((id,di)=>({id,di})).filter(x=>nectarTarget(x.id)&&CARDS[x.id].kind==="monster"&&CARDS[x.id].lv===4)
+   .sort((a,b)=>CARDS[b.id].atk-CARDS[a.id].atk)[0]?.di??-1;
+ const _nUse=si>=0&&_nIdx>=0&&(D.ai.lp<=3250||!D.ai.monsters.some(Boolean)||
+  !D.ai.hand.some(h=>CARDS[h.id].kind==="monster"&&CARDS[h.id].lv<=4)||!!_nWant);
+ if(_nUse&&await allfatherNegateCheck("ai",D.ai.hand[si].id)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
- else if(si>=0&&D.ai.lp<=3250){const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);D.ai.lp+=700;D.log=`${foeName()}'s ${CARDS[sp.id].name}: +700 LP.`;renderDuel();await petalFx("ai");hudPop("ai","+700 LP",true);await sleep(350)}
+ else if(_nUse){const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const got=D.ai.deck.splice(_nIdx,1)[0];D.ai.hand.push({uid:uidC++,id:got});D.ai.lp+=700;
+  D.log=`${foeName()}'s ${CARDS[sp.id].name} searches ${CARDS[got].name}, then +700 LP.`;renderDuel();await petalFx("ai");hudPop("ai","+700 LP",true);await sleep(350)}
  _go(7);renderDuel()}
  /* ritual-search spell: fetch a Ritual Monster */
  if(_st()<=7){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
@@ -12623,7 +12670,7 @@ async function aiTurnInner(){
     di-Summon -> buang 1 kartu non-monster, draw 1 (maks 2x), lalu summon */
  if(_st()<=9){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
  for(let dig=0;dig<1&&!D.ai.monsters.some(Boolean);dig++){
-  const can=D.ai.hand.some(h=>{const c=CARDS[h.id];return c.kind==="monster"&&!c.ritual&&tributeNeeded(c)===0});
+  const can=D.ai.hand.some(h=>{const c=CARDS[h.id];return c.kind==="monster"&&!c.ritual&&(tributeNeeded(c)===0||anubisSpecialReady(h.id,"ai"))});
   if(can||!D.ai.deck.length||!D.ai.hand.length)break;
   /* tangan penuh monster besar (Fenrir) juga boleh dibuang yang
      paling lemah — jangan diam ber-giliran-giliran */
@@ -12635,6 +12682,20 @@ async function aiTurnInner(){
  _go(10);renderDuel()}
  /* summon best */
  if(_st()<=10){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
+ /* Anubis Special Summon dulu bila meja kosong; Normal Summon
+    tetap tersedia sesudahnya (buff Gods 25 Des). */
+ if(!D.aiSummoned&&anubisSpecialReady("anubis","ai")){
+  const _ah=D.ai.hand.find(h=>h.id==="anubis");
+  if(_ah){D.ai.hand.splice(D.ai.hand.indexOf(_ah),1);renderDuel();
+   const _zi0=D.ai.monsters.findIndex(m=>!m);
+   await summonFx(_ah.id,"ai",_zi0);
+   const _zi=placeMonster(D.ai,_ah.id,"atk",false,_zi0>=0?_zi0:undefined);
+   if(_zi>=0){D.ai.monsters[_zi].attacked=true;D.ai.monsters[_zi].noAttackTurn=D.turnSeq}
+   D.justSummoned={side:"ai",i:_zi};
+   D.log=`${foeName()} Special Summoned ${CARDS[_ah.id].name}! It cannot attack this turn.`;
+   await summonFxThenVeil("ai",_zi,_ah.id);
+   D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",_zi,"#ff9ec0");
+   if(checkEnd())return;await sleep(1200)}}
  const mons=D.ai.hand.map((h,i)=>({h,i,c:CARDS[h.id]})).filter(x=>x.c.kind==="monster"&&!x.c.ritual&&!x.c.vanguard).sort((a,b)=>b.c.atk-a.c.atk);
  let summoned=!!D.aiSummoned;
  for(const x of summoned?[]:mons){
@@ -13741,7 +13802,7 @@ async function pvpApplyView(view,animate){
       ai:view.field&&!view.field.mine?{id:view.field.id,side:"ai"}:null},
     me:{lp:view.me.lp,hand:view.me.hand,deck:new Array(view.me.deckCount).fill(null),
      grave:view.me.grave,graveCards:view.me.graveCards||[],graveUnknown:Math.max(0,(view.me.grave||0)-(view.me.graveCards||[]).length),banished:[...(view.me.banished||[])],
-     searchDeckIds:view.me.searchDeckIds||null,monsters:view.me.monsters,st:view.me.st,
+     searchDeckIds:view.me.searchDeckIds||null,nectarDeckIds:view.me.nectarDeckIds||null,monsters:view.me.monsters,st:view.me.st,
      extra:[...(view.me.extra||[])],
      extraOwned:[...(view.me.extraOwned||view.me.extra||[])],
      extraUsed:!!view.me.extraUsed,vanguardUsedTurn:view.me.vanguardUsedTurn??null,

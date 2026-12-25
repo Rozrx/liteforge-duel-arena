@@ -5279,7 +5279,8 @@ const CARD_INFO = Object.fromEntries(CARD_POOL.map(([id, rar, pack]) => [id, { r
 const CARD_LIMITS = { veilfallenstar: 2, brandsguardian: 2,
   neocontactrelay: 2, silverchainveil: 2, callancestors: 1,
   moonlitshackles: 2, mirrorbackgolem: 2, twinemberservants: 2,
-  oathdoubleoffering: 2, banishingrift: 1, flipwoodtrickster: 2, eternalbanner: 2 };
+  oathdoubleoffering: 2, banishingrift: 1, flipwoodtrickster: 2, eternalbanner: 2,
+  nectargods: 2 };
 function cardLimit(id) { return CARD_LIMITS[id] || 3; }
 /* Pasangan Ritual per seri (Mat 20 Des): Ritual Monster tanpa Ritual
    Spell pasangannya adalah kartu mati di deck (Fenrir tanpa Rite of
@@ -9226,7 +9227,7 @@ const PVP_CARDS = {
   odin:["monster",8,2850,2600,"draw",1,"Odin, the All-Father"],
   poseidon:["monster",7,2600,2200,"burn",0,"Poseidon, Lord of the Seas"],
   hades:["monster",7,2550,2300,"draw",0,"Hades, King of the Dead"],
-  athena:["monster",6,2200,2400,"heal",0,"Athena, Goddess of Wisdom"],
+  athena:["monster",4,1850,2100,"heal",0,"Athena, Goddess of Wisdom"],
   ares:["monster",6,2400,1600,null,0,"Ares, God of War"],
   artemis:["monster",4,1800,1500,"burn",0,"Artemis, Goddess of the Hunt"],
   anubis:["monster",5,2150,2100,"heal",0,"Anubis, Judge of Souls"],
@@ -9235,7 +9236,7 @@ const PVP_CARDS = {
   divinethunderbolt:["spell",0,0,0,"destroy",0,"Divine Thunderbolt"],
   banishomen:["spell",0,0,0,"stkill",0,"Banish the Omen"],
   blessingathena:["spell",0,0,0,"boost",0,"Blessing of Athena"],
-  nectargods:["spell",0,0,0,"healspell",0,"Nectar of the Gods"],
+  nectargods:["spell",0,0,0,"nectarsearch",0,"Nectar of the Gods"],
   mirroraegis:["trap",0,0,0,"mirror",0,"Mirror Aegis"],
   decreefate:["trap",0,0,0,"counter",0,"Decree of Fate"],
   chainshades:["trap",0,0,0,"snare",0,"Chains of Hades"],
@@ -10946,6 +10947,10 @@ function pvpView(match, userId) {
         id === "silverchainsovereign" || id === "riteofsilverchain" ||
         (CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
         pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))],
+      nectarDeckIds: [...new Set(me.deck.filter((id) =>
+        id === "odin" || id === "ritepantheon" ||
+        (CARD_INFO[id] && CARD_INFO[id].pack === "gods" &&
+        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))],
       st: me.st.map((s) => (s ? { id: s.id, setTurn: s.setTurn ?? null,
         equip: !!s.equip, equipZone: s.equipZone ?? null,
         continuous: !!s.continuous } : null)),
@@ -12021,8 +12026,12 @@ function pvpApplyActionInner(state, userId, action) {
     if (action.cardId && action.cardId !== h.id) return "Card mismatch.";
     const c = pvpCard(h.id);
     if (c.kind !== "monster" || c.ritual || FUSION_IDS.includes(h.id) || h.id === "silverchainvanguard") return "That card cannot be Normal Summoned.";
-    if (state.summonUsed) return "Normal Summon already used this turn.";
-    const need = pvpTributeMonstersNeeded(state, me, c);
+    const specialAnubis = action.special === true;
+    if (specialAnubis && (h.id !== "anubis" || action.pos === "def" ||
+        me.monsters.some(Boolean)))
+      return "Anubis can only Special Summon itself while you control no monsters.";
+    if (state.summonUsed && !specialAnubis) return "Normal Summon already used this turn.";
+    const need = specialAnubis ? 0 : pvpTributeMonstersNeeded(state, me, c);
     const own = me.monsters.map((m, j) => (m ? j : -1)).filter((j) => j >= 0);
     if (need > own.length) return `Needs ${need} Tribute${need > 1 ? "s" : ""}.`;
     if (!me.monsters.some((m) => !m) && need === 0) return "Monster Zones are full.";
@@ -12053,13 +12062,19 @@ function pvpApplyActionInner(state, userId, action) {
     if (pos === "atk" && pvpVeilGate(state, userId, h.id, action)) return null;
     chosen.forEach((j) => pvpSendMonsterToGrave(me, j));
     me.hand = me.hand.filter((x) => x.uid !== h.uid);
-    state.summonUsed = true;
+    if (!specialAnubis) state.summonUsed = true;
     pvpPlaceMonster(me, h.id, pos, state.turnCount, zr.zone);
+    if (specialAnubis && me.monsters[zr.zone]) {
+      me.monsters[zr.zone].attacked = true;
+      me.monsters[zr.zone].noAttackTurn = state.turnCount;
+    }
     if (pos === "atk") pvpApplyVeil(me.monsters[zr.zone], state, action);
     if (pos === "atk") {
       const fxMsg = action._veilNegated ? pvpVeilFxMsg(action)
         : pvpSummonFx(state, userId, h.id);
-      pvpEvent(state, "summon", userId, h.id, `${myName} summoned ${c.name}!${fxMsg ? " " + fxMsg : ""}`,
+      pvpEvent(state, "summon", userId, h.id, specialAnubis
+        ? `${myName} Special Summoned ${c.name}! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`
+        : `${myName} summoned ${c.name}!${fxMsg ? " " + fxMsg : ""}`,
         { zone: zr.zone, materials: [...chosen] }); /* lf-staging-material: bahan Tribute ditahan klien sampai event ini */
     } else {
       /* lf-tumbal-v3-22des: materials ikut event set supaya klien
@@ -12383,6 +12398,11 @@ function pvpApplyActionInner(state, userId, action) {
         (CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
         pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))
       return "No Beacon target left in your Deck.";
+    if (c.fx === "nectarsearch" && !me.deck.some((id) =>
+        id === "odin" || id === "ritepantheon" ||
+        (CARD_INFO[id] && CARD_INFO[id].pack === "gods" &&
+        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))
+      return "No Nectar target left in your Deck.";
     if (c.fx === "ritualsearch" && !me.deck.some((id) => pvpCard(id).ritual || pvpCard(id).fx === "ritual"))
       return "No Ritual card left in your Deck.";
     if (c.fx === "facedown" && !(tz >= 0 && tz < 3 && foe.monsters[tz] && foe.monsters[tz].faceup))
@@ -12578,9 +12598,35 @@ function pvpApplyActionInner(state, userId, action) {
     } else if (c.fx === "boost") {
       me.monsters[tz].atkMod = (me.monsters[tz].atkMod || 0) + 500;
       pvpEvent(state, "spell", userId, h.id, `${c.name}: ${pvpCard(me.monsters[tz].id).name} gains 500 ATK!`, { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
-    } else if (c.fx === "healspell") {
+    } else if (c.fx === "nectarsearch") {
+      const nectarTarget = (id) => id === "odin" || id === "ritepantheon" ||
+        (CARD_INFO[id] && CARD_INFO[id].pack === "gods" &&
+        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4);
+      let idx = me.deck.indexOf(action.searchChoice);
+      if (idx < 0 || !nectarTarget(me.deck[idx])) {
+        const want = !me.hand.some((x) => x.id === "odin") &&
+            me.hand.some((x) => x.id === "ritepantheon") ? "odin"
+          : me.hand.some((x) => x.id === "odin") &&
+            !me.hand.some((x) => x.id === "ritepantheon") ? "ritepantheon" : null;
+        idx = want ? me.deck.indexOf(want) : -1;
+        if (idx < 0) {
+          const lv4 = me.deck.map((id, di) => ({ id, di }))
+            .filter((x) => nectarTarget(x.id) && pvpCard(x.id).kind === "monster" &&
+              pvpCard(x.id).lv === 4)
+            .sort((a, b) => pvpCard(b.id).atk - pvpCard(a.id).atk)[0];
+          idx = lv4 ? lv4.di : me.deck.findIndex(nectarTarget);
+        }
+      }
+      let got = null;
+      if (idx >= 0) {
+        got = me.deck.splice(idx, 1)[0];
+        me.hand.push({ uid: state.uidSeq++, id: got });
+      }
       const b = me.lp; me.lp += 700;
-      pvpEvent(state, "spell", userId, h.id, `${c.name}: ${myName} gains 700 LP.${pvpLpNote(state, userId, b)}`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+      pvpEvent(state, "spell", userId, h.id, got
+        ? `${c.name} adds ${pvpCard(got).name} to ${myName}'s hand, then ${myName} gains 700 LP.${pvpLpNote(state, userId, b)}`
+        : `${c.name}: ${myName} gains 700 LP.${pvpLpNote(state, userId, b)}`,
+        { fromSet, stZone: fromSet ? action.setZone : undefined });
     } else if (c.fx === "beaconsearch") {
       const beaconTarget = (id) => id === "silverchainsovereign" ||
         id === "riteofsilverchain" || (CARD_INFO[id] &&
@@ -12972,6 +13018,12 @@ function pvpBotAction(state) {
          !hand.some((h) => h.c.kind === "monster" && !h.c.ritual &&
            pvpTributeMonstersNeeded(state, me, h.c) <= myMons.length)))
       return { type: "spell", handUid: oath.uid, cardId: oath.id };
+    // 2c) Anubis Special Summon bila meja kosong; Normal Summon
+    // tetap tersedia pada aksi bot berikutnya.
+    const anubis = hand.find((h) => h.id === "anubis");
+    if (anubis && !myMons.length)
+      return { type: "summon", handUid: anubis.uid, cardId: anubis.id,
+        pos: "atk", special: true };
     // 3) Normal Summon (Normal): nilai papan, bukan ATK mentah.
     // Tribute dipilih eksplisit: korbankan yang paling tidak
     // berharga, jaga bahan Fusion bernama + monster ber-Equip.
@@ -13069,10 +13121,21 @@ function pvpBotAction(state) {
           return { type: "spell", handUid: boost.uid, cardId: boost.id, targetZone: attacker.i };
       }
     }
-    // 7) Heal when low; search ritual pieces when holding one half.
-    const heal = (!fxUsed("healspell") && hand.find((h) => h.c.fx === "healspell"));
-    if (heal && me.lp <= (hard ? 4000 : 3250))
-      return { type: "spell", handUid: heal.uid, cardId: heal.id };
+    // 7) Nectar searcher anti-brick + heal; search ritual pieces.
+    const nectar = (!fxUsed("nectarsearch") && hand.find((h) => h.c.fx === "nectarsearch"));
+    const nectarWant = !hand.some((h) => h.id === "odin") &&
+        hand.some((h) => h.id === "ritepantheon") ? "odin"
+      : hand.some((h) => h.id === "odin") &&
+        !hand.some((h) => h.id === "ritepantheon") ? "ritepantheon" : null;
+    const nectarTarget = nectarWant && me.deck.includes(nectarWant) ? nectarWant
+      : me.deck.filter((id) => CARD_INFO[id] && CARD_INFO[id].pack === "gods" &&
+          pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)
+        .sort((a, b) => pvpCard(b).atk - pvpCard(a).atk)[0];
+    if (nectar && nectarTarget && (me.lp <= (hard ? 4000 : 3250) ||
+        !myMons.length || !hand.some((h) => h.c.kind === "monster" && h.c.lv <= 4) ||
+        !!nectarWant))
+      return { type: "spell", handUid: nectar.uid, cardId: nectar.id,
+        searchChoice: nectarTarget };
     const search = (!fxUsed("ritualsearch") && hand.find((h) => h.c.fx === "ritualsearch"));
     const ritualIncomplete = Object.entries(RITUAL_PAIRS).some(([mon, rite]) =>
       (hand.some((h) => h.id === mon) !== hand.some((h) => h.id === rite)));

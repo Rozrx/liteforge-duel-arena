@@ -327,6 +327,7 @@ h327:function(event,__a){autoBuildDeck(''+__a[0]+'')},
 h328:function(event,__a){lfPickOpen(''+__a[0]+'')},
 h329:function(event,__a){lfPickChoose(''+__a[0]+'',Number(__a[1]))},
 h330:function(event,__a){lfPickClose()},
+h331:function(event,__a){summonFromHand(Number(__a[0]),'special')},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){
