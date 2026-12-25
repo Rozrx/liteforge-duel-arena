@@ -13308,11 +13308,13 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
    grayscale — pamernya harus tetap berwarna terlihat lawan. */
 #scr-duel .extrazone:not(.ready) .cardback[class*="sleeve-"]{filter:none}
 .pile.grave .cardback[class*="sleeve-"]{filter:brightness(.88)}
+#scr-duel .mat-half.arena-skin.arena-mascot{background-image:url(arena-mascot-duel.webp)}
 #scr-duel .mat-half.arena-skin.arena-nebula{background-image:url(mat-cosmic.webp)}
 #scr-duel .mat-half.arena-skin.arena-obsidian{background:linear-gradient(155deg,#17171c 0%,#060607 55%,#101014 100%)}
 #scr-duel .mat-half.arena-skin.arena-obsidian::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 42%,rgba(232,193,90,.28) 48%,transparent 54%),linear-gradient(65deg,transparent 62%,rgba(232,193,90,.18) 67%,transparent 72%)}
 .cosprev{height:120px;border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(160deg,#10204a,#081228)}
 .cosprev .cardback{width:64px}
+.cosprev.arenaprev.arena-mascot{background:url(arena-mascot-duel.webp) center/cover no-repeat}
 .cosprev.arenaprev.arena-nebula{background:url(mat-cosmic.webp) center/cover no-repeat}
 .cosprev.arenaprev.arena-obsidian{background:linear-gradient(115deg,transparent 42%,rgba(232,193,90,.35) 48%,transparent 54%),linear-gradient(155deg,#17171c,#060607 60%,#101014)}
 .cosframe{display:inline-flex;border-radius:50%;padding:4px}

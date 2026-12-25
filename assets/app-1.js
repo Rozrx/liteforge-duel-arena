@@ -4692,13 +4692,24 @@ async function buyPlaymat(mat){
 async function equipPlaymat(mat){
  if(lfGuestBlock("equip Arena"))return;
  try{await lfEcon("/api/econ/playmat-equip",{mat:mat||null});
-  if(mat&&myCosmetic("arena"))await lfEcon("/api/econ/cosmetic-equip",{item:null,cat:"arena"})}
+  if(myCosmetic("arena"))await lfEcon("/api/econ/cosmetic-equip",{item:null,cat:"arena"})}
  catch(e){toast(e.message);sfx("error");return}
  sfx("click");renderShop();
  toast(mat?PLAYMATS[mat].name+" Arena equipped":"Plain Arena equipped");
 }
 function playmatShopHTML(){
  const owned=(S.playmats&&S.playmats.owned)||[],eq=myMat();
+ /* lf-arena-maskot-25des (Bos ok): Silverchain Arena duel/stadion
+    logo LitVM, 500 Gems, barisan pertama Arena. Nebula/Obsidian
+    lama tetap tidak ditampilkan sesuai keputusan Bos sebelumnya. */
+ const mascotOwned=((S.cosmetics&&S.cosmetics.owned)||[]).includes("arena-mascot");
+ const mascotOn=myCosmetic("arena")==="arena-mascot"&&!eq;
+ const mascotBtn=mascotOn?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
+  :mascotOwned?`<button class="bigbtn matbtn" data-lf-onclick="h267" data-lf-args-click="${encodeURIComponent(JSON.stringify(["arena-mascot"]))}">EQUIP</button>`
+  :`<button class="bigbtn matbtn ${S.gems<500?"cant":""}" data-lf-onclick="h266" data-lf-args-click="${encodeURIComponent(JSON.stringify(["arena-mascot"]))}">BUY · <span class="dia">◆</span> 500</button>`;
+ const mascotCard=`<div class="matcard"><img src="assets/arena-mascot-duel.webp" alt="Silverchain Arena">
+   <div class="matrow"><div><div class="matname">Silverchain Arena</div>
+   <div class="matsub">Duel arena · permanent</div></div>${mascotBtn}</div></div>`;
  const card=(mat)=>{const m=PLAYMATS[mat],own=owned.includes(mat),on=eq===mat;
   const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
    :own?`<button class="bigbtn matbtn" data-lf-onclick="h86" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(mat)]))}">EQUIP</button>`
@@ -4708,9 +4719,9 @@ function playmatShopHTML(){
    <div class="matsub">${m.sub} · permanent</div></div>${btn}</div></div>`};
  return `<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.5 9 5 9-5"/></svg></span><div><div class="secname">Arena</div>
   <div class="secsub">Your Arena covers your half of the duel table — your opponent sees it, and theirs shows on their half</div></div></div>
-  ${card("marble")}${card("forge")}${card("cosmic")}
+  ${mascotCard}${card("marble")}${card("forge")}${card("cosmic")}
   <div class="panel"><h3>Plain Arena — Free</h3><p>The classic dark table.</p>
-  <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq?"":'disabled'} data-lf-onclick="h88">${eq?"EQUIP PLAIN ARENA":"EQUIPPED"}</button></div>
+  <button class="bigbtn" data-lf-style="margin:10px 0 0;width:100%" ${eq||myCosmetic("arena")?"":'disabled'} data-lf-onclick="h88">${eq||myCosmetic("arena")?"EQUIP PLAIN ARENA":"EQUIPPED"}</button></div>
 `;
 }
 /* lf-kosmetik-gems-22des (Bos 22 Des 18:50): toko kosmetik Gems,
@@ -4722,6 +4733,7 @@ const COSMETICS={
  "sleeve-aegis":{cat:"sleeve",name:"AEGIS · Allfather",price:200,sub:"Pantheon of Gods"},
  "sleeve-litvm":{cat:"sleeve",name:"LitVM · Omega",price:250,sub:"Mecha Forge"},
  "sleeve-dragonforge":{cat:"sleeve",name:"Eclipse Dragon",price:300,sub:"Dragonforge"},
+ "arena-mascot":{cat:"arena",name:"Silverchain Arena",price:500,sub:"Duel arena"},
  "arena-nebula":{cat:"arena",name:"Nebula Arena",price:400,sub:"Cosmic nebula on your half"},
  "arena-obsidian":{cat:"arena",name:"Obsidian Gold Arena",price:600,sub:"Black obsidian, gold veins"},
  "frame-mascot":{cat:"frame",name:"Mascot Avatar Frame",price:200,sub:"Neo character · Silverchain ring"},
