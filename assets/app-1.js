@@ -31,7 +31,7 @@ const CARDS={
  wratholympus:{name:"Wrath of Olympus",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"wrath-olympus",desc:"Destroy 1 monster your opponent controls. The mountain always collects.",pack:"myth",fx:"destroy"},
  shattersnare:{name:"Shatter the Snare",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"shatter-snare",desc:"Destroy 1 Spell/Trap Card your opponent controls (a Set card or the active Field Spell).",pack:"myth",fx:"stkill"},
  ambrosia:{name:"Ambrosia Blessing",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"R",img:"ambrosia",desc:"1 monster you control gains 500 ATK until the end of this turn.",pack:"myth",fx:"boost"},
- oracledelphi:{name:"Oracle of Delphi",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"oracle-delphi",desc:"Add 1 Ritual Monster or 1 Ritual Spell from your Deck to your hand.",pack:"myth",fx:"ritualsearch"},
+ oracledelphi:{name:"Oracle of Delphi",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"oracle-delphi",desc:"Add 1 Level 4 \"Mythic Legends\" monster, 1 Ritual Monster, or 1 Ritual Spell from your Deck to your hand. Limit 2.",pack:"myth",fx:"oraclesearch",limit:2},
  mirrormedusa:{name:"Mirror of Medusa",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"SR",img:"mirror-medusa",desc:"When an opponent's monster declares an attack: destroy that monster.",pack:"myth",fx:"mirror"},
  sealfates:{name:"Seal of the Fates",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"seal-fates",desc:"Counter Trap: when your opponent's Trap Card activates, negate it and destroy it.",pack:"myth",fx:"counter"},
  webarachne:{name:"Web of Arachne",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Trap Card",rar:"R",img:"web-arachne",desc:"Negate an attack and switch the attacker to Defense Position.",pack:"myth",fx:"snare"},
@@ -111,7 +111,7 @@ const CARDS={
  moonlitshackles:{name:"Moonlit Shackles",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"moonlitshackles-v4",desc:"Change 1 face-up monster your opponent controls to face-down Defense Position. Limit 2.",pack:"gods",fx:"facedown",limit:2},
  eternalbanner:{name:"Eternal Banner",kind:"spell",continuous:true,attr:"SPELL",ac:"#0b8a6e",type:"Continuous Spell Card",rar:"SR",img:"eternalbanner-v1",desc:"While this card is face-up, monsters you control gain 300 ATK. Limit 2.",pack:"gods",fx:"banner",limit:2},
  piercingwarhorn:{name:"Piercing Warhorn",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Equip Spell Card",rar:"R",img:"piercingwarhorn-v4",desc:"Equip to 1 face-up monster you control. It gains 400 ATK and inflicts piercing battle damage.",pack:"dragon",fx:"equip"},
- twinemberservants:{name:"Twin Ember Servants",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"twinemberservants-v5",desc:"Special Summon 2 Ember Tokens (Level 4, ATK/DEF 800) to chosen empty Monster Zones. They cannot attack this turn, but can be used as Fusion or Tribute material. Limit 2.",pack:"dragon",fx:"tokens",limit:2},
+ twinemberservants:{name:"Twin Ember Servants",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"twinemberservants-v5",desc:"Special Summon 2 Ember Tokens (Level 4, ATK/DEF 800) to chosen empty Monster Zones. They cannot attack this turn, but can be used as Fusion or Tribute material. Limit 1.",pack:"dragon",fx:"tokens",limit:1},
  sealedtome:{name:"Sealed Tome of Two Fates",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"sealedtome-v4",desc:"Discard 1 card from your hand, then draw 2 cards.",pack:"mecha",fx:"discarddraw"},
  mirrorbackgolem:{name:"Mirrorback Golem",kind:"monster",lv:4,atk:1200,def:2100,attr:"EARTH",ac:"#8a5a1e",type:"Machine / Effect",rar:"SR",img:"mirrorbackgolem-v4",desc:"Once per turn, this card cannot be destroyed by battle. Battle damage is still applied. Limit 2.",pack:"mecha",fx:"battleprotect",limit:2},
  banishingrift:{name:"Banishing Rift",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"banishingrift-v2",desc:"Banish 1 monster your opponent controls. Limit 1.",pack:"mecha",fx:"banish",limit:1},
@@ -190,6 +190,14 @@ const BASE_CARD_IDS=Object.keys(CARDS).filter(id=>!CARDS[id].fusion&&!CARDS[id].
    tidak bisa termutasi kode mana pun. Odin dasar memang 2850. */
 Object.values(CARDS).forEach(c=>Object.freeze(c));Object.freeze(CARDS);
 function deckLimit(id){return Math.min(3,Math.max(1,(CARDS[id]&&CARDS[id].limit)||3))}
+/* lf-paket-a-25des (Bos 25 Des ok): Hand Trap gabungan maks 2/deck
+   (Veil of the Fallen Star + Silverchain Veil = 2+0/1+1/0+2).
+   Deck lama 3-4 dirapikan seimbang jadi 1+1, koleksi tidak disentuh. */
+const HANDTRAP_IDS=["veilfallenstar","silverchainveil"];
+function handTrapTotal(deck){return HANDTRAP_IDS.reduce((a,id)=>a+((deck&&deck[id])||0),0)}
+function clampHandTraps(deck){if(!deck||typeof deck!=="object")return deck;
+ while(handTrapTotal(deck)>2){const id=HANDTRAP_IDS.slice().sort((a,b)=>(deck[b]||0)-(deck[a]||0))[0];
+  deck[id]--;if(!deck[id])delete deck[id]}return deck}
 /* Pasangan Ritual (Mat 20 Des): Fenrir tanpa Rite of the Ancient
    Labyrinth = kartu mati. Deck lama diperbaiki aman: pasangan yang
    dimiliki dimasukkan (penuh: ganti kopi duplikat/aman), pasangan
@@ -1856,6 +1864,8 @@ function cardTermsHTML(id){
  }
  if(id==="anubis")rows.push(["SPECIAL SUMMON","If your Monster Zones are empty, Special Summon it from hand without a Tribute. It cannot attack that turn, and your Normal Summon is not used."]);
  if(c.fx==="nectarsearch")rows.push(["SEARCH + HEAL","Choose a Level 4 Pantheon of Gods monster, Odin, or Rite of the Pantheon from your Deck, then gain 700 LP."]);
+ if(c.fx==="oraclesearch")rows.push(["SEARCH","Choose a Level 4 Mythic Legends monster, a Ritual Monster, or a Ritual Spell from your Deck and add it to your hand."]);
+ if(c.fx==="handtrap")rows.push(["HAND TRAP LIMIT","Veil of the Fallen Star + Silverchain Veil: maximum 2 total in your deck (2+0, 1+1, or 0+2)."]);
  if(c.token)rows.push(["TOKEN","A Token is not a real card; it disappears when it leaves the field."]);
  if(/FLIP:/i.test(c.desc||""))rows.push(["FLIP","Its effect activates when it is flipped face-up."]);
  if(c.limit)rows.push(["LIMIT "+c.limit,"Maximum "+c.limit+" cop"+(c.limit===1?"y":"ies")+" in your deck."]);
@@ -5606,7 +5616,8 @@ function applyServerState(state){
   for(const id of Object.keys(S.deck)){if(!CARDS[id]){delete S.deck[id];continue}
    S.deck[id]=Math.min(S.deck[id]||0,deckLimit(id),S.owned&&S.owned[id]||0);
    if(!S.deck[id])delete S.deck[id]}
-  repairRitualDeck(S.deck,S.owned)}
+  clampHandTraps(S.deck);repairRitualDeck(S.deck,S.owned)}
+ if(S.decks&&typeof S.decks==="object")for(const _slot of Object.keys(S.decks))clampHandTraps(S.decks[_slot]);
  if(!S.fusionOwned||typeof S.fusionOwned!=="object")S.fusionOwned={};
  if(!Array.isArray(S.fusionUnlocked))S.fusionUnlocked=[];
  if(typeof packHeld!=="undefined"&&packHeld.length)
@@ -5616,7 +5627,7 @@ function applyServerState(state){
     if(!S.fusionOwned[id]&&!fusionNftMine(id).length)
      S.fusionUnlocked=S.fusionUnlocked.filter(x=>x!==id);
    }else if(S.owned&&S.owned[id]>0)S.owned[id]--});
- if(localDeck){S.deck=repairRitualDeck(localDeck,S.owned);
+ if(localDeck){S.deck=clampHandTraps(repairRitualDeck(localDeck,S.owned));
   if(localDecks)S.decks=localDecks;if(localSlot)S.deckSlot=localSlot;
   ensureDecks();S.decks[String(S.deckSlot)]={...S.deck}}
  /* misi: jangan sampai blob server kosong menghapus progres lokal hari sama */
@@ -6411,7 +6422,7 @@ function renderDeckGrid(){
   return (y.atk||-1)-(x.atk||-1)||x.name.localeCompare(y.name)};
  const ids=BASE_CARD_IDS.filter(id=>S.owned[id]>0&&(S.deckFilter==="all"||CARDS[id].kind===S.deckFilter)&&(!q||CARDS[id].name.toLowerCase().includes(q))).sort((a,b)=>cardPackRank(a)-cardPackRank(b)||gridSort(a,b)); /* lf-pack-maskot-atas: kartu maskot barisan atas grid Builder, sort pilihan berlaku di dalam seri */
  $("#deckgrid").innerHTML=ids.length?ids.map(id=>{
-  const inDeck=S.deck[id]||0,max=Math.min(deckLimit(id),S.owned[id]),c=CARDS[id];
+  const inDeck=S.deck[id]||0,max=Math.min(deckLimit(id),S.owned[id],HANDTRAP_IDS.includes(id)?inDeck+Math.max(0,2-handTrapTotal(S.deck)):99),c=CARDS[id];
   return `<div class="cell ${inDeck?"indeck":"notdeck"}">
    ${S.owned[id]>1?`<span class="ownbadge">×${S.owned[id]}</span>`:""}
    <div data-lf-onclick="h129" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${cardHTML(id,{small:true})}</div>
@@ -6423,7 +6434,7 @@ function renderDeckGrid(){
   :`<div class="trayempty">${q?"No owned card matches \""+q+"\".":"No cards here yet — open packs in the Shop or buy in the Marketplace."}</div>`;
 }
 function deckCardDetail(id){
- const inDeck=S.deck[id]||0,max=Math.min(deckLimit(id),S.owned[id]||0),total=deckTotal();
+ const inDeck=S.deck[id]||0,max=Math.min(deckLimit(id),S.owned[id]||0,HANDTRAP_IDS.includes(id)?inDeck+Math.max(0,2-handTrapTotal(S.deck)):99),total=deckTotal();
  let acts="";
  if(inDeck<max&&total<30)acts+=`<button class="actbtn" data-lf-onclick="h132" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id),String(id)]))}">+ Add to Deck (${inDeck}/${max})</button>`;
  if(inDeck>0)acts+=`<button class="actbtn blue" data-lf-onclick="h133" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id),String(id)]))}">− Remove (${inDeck} in deck)</button>`;
@@ -6435,6 +6446,7 @@ function deckStep(id,d){
     deck utama. */
  if(d>0){if(!CARDS[id]||CARDS[id].fusion)return;
   if((S.deck[id]||0)>=Math.min(deckLimit(id),S.owned[id]||0))return;
+  if(HANDTRAP_IDS.includes(id)&&handTrapTotal(S.deck)>=2){toast("Hand Trap limit: Veil of the Fallen Star + Silverchain Veil max 2 total in your deck.");sfx("error");return}
   if(deckTotal()>=30)return}
  sfx("click");S.deck[id]=Math.max(0,(S.deck[id]||0)+d);if(!S.deck[id])delete S.deck[id];renderDeck();updateHomeBadges();deckTouched()}
 async function clearDeck(){if(!deckTotal())return;if(!(await lfConfirm("Clear your whole deck ("+deckTotal()+" cards)? You can press AUTO BUILD for a fresh one.","CLEAR DECK")))return;S.deck={};sfx("click");renderDeck();updateHomeBadges();deckTouched();toast("Deck cleared — press AUTO BUILD for a fresh one")}
@@ -6444,7 +6456,7 @@ async function clearDeck(){if(!deckTotal())return;if(!(await lfConfirm("Clear yo
 function cardScore(id){const c=CARDS[id];
  let v={UR:300,SR:180,R:80}[c.rar];
  if(c.kind==="monster")v+=c.atk/10+c.def/25-Math.max(0,c.lv-4)*16;
- const fxv={destroy:130,mirror:125,counter:110,fieldcounter:115,ritualsearch:70,beaconsearch:75,nectarsearch:85,snare:65,weaken:60,stkill:75,boost:55,draw:65,burn:45,heal:40,healspell:35,ritualburn:60,handtrap:125,revive:120,discarddraw:105,facedown:115,gravesearch:95,battleprotect:90,equip:85,tokens:110,oath:100,banish:125,flipbounce:120,banner:95,relay:105,brandguard:80};
+ const fxv={destroy:130,mirror:125,counter:110,fieldcounter:115,ritualsearch:70,oraclesearch:80,beaconsearch:75,nectarsearch:85,snare:65,weaken:60,stkill:75,boost:55,draw:65,burn:45,heal:40,healspell:35,ritualburn:60,handtrap:125,revive:120,discarddraw:105,facedown:115,gravesearch:95,battleprotect:90,equip:85,tokens:110,oath:100,banish:125,flipbounce:120,banner:95,relay:105,brandguard:80};
  if(c.fx)v+=fxv[c.fx]||40;
  return v}
 async function autoBuildDeck(series){
@@ -6453,11 +6465,11 @@ async function autoBuildDeck(series){
  const owned=Object.keys(CARDS).filter(id=>S.owned[id]>0&&!CARDS[id].fusion&&(!seriesName||CARDS[id].pack===series));
  /* Total legal: maks 3 kopi per kartu — 6 jenis x4 kopi hanya
     bisa jadi deck 18, bukan 24. */
- const ownedTotal=owned.reduce((a,id)=>a+Math.min(deckLimit(id),S.owned[id]),0);
+ const ownedTotal=owned.reduce((a,id)=>a+Math.min(deckLimit(id),S.owned[id]),0)-Math.max(0,HANDTRAP_IDS.filter(id=>owned.includes(id)).reduce((a,id)=>a+Math.min(deckLimit(id),S.owned[id]||0),0)-2);
  if(ownedTotal<20){toast(seriesName?"Not enough "+seriesName+" cards yet — "+ownedTotal+"/20 legal copies (max 2–3 each). Open the "+seriesName+" pack first":"You need at least 20 legal deck cards (max 2–3 copies each, by card limit) — open packs or buy in the Marketplace");sfx("error");return}
  const byScore=(a,b)=>cardScore(b)-cardScore(a);
  const deck={};let total=0;const TARGET=Math.min(30,ownedTotal);
- const add=(id,cap)=>{let n=0;const lim=Math.min(deckLimit(id),cap||deckLimit(id));while(total<TARGET&&(deck[id]||0)<Math.min(lim,S.owned[id])&&n<lim){deck[id]=(deck[id]||0)+1;total++;n++}return n};
+ const add=(id,cap)=>{let n=0;const lim=Math.min(deckLimit(id),cap||deckLimit(id));while(total<TARGET&&(deck[id]||0)<Math.min(lim,S.owned[id])&&n<lim&&(!HANDTRAP_IDS.includes(id)||handTrapTotal(deck)<2)){deck[id]=(deck[id]||0)+1;total++;n++}return n};
  const kindCount=k=>Object.entries(deck).reduce((a,[id,n])=>a+(CARDS[id].kind===k?n:0),0);
  const mons=owned.filter(id=>CARDS[id].kind==="monster"&&!CARDS[id].ritual).sort(byScore);
  /* 1) monster Lv.1–4: bisa langsung dimainkan */
@@ -6474,7 +6486,7 @@ async function autoBuildDeck(series){
  if(rMon&&rSpell){add(rSpell,1);add(rMon,1)}
  /* 4) Spell maks 6, Trap maks 4 */
  owned.filter(id=>CARDS[id].kind==="spell"&&!CARDS[id].ritual&&(CARDS[id].fx!=="ritualsearch"||(rMon&&rSpell))).sort(byScore)
-   .forEach(id=>{if(kindCount("spell")<8)add(id,["revive","discarddraw","facedown","tokens","oath","banner","nectarsearch"].includes(CARDS[id].fx)?2:1)});
+   .forEach(id=>{if(kindCount("spell")<8)add(id,["revive","discarddraw","facedown","tokens","oath","banner","nectarsearch","oraclesearch"].includes(CARDS[id].fx)?2:1)});
  owned.filter(id=>CARDS[id].kind==="trap").sort(byScore)
    .forEach(id=>{if(kindCount("trap")<5)add(id,CARDS[id].fx==="handtrap"?2:1)});
  /* 5) isi sampai 24 dengan kartu terbaik yang tersisa — potongan
@@ -7691,6 +7703,7 @@ function beginDuel(cfg){
   if(!CARDS[id]||CARDS[id].fusion||CARDS[id].token)continue;
   const take=Math.min(n,deckLimit(id),S.owned[id]||0,30-_legalTotal);
   if(take>0){_legalDeck[id]=take;_legalTotal+=take}}
+ clampHandTraps(_legalDeck);_legalTotal=Object.values(_legalDeck).reduce((a,b)=>a+b,0);
  const myDeck=(_legalTotal>=20&&_legalTotal<=30)?_legalDeck:STARTER;
  /* lf-bot-coinflip-50-22des: duel lokal guest Casual/Story
     musuh dan pemain sama-sama 50%, sama seperti server. */
@@ -8455,6 +8468,7 @@ function duelHint(){
   if(c.fx==="tokens")return D.me.monsters.filter(m=>!m).length>=2;
   if(c.fx==="relay")return mine.some(m=>m.faceup&&CARDS[m.id].pack==="litvm");
   if(c.fx==="nectarsearch")return D.pvpServer?!!(D.me.nectarDeckIds||[]).length:D.me.deck.some(nectarTarget);
+  if(c.fx==="oraclesearch")return D.pvpServer?!!(D.me.oracleDeckIds||[]).length:D.me.deck.some(oracleTarget);
   if(c.fx==="oath")return !oathUsed("me");
   if(c.fx==="banner")return stFree;
   if(c.fx==="boost")return mine.some(m=>m.faceup)||stFree;
@@ -8957,6 +8971,8 @@ function anubisSpecialReady(id,side){const p=D&&D[side||"me"];
  return id==="anubis"&&!!p&&!p.monsters.some(Boolean)}
 function nectarTarget(id){return id==="odin"||id==="ritepantheon"||
  (CARDS[id]&&CARDS[id].pack==="gods"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4)}
+/* lf-paket-a-25des: Oracle cari Lv4 Mythic / Ritual Monster / Ritual Spell */
+function oracleTarget(id){const c=CARDS[id];return !!c&&((c.pack==="myth"&&c.kind==="monster"&&c.lv===4)||(c.ritual&&c.kind==="monster")||c.fx==="ritual")}
 /* lf-antre-summon-animasi-23des (Bos timeout karena tidak bisa
    summon): tap summon/set saat replay animasi diantrekan, bukan
    dibuang; dieksekusi begitu animasi selesai dan masih Main
@@ -10773,6 +10789,14 @@ async function activateSpell(i){
     _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
    if(!_pick||!D||D.over)return;
    pvpAction({type:"spell",handUid:h.uid,cardId:h.id,searchChoice:_cands[_pick.zone]});
+  }else if(c.fx==="oraclesearch"){
+   const _cands=[...new Set(D.me.oracleDeckIds||[])].filter(id=>CARDS[id]);
+   if(!_cands.length){toast("No Oracle target left in your Deck");sfx("error");return}
+   const _pick=await cardChoicePrompt(c.name,
+    "Choose 1 card to add to your hand:",
+    _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
+   if(!_pick||!D||D.over)return;
+   pvpAction({type:"spell",handUid:h.uid,cardId:h.id,searchChoice:_cands[_pick.zone]});
   }else if(c.fx==="ritualsearch"){
    const _dm=(D.me.ritualDeckIds||{}).monster||null;
    const _dr=(D.me.ritualDeckIds||{}).spell||null;
@@ -10819,6 +10843,7 @@ async function activateSpell(i){
  if(c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")){toast("Needs your face-up LITVM Mascot monster");return}
  if(c.fx==="beaconsearch"&&!D.me.deck.some(id=>id==="silverchainsovereign"||id==="riteofsilverchain"||(CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4))){toast("No Beacon target left in your Deck");return}
  if(c.fx==="nectarsearch"&&!D.me.deck.some(nectarTarget)){toast("No Nectar target left in your Deck");return}
+ if(c.fx==="oraclesearch"&&!D.me.deck.some(oracleTarget)){toast("No Oracle target left in your Deck");return}
  if(c.fx==="ritualsearch"&&!D.me.deck.some(id=>CARDS[id].ritual||CARDS[id].fx==="ritual")){toast("No Ritual card left in your Deck");return}
  if(c.fx==="stkill"&&!D.ai.st.some(Boolean)&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");return}
  if(c.fx==="revive"&&(!D.me.monsters.some(m=>!m)||!(D.me.graveCards||[]).some(id=>CARDS[id].kind==="monster"&&!CARDS[id].fusion&&!CARDS[id].token))){toast("Needs a non-Fusion monster in your Graveyard and an empty Monster Zone");return}
@@ -10846,6 +10871,14 @@ async function activateSpell(i){
    _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
   if(!_pick||!D||D.over)return;
   _nectarChoice=_cands[_pick.zone]}
+ let _oracleChoice=null;
+ if(c.fx==="oraclesearch"){
+  const _cands=[...new Set(D.me.deck.filter(oracleTarget))];
+  const _pick=await cardChoicePrompt(c.name,
+   "Choose 1 card to add to your hand:",
+   _cands.map((id,zi)=>({id,zone:zi})),"ADD TO HAND");
+  if(!_pick||!D||D.over)return;
+  _oracleChoice=_cands[_pick.zone]}
  let _ritualChoice=null;
  if(c.fx==="ritualsearch"){
   const _deckMon=D.me.deck.find(id=>CARDS[id].ritual&&CARDS[id].kind==="monster");
@@ -10901,6 +10934,17 @@ async function activateSpell(i){
   if(got)D.me.hand.push({uid:uidC++,id:got});
   missionTrack("spell");
   D.log=got?`${c.name} lights the way — ${CARDS[got].name} added to your hand.`:`${c.name} lights the way — no Beacon target left in your Deck.`;
+  sfx("draw");busyDone();return;
+ }
+ if(c.fx==="oraclesearch"){
+  await spellCastFx(h.id);
+  const _hiO2=D.me.hand.findIndex(x=>x.uid===h.uid);if(_hiO2>=0)D.me.hand.splice(_hiO2,1);sendToGrave(D.me,h.id);
+  let _idxO=D.me.deck.indexOf(_oracleChoice);
+  if(_idxO<0||!oracleTarget(D.me.deck[_idxO]))_idxO=D.me.deck.findIndex(oracleTarget);
+  const _gotO=_idxO>=0?D.me.deck.splice(_idxO,1)[0]:null;
+  if(_gotO)D.me.hand.push({uid:uidC++,id:_gotO});
+  missionTrack("spell");
+  D.log=_gotO?`${c.name} reveals the future — ${CARDS[_gotO].name} added to your hand.`:`${c.name} reveals the future — no Oracle target left in your Deck.`;
   sfx("draw");busyDone();return;
  }
  if(c.fx==="ritualsearch"){
@@ -12630,6 +12674,21 @@ async function aiTurnInner(){
   const got=D.ai.deck.splice(_nIdx,1)[0];D.ai.hand.push({uid:uidC++,id:got});D.ai.lp+=700;
   D.log=`${foeName()}'s ${CARDS[sp.id].name} searches ${CARDS[got].name}, then +700 LP.`;renderDuel();await petalFx("ai");hudPop("ai","+700 LP",true);await sleep(350)}
  _go(7);renderDuel()}
+ /* Oracle: searcher Lv4 Mythic / Ritual (Paket A 25 Des) */
+ if(_st()<=7){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
+ si=D.ai.hand.findIndex(h=>CARDS[h.id].fx==="oraclesearch");
+ const _oPair=Object.keys(RITUAL_PAIRS).find(mon=>D.ai.hand.some(h=>h.id===mon)&&D.ai.deck.includes(RITUAL_PAIRS[mon]))
+  ||Object.keys(RITUAL_PAIRS).find(mon=>D.ai.hand.some(h=>h.id===RITUAL_PAIRS[mon])&&D.ai.deck.includes(mon));
+ const _oWant=_oPair?(D.ai.hand.some(h=>h.id===_oPair)?RITUAL_PAIRS[_oPair]:_oPair):null;
+ const _oLv4=D.ai.deck.map((id,di)=>({id,di})).filter(x=>CARDS[x.id].pack==="myth"&&CARDS[x.id].kind==="monster"&&CARDS[x.id].lv===4).sort((a,b)=>CARDS[b.id].atk-CARDS[a.id].atk)[0];
+ const _oIdx=_oWant?D.ai.deck.indexOf(_oWant):(_oLv4?_oLv4.di:-1);
+ const _oUse=si>=0&&_oIdx>=0&&(!!_oWant||!D.ai.monsters.some(Boolean)||!D.ai.hand.some(h=>CARDS[h.id].kind==="monster"&&CARDS[h.id].lv<=4));
+ if(_oUse&&await allfatherNegateCheck("ai",D.ai.hand[si].id)){
+  {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(400)}
+ else if(_oUse){const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const got=D.ai.deck.splice(_oIdx,1)[0];D.ai.hand.push({uid:uidC++,id:got});
+  D.log=`${foeName()}'s ${CARDS[sp.id].name} searches ${CARDS[got].name}.`;renderDuel();await sleep(420)}
+ _go(7);renderDuel()}
  /* ritual-search spell: fetch a Ritual Monster */
  if(_st()<=7){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
  si=D.ai.hand.findIndex(h=>CARDS[h.id].fx==="ritualsearch");
@@ -13802,7 +13861,7 @@ async function pvpApplyView(view,animate){
       ai:view.field&&!view.field.mine?{id:view.field.id,side:"ai"}:null},
     me:{lp:view.me.lp,hand:view.me.hand,deck:new Array(view.me.deckCount).fill(null),
      grave:view.me.grave,graveCards:view.me.graveCards||[],graveUnknown:Math.max(0,(view.me.grave||0)-(view.me.graveCards||[]).length),banished:[...(view.me.banished||[])],
-     searchDeckIds:view.me.searchDeckIds||null,nectarDeckIds:view.me.nectarDeckIds||null,monsters:view.me.monsters,st:view.me.st,
+     searchDeckIds:view.me.searchDeckIds||null,nectarDeckIds:view.me.nectarDeckIds||null,oracleDeckIds:view.me.oracleDeckIds||null,monsters:view.me.monsters,st:view.me.st,
      extra:[...(view.me.extra||[])],
      extraOwned:[...(view.me.extraOwned||view.me.extra||[])],
      extraUsed:!!view.me.extraUsed,vanguardUsedTurn:view.me.vanguardUsedTurn??null,

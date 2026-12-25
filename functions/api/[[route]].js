@@ -5278,10 +5278,25 @@ const CARD_INFO = Object.fromEntries(CARD_POOL.map(([id, rar, pack]) => [id, { r
    Ditegakkan PUT /api/state dan deck PvP. Duplicate-burn keep tetap 3 (ekonomi tidak berubah). */
 const CARD_LIMITS = { veilfallenstar: 2, brandsguardian: 2,
   neocontactrelay: 2, silverchainveil: 2, callancestors: 1,
-  moonlitshackles: 2, mirrorbackgolem: 2, twinemberservants: 2,
+  moonlitshackles: 2, mirrorbackgolem: 2, twinemberservants: 1,
   oathdoubleoffering: 2, banishingrift: 1, flipwoodtrickster: 2, eternalbanner: 2,
-  nectargods: 2 };
+  nectargods: 2, oracledelphi: 2 };
 function cardLimit(id) { return CARD_LIMITS[id] || 3; }
+/* lf-paket-a-25des (Bos 25 Des ok): Hand Trap gabungan maks 2/deck.
+   Deck lama 3-4 dirapikan seimbang jadi 1+1, koleksi tidak disentuh. */
+const HANDTRAP_IDS = ["veilfallenstar", "silverchainveil"];
+function handTrapTotal(deck) {
+  return HANDTRAP_IDS.reduce((a, id) => a + ((deck && deck[id]) || 0), 0);
+}
+function clampHandTraps(deck) {
+  if (!deck || typeof deck !== "object") return deck;
+  while (handTrapTotal(deck) > 2) {
+    const id = HANDTRAP_IDS.slice()
+      .sort((a, b) => (deck[b] || 0) - (deck[a] || 0))[0];
+    deck[id]--; if (!deck[id]) delete deck[id];
+  }
+  return deck;
+}
 /* Pasangan Ritual per seri (Mat 20 Des): Ritual Monster tanpa Ritual
    Spell pasangannya adalah kartu mati di deck (Fenrir tanpa Rite of
    the Ancient Labyrinth). Repair deck lama aman: pasangan yang
@@ -6448,6 +6463,9 @@ async function syncMirror(db, user) {
       state.deck[k] = Math.min(state.deck[k] || 0, owned[k] || 0, cardLimit(k));
       if (!state.deck[k]) delete state.deck[k];
     }
+  if (state.deck && typeof state.deck === "object") clampHandTraps(state.deck);
+  if (state.decks && typeof state.decks === "object")
+    for (const slot of Object.keys(state.decks)) clampHandTraps(state.decks[slot]);
   if (state.deck && typeof state.deck === "object")
     repairRitualDeck(state.deck, state.owned || owned);
   const text = JSON.stringify(state);
@@ -9218,7 +9236,7 @@ const PVP_CARDS = {
   wratholympus:["spell",0,0,0,"destroy",0,"Wrath of Olympus"],
   shattersnare:["spell",0,0,0,"stkill",0,"Shatter the Snare"],
   ambrosia:["spell",0,0,0,"boost",0,"Ambrosia Blessing"],
-  oracledelphi:["spell",0,0,0,"ritualsearch",0,"Oracle of Delphi"],
+  oracledelphi:["spell",0,0,0,"oraclesearch",0,"Oracle of Delphi"],
   mirrormedusa:["trap",0,0,0,"mirror",0,"Mirror of Medusa"],
   sealfates:["trap",0,0,0,"counter",0,"Seal of the Fates"],
   webarachne:["trap",0,0,0,"snare",0,"Web of Arachne"],
@@ -9925,6 +9943,7 @@ async function pvpBuildDeck(db, user) {
       clampInt(qty, 0, cardLimit(cardId)));
     if (q > 0) { deck[cardId] = q; total += q; }
   }
+  clampHandTraps(deck);
   repairRitualDeck(deck, owned);
   total = Object.values(deck).reduce((a, b) => a + b, 0);
   if (total < 20) {
@@ -9943,7 +9962,8 @@ async function pvpBuildDeck(db, user) {
         (rarRank[CARD_INFO[a].rar] - rarRank[CARD_INFO[b].rar]) ||
         ((pvpCard(b).atk || 0) - (pvpCard(a).atk || 0)));
     for (const id of fill) {
-      while (total < 20 && (deck[id] || 0) < Math.min(cardLimit(id), owned[id] || 0)) {
+      while (total < 20 && (deck[id] || 0) < Math.min(cardLimit(id), owned[id] || 0) &&
+          (!HANDTRAP_IDS.includes(id) || handTrapTotal(deck) < 2)) {
         deck[id] = (deck[id] || 0) + 1; total++;
       }
       if (total >= 20) break;
@@ -10951,6 +10971,12 @@ function pvpView(match, userId) {
         id === "odin" || id === "ritepantheon" ||
         (CARD_INFO[id] && CARD_INFO[id].pack === "gods" &&
         pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))],
+      oracleDeckIds: [...new Set(me.deck.filter((id) => {
+        const oc = pvpCard(id);
+        return oc && ((CARD_INFO[id] && CARD_INFO[id].pack === "myth" &&
+          oc.kind === "monster" && oc.lv === 4) ||
+          (oc.ritual && oc.kind === "monster") || oc.fx === "ritual");
+      }))],
       st: me.st.map((s) => (s ? { id: s.id, setTurn: s.setTurn ?? null,
         equip: !!s.equip, equipZone: s.equipZone ?? null,
         continuous: !!s.continuous } : null)),
@@ -12403,6 +12429,13 @@ function pvpApplyActionInner(state, userId, action) {
         (CARD_INFO[id] && CARD_INFO[id].pack === "gods" &&
         pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))
       return "No Nectar target left in your Deck.";
+    if (c.fx === "oraclesearch" && !me.deck.some((id) => {
+        const oc = pvpCard(id);
+        return oc && ((CARD_INFO[id] && CARD_INFO[id].pack === "myth" &&
+          oc.kind === "monster" && oc.lv === 4) ||
+          (oc.ritual && oc.kind === "monster") || oc.fx === "ritual");
+      }))
+      return "No Oracle target left in your Deck.";
     if (c.fx === "ritualsearch" && !me.deck.some((id) => pvpCard(id).ritual || pvpCard(id).fx === "ritual"))
       return "No Ritual card left in your Deck.";
     if (c.fx === "facedown" && !(tz >= 0 && tz < 3 && foe.monsters[tz] && foe.monsters[tz].faceup))
@@ -12649,6 +12682,36 @@ function pvpApplyActionInner(state, userId, action) {
       pvpEvent(state, "spell", userId, h.id, got
         ? `${c.name} adds ${pvpCard(got).name} to ${myName}'s hand.`
         : `${c.name} finds no Beacon target in ${myName}'s Deck.`, { fromSet, stZone: fromSet ? action.setZone : undefined });
+    } else if (c.fx === "oraclesearch") {
+      const oracleTarget = (id) => { const oc = pvpCard(id); return !!oc &&
+        ((CARD_INFO[id] && CARD_INFO[id].pack === "myth" &&
+          oc.kind === "monster" && oc.lv === 4) ||
+         (oc.ritual && oc.kind === "monster") || oc.fx === "ritual"); };
+      let idx = me.deck.indexOf(action.searchChoice);
+      if (idx < 0 || !oracleTarget(me.deck[idx])) {
+        const pairMon = Object.keys(RITUAL_PAIRS).find((mon) =>
+          me.hand.some((x) => x.id === mon) && me.deck.includes(RITUAL_PAIRS[mon]));
+        const pairRite = Object.keys(RITUAL_PAIRS).find((mon) =>
+          me.hand.some((x) => x.id === RITUAL_PAIRS[mon]) && me.deck.includes(mon));
+        idx = pairMon ? me.deck.indexOf(RITUAL_PAIRS[pairMon])
+          : pairRite ? me.deck.indexOf(pairRite) : -1;
+        if (idx < 0) {
+          const lv4 = me.deck.map((id, di) => ({ id, di }))
+            .filter((x) => CARD_INFO[x.id] && CARD_INFO[x.id].pack === "myth" &&
+              pvpCard(x.id).kind === "monster" && pvpCard(x.id).lv === 4)
+            .sort((a, b) => pvpCard(b.id).atk - pvpCard(a.id).atk)[0];
+          idx = lv4 ? lv4.di : me.deck.findIndex(oracleTarget);
+        }
+      }
+      let got = null;
+      if (idx >= 0) {
+        got = me.deck.splice(idx, 1)[0];
+        me.hand.push({ uid: state.uidSeq++, id: got });
+      }
+      pvpEvent(state, "spell", userId, h.id, got
+        ? `${c.name} adds ${pvpCard(got).name} to ${myName}'s hand.`
+        : `${c.name} finds no Oracle target in ${myName}'s Deck.`,
+        { fromSet, stZone: fromSet ? action.setZone : undefined });
     } else if (c.fx === "ritualsearch") {
       /* lf-restorasi-22des: cari pasangan yang COCOK (pack sama):
          pegang monster Ritual -> Rite pasangannya; pegang Rite ->
@@ -13136,6 +13199,20 @@ function pvpBotAction(state) {
         !!nectarWant))
       return { type: "spell", handUid: nectar.uid, cardId: nectar.id,
         searchChoice: nectarTarget };
+    const oracle = (!fxUsed("oraclesearch") && hand.find((h) => h.c.fx === "oraclesearch"));
+    const oraclePair = Object.entries(RITUAL_PAIRS).find(([mon, rite]) =>
+      (hand.some((h) => h.id === mon) && me.deck.includes(rite)) ||
+      (hand.some((h) => h.id === rite) && me.deck.includes(mon)));
+    const oracleWant = oraclePair
+      ? (hand.some((h) => h.id === oraclePair[0]) ? oraclePair[1] : oraclePair[0]) : null;
+    const oracleTarget = oracleWant || me.deck.filter((id) =>
+        CARD_INFO[id] && CARD_INFO[id].pack === "myth" &&
+        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)
+      .sort((a, b) => pvpCard(b).atk - pvpCard(a).atk)[0];
+    if (oracle && oracleTarget && (!!oracleWant || !myMons.length ||
+        !hand.some((h) => h.c.kind === "monster" && h.c.lv <= 4)))
+      return { type: "spell", handUid: oracle.uid, cardId: oracle.id,
+        searchChoice: oracleTarget };
     const search = (!fxUsed("ritualsearch") && hand.find((h) => h.c.fx === "ritualsearch"));
     const ritualIncomplete = Object.entries(RITUAL_PAIRS).some(([mon, rite]) =>
       (hand.some((h) => h.id === mon) !== hand.some((h) => h.id === rite)));
@@ -16337,7 +16414,7 @@ export async function onRequest(context) {
           const q = clampInt(qty, 0, Math.min(cardLimit(cardId), serverState.owned[cardId] || 0));
           if (q > 0) { deck[cardId] = q; total += q; }
         }
-        return total <= 30 ? repairRitualDeck(deck, serverState.owned) : null;
+        return total <= 30 ? clampHandTraps(repairRitualDeck(deck, serverState.owned)) : null;
       };
       /* lf-slot-deck-22des: deck per slot hanya slot yang terbuka
          server (maks total 4); slot terkunci dari klien dibuang. */
