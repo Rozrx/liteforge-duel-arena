@@ -1553,12 +1553,12 @@ function heroShow(i,anim){
      decode saat boot HP (Home FPS 6-10 throttle 4x). Slide lain
      src dipasang saat gilirannya mendekat (heroShow). */
   el.innerHTML=HERO_CARDS.map((id,k)=>{const c=CARDS[id];
-   return `<div class="heroslide"><img data-herosrc="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="eager" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
+   return `<div class="heroslide"><img data-herosrc="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k===0?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
    +`<span class="herodots" id="herodots" aria-hidden="true">${HERO_CARDS.map(()=>"<i></i>").join("")}</span>`;
  }
  const _himgs=el.querySelectorAll(".heroslide img");
  const _hload=k=>{const im=_himgs[(k+HERO_CARDS.length)%HERO_CARDS.length];
-  if(im&&!im.getAttribute("src")&&im.dataset.herosrc)im.src=im.dataset.herosrc;
+  if(im&&!im.getAttribute("src")&&im.dataset.herosrc){im.loading="eager";im.src=im.dataset.herosrc}
   return im};
  _hload(heroIdx);
  el.querySelectorAll(".heroslide").forEach((sl,k)=>sl.classList.toggle("on",k===heroIdx));

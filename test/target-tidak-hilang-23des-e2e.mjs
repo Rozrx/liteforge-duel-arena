@@ -13,7 +13,9 @@
 // hilang-timbul-hilang kata Bos 05:26). Lalu clash seri
 // Mirrorback vs Mirrorback: yang hancur berdiri sampai hantaman.
 import { spawn } from "child_process";
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync, mkdtempSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 let pass=0,fail=0;
 const ck=(n,c,x="")=>{c?(pass++,console.log("PASS",n)):(fail++,console.log("FAIL",n,x))};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -21,7 +23,7 @@ const PORT=8807;
 const server=spawn("node",["test/local-server.mjs"],{stdio:"ignore",env:{...process.env,PORT:String(PORT)}});
 await sleep(1500);
 const chrome=spawn(process.env.HOME+"/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell",
- ["--remote-debugging-port=9282","--no-sandbox","--window-size=390,844","--user-data-dir=/tmp/lf-target2-chrome","about:blank"],{stdio:"ignore"});
+ ["--remote-debugging-port=9282","--no-sandbox","--window-size=390,844","--user-data-dir="+mkdtempSync(join(tmpdir(),"lf-target-chrome-")),"about:blank"],{stdio:"ignore"});
 try{
  let targets=null;
  for(let i=0;i<20&&!targets;i++){await sleep(500);

@@ -23,9 +23,15 @@ var app=document.getElementById("app");
 if(app&&window.MutationObserver)new MutationObserver(function(){inject()}).observe(app,{childList:true});
 if(reduced)return; /* aurora diam (CSS), tanpa partikel bergerak */
 var W=0,H=0,parts=[],raf=0,last=0,deltas=[],slowChecked=false;
+/* lf-perf-hp-25des (Bos: smooth tanpa bug): HP <=480px partikel
+   36->14 dan 30->15fps, pause saat scroll + saat tab berat
+   Shop/Cards aktif, aurora statis di HP (app.css). Desktop/pad
+   tidak berubah. */
+function isHP(){return window.matchMedia&&matchMedia("(max-width:480px)").matches}
+var hpMode=isHP(),scrollUntil=0;
 function fxLow(){return document.body.classList.contains("fx-low")}
 function seed(){
- var n=fxLow()?14:36;parts=[];
+ var n=(fxLow()||hpMode)?14:36;parts=[];
  for(var i=0;i<n;i++)parts.push({
   x:Math.random(),y:Math.random(),r:.8+Math.random()*1.9,
   vy:-(.008+Math.random()*.02),vx:(Math.random()-.5)*.006,
@@ -39,6 +45,7 @@ function activeCanvas(){
  var duel=document.getElementById("scr-duel");
  if(duel&&duel.classList.contains("on"))return null; /* arena: pause total */
  var sc=document.querySelector(".screen.on:not(#scr-duel)");
+ if(hpMode&&sc&&(sc.id==="scr-shop"||sc.id==="scr-collection"))return null; /* tab berat HP: ambient pause */
  return sc?sc.querySelector(".lf-amb canvas"):null;
 }
 function frame(t){
@@ -46,7 +53,8 @@ function frame(t){
  var cv=activeCanvas();
  if(!cv){last=0;setTimeout(function(){raf=requestAnimationFrame(frame)},700);return}
  raf=requestAnimationFrame(frame);
- if(t-(window.__lfAmbLast||0)<33)return; /* FPS permanen 30 */
+ if(hpMode&&Date.now()<scrollUntil){last=0;return} /* scroll HP: jangan rebut frame */
+ if(t-(window.__lfAmbLast||0)<(hpMode?66:33))return; /* HP 15fps, lain 30fps */
  window.__lfAmbLast=t;
  var dt=last?Math.min(50,t-last):16;last=t;
  /* auto fx-low: frame rata-rata lambat -> kurangi partikel + aurora melambat */
@@ -82,6 +90,10 @@ function frame(t){
 }
 raf=requestAnimationFrame(frame);
 window.addEventListener("resize",function(){
+ var hp=isHP();if(hp!==hpMode){hpMode=hp;seed()}
  document.querySelectorAll(".lf-amb canvas").forEach(function(c){c._lfResize=true})},{passive:true});
+document.addEventListener("scroll",function(){
+ if(hpMode)scrollUntil=Date.now()+180;
+},{capture:true,passive:true});
 document.addEventListener("visibilitychange",function(){last=0});
 })();

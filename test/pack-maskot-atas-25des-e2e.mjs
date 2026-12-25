@@ -156,7 +156,12 @@ try {
       {id:"2",cardId:"silverchainsovereign",tokenId:7,currency:"aegis",price:100,seller:"y",contractAddress:"0x0000000000000000000000000000000000000007"},
       {id:"3",cardId:"fenrir",tokenId:8,currency:"aegis",price:90,seller:"z",contractAddress:"0x0000000000000000000000000000000000000008"}];
     S.marketTab="nft";await renderNftMarket();await new Promise(r=>setTimeout(r,400));
-    return [...document.querySelectorAll("#mktbody .mktgrid .mktseller")].filter((e,i)=>i%2===0).map(e=>e.textContent.trim());
+    /* hanya grid NFTS FOR SALE — YOUR NFTS TO SELL di atasnya
+       juga .mktgrid .mktseller, jangan ikut tertangkap */
+    const sec=[...document.querySelectorAll("#mktbody .decksec")]
+      .find(e=>e.textContent.startsWith("NFTS FOR SALE"));
+    const grid=sec&&sec.nextElementSibling;
+    return [...grid.querySelectorAll(".mktseller")].filter((e,i)=>i%2===0).map(e=>e.textContent.trim());
   })()`);
   console.log("nftMarket", JSON.stringify(nftMarket));
   ck("NFT Market termurah utama, harga sama maskot dulu",

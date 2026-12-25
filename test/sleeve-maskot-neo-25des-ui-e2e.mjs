@@ -54,6 +54,7 @@ try{
   ck("sleeve Neo tampil 250 Gems",shop.neo&&shop.price,JSON.stringify(shop));
   ck("sleeve Neo pertama + background fusion",shop.order&&/sleeve-mascot/.test(shop.firstCls)&&shop.bg.includes("sleeve-mascot-fusion"),JSON.stringify(shop));
   const r=await cdp("Page.captureScreenshot",{format:"png"});
+  fs.mkdirSync(shots,{recursive:true});
   fs.writeFileSync(path.join(shots,"sleeve-maskot-neo-terpasang-hp390.png"),Buffer.from(r.result.data,"base64"));
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exitCode=fail?1:0;

@@ -58,13 +58,14 @@ async function main() {
   const bId = sq.prepare("SELECT id FROM users WHERE username='vangb'").get().id;
   const cfg = await A("config", "GET");
   const conf = cfg.data.config || cfg.data;
-  ck("config: 5 Fusion, summon Neo 3 UR Mascot, forge NFT Neo belum dibuka",
+  ck("config: 5 Fusion, summon Neo 3 UR Mascot, forge NFT Neo dibuka (5 kartu termasuk Neo)",
     conf.fusionPack.cards.length === 5 &&
     conf.fusionPack.summonMaterials.neosilverchainchampion.join() ===
       "silverchainsovereign,voidcircuitphantom,stormcointitan" &&
-    conf.fusionCombine.cards.length === 4 &&
-    !conf.fusionCombine.cards.includes("neosilverchainchampion") &&
-    !conf.fusionCombine.recipes.neosilverchainchampion);
+    conf.fusionCombine.cards.length === 5 &&
+    conf.fusionCombine.cards.includes("neosilverchainchampion") &&
+    !!conf.fusionCombine.recipes.neosilverchainchampion &&
+    conf.fusionCombine.neoForge.aegisCost === 0);
   const inv = await A("pvp/invite/create", "POST", {});
   const joined = await B("pvp/invite/join", "POST", { code: inv.data.code });
   const mid = joined.data.view.matchId;

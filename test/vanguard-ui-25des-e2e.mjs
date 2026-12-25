@@ -41,7 +41,7 @@ try {
   console.log("popup", JSON.stringify(popup));
   ck("popup Vanguard HP390 penuh 296x432 tanpa celah, object-fit fill",
     popup.w === 296 && popup.h === 432 && popup.iw === 296 && popup.ih === 432 &&
-    popup.fit === "fill" && popup.src.includes("litvm-frame-vanguard.webp?v=kartu025-25des"),
+    popup.fit === "fill" && popup.src.includes("litvm-frame-vanguard.webp?v=neo024bos-25des0631"),
     JSON.stringify(popup));
   ck("serial LF-LITVM-025, base 116, Fusion 5",
     popup.serial === "LF-LITVM-025" && popup.base === 116 && popup.fusions === 5);

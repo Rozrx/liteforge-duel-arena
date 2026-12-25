@@ -16898,5 +16898,10 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-shop .products .product,#scr-shop .lfslab-sm{
   box-shadow:0 0 0 1px rgba(255,201,94,.35)!important}
 }
-.screen:not(.on) *{
+/* pseudo-element tidak kena selector * saja — animasi
+   ::before/::after overlay tersembunyi (matchfx radar/sheen)
+   dulu tetap jalan; pause ketiganya. */
+.screen:not(.on) *,.screen:not(.on) *::before,.screen:not(.on) *::after,
+.overlay:not(.on) *,.overlay:not(.on) *::before,.overlay:not(.on) *::after,
+#matchfx:not(.on) *,#matchfx:not(.on) *::before,#matchfx:not(.on) *::after{
  animation-play-state:paused!important}

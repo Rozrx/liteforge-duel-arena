@@ -35,7 +35,7 @@ try{
    noCrop:cards.every(c=>!c.querySelector('.cart')&&!c.querySelector('.cname')),zeus:[Math.round(zb.width),Math.round(zb.height)],mascot:[Math.round(mb.width),Math.round(mb.height)]};
   window.__lfHost=host;return out})()`);
  console.log(JSON.stringify(r));
- ck("15 kartu maskot semua frame full",r.n===15&&r.cards===15);
+ ck("25 kartu maskot semua frame full",r.n===25&&r.cards===25);
  ck("thumbnail frame full 192x320 termuat",r.loaded);
  ck("rasio kartu 59/86 sama seri lain",r.ratios.every(x=>Math.abs(x-59/86)<0.01)&&r.noCrop,JSON.stringify(r.ratios));
  ck("ukuran Maskot sama persis Pantheon Zeus",r.mascot[0]===r.zeus[0]&&r.mascot[1]===r.zeus[1],JSON.stringify({mascot:r.mascot,zeus:r.zeus}));
@@ -58,7 +58,7 @@ try{
    ratio:b?+(b.width/b.height).toFixed(3):0,w:b?Math.round(b.width):0,h:b?Math.round(b.height):0}})()`);
  console.log("detail",JSON.stringify(d));
  ck("detail Sovereign frame full rasio 59/86 sama seri lain",d.on&&d.src.includes('litvm-frame-sovereign')&&d.nat[0]===720&&d.nat[1]===1200&&Math.abs(d.ratio-59/86)<0.01);
- ck("detail Sovereign tanpa kaca atas-bawah",d.src.includes('v=detail-maskot-full-24des')&&d.edge[0]>100&&d.edge[1]>100,JSON.stringify(d.edge));
+ ck("detail Sovereign tanpa kaca atas-bawah",d.src.includes('v=neo024bos-25des0631')&&d.edge[0]>100&&d.edge[1]>100,JSON.stringify(d.edge));
  shot=await cdp("Page.captureScreenshot",{format:"png"});
  writeFileSync("shots-frame-maskot-game-preview-24des/frame-maskot-full-detail-hp390.png",Buffer.from(shot.result.data,"base64"));
  ws.close();
