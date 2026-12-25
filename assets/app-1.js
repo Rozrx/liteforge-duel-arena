@@ -1827,6 +1827,39 @@ function nftCardOrSlab(id,token,small){
 function showSlabDetail(id,token){sfx("click");showDetail(id,
  `<span class="nftnote">◈ ${CARDS[id]&&CARDS[id].fusion?"Fusion NFT · 4x Prediction Gems bonus":"UR foil NFT · slab UR10"} · tilt your phone — the whole case moves</span>`,
  {nft:true,token:token||0})}
+/* lf-popup-detail-25des (Bos 25 Des 15:25): detail kartu menjelaskan
+   istilah yang membuat pemain bertanya, tanpa mengubah efek/ekonomi. */
+function cardTermsHTML(id){
+ const c=CARDS[id];if(!c)return"";
+ const rows=[];
+ if(c.fx==="handtrap"){
+  rows.push(["HAND TRAP","Stays in your hand — do not Set it."]);
+  rows.push(["TRIGGER","Opponent Summons a Level 5+ monster."]);
+ }else if(c.fx==="counter"||c.fx==="fieldcounter"){
+  rows.push(["COUNTER TRAP","Set it first. Activate it to negate the opposing card."]);
+ }else if(c.kind==="trap"){
+  rows.push(["TRAP","Set it face-down first; it cannot activate the turn it is Set."]);
+ }
+ if(c.kind==="spell"&&typeof isQuickPlay==="function"&&isQuickPlay(c))
+  rows.push(["QUICK-PLAY","Activate from hand on your turn, or Set it to use it on your opponent's turn."]);
+ if(c.continuous)rows.push(["CONTINUOUS","Stays face-up and keeps applying while it remains on the field."]);
+ if(c.fx==="equip")rows.push(["EQUIP","Attach it to a face-up monster; it leaves if that monster leaves or flips face-down."]);
+ if(c.field)rows.push(["FIELD SPELL","Stays in your Field Zone. Both players can have a Field Spell active."]);
+ if(c.fx==="ritual")rows.push(["RITUAL SPELL","Tribute monsters from your hand/field with total Levels equal to or higher than the Ritual Monster."]);
+ if(c.ritual)rows.push(["RITUAL MONSTER","Summon it with its Ritual Spell and the required Tributes."]);
+ if(c.fusion){
+  rows.push(["FUSION","Summon from the Extra Deck with "+fusionSummonNeed(id)+" face-up. It cannot attack the turn it is Summoned."]);
+  if(id==="neosilverchainchampion")rows.push(["TAG-OUT","At the End Phase of your next turn it returns to the Extra Deck, then Special Summons 1 Level 4 monster from your Deck."]);
+ }else if(c.vanguard){
+  rows.push(["SPECIAL SUMMON","Shuffle 1 UR LITVM Mascot + 2 Level 4 monsters you control into the Deck. It cannot attack the turn it is Summoned."]);
+  rows.push(["TAG-OUT","At the End Phase of your next turn it returns to your hand, then Special Summons 1 Level 4 monster from your Deck."]);
+ }
+ if(c.token)rows.push(["TOKEN","A Token is not a real card; it disappears when it leaves the field."]);
+ if(/FLIP:/i.test(c.desc||""))rows.push(["FLIP","Its effect activates when it is flipped face-up."]);
+ if(c.limit)rows.push(["LIMIT "+c.limit,"Maximum "+c.limit+" cop"+(c.limit===1?"y":"ies")+" in your deck."]);
+ if(!rows.length)return"";
+ return `<div class="lf-card-terms"><b>HOW THIS CARD WORKS</b>${rows.map(([k,v])=>`<p><span>${esc(k)}</span>${esc(v)}</p>`).join("")}</div>`;
+}
 let lfDetailCache={key:"",node:null},lfSlabSrc=null;
 document.addEventListener("pointerdown",e=>{
  const sl=e.target.closest&&e.target.closest(".lfslab");
@@ -1863,7 +1896,7 @@ function showDetail(id,acts,opt){
   document.querySelector("#scr-shop.on")){
   _acts+=`<span class="nftnote">◈ <b>Rental benefit: NFT tier · 2x Prediction Gems bonus · cap 500 Gems/day</b>${CARDS[id]&&CARDS[id].fusion?" · Fusion Summon unlock (owned Fusion NFT keeps 4x / 2,000/day)":""}. Utility only — the NFT stays in treasury escrow, not ownership.</span>`;
  }
- $("#detailacts").innerHTML=_acts+`<button class="actbtn ghost" data-lf-onclick="h44">Close</button>`;
+ $("#detailacts").innerHTML=cardTermsHTML(id)+_acts+`<button class="actbtn ghost" data-lf-onclick="h44">Close</button>`;
  $("#detail").classList.add("on");
  const dw=$("#detail .detailwrap");if(dw)dw.scrollTop=0; /* selalu mulai dari atas, kartu tidak kepotong */
  if(opt&&opt.nft)startGyro();else stopGyro();
@@ -8282,10 +8315,10 @@ function graveTap(side){
  ov.innerHTML=`<div class="resultbox lf-gravebox">
   <div class="lf-gravehead"><div class="rt lf-gravetitle">${side==="me"?"YOUR":"OPPONENT"} USED CARDS</div>
   <p class="lf-gravesub">Graveyard · ${p.grave} card${p.grave===1?"":"s"}</p>
-  <p class="lf-gravehint">Tap a card to view it big.</p></div>
+  <p class="lf-gravehint">Graveyard: used or destroyed cards. Tap a card to view it big.</p></div>
   ${cards.length?`<div class="lf-gravegrid">${cards.map(cell).join("")}</div>`:`<p class="lf-graveempty">No used cards yet.</p>`}
   ${p.graveUnknown?`<p class="lf-graveolder">+ ${p.graveUnknown} older card${p.graveUnknown===1?"":"s"} from before this duel was saved.</p>`:""}
-  ${ban.length?`<div class="lf-gravesection"><span>BANISHED</span><b>${ban.length}</b></div><div class="lf-gravegrid">${ban.map(cell).join("")}</div>`:""}
+  ${ban.length?`<div class="lf-gravesection"><span>BANISHED</span><b>${ban.length}</b></div><p class="lf-banishednote">Banished: removed from the duel. It cannot be used again unless a card effect says so.</p><div class="lf-gravegrid">${ban.map(cell).join("")}</div>`:""}
   <div class="lf-graveclose"><button type="button" class="actbtn" data-lf-onclick="h160">CLOSE</button></div></div>`;
  ov.classList.add("on");sfx("click")}
 /* lf-grave-tap-view */
@@ -9359,6 +9392,28 @@ function activationActivatorSide(id,opts){
    ai=!!(D.fields.ai&&D.fields.ai.id===id);
   if(me!==ai)return me?"me":"ai"}
  return D.myTurn?"me":"ai"}
+function activationDetailHTML(c,opts,viewerIsEnemy,autoMs,syncHuman){
+ let targetName=opts.targetName||"";
+ if(!targetName&&opts.targetSide&&Number.isInteger(opts.targetZone)&&typeof D!=="undefined"&&D&&D[opts.targetSide]){
+  const m=D[opts.targetSide].monsters&&D[opts.targetSide].monsters[opts.targetZone];
+  if(m&&CARDS[m.id])targetName=cardShortName(CARDS[m.id]);
+ }
+ let result=opts.resultText||"";
+ if(!result){
+  if(opts.negated)result="That activation is negated.";
+  else if(c.fx==="destroy"||c.fx==="mirror")result=targetName?"That monster will be destroyed.":"Destroy the attacking monster.";
+  else if(c.fx==="snare")result=targetName?"The attack is negated and that monster changes to Defense Position.":"Negate the attack and change the attacker to Defense Position.";
+  else if(c.fx==="weaken")result=targetName?"That monster loses 800 ATK until the end of this turn.":"The attacker loses 800 ATK until the end of this turn.";
+  else if(c.fx==="handtrap")result=targetName?"That monster's effects are negated"+(c.id==="silverchainveil"?" and it loses 500 ATK":"")+" until the end of this turn.":"Negate that monster's effects until the end of this turn.";
+  else if(c.fx==="counter"||c.fx==="fieldcounter"||c.fx==="fusionnegate")result="Negate that activation.";
+  else if(c.field)result="This Field Spell becomes active in the Field Zone.";
+  else result=String(c.desc||"").replace(/^Hand Trap:\s*/i,"");
+ }
+ const reading=viewerIsEnemy?"Auto-close in "+Math.max(1,Math.round(autoMs/1000))+"s · tap Close when done."
+  :syncHuman?"Waiting for your opponent to read this card."
+  :"Your opponent is reading this card.";
+ return `<div class="lf-act-detail">${targetName?`<p><span>TARGET</span><b>${esc(targetName)}</b></p>`:""}<p><span>RESULT</span><b>${esc(result)}</b></p><p><span>READING</span><b>${esc(reading)}</b></p></div>`;
+}
 function activationPopupInner(id,opts,gen){
  if(gen!==undefined&&typeof _duelGen!=="undefined"&&gen!==_duelGen)
   return Promise.resolve(false);
@@ -9395,6 +9450,7 @@ function activationPopupInner(id,opts,gen){
   <div class="lf-act-label ${kind}${opts.negated?" negated":""}">${esc(label)}</div>
   <div class="${c.field?"fieldcardfx":"spellcard"} ${kind==="trap"?"trapcard":""} ${kind==="spell"?"spellcard-kind":""}"
    data-lf-style="--fc:${FIELD_GLOW[c.pack]||"#ffb340"}">${cardHTML(id)}</div>
+  ${activationDetailHTML(c,opts,viewerIsEnemy,autoMs,syncHuman)}
   ${viewerIsEnemy?`<button type="button" class="lf-act-close"
    aria-label="Close ${esc(c.name)} activation">Close</button>`:""}`;
  fx.classList.add("on","lf-activation-popup",..._avoidCls);
@@ -11550,21 +11606,32 @@ function trapPrompt(cardId,attackerName,counter,options,fieldName,promptText,goL
   if((typeof D!=="undefined"&&D&&D.over)||!document.querySelector("#scr-duel.on")){resolve(null);return} /* lf-sam-dialog-over: prompt tidak muncul sesudah DUEL FINISHED */
   const opts=(options&&options.length)?options:[{id:cardId,zone:null}];
   const el=document.createElement("div");el.className="trapprompt";
+  const _chooseCard=(headLabel||"").includes("CHOOSE A CARD");
+  const _skipNote=_chooseCard
+   ?"Skip or time out: no card is chosen."
+   :counter?"Skip or time out: you hold all responses and the activation resolves."
+   :/Hand Trap|was Summoned/i.test(promptText||"")
+   ?"Skip or time out: you hold all responses and the monster effect resolves."
+   :/Quick-Play window/i.test((headLabel||"")+" "+(promptText||""))
+   ?"Skip or time out: you hold all responses and the Battle Phase begins."
+   :"Skip or time out: you hold all responses and the attack continues.";
   el.innerHTML=`<h3>${headLabel||(counter?"⚡ Negate?":"⚡ Activate a response?")}</h3><p>${promptText||(fieldName?"Negate the Field Spell <b>"+esc(fieldName)+"</b>?":counter?"Negate <b>"+esc(attackerName)+"</b>?":"<b>"+esc(attackerName)+"</b> is attacking")}</p>`
    +`<div class="tpopts">`+opts.map((o,i)=>{const c=CARDS[o.id];
-     return `<button class="tpopt" data-i="${i}"><img src="${o.img?A+o.img+".webp":cardFaceSrc(o.id)}" alt="" data-lf-onerror="h142"><span class="tptx"><b class="tpname">${esc(o.label||c.name)}</b><small class="tpeff">${esc(o.desc||shortFx(c.desc))}</small></span><span class="tpgo">${goText||goLabel||"ACTIVATE"}</span></button>`}).join("")+`</div>`
-   +`<div class="tpbar"><i></i></div><div class="tprow"><button class="tpskip">${skipText||(goLabel?"CANCEL":"SKIP — HOLD ALL")}</button></div>`;
+     return `<button class="tpopt" data-i="${i}"><img src="${o.img?A+o.img+".webp":cardFaceSrc(o.id)}" alt="" data-lf-onerror="h142"><span class="tptx"><b class="tpname">${esc(o.label||c.name)}</b><small class="tpeff">${esc(o.desc||c.desc)}</small></span><span class="tpgo">${goText||goLabel||"ACTIVATE"}</span></button>`}).join("")+`</div>`
+   +`<div class="tptimer"><span>${_chooseCard?"Choose a card":"Choose a response"}</span><b class="tpleft">30s left</b></div><div class="tpbar"><i></i></div><p class="tpskipnote">${_skipNote}</p><div class="tprow"><button class="tpskip">${skipText||(goLabel?"CANCEL":"SKIP — HOLD ALL")}</button></div>`;
   document.body.appendChild(el);sfx("trap");
-  const bar=el.querySelector(".tpbar i");const t0=Date.now(),LIMIT=_deadline?Math.max(800,_deadline-t0):30000;let done=false;
+  const bar=el.querySelector(".tpbar i"),leftEl=el.querySelector(".tpleft");const t0=Date.now(),LIMIT=_deadline?Math.max(800,_deadline-t0):30000;let done=false;
   const finish=v=>{if(done)return;done=true;_trapPromptFinishers.delete(finish);
    el.classList.add("leaving");setTimeout(()=>el.remove(),200);resolve(v)};
   _trapPromptFinishers.add(finish);
   el.querySelectorAll(".tpopt").forEach(b=>b.onclick=e=>{e.stopPropagation();if(Date.now()-t0<500)return;
    const o=opts[+b.dataset.i];finish(options?o:true)});
   el.querySelector(".tpskip").onclick=e=>{e.stopPropagation();if(Date.now()-t0<500)return;finish(options?null:false)};
-  const tick=()=>{if(done)return;const left=1-(Date.now()-t0)/LIMIT;
+  const tick=()=>{if(done)return;const msLeft=LIMIT-(Date.now()-t0),left=msLeft/LIMIT;
    if(left<=0){finish(options?null:false);return}
-   bar.style.transform="scaleX("+left+")";setTimeout(tick,120)};
+   bar.style.transform="scaleX("+left+")";
+   if(leftEl)leftEl.textContent=Math.max(1,Math.ceil(msLeft/1000))+"s left";
+   setTimeout(tick,120)};
   setTimeout(tick,120);
  });
 }
@@ -12460,13 +12527,13 @@ function checkEnd(){
         :chap&&win?"“"+esc(chap.win)+"”":"",
    extra:storyCard?`<p class="resnote">★ New card reward — added to your Collection</p>`+cardHTML(storyCard):"",
    rewards:claimErr?[]:[
-    {icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:reward,label:"Gems",cls:"gem"},
-    {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',amount:coinReward,label:"Coin",cls:"coin"},
+    {icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:reward,label:"Gems · "+(win?"Win":"Loss"),cls:"gem"},
+    {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',amount:coinReward,label:"Coin · Duel",cls:"coin"},
     storyBonus?{icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:storyBonus,label:"Chapter bonus",cls:"gem"}:null,
-    {icon:'<span class="resexp">EXP</span>',amount:xpGain,label:"EXP",cls:"exp"},
+    {icon:'<span class="resexp">EXP</span>',amount:xpGain,label:"EXP · "+(win?"Victory":"Defeat"),cls:"exp"},
     ],
    rankUp:null,
-   level:playerLevel(),progressFrom:(xpBefore%1000)/10,progressTo:(xpAfter%1000)/10,
+   level:playerLevel(),xpAfter,progressFrom:(xpBefore%1000)/10,progressTo:(xpAfter%1000)/10,
    note:claimErr?"Reward not credited: "+esc(claimErr):capNote?esc(capNote):"",
    acts}));
  });
@@ -12541,6 +12608,15 @@ function resultHTML(o){
  const foeLine=o.foeName?`<p class="resfoe">${esc(o.modeLabel||"Duel")} · ${o.win?esc(o.foeName)+" defeated":"Defeated by "+esc(o.foeName)} · LP ${Number(o.lpMe||0).toLocaleString("en-US")} – ${Number(o.lpFoe||0).toLocaleString("en-US")}</p>`:"";
  const rewards=o.rewards||(o.chips||[]).filter(Boolean).map(c=>({
   icon:c.icon,label:c.label,cls:c.cls,amount:parseInt(String(c.val).replace(/[^0-9-]/g,""),10)||0}));
+ const _amt=re=>{const r=rewards.find(x=>re.test(x.label||""));return r?Number(r.amount)||0:0};
+ const _gems=_amt(/^Gems/),_coin=_amt(/^Coin/),_exp=_amt(/^EXP/),_chapter=_amt(/Chapter bonus/);
+ const _breakdown=[
+  `${o.win?"Victory":"Defeat"} ${_gems>0?"+":""}${_gems.toLocaleString("en-US")} Gems · Duel reward ${_coin>0?"+":""}${_coin.toLocaleString("en-US")} Coin`,
+  _chapter>0?`Chapter bonus +${_chapter.toLocaleString("en-US")} Gems`:null,
+  `${o.win?"Victory":"Defeat"} EXP +${_exp.toLocaleString("en-US")}${ranked?` · RP ${rpDelta>=0?"+":""}${rpDelta} for Ranked ${o.win?"win":"loss"}`:""}`]
+  .filter(Boolean);
+ const _xpIn=Number.isFinite(o.xpAfter)?((Number(o.xpAfter)%1000)+1000)%1000:Math.round(progTo*10);
+ const _xpLeft=_xpIn===0?1000:1000-_xpIn;
  return `<div class="resultbox lf-result-final ${o.win?"win":"lose"}">
   <img class="reswm" src="assets/aegis-watermark.webp" alt="" aria-hidden="true">
   <div class="resemblem" aria-hidden="true">
@@ -12557,13 +12633,14 @@ function resultHTML(o){
   ${o.extra||""}
   <div class="resrewards-title">Rewards</div>
   ${resultRewardHTML(rewards)}
+  <div class="resbreakdown"><b>REWARD BREAKDOWN</b>${_breakdown.map(x=>`<span>${esc(x)}</span>`).join("")}</div>
   ${ranked&&o.rankUp?`<div class="resrankup">${tierLogo(o.rankUp,30)}<span>RANK UP!<small>You reached ${o.rankUp.name}</small></span></div>`:""}
   <div class="resprogress">
    <div class="resprogress-title">${ranked?"Rank Progress":"Level Progress"}</div>
    <div class="resbar"><span data-res-bar data-from="${progFrom}" data-to="${progTo}" data-lf-style="width:${progFrom}%"></span><i data-res-knob data-from="${progFrom}" data-to="${progTo}" data-lf-style="left:${progFrom}%"></i></div>
    <p class="resrank">${ranked
-     ?`Lv. ${o.level||playerLevel()} · <span data-res-rp data-from="${rpBefore}" data-to="${rpAfter}">${rpBefore.toLocaleString("en-US")}</span> RP (${rpDelta>=0?"+":""}${rpDelta})`
-     :`Lv. ${o.level||playerLevel()} · EXP level only · no RP`}</p>
+     ?`Lv. ${o.level||playerLevel()} · EXP ${_xpIn.toLocaleString("en-US")} / 1,000 · ${_xpLeft.toLocaleString("en-US")} to Lv. ${(o.level||playerLevel())+1} · <span data-res-rp data-from="${rpBefore}" data-to="${rpAfter}">${rpBefore.toLocaleString("en-US")}</span> RP (${rpDelta>=0?"+":""}${rpDelta})`
+     :`Lv. ${o.level||playerLevel()} · EXP ${_xpIn.toLocaleString("en-US")} / 1,000 · ${_xpLeft.toLocaleString("en-US")} to Lv. ${(o.level||playerLevel())+1} · no RP`}</p>
   </div>
   ${o.note?`<p class="resnote">${o.note}</p>`:""}
   <div class="actrow">${o.acts}</div></div>`;
@@ -14545,12 +14622,12 @@ async function pvpShowResult(view){
   sub:chap&&win?"“"+esc(chap.win)+"”":reason,
   extra:r.storyCard?`<p class="resnote">★ New card reward — added to your Collection</p>`+cardHTML(r.storyCard):"",
   rewards:[
-   {icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:r.gems||0,label:"Gems",cls:"gem"},
-   {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',amount:r.coin||0,label:"Coin",cls:"coin"},
+   {icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:r.gems||0,label:"Gems · "+(win?"Win":"Loss"),cls:"gem"},
+   {icon:'<img class="reslogo" src="assets/coin-logo.webp" alt="Coin">',amount:r.coin||0,label:"Coin · Duel",cls:"coin"},
    (r.storyBonus||0)>0?{icon:'<img class="reslogo" src="assets/gems-logo.webp" alt="Gems">',amount:r.storyBonus,label:"Chapter bonus",cls:"gem"}:null,
-   {icon:'<span class="resexp">EXP</span>',amount:xpGain,label:"EXP",cls:"exp"}],
+   {icon:'<span class="resexp">EXP</span>',amount:xpGain,label:"EXP · "+(win?"Victory":"Defeat"),cls:"exp"}],
   rankUp:tierNow!==tierWas?tierNow:null,
-  level:playerLevel(),progressFrom:(xpBefore%1000)/10,progressTo:(xpAfter%1000)/10,
+  level:playerLevel(),xpAfter,progressFrom:(xpBefore%1000)/10,progressTo:(xpAfter%1000)/10,
   rpDelta:view.mode==="ranked"?(r.rp||0):0,
   rpBefore:Math.max(0,S.rp-(r.rp||0)),rpAfter:S.rp,
   rankLine:tierLogo(tierNow,16)+" "+tierNow.name+" · Rank #"+myRankPos(),
