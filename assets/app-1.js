@@ -1571,7 +1571,7 @@ function heroShow(i,anim){
      decode saat boot HP (Home FPS 6-10 throttle 4x). Slide lain
      src dipasang saat gilirannya mendekat (heroShow). */
   el.innerHTML=HERO_CARDS.map((id,k)=>{const c=CARDS[id];
-   return `<div class="heroslide"><img data-herosrc="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k===0?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(cardShortName(c).toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
+   return `<div class="heroslide"><img data-herosrc="${A}${c.img}.webp${id==="neosilverchainchampion"?"?v=neobanner-26des0321":c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k===0?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(cardShortName(c).toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
    +`<span class="herodots" id="herodots" aria-hidden="true">${HERO_CARDS.map(()=>"<i></i>").join("")}</span>`;
  }
  const _himgs=el.querySelectorAll(".heroslide img");
@@ -8298,7 +8298,7 @@ function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
    Vanguard, Brand, Tesseract kurang ke bawah, "Ok" preview meja):
    ukuran tetap, geserY +11 poin (turun ~11-12px HP390), kaki di atas
    nameplate. */
-const HOLO_FIT={"litvm-sovereign":[1.2,0,-0.55],"litvm-tesseract":[1.28,0,-0.58],"litvm-guardian":[1.25,0,6],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-1.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,16.5],"litvm-vanguard":[1.25,0,6],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.08,0,-1]};
+const HOLO_FIT={"litvm-sovereign":[1.2,0,-0.55],"litvm-tesseract":[1.28,0,-0.58],"litvm-guardian":[1.25,0,6],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-1.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,27.5],"litvm-vanguard":[1.25,0,6],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.08,0,-1]};
 /* lf-holo-audit-semua: zona kartu turun persisten antar-renderDuel;
    kelas DOM saja hilang saat baris zona digambar ulang, hologram+
    nameplate lalu muncul menimpa kartu besar yang masih turun. */
