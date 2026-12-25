@@ -17077,3 +17077,16 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
 @media(prefers-reduced-motion:reduce){
  .lf-card-terms>summary::after,#detail .detailwrap .card,#detailcard .lfslab{transition:none}
 }
+
+/* lf-profile-nft-thumb-penuh-26des (Bos 26 Des 03:37): thumbnail
+   Zeus/Aegis di strip Profile kecil cebol, Eclipse/Neo penuh.
+   Penyebab: .card.nft padding cqw — elemen kartu itu sendiri
+   container, jadi cqw jatuh ke lebar viewport HP, bukan lebar
+   kartu; di thumbnail 56px padding ±13px kiri-kanan menyusutkan
+   isi kartu UR lama (Fusion/Mascot padding 0 jadi penuh).
+   Di Profile padding pakai % lebar kotak kartu, frame ::before
+   inset % juga, jadi isi kartu penuh sama semua NFT. */
+#scr-profile .card.nft:not(.fusionframe):not(.litvmframe){
+ padding:3.4% 3.6% 2.8%}
+#scr-profile .card.nft:not(.fusionframe):not(.litvmframe)::before{
+ inset:1.5%}
