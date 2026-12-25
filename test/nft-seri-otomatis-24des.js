@@ -1,7 +1,7 @@
 /* Seri baru otomatis langsung ada NFT-nya (Bos 24 Des).
    Penjaga: setiap seri ber-UR di client PACKS/CARDS dan server
    CARD_POOL wajib terdaftar di NFT_SERIES_REGISTRY server dengan
-   tepat 3 UR + kontrak cap, metadata tiap UR ada, dan NFT shop
+   UR + kontrak cap, metadata tiap UR ada, dan NFT shop
    client tidak menyembunyikan seri mana pun. Seri baru yang lupa
    NFT-nya = tes ini gagal sebelum deploy.
    node test/nft-seri-otomatis-24des.js */
@@ -44,16 +44,15 @@ ck("seri ber-UR terdeteksi >= 5", series.length >= 5, series.join(","));
 for (const s of series) {
   ck(`seri ${s}: terdaftar NFT registry`, !!registry[s]);
   if (!registry[s]) continue;
-  const want = [...new Set([...(clientUr[s] || []), ...(serverUr[s] || [])])]
-    .filter(id => id !== "silverchainvanguard").sort(); /* Vanguard UR biasa, kontrak NFT cap 3 UR lama */
-  ck(`seri ${s}: tepat 3 UR sama client/server/registry`,
-    want.length === 3 &&
+  const want = [...new Set([...(clientUr[s] || []), ...(serverUr[s] || [])])].sort();
+  ck(`seri ${s}: UR sama client/server/registry (litvm 4 termasuk Vanguard)`,
+    want.length === (s === "litvm" ? 4 : 3) &&
     JSON.stringify([...registry[s].cards].sort()) === JSON.stringify(want),
     JSON.stringify({ want, reg: registry[s].cards }));
   ck(`seri ${s}: kontrak cap terdaftar`,
     /NFT_(V2|LITVM)_CONTRACT_ADDRESS/.test(registry[s].contract) ||
     /0x[0-9a-fA-F]{40}/.test(registry[s].contract), registry[s].contract);
-  ck(`seri ${s}: metadata 3 UR ada`,
+  ck(`seri ${s}: metadata UR ada`,
     registry[s].cards.every(id =>
       fs.existsSync(path.join(root, "metadata", id + ".json"))));
 }
@@ -64,8 +63,10 @@ ck("contractForCard turunan registry (otomatis)",
 ck("ALL_UR_CARDS memuat UR semua seri registry",
   series.every(s => (registry[s] || { cards: [] }).cards.every(id =>
     srv.includes(`"${id}"`))));
-ck("Vanguard UR biasa dikecualikan NFT pool/rent/combine (cap kontrak 3 UR)",
-  (app.match(/id!=="silverchainvanguard"/g) || []).length >= 3);
+ck("Vanguard masuk NFT pool/rent/combine (kontrak LFLITVMV cap 100)",
+  !app.includes('rar==="UR"&&id!=="silverchainvanguard"') &&
+  app.includes('NFT_VANGUARD_ADDRESS="0xf7D006313498BB908933dCf2916d3a1700E5fFeF"') &&
+  srv.includes('NFT_VANGUARD_CONTRACT_ADDRESS = "0xf7D006313498BB908933dCf2916d3a1700E5fFeF"'));
 ck("client: NFT shop tidak menyembunyikan seri",
   !/Object\.entries\(PACKS\)\.filter/.test(app));
 ck("client: gerbang mint per kontrak seri (pin alamat)",

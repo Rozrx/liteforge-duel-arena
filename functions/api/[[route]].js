@@ -109,11 +109,19 @@ const NFT_LITVM_CONTRACT_ADDRESS = "0x57C306a529725E14854a52ef4F53d1BF5588c0bd";
    endpoint dev sekali pakai sebelum voucher terbit. */
 const NFT_NEO_FUSION_CONTRACT_ADDRESS = "0x020Ee5AD8BA4ee1033dC82e50135c0c160129032"; // LFLITVMF, owner Safe, cap 10
 const NFT_NEO_FUSION_NAME = "LiteForge LITVM Fusion NFT";
+/* lf-vanguard-nft-25des (Bos 25 Des "Buat kontrak NFT Vanguard
+   cap 100"): Vanguard UR keempat seri LITVM Mascot tidak muat di
+   LFLITVM immutable cap 300 untuk 3 UR lama, jadi instance
+   LiteForgeNFTv2 sendiri khusus Silverchain Vanguard, cap voucher
+   100 sama UR lain, owner Safe, signer server. Alamat = CREATE
+   signer nonce 7, diverifikasi endpoint deploy sekali pakai. */
+const NFT_VANGUARD_CONTRACT_ADDRESS = "0xf7D006313498BB908933dCf2916d3a1700E5fFeF"; // LFLITVMV, owner Safe, cap 100
+const NFT_VANGUARD_NAME = "LiteForge LITVM Vanguard NFT";
 const UR_CARDS = ["hydra", "fenrir", "cerberus", "zeus", "odin", "poseidon"];
 const DRAGON_CARDS = ["aurelion", "voidragon", "voltragon"];
 const MECHA_CARDS = ["aegisprime", "voidreaper", "stormtitan"];
 const LITVM_CARDS = ["silverchainsovereign", "voidcircuitphantom",
-  "stormcointitan"];
+  "stormcointitan", "silverchainvanguard"];
 const ALL_UR_CARDS = [...UR_CARDS, ...DRAGON_CARDS, ...MECHA_CARDS,
   ...LITVM_CARDS];
 /* FUSION NFT economy (Bos 19 Des): burn the 2 exact material UR NFTs
@@ -129,7 +137,8 @@ const FUSION_FORGE_CARDS = ["typhon", "allfather", "eclipsedragon",
    burn 1 UR LITVM Mascot NFT (Sovereign/Phantom/Stormcoin, on-chain)
    + burn 2 kartu Lv.4 LITVM Mascot dari koleksi. Tanpa AEGIS:
    resep yang Bos setujui persis itu. Cap LFLITVMF tetap 10. */
-const NEO_FORGE_UR_CARDS = [...LITVM_CARDS];
+const NEO_FORGE_UR_CARDS = ["silverchainsovereign",
+  "voidcircuitphantom", "stormcointitan"]; // resep forge Neo tetap 3 UR lama
 const NEO_FORGE_LV4_CARDS = ["brandsguardian", "anchorchainhauler",
   "embercircuitrunner"];
 /* Ordinary Fusion cards (Bos 20 Des): NOT in any Shop pack
@@ -199,6 +208,8 @@ function nftSeriesOfCard(cardId) {
 function contractForCard(cardId) {
   if (cardId === "neosilverchainchampion")
     return NFT_NEO_FUSION_CONTRACT_ADDRESS;
+  if (cardId === "silverchainvanguard")
+    return NFT_VANGUARD_CONTRACT_ADDRESS;
   const series = nftSeriesOfCard(cardId);
   return series ? NFT_SERIES_REGISTRY[series].contract
     : NFT_V2_CONTRACT_ADDRESS; // Fusion + fallback lama
@@ -206,12 +217,14 @@ function contractForCard(cardId) {
 function nftContractName(contract) {
   const c = canonicalNftContract(contract);
   if (c === NFT_NEO_FUSION_CONTRACT_ADDRESS) return NFT_NEO_FUSION_NAME;
+  if (c === NFT_VANGUARD_CONTRACT_ADDRESS) return NFT_VANGUARD_NAME;
   for (const reg of Object.values(NFT_SERIES_REGISTRY))
     if (reg.contract === c) return reg.name;
   return "LiteForge Duel Arena NFT";
 }
 function legacyContractForCard(cardId) {
-  return LITVM_CARDS.includes(cardId) ? NFT_LITVM_CONTRACT_ADDRESS
+  return cardId === "silverchainvanguard" ? NFT_VANGUARD_CONTRACT_ADDRESS
+    : LITVM_CARDS.includes(cardId) ? NFT_LITVM_CONTRACT_ADDRESS
     : FUSION_CARDS.includes(cardId) ? FUSION_CONTRACT_ADDRESS
     : MECHA_CARDS.includes(cardId) ? MECHA_CONTRACT_ADDRESS
     : DRAGON_CARDS.includes(cardId) ? DRAGON_CONTRACT_ADDRESS : CONTRACT_ADDRESS;
@@ -219,7 +232,8 @@ function legacyContractForCard(cardId) {
 const LEGACY_NFT_CONTRACTS = [CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
   MECHA_CONTRACT_ADDRESS, FUSION_CONTRACT_ADDRESS];
 const NFT_CONTRACTS = [...LEGACY_NFT_CONTRACTS, NFT_V2_CONTRACT_ADDRESS,
-  NFT_LITVM_CONTRACT_ADDRESS, NFT_NEO_FUSION_CONTRACT_ADDRESS];
+  NFT_LITVM_CONTRACT_ADDRESS, NFT_NEO_FUSION_CONTRACT_ADDRESS,
+  NFT_VANGUARD_CONTRACT_ADDRESS];
 function isLegacyNftContract(addr) {
   return LEGACY_NFT_CONTRACTS.some(
     (c) => c.toLowerCase() === String(addr || "").toLowerCase());
@@ -229,8 +243,11 @@ function cardValidOnContract(cardId, contract) {
   if (!c) return false;
   if (c === NFT_NEO_FUSION_CONTRACT_ADDRESS)
     return cardId === "neosilverchainchampion";
+  if (c === NFT_VANGUARD_CONTRACT_ADDRESS)
+    return cardId === "silverchainvanguard";
   if (c === NFT_LITVM_CONTRACT_ADDRESS)
-    return LITVM_CARDS.includes(cardId);
+    return LITVM_CARDS.includes(cardId) &&
+      cardId !== "silverchainvanguard"; // Vanguard hanya LFLITVMV
   if (c === NFT_V2_CONTRACT_ADDRESS)
     return [...UR_CARDS, ...DRAGON_CARDS, ...MECHA_CARDS]
       .includes(cardId) || (FUSION_FORGE_CARDS.includes(cardId) &&
@@ -980,6 +997,8 @@ function publicConfig() {
     nftV2ContractAddress: NFT_V2_CONTRACT_ADDRESS,
     nftLitvmContractAddress: NFT_LITVM_CONTRACT_ADDRESS,
     nftNeoFusionContractAddress: NFT_NEO_FUSION_CONTRACT_ADDRESS,
+    nftVanguardContractAddress: NFT_VANGUARD_CONTRACT_ADDRESS,
+    vanguardNft25des: "lf-vanguard-nft-25des",
     neoFusionNft25des: "lf-neo-fusion-nft-25des",
     nftLitvm24des: "lf-nft-litvm-24des",
     nftSeriesRegistry: Object.fromEntries(
@@ -988,7 +1007,7 @@ function publicConfig() {
     nftV2SafeAddress: NFT_V2_SAFE_ADDRESS,
     nftV2_22des: "lf-nft-v2-22des",
     legacyMintFrozen: true, nftV2CapGate22des: "lf-nft-v2-cap-gate-22des",
-    nftContracts: { v1: CONTRACT_ADDRESS, dragon: DRAGON_CONTRACT_ADDRESS, mecha: MECHA_CONTRACT_ADDRESS, fusion: FUSION_CONTRACT_ADDRESS, v2: NFT_V2_CONTRACT_ADDRESS, litvm: NFT_LITVM_CONTRACT_ADDRESS, neoFusion: NFT_NEO_FUSION_CONTRACT_ADDRESS },
+    nftContracts: { v1: CONTRACT_ADDRESS, dragon: DRAGON_CONTRACT_ADDRESS, mecha: MECHA_CONTRACT_ADDRESS, fusion: FUSION_CONTRACT_ADDRESS, v2: NFT_V2_CONTRACT_ADDRESS, litvm: NFT_LITVM_CONTRACT_ADDRESS, neoFusion: NFT_NEO_FUSION_CONTRACT_ADDRESS, vanguard: NFT_VANGUARD_CONTRACT_ADDRESS },
     urCards: ALL_UR_CARDS,
     fusionCombine: { cost: FUSION_COMBINE_COST, currency: "aegis",
       aegisCost: FUSION_COMBINE_COST, odds: FUSION_COMBINE_ODDS,
@@ -8041,7 +8060,8 @@ async function isNftHolderOnChain(db, userId) {
     const outs = await Promise.allSettled(
       [FUSION_CONTRACT_ADDRESS, CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
        MECHA_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS,
-       NFT_LITVM_CONTRACT_ADDRESS, NFT_NEO_FUSION_CONTRACT_ADDRESS]
+       NFT_LITVM_CONTRACT_ADDRESS, NFT_NEO_FUSION_CONTRACT_ADDRESS,
+       NFT_VANGUARD_CONTRACT_ADDRESS]
         .map((to) => rpcCall("eth_call", [{ to, data }, "latest"])));
     /* lf-rpc-null-holder (22 Des): fulfilled BUKAN berarti terjawab —
        result bisa null/"0x"/""/garbage/tanpa result. BigInt(null)
@@ -8054,8 +8074,8 @@ async function isNftHolderOnChain(db, userId) {
       ? BigInt(o.value) > 0n : null);
     let fusion = bal[0] === true || bal[6] === true ? true
       : bal[0] === false && bal[6] === false ? false : null;
-    let ordinary = bal.slice(1, 6).some((v) => v === true) ? true
-      : bal.slice(1, 6).every((v) => v === false) ? false : null;
+    let ordinary = [...bal.slice(1, 6), bal[7]].some((v) => v === true) ? true
+      : [...bal.slice(1, 6), bal[7]].every((v) => v === false) ? false : null;
     const cacheInfo = (info) => { HOLDER_TIER_CACHE.set(ck, { at: Date.now(), info }); return info; };
     if (fusion === true)
       return mergeRental(cacheInfo({ holder: true, fusion: true, via: "onchain" }));
@@ -8183,7 +8203,8 @@ async function holderPoolMyWeight(db, userId) {
       };
       for (const contract of [CONTRACT_ADDRESS, DRAGON_CONTRACT_ADDRESS,
                               MECHA_CONTRACT_ADDRESS,
-                              NFT_LITVM_CONTRACT_ADDRESS]) {
+                              NFT_LITVM_CONTRACT_ADDRESS,
+                              NFT_VANGUARD_CONTRACT_ADDRESS]) {
         const out = await rpcCall("eth_call", [{ to: contract, data }, "latest"]);
         ordinary += balOf(out);
       }
@@ -16364,6 +16385,76 @@ export async function onRequest(context) {
       const verdict = await verifySignedBackup(body && body.backup);
       if (!verdict.ok) return json({ ok: false, error: verdict.error }, 400);
       return json({ ok: true, username: verdict.username });
+    }
+
+    /* lf-vanguard-nft-25des DEPLOY SEKALI PAKAI (Bos 25 Des):
+       deploy kontrak Vanguard NFT cap 100 (payload dipin hash-nya,
+       owner Safe + signer server, value 0). Token dev 256-bit hanya
+       hash-nya di kode; endpoint DIHAPUS sesudah deploy terverifikasi.
+       Idempoten: kode sudah ada di alamat pin = already. */
+    if (route === "dev/vanguard-nft-deploy-25des" && method === "POST") {
+      const devToken = String(request.headers.get("x-lf-dev-token") || "");
+      if (!timingSafeEqual(await sha256(devToken),
+        "adc3c921761fe8c4499ef078e3f7c665aee13c7700632a3bbed5719781c0746d"))
+        return json({ error: "Not found." }, 404);
+      const body = await request.json().catch(() => ({}));
+      const deployData = String(body.deployData || "").toLowerCase();
+      if (!/^0x[0-9a-f]+$/.test(deployData) ||
+          (await sha256(deployData)) !==
+            "a94c6977b1ef0405ceebbbf90b71d0b56c42ef18091687192af3f227e07dc816")
+        return json({ error: "Deploy payload does not match the pinned Vanguard NFT deployment." }, 400);
+      const leaseOwner = await leaseAcquire(db, "signer", 120000, 10);
+      if (!leaseOwner)
+        return json({ error: "Signer is busy — retry in a few seconds." }, 409);
+      try {
+        if (parseInt(await rpcCall("eth_chainId", []), 16) !== CHAIN_ID)
+          return json({ error: "RPC is on the wrong chain." }, 502);
+        const code = await rpcCall("eth_getCode",
+          [NFT_VANGUARD_CONTRACT_ADDRESS, "latest"]);
+        if (code && code !== "0x")
+          return json({ ok: true, already: true,
+            contractAddress: NFT_VANGUARD_CONTRACT_ADDRESS });
+        const signer = await signerWallet();
+        if (!signer)
+          return json({ error: "Mint signer is not configured yet." }, 503);
+        const nonce = Number(BigInt(await rpcCall(
+          "eth_getTransactionCount", [signer.address, "pending"])));
+        if (nonce !== 7)
+          return json({ error: "Signer nonce moved (" + nonce +
+            " != 7) — predicted contract address no longer valid, stopped before broadcast." }, 409);
+        let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
+        if (gasPrice < 1000000n) gasPrice = 1000000n;
+        if (gasPrice > 100000000000n) gasPrice = 100000000000n;
+        const bal = BigInt(await rpcCall("eth_getBalance",
+          [signer.address, "latest"]));
+        if (bal < gasPrice * 4200000n)
+          return json({ error: "Signer balance cannot cover deploy gas." }, 503);
+        const raw = signLegacyTx(signer.key, { nonce, gasPrice,
+          gasLimit: 4200000, to: "", value: 0n, data: deployData });
+        const deployTxHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
+        try {
+          await rpcCall("eth_sendRawTransaction", [raw]);
+        } catch (e) {
+          const msg = String(e.rpcMessage || e.message || "");
+          if (!/already known|already imported/i.test(msg)) throw e;
+        }
+        await db.prepare(`INSERT INTO secrets (key, value, created_at)
+          VALUES ('market_signer_nonce', '8', ?)
+          ON CONFLICT(key) DO UPDATE SET
+            value = CAST(MAX(CAST(value AS INTEGER), 8) AS TEXT)`)
+          .bind(Date.now()).run();
+        const receipt = await waitReceipt(deployTxHash, 20);
+        if (!receipt || receipt.status !== "0x1" ||
+            String(receipt.contractAddress || "").toLowerCase() !==
+              NFT_VANGUARD_CONTRACT_ADDRESS.toLowerCase())
+          return json({ error: "Vanguard NFT deploy not confirmed at the pinned address.",
+            deployTxHash }, 502);
+        return json({ ok: true, contractAddress: NFT_VANGUARD_CONTRACT_ADDRESS,
+          deployTxHash, gasUsed: Number(BigInt(receipt.gasUsed)),
+          blockNumber: Number(BigInt(receipt.blockNumber)) });
+      } finally {
+        await leaseRelease(db, "signer", leaseOwner);
+      }
     }
 
     if (route === "config" && method === "GET") {

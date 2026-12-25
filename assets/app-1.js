@@ -1938,7 +1938,9 @@ const NFT_LITVM_ADDRESS="0x57C306a529725E14854a52ef4F53d1BF5588c0bd";
 /* lf-neo-fusion-nft-25des: Neo Fusion NFT kontrak sendiri cap 10
    (forge pemain tetap belum dibuka), alamat dipin sama server. */
 const NFT_NEO_FUSION_ADDRESS="0x020Ee5AD8BA4ee1033dC82e50135c0c160129032";
-function nftMintContractFor(cardId){return cardId==="neosilverchainchampion"?NFT_NEO_FUSION_ADDRESS:CARDS[cardId]&&CARDS[cardId].pack==="litvm"?NFT_LITVM_ADDRESS:NFT_V2_ADDRESS}
+/* lf-vanguard-nft-25des: Vanguard NFT kontrak sendiri cap 100. */
+const NFT_VANGUARD_ADDRESS="0xf7D006313498BB908933dCf2916d3a1700E5fFeF";
+function nftMintContractFor(cardId){return cardId==="neosilverchainchampion"?NFT_NEO_FUSION_ADDRESS:cardId==="silverchainvanguard"?NFT_VANGUARD_ADDRESS:CARDS[cardId]&&CARDS[cardId].pack==="litvm"?NFT_LITVM_ADDRESS:NFT_V2_ADDRESS}
 const NFT_LEGACY_ADDRESSES=["0x82867295C582e14AaE15e4dBc60BdE340B226B09",
  "0x0b665C05d30d44ecD9346f211927557B610a69b0",
  "0x70243FbEf21a3F756eB49d70171688478B7726ea",
@@ -1959,12 +1961,14 @@ function nftIsLitvm(n){return !!(n&&n.contract&&
  n.contract.toLowerCase()===NFT_LITVM_ADDRESS.toLowerCase())}
 function nftIsNeoFusion(n){return !!(n&&n.contract&&
  n.contract.toLowerCase()===NFT_NEO_FUSION_ADDRESS.toLowerCase())}
-function nftBurnable(n){return nftIsV2(n)||nftIsLitvm(n)||nftIsFusion(n)||nftIsDragon(n)||nftIsMecha(n)||["aegisprime","voidreaper","stormtitan"].includes(n.id)}
+function nftIsVanguard(n){return !!(n&&n.contract&&
+ n.contract.toLowerCase()===NFT_VANGUARD_ADDRESS.toLowerCase())}
+function nftBurnable(n){return nftIsV2(n)||nftIsLitvm(n)||nftIsVanguard(n)||nftIsFusion(n)||nftIsDragon(n)||nftIsMecha(n)||["aegisprime","voidreaper","stormtitan"].includes(n.id)}
 function nftSeriesLabel(n){const pk=CARDS[n.id]&&PACKS[CARDS[n.id].pack];
- return (pk?pk.name:"UR")+" · "+(nftIsNeoFusion(n)?"LITVM Fusion NFT (LFLITVMF) · 4x Gems":nftIsLitvm(n)?"LITVM Mascot NFT (LFLITVM)":nftIsV2(n)?"NFT v2 (LFNFT)"+(nftIsFusion(n)?" · Fusion · 4x Gems":""):nftIsFusion(n)?"Fusion NFT (LFFUSION) · 4x Gems":nftIsMecha(n)?"Mecha NFT (LFMECHA)":nftIsDragon(n)?"Dragon NFT (LFDRAGON)":"NFT v1")}
+ return (pk?pk.name:"UR")+" · "+(nftIsNeoFusion(n)?"LITVM Fusion NFT (LFLITVMF) · 4x Gems":nftIsVanguard(n)?"LITVM Vanguard NFT (LFLITVMV)":nftIsLitvm(n)?"LITVM Mascot NFT (LFLITVM)":nftIsV2(n)?"NFT v2 (LFNFT)"+(nftIsFusion(n)?" · Fusion · 4x Gems":""):nftIsFusion(n)?"Fusion NFT (LFFUSION) · 4x Gems":nftIsMecha(n)?"Mecha NFT (LFMECHA)":nftIsDragon(n)?"Dragon NFT (LFDRAGON)":"NFT v1")}
 function nftMetaHTML(n){const pk=CARDS[n.id]&&CARDS[n.id].pack;
  const seri={myth:"Mythic",gods:"Pantheon",dragon:"Dragonforge",mecha:"Mecha",litvm:"LITVM Mascot"}[pk]||"UR";
- const jenis=nftIsNeoFusion(n)?"LFLITVMF · 4x Gems":nftIsLitvm(n)?"LFLITVM":nftIsV2(n)?"NFT v2"+(nftIsFusion(n)?" · 4x Gems":""):nftIsFusion(n)?"Fusion · 4x Gems":nftIsMecha(n)?"LFMECHA":nftIsDragon(n)?"LFDRAGON":"NFT v1";
+ const jenis=nftIsNeoFusion(n)?"LFLITVMF · 4x Gems":nftIsVanguard(n)?"LFLITVMV":nftIsLitvm(n)?"LFLITVM":nftIsV2(n)?"NFT v2"+(nftIsFusion(n)?" · 4x Gems":""):nftIsFusion(n)?"Fusion · 4x Gems":nftIsMecha(n)?"LFMECHA":nftIsDragon(n)?"LFDRAGON":"NFT v1";
  return `<span class="nftmeta"><span>${seri}</span><span>${jenis} · #${n.token}</span></span>`}
 function burnBtnHTML(n){if(!n||!n.onchain)return "";
  if(n.rented)return `<button class="listedbadge" data-lf-onclick="h46">◈ IN PLAYER RENT · ${esc(n.rented.status||"open")}</button>`;
@@ -2296,7 +2300,7 @@ function itemCatTab(c){
 const NFT_BOX_PRICE="0.10",NFT_BOX_ODDS=100;
 const NFT_PACK_PRICE="0.01",NFT_PACK_ODDS=5;
 const NFT_DIRECT_PRICE="0.05",NFT_DIRECT_ODDS=20; /* 50% harga box, rate 20% */
-function nftPool(pack){return Object.keys(CARDS).filter(id=>CARDS[id].pack===pack&&CARDS[id].rar==="UR"&&id!=="silverchainvanguard")} /* Vanguard UR biasa: kontrak NFT LITVM cap 3 UR lama, belum NFT */
+function nftPool(pack){return Object.keys(CARDS).filter(id=>CARDS[id].pack===pack&&CARDS[id].rar==="UR")} /* lf-vanguard-nft-25des: Vanguard masuk pool NFT LITVM (kontrak LFLITVMV cap 100) */
 /* ---- Real LitVM LiteForge testnet wallet (EIP-1193) ----
    Config (combine amount, chain, contract) comes from GET /api/config:
    one server-side source of truth, no hard-coded copies here. */
@@ -2543,7 +2547,7 @@ async function loadWalletChain(force){
   await loadLfConfig();
   const v1=LF_CFG.contractAddress||"0x82867295C582e14AaE15e4dBc60BdE340B226B09";
   const dragon=LF_CFG.dragonContractAddress||"0x0b665C05d30d44ecD9346f211927557B610a69b0";
-  const contracts=[{addr:NFT_V2_ADDRESS,label:"NFT v2 (LFNFT)",v2:true},{addr:NFT_LITVM_ADDRESS,label:"LITVM Mascot NFT (LFLITVM)",v2:true},{addr:NFT_NEO_FUSION_ADDRESS,label:"LITVM Fusion NFT (LFLITVMF) · 4x Gems",v2:true},{addr:v1,label:"NFT v1"},{addr:dragon,label:"Dragon NFT (LFDRAGON)"}];
+  const contracts=[{addr:NFT_V2_ADDRESS,label:"NFT v2 (LFNFT)",v2:true},{addr:NFT_LITVM_ADDRESS,label:"LITVM Mascot NFT (LFLITVM)",v2:true},{addr:NFT_NEO_FUSION_ADDRESS,label:"LITVM Fusion NFT (LFLITVMF) · 4x Gems",v2:true},{addr:NFT_VANGUARD_ADDRESS,label:"LITVM Vanguard NFT (LFLITVMV)",v2:true},{addr:v1,label:"NFT v1"},{addr:dragon,label:"Dragon NFT (LFDRAGON)"}];
   if(LF_CFG.mechaContractAddress)contracts.push({addr:LF_CFG.mechaContractAddress,label:"Mecha NFT (LFMECHA)"});
   if(LF_CFG.fusionContractAddress)contracts.push({addr:LF_CFG.fusionContractAddress,label:"Fusion NFT (LFFUSION) · 4x Gems"});
   const [zkHex,aegisHex]=await Promise.all([
@@ -4933,7 +4937,7 @@ function renderShop(){
   body=`<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg></span><div><div class="secname">Special</div><div class="secsub">Ultra Rare chase cards · UR 2% · SR 25% · R 73%</div></div></div>
    <div class="shopcards">${mascotFirstIds(Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR")).map(id=>`
      <div class="cell ${S.owned[id]?"":"unowned"}" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${S.owned[id]?`<span class="ownbadge">×${S.owned[id]}</span>`:""}${cardHTML(id,{small:true})}</div>`).join("")}</div>
-   <div class="panel premium"><h3>◈ Ultra Rare — The Only NFT Tier</h3><p>UR NFT are just 3 per series pack (Silverchain Vanguard is an ordinary UR from LITVM Mascot packs, not an NFT yet), full-art action artwork, animated foil and effects, numbered token. Booster Box (${NFT_BOX_PRICE} zkLTC) is 100% NFT, Single Pack only ${NFT_PACK_ODDS}%, direct buy ${NFT_DIRECT_PRICE} zkLTC (50% of box) at ${NFT_DIRECT_ODDS}% rate.</p>
+   <div class="panel premium"><h3>◈ Ultra Rare — The Only NFT Tier</h3><p>UR NFT are 3 per series pack, and 4 in LITVM Mascot including Silverchain Vanguard, full-art action artwork, animated foil and effects, numbered token. Booster Box (${NFT_BOX_PRICE} zkLTC) is 100% NFT, Single Pack only ${NFT_PACK_ODDS}%, direct buy ${NFT_DIRECT_PRICE} zkLTC (50% of box) at ${NFT_DIRECT_ODDS}% rate.</p>
    <button class="bigbtn" data-lf-style="margin:12px 0 0;width:100%" data-lf-onclick="h99">OPEN NFT GACHA</button></div>`;
  }else{
   const bp=PACKS[S.banner];
@@ -5368,7 +5372,7 @@ function combineHTML(){
  const aegisCost=LF_CFG.combineAegisCost??5;
  if(!req)return `<div class="combinepanel"><h3>◈ Combine → NFT</h3><p>Loading combine rules from the server…</p></div>`;
  const pityOdds=LF_CFG.combinePityOdds||[50,75,100];
- const urs=mascotFirstIds(Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"&&id!=="silverchainvanguard"));
+ const urs=mascotFirstIds(Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"));
  const rows=urs.map(id=>{
   const have=S.owned[id]||0,mintReady=(LF_CFG.urCards||[]).includes(id),ready=mintReady&&have>=req&&S.coin>=cost&&S.token>=aegisCost;
   const pity=(S.combinePity&&S.combinePity[id])||null;
@@ -6648,8 +6652,8 @@ function nftPriceLabel(l){return l.currency==="aegis"
  ?AEGIS_IC+" "+fmtLedgerAegis(l.price)+" AEGIS":fmtZkltc(l.price)+" zkLTC"}
 function fmtZkltc(v){const n=Number(v)||0;
  return n.toLocaleString("en-US",{maximumFractionDigits:6})}
-function mktSeriesLabel(l){return l.contractAddress&&l.contractAddress.toLowerCase()===NFT_NEO_FUSION_ADDRESS.toLowerCase()?"LFLITVMF · FUSION · 4x GEMS":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_LITVM_ADDRESS.toLowerCase()?"LFLITVM":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2"+((l.fusion||FUSION_IDS.includes(l.cardId))?" · FUSION · 4x GEMS":""):(l.fusion||FUSION_IDS.includes(l.cardId))?"FUSION NFT · 4x GEMS":{dragon:"LFDRAGON",mecha:"LFMECHA",litvm:"LFLITVM"}[l.series]||"NFT v1"}
-function nftContractLabel(l){return (l.contractAddress&&l.contractAddress.toLowerCase()===NFT_NEO_FUSION_ADDRESS.toLowerCase()?"LITVM Fusion NFT (LFLITVMF)":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_LITVM_ADDRESS.toLowerCase()?"LITVM Mascot NFT (LFLITVM)":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2 (LFNFT)":(l.fusion||FUSION_IDS.includes(l.cardId))?"Fusion NFT (LFFUSION)":l.series==="dragon"?"Dragon NFT (LFDRAGON)":l.series==="mecha"?"Mecha NFT (LFMECHA)":"NFT v1")+
+function mktSeriesLabel(l){return l.contractAddress&&l.contractAddress.toLowerCase()===NFT_NEO_FUSION_ADDRESS.toLowerCase()?"LFLITVMF · FUSION · 4x GEMS":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_VANGUARD_ADDRESS.toLowerCase()?"LFLITVMV":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_LITVM_ADDRESS.toLowerCase()?"LFLITVM":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2"+((l.fusion||FUSION_IDS.includes(l.cardId))?" · FUSION · 4x GEMS":""):(l.fusion||FUSION_IDS.includes(l.cardId))?"FUSION NFT · 4x GEMS":{dragon:"LFDRAGON",mecha:"LFMECHA",litvm:"LFLITVM"}[l.series]||"NFT v1"}
+function nftContractLabel(l){return (l.contractAddress&&l.contractAddress.toLowerCase()===NFT_NEO_FUSION_ADDRESS.toLowerCase()?"LITVM Fusion NFT (LFLITVMF)":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_VANGUARD_ADDRESS.toLowerCase()?"LITVM Vanguard NFT (LFLITVMV)":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_LITVM_ADDRESS.toLowerCase()?"LITVM Mascot NFT (LFLITVM)":l.contractAddress&&l.contractAddress.toLowerCase()===NFT_V2_ADDRESS.toLowerCase()?"NFT v2 (LFNFT)":(l.fusion||FUSION_IDS.includes(l.cardId))?"Fusion NFT (LFFUSION)":l.series==="dragon"?"Dragon NFT (LFDRAGON)":l.series==="mecha"?"Mecha NFT (LFMECHA)":"NFT v1")+
  " · "+shortAddr(l.contractAddress)}
 let nftMktLoading=null;
 async function loadNftMarket(){
@@ -6772,8 +6776,8 @@ async function renderNftMarket(){
    hanya menerima manfaat holder sementara, bukan ownership. */
 /* lf-nft-litvm-24des: katalog rent = semua UR semua seri + Fusion,
    turunan CARDS — seri baru otomatis ikut, tidak hardcode lagi. */
-const RENT_NFT_IDS=[...Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"&&id!=="silverchainvanguard"),
- ...FUSION_FORGE_IDS]; /* lf-rent-neo-25des (Bos: "Mana g ada di daftar klo neo bisa di rent"): whitelist LFLITVMF Marketplace+Rent sudah true on-chain, Neo masuk katalog Rent treasury + Player Rent seperti Fusion lain */
+const RENT_NFT_IDS=[...Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"),
+ ...FUSION_FORGE_IDS]; /* lf-vanguard-nft-25des: Vanguard masuk katalog Rent (21 NFT); Player Rent/Marketplace listing menunggu whitelist LFLITVMV Safe */
 let NFTRENT={days:7,catalog:[],mine:[],loaded:false,busy:false,mode:"treasury"};
 function rentPrice(id,days){
  const row=NFTRENT.catalog.find(x=>x.cardId===id);
