@@ -7836,7 +7836,7 @@ async function lfWaitImgReady(im,ms){
    tetap ringan. Gagal muat HD = fallback holo biasa. */
 function lfFusionHdPreload(img){
  const im=new Image();im.decoding="async";im.alt="";
- im.src=A+"holo-hd/"+lfHoloImg(img)+".webp";
+ im.src=A+"holo-hd/"+lfHoloImg(img)+".webp?v=holoneorevamp-25des1807";
  if(im.decode)im.decode().catch(()=>{});
  return im}
 /* LP menghitung halus (easeOutCubic) untuk semua sumber perubahan LP,
@@ -9421,7 +9421,7 @@ async function lfBigFusionSummon(id,side,zone,fx,host){
  sealFront.classList.add("front");
  const mon=document.createElement("img");mon.className="lf-bs-monster";
  mon.alt="";mon.decoding="sync";
- mon.src=A+"holo-hd/"+img+".webp?v=summonportal-25des1741";
+ mon.src=A+"holo-hd/"+img+".webp?v=holoneorevamp-25des1807";
  mon.onerror=()=>{mon.onerror=null;mon.src=A+"holo/"+img+".webp"};
  const banner=document.createElement("div");banner.className="lf-bs-banner";
  banner.innerHTML="<b></b><span></span>";
