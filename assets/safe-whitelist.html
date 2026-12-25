@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Whitelist NFT Maskot — Safe LitVM</title>
+<title>Whitelist Neo LFLITVMF — Safe LitVM</title>
 <link rel="stylesheet" href="/assets/safe-whitelist.css"></head>
 <body><main>
-<h1>Whitelist NFT Maskot</h1>
-<p>Safe LitVM testnet (chain 4441), tanpa Safe app. Halaman ini hanya mengirim dua transaksi tetap: <code>setNftWhitelisted(0x57C306a529725E14854a52ef4F53d1BF5588c0bd, true)</code> ke escrow Marketplace lalu escrow Rent. Nilai 0, operation CALL, tanpa approval token.</p>
+<h1>Whitelist Neo LFLITVMF</h1>
+<p>Safe LitVM testnet (chain 4441), tanpa Safe app. Halaman ini hanya mengirim dua transaksi tetap: <code>setNftWhitelisted(0x020Ee5AD8BA4ee1033dC82e50135c0c160129032, true)</code> ke escrow Marketplace lalu escrow Rent. Nilai 0, operation CALL, tanpa approval token.</p>
 <p class="warn">Buka halaman ini dari browser di dalam aplikasi wallet owner. Jangan pernah memasukkan seed/private key di halaman mana pun.</p>
 <div class="card"><button id="connect">Connect wallet owner</button><div id="who">Belum connect.</div><div id="status">Membaca status on-chain…</div></div>
-<div class="card"><h2>1. Marketplace (Safe nonce 0)</h2><small>Target 0xc2d42303bb5f513cf2f8248b1619b6ada9ad88f3<br>SafeTxHash <code>0x8b40fe37e789c6a79390be88bfe8cdbe817028dc782c2ebf621ccc1eda1b10f0</code></small>
+<div class="card"><h2>1. Marketplace (Safe nonce 2)</h2><small>Target 0xc2d42303bb5f513cf2f8248b1619b6ada9ad88f3<br>SafeTxHash <code>0xa5740bdd6d6de8b827ad010d9de540b7e08d3a5a7b06660b93f5d0e15bc4391e</code></small>
 <button data-approve="0" disabled>Approve hash Marketplace</button><button data-exec="0" disabled>Execute Marketplace (butuh 2 approval)</button></div>
-<div class="card"><h2>2. Rent (Safe nonce 1)</h2><small>Target 0x28A0972fed453143E5586140CA6494559788D3A4<br>SafeTxHash <code>0xf85e48ce9c74d68ab5752adeca4c45d90a3ee33bb6b7c65a3bce6d29ac3f1958</code></small>
-<button data-approve="1" disabled>Approve hash Rent</button><button data-exec="1" disabled>Execute Rent (butuh 2 approval + nonce 1)</button></div>
+<div class="card"><h2>2. Rent (Safe nonce 3)</h2><small>Target 0x28A0972fed453143E5586140CA6494559788D3A4<br>SafeTxHash <code>0x8634260ee4737338399d8d066d867749eb1412b83445e18f7cf37be207c48644</code></small>
+<button data-approve="1" disabled>Approve hash Rent</button><button data-exec="1" disabled>Execute Rent (butuh 2 approval + nonce 3)</button></div>
 <p><small>Urutan: owner pertama approve dua hash, ganti wallet owner kedua lalu tap Connect lagi, approve dua hash yang sama, lalu execute Marketplace, tunggu sukses, baru execute Rent. Hash diverifikasi ulang ke kontrak Safe sebelum tombol aktif.</small></p>
 </main>
 <script src="/assets/safe-whitelist.js"></script>
