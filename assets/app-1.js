@@ -1865,12 +1865,23 @@ function cardTermsHTML(id){
  if(id==="anubis")rows.push(["SPECIAL SUMMON","If your Monster Zones are empty, Special Summon it from hand without a Tribute. It cannot attack that turn, and your Normal Summon is not used."]);
  if(c.fx==="nectarsearch")rows.push(["SEARCH + HEAL","Choose a Level 4 Pantheon of Gods monster, Odin, or Rite of the Pantheon from your Deck, then gain 700 LP."]);
  if(c.fx==="oraclesearch")rows.push(["SEARCH","Choose a Level 4 Mythic Legends monster, a Ritual Monster, or a Ritual Spell from your Deck and add it to your hand."]);
+ if(c.fx==="beaconsearch")rows.push(["SEARCH","Choose a Level 4 LITVM Mascot monster, Silverchain Sovereign, or Rite of the Silverchain from your Deck and add it to your hand."]);
  if(c.fx==="handtrap")rows.push(["HAND TRAP LIMIT","Veil of the Fallen Star + Silverchain Veil: maximum 2 total in your deck (2+0, 1+1, or 0+2)."]);
  if(c.token)rows.push(["TOKEN","A Token is not a real card; it disappears when it leaves the field."]);
  if(/FLIP:/i.test(c.desc||""))rows.push(["FLIP","Its effect activates when it is flipped face-up."]);
  if(c.limit)rows.push(["LIMIT "+c.limit,"Maximum "+c.limit+" cop"+(c.limit===1?"y":"ies")+" in your deck."]);
- if(!rows.length)return"";
- return `<div class="lf-card-terms"><b>HOW THIS CARD WORKS</b>${rows.map(([k,v])=>`<p><span>${esc(k)}</span>${esc(v)}</p>`).join("")}</div>`;
+ if(!rows.length){
+  if(c.kind==="monster"){
+   rows.push(["SUMMON",c.lv<=4?"Normal Summon or Set it once per turn; no Tribute needed.":
+    c.lv<=6?"Tribute 1 monster you control to Normal Summon or Set it.":
+    "Tribute 2 monsters you control to Normal Summon or Set it."]);
+   rows.push(["EFFECT",c.desc||"No effect — its ATK and DEF are its strength."]);
+  }else if(c.kind==="spell"){
+   rows.push(["SPELL","Activate it from your hand during your Main Phase unless its text says otherwise."]);
+   if(c.desc)rows.push(["EFFECT",c.desc]);
+  }else if(c.desc)rows.push(["EFFECT",c.desc]);
+ }
+ return `<details class="lf-card-terms"><summary>HOW THIS CARD WORKS</summary>${rows.map(([k,v])=>`<p><span>${esc(k)}</span>${esc(v)}</p>`).join("")}</details>`;
 }
 let lfDetailCache={key:"",node:null},lfSlabSrc=null;
 document.addEventListener("pointerdown",e=>{

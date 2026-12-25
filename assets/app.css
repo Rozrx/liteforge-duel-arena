@@ -17046,3 +17046,34 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
 @media(max-height:700px){.lf-bs-monster{height:min(48vh,430px)}.lf-bs-seal{top:64%}.lf-bs-banner{top:74.5%}}
 @media(min-width:768px){.lf-bs-monster{height:min(58vh,620px)}}
 @media(prefers-reduced-motion:reduce){.lf-bigsummon{display:none}}
+
+/* lf-popup-deskripsi-tidak-nutup-25des (Bos 25 Des 18:41
+   "Kyk gini bagus" + "popup semua kartu"): deskripsi istilah
+   SEMUA kartu awalnya tombol ringkas DI BAWAH kartu, tidak
+   sticky menimpa artwork/effect/ATK/DEF. Diketuk baru terbuka
+   di bawah kartu; kartu mengecil sedikit tapi tetap utuh. */
+#detailacts{position:static;background:transparent}
+.lf-card-terms{padding:0;overflow:hidden}
+.lf-card-terms>summary{display:flex;align-items:center;justify-content:space-between;
+ gap:12px;min-height:46px;padding:11px 13px;box-sizing:border-box;cursor:pointer;
+ list-style:none;color:#ffe9a8;font-size:11.5px;font-weight:900;letter-spacing:1.2px;
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.lf-card-terms>summary::-webkit-details-marker{display:none}
+.lf-card-terms>summary::after{content:"▼";flex:none;color:#8fd8ff;font-size:12px;
+ transition:transform .2s ease}
+.lf-card-terms[open]>summary::after{transform:rotate(180deg)}
+.lf-card-terms[open]{padding-bottom:9px}
+.lf-card-terms p{margin:0 12px}
+#detail .detailwrap .card,#detailcard .lfslab{transition:width .25s ease}
+#detail:has(.lf-card-terms[open]) .detailwrap .card{width:min(62vw,250px)}
+#detail:has(.lf-card-terms[open]) #detailcard .lfslab{
+ width:max(190px,min(68vw,270px,calc((100dvh - 430px)/1.72)))}
+#detail:has(.lf-card-terms[open]) #detailcard .lfslab-fusion{
+ width:max(190px,min(68vw,270px,calc((100dvh - 430px)/1.82)))}
+@media(min-width:768px){
+ #detail:has(.lf-card-terms[open]) .detailwrap .card{width:min(300px,46dvh)}
+ #detail:has(.lf-card-terms[open]) #detailcard .lfslab{width:min(300px,46dvh)}
+}
+@media(prefers-reduced-motion:reduce){
+ .lf-card-terms>summary::after,#detail .detailwrap .card,#detailcard .lfslab{transition:none}
+}
