@@ -16854,3 +16854,27 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 .products>.product{display:flex;flex-direction:column;height:100%;min-width:0;box-sizing:border-box}
 .products>.product>.pricebtn{margin-top:auto}
 .products>.product>.perpack,.products>.product>.needmore{flex:0 0 auto}
+
+/* lf-ringan-25des (Bos 25 Des 12:47 "Ringankan game-nya sekarang"):
+   audit HP390 throttle 4x — Profile render 2,5dtk/FPS12, Shop 1,9dtk
+   3.642 node, Deck 3.652 node, Home FPS 9-12, Shop NFT decode
+   41,7MP, Combine 31,2MP. Tampilan sama, beban paint/decode HP
+   dipangkas: sel grid di luar layar tidak dirender (content-
+   visibility), partikel/foil thumbnail kecil diam, slide Home yang
+   tidak tampil tidak beranimasi. Hero/detail/arena tetap penuh. */
+@media(max-width:767px){
+ #deckgrid .cell{content-visibility:auto;contain-intrinsic-size:auto 230px}
+ #scr-shop .shopcards .cell,#scr-shop .nftgrid .cell,
+ #scr-collection .nftgrid .cell,#scr-profile .nftgrid .slot{
+  content-visibility:auto;contain-intrinsic-size:auto 240px}
+ #scr-shop .products .product{content-visibility:auto;contain-intrinsic-size:auto 430px}
+ .combinepanel .combinerow,.combinepanel .fusionrow,
+ .burnpanel .burnrow{content-visibility:auto;contain-intrinsic-size:auto 96px}
+ #scr-profile .panel,#scr-profile .nftcase{
+  content-visibility:auto;contain-intrinsic-size:auto 320px}
+ .lfshow-thumb .artfx{display:none}
+ .lfshow-thumb .card.nft .foil,.lfshow-thumb .card.nft .foilshine,
+ .lfshow-thumb .card.nft .glitter{animation:none!important}
+ #scr-home .hAhero .heroslide:not(.on) *{animation-play-state:paused!important}
+ #scr-home .hAhero .heroslide:not(.on)::after{animation:none!important}
+}

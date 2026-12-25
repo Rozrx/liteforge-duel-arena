@@ -657,20 +657,23 @@ function setHomeBgmVolume(v,forceSave){
  }
  persistHomeBgmVolume(!!forceSave);
 }
-function makeBgm(style){style="dark";S.bgmStyle="dark";
- /* Nama file baru anti-cache HP. */
- const pair={menu:new Audio("assets/audio/bgm-home-bos-soft-v2.mp3"),
-  duel:new Audio("assets/audio/bgm-duel-bos-nyaring-v2.mp3")};
- pair.menu.preload="none";pair.duel.preload="none"; /* lf-hp-perf: BGM menu 1,7MB tidak diunduh sebelum sentuhan pertama (browser HP memang melarang bunyi sebelum itu) */Object.values(pair).forEach(a=>{a.loop=true;a.volume=0}); /* lf-bgm-first-touch; duel dimuat saat masuk duel saja */
- return pair;
-}
-let BGM=makeBgm(S.bgmStyle);
+/* lf-ringan-25des (Bos: "Ringankan game-nya sekarang"): objek Audio
+   BGM TIDAK dibuat saat boot — file menu 1,67MB dulu ikut terunduh
+   first load karena unlockBgm dipanggil saat DOMContentLoaded.
+   Track dibuat malas, hanya track yang benar-benar akan bunyi,
+   sesudah sentuhan pertama / perintah play eksplisit. */
+const BGM_FILES={menu:"assets/audio/bgm-home-bos-soft-v2.mp3",
+ duel:"assets/audio/bgm-duel-bos-nyaring-v2.mp3"};
+let BGM={menu:null,duel:null};
+function ensureBgm(w){if(!BGM[w]){const a=new Audio(BGM_FILES[w]);
+  a.preload="none";a.loop=true;a.volume=0;BGM[w]=a}return BGM[w]}
+function bgmTracks(){return Object.entries(BGM).filter(([,a])=>a)}
 let bgmWant="menu",bgmStarted=false,bgmFade=null;
 function setBgmStyle(style){
  if(!BGM_STYLES[style])return;
  S.bgmStyle=style;bgmStarted=true;
- Object.values(BGM).forEach(a=>{a.pause();a.volume=0});
- BGM=makeBgm(style);
+ bgmTracks().forEach(([,a])=>{a.pause();a.volume=0});
+ BGM={menu:null,duel:null};
  if(!S.music||!S.sound){S.music=true;S.sound=true;syncSoundBtns()}
  bgmApply();renderProfile();
  toast("♪ "+BGM_STYLES[style].label+" — "+BGM_STYLES[style][bgmWant]);
@@ -684,14 +687,15 @@ function bgmApply(explicit){
  /* Satu track terdengar saja (Bos 19 Des): track yang tidak dipilih
     dimatikan SEKETIKA, bukan crossfade — dulu musik Home masih bunyi
     menumpuk battle tiap masuk duel. Track priming volume 0 dibiarkan. */
- const stopOther=()=>Object.entries(BGM).forEach(([k,a])=>{
+ if(on)ensureBgm(bgmWant);
+ const stopOther=()=>bgmTracks().forEach(([k,a])=>{
   if(k!==bgmWant&&a.volume>0){a.pause();a.volume=0}});
  stopOther();
- Object.entries(BGM).forEach(([k,a])=>{if(on&&k===bgmWant&&a.paused){const pr=a.play();if(pr)pr.catch(()=>{bgmStarted=false})}});
+ bgmTracks().forEach(([k,a])=>{if(on&&k===bgmWant&&a.paused){const pr=a.play();if(pr)pr.catch(()=>{bgmStarted=false})}});
  clearInterval(bgmFade);
  bgmFade=setInterval(()=>{
   let done=true;stopOther();
-  Object.entries(BGM).forEach(([k,a])=>{
+  bgmTracks().forEach(([k,a])=>{
    const t=(on&&k===bgmWant)?(k==="duel"?.85:homeBgmTarget()):0; /* lf-musik-battle-nyaring24des: Home ikut slider Bos, battle 0.85 */
    if(Math.abs(a.volume-t)>.02){done=false;a.volume=Math.max(0,Math.min(1,a.volume+Math.sign(t-a.volume)*.03))}
    else{a.volume=t;if(t===0&&!a.paused)a.pause()}
@@ -702,7 +706,7 @@ function bgmApply(explicit){
 function setBgm(w){
  const entering=w==="duel"&&bgmWant!=="duel";
  bgmWant=w;
- Object.entries(BGM).forEach(([k,a])=>{if(k!==w){a.pause();a.volume=0}});
+ bgmTracks().forEach(([k,a])=>{if(k!==w){a.pause();a.volume=0}});
  bgmApply(true);
  if(entering&&S.sound)sfxPremium("battle"); /* efek masuk duel tetap bunyi walau musik off */
 }
@@ -720,7 +724,7 @@ function unlockBgm(){
   &&(!AC||AC.state==="running"))return;
  if(document.querySelector("#scr-duel.on")&&!document.querySelector("#result.on"))bgmWant="duel";
  /* tap di duel tidak boleh menyalakan/membiarkan musik Home */
- Object.entries(BGM).forEach(([k,a])=>{if(k!==bgmWant&&a.volume>0){a.pause();a.volume=0}});
+ bgmTracks().forEach(([k,a])=>{if(k!==bgmWant&&a.volume>0){a.pause();a.volume=0}});
  if(AC&&AC.state==="suspended")AC.resume().catch(()=>{});
  if(!sfxPrimed){sfxPrimed=true;
   /* prime 9 file SFX ditunda ke idle: sentuhan pertama tidak
@@ -730,7 +734,7 @@ function unlockBgm(){
   if(window.requestIdleCallback)requestIdleCallback(prime,{timeout:2000});
   else setTimeout(prime,900);}
  if(!S.music)return;
- const a=BGM[bgmWant];
+ const a=ensureBgm(bgmWant);
  if(a&&a.paused){a.preload="auto";
   bgmStarted=true;
   const startVol=bgmWant==="duel"?.35:Math.min(.22,homeBgmTarget()); /* battle masuk lalu fade ke 0.85; Home tidak melampaui slider */
@@ -741,10 +745,9 @@ function unlockBgm(){
 }
 ["pointerdown","touchstart","touchend","click","keydown"].forEach(ev=>
  document.addEventListener(ev,unlockBgm,{capture:true,passive:true}));
-/* coba autoplay saat halaman siap; bila browser menolak, sentuhan pertama
-   berikutnya yang menyalakan (unlockBgm di atas) */
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",unlockBgm);
-else unlockBgm();
+/* lf-ringan-25des: TIDAK ada percobaan autoplay saat boot — itu yang
+   mengunduh BGM 1,67MB sebelum sentuhan pertama. BGM mulai dari
+   gestur pertama saja (listener unlockBgm di atas). */
 document.addEventListener("visibilitychange",bgmApply);
 function toggleMusic(){S.music=!S.music;if(S.music)bgmStarted=true;sfx("click");bgmApply();renderProfile();toast(S.music?"Music on":"Music off")}
 function toggleSfx(){S.sound=!S.sound;if(S.sound)bgmStarted=true;syncSoundBtns();bgmApply();renderProfile();if(S.sound)sfx("click");toast(S.sound?"Sound effects on":"Sound effects off")}
@@ -1518,7 +1521,7 @@ function heroShow(i,anim){
  if(!el.dataset.slides){
   el.dataset.slides="1";
   el.innerHTML=HERO_CARDS.map((id,k)=>{const c=CARDS[id];
-   return `<div class="heroslide"><img src="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k<2?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
+   return `<div class="heroslide"><img src="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k===0?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
    +`<span class="herodots" id="herodots" aria-hidden="true">${HERO_CARDS.map(()=>"<i></i>").join("")}</span>`;
  }
  el.querySelectorAll(".heroslide").forEach((sl,k)=>sl.classList.toggle("on",k===heroIdx));
@@ -1766,8 +1769,8 @@ function slabHTML(id,token,small){
 }
 /* Bos 19 Des: Fusion di daftar tampil POLOS sama seperti NFT lain;
    wadah slab hanya muncul saat ketuk membuka detail. */
-function nftCardOrSlab(id,token){
- return cardHTML(id,{nft:true,token})}
+function nftCardOrSlab(id,token,small){
+ return cardHTML(id,{nft:true,token,small:!!small})} /* lf-ringan-25des: grid NFT thumbnail, detail/hero tetap penuh */
 function showSlabDetail(id,token){sfx("click");showDetail(id,
  `<span class="nftnote">◈ ${CARDS[id]&&CARDS[id].fusion?"Fusion NFT · 4x Prediction Gems bonus":"UR foil NFT · slab UR10"} · tilt your phone — the whole case moves</span>`,
  {nft:true,token:token||0})}
@@ -5665,7 +5668,7 @@ function burnMenuHTML(){
   <p>Burning an NFT is permanent: UR NFT pays <b>${AEGIS_IC} 1,000 AEGIS</b>, Fusion NFT pays <b>${AEGIS_IC} 2,500 AEGIS</b> (in-game balance, spendable in game). Your wallet signs the burn transaction on-chain.</p>
   ${S.nfts.length?"":`<p class="burnempty">No NFT cards yet — mint one from Combine or the NFT Gacha in the Shop.</p>`}</div>`;
  const nftCells=mascotFirstNfts(S.nfts).map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
-   <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join("");
+   <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token,true)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join("");
  return dupePanel+nftPanel+nftCells;
 }
 let _burnBusy=false;
@@ -5747,7 +5750,7 @@ function fusionCombineHTML(){
  const rows=FUSION_DISPLAY_IDS.map(fid=>{
   const c=CARDS[fid],mats=(cfg.recipes&&cfg.recipes[fid])||(FUSION_FORGE_IDS.includes(fid)?c.materials:[]),order=fusionActiveOrder(fid);
   if(!mats.length)return `<div class="fusionrow">
-   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img class="litvmfusionframe" src="${fusionFrameSrc(fid)}" alt="${c.name}" loading="lazy"></button>
+   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img class="litvmfusionframe" src="${cardFaceSrc(fid)}" alt="${c.name}" loading="lazy"></button>
    <div class="cbinfo"><b>${c.name}</b>
     <small>Ordinary Extra Deck card from the NFT Gacha Box. Fusion NFT forge is not open yet.</small>
     <small>${c.atk}/${c.def} · Contact Fusion · returns to Extra Deck</small></div>
@@ -5787,7 +5790,7 @@ function fusionCombineHTML(){
     ?`<div class="fusionbtns"><button class="combinebtn" data-lf-onclick="h121" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(order.id)]))}">RESUME</button>${!order.materials[0].burned?`<button class="fusioncancel" data-lf-onclick="h122" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(order.id)]))}">Cancel · refund 2 Lv.4 cards</button>`:""}</div>`
     :`<button class="combinebtn" ${readyNeo?"":"disabled"} data-lf-onclick="h123" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}">FUSION<br>1 UR NFT + 2 Lv.4 · ${odds}%</button>`;
    return `<div class="fusionrow">
-   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img class="litvmfusionframe" src="${fusionFrameSrc(fid)}" alt="${c.name}" loading="lazy"></button>
+   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img class="litvmfusionframe" src="${cardFaceSrc(fid)}" alt="${c.name}" loading="lazy"></button>
    <div class="cbinfo"><b>${c.name}</b>
     <small>${urLine} &nbsp;+&nbsp; ${lv4Line}</small>
     <small>${c.atk}/${c.def} · <b>4x</b> · cap 10 · no AEGIS</small>
@@ -5822,7 +5825,7 @@ function fusionCombineHTML(){
    ?`<div class="fusionbtns"><button class="combinebtn" data-lf-onclick="h121" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(order.id)]))}">RESUME</button>${!order.materials[0].burned&&!order.materials[1].burned?`<button class="fusioncancel" data-lf-onclick="h122" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(order.id)]))}">Cancel · refund ${refundTxt}</button>`:""}</div>`
    :`<button class="combinebtn" ${ready?"":"disabled"} data-lf-onclick="h123" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}">FUSION<br>${AEGIS_IC} ${cost.toLocaleString("en-US")} AEGIS · ${odds}%</button>`;
   return `<div class="fusionrow">
-   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img${fid==="neosilverchainchampion"?" class=\"litvmfusionframe\"":""} src="${fusionFrameSrc(fid)}" alt="${c.name}" loading="lazy"></button>
+   <button class="ffthumb" data-lf-onclick="h124" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(fid)]))}" aria-label="${c.name}"><img${fid==="neosilverchainchampion"?" class=\"litvmfusionframe\"":""} src="${cardFaceSrc(fid)}" alt="${c.name}" loading="lazy" decoding="async"></button>
    <div class="cbinfo"><b>${c.name}</b>
     <small>${matLine}</small>
     <small>${c.atk}/${c.def} · <b>4x</b></small>
@@ -6083,7 +6086,7 @@ function renderCollection(){
   const mine=mascotFirstNfts(S.nfts.filter(n=>nftIsFusion(n)));
   $("#colsub").textContent="Forge a Fusion NFT · 100% success · 4x Prediction Gems";
   lfSetHTML($("#colgrid"),colBanner("omegaforge","FUSION NFT","Forge \u00b7 100% success \u00b7 4x Gems")+fusionCombineHTML()+(mine.length?mine.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
-    <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join(""):""));
+    <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token,true)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join(""):""));
   return;
  }
  if(S.colTab==="nft"){
@@ -6094,7 +6097,7 @@ function renderCollection(){
   const legacyMine=mine.filter(n=>n.onchain&&!n.listed&&nftIsLegacy(n));
   const migPanel=legacyMine.length?`<div class="panel" data-lf-style="grid-column:1/-1;margin:0"><h3>⬡ NFT v2 migration available — ${legacyMine.length} legacy NFT</h3><p>Legacy mint is frozen. Migrate each NFT to capped NFT v2 (LFNFT), owned by a 2-of-3 Safe multisig. Same card, legacy token burned/dead in the same transaction. Exact approve for one token only — never approval for all.</p></div>`:"";
   lfSetHTML($("#colgrid"),colBanner("eclipsedragon","NFT FOIL","On-chain \u00b7 LitVM Testnet")+migPanel+(mine.length?mine.map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
-    <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}${migrateBtnHTML(n)}${clearApprovalBtnHTML(n)}</div>`).join("")
+    <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token,true)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}${migrateBtnHTML(n)}${clearApprovalBtnHTML(n)}</div>`).join("")
    :`<div class="nftempty"><h3>◈ No NFT foil cards yet</h3>
      <p>NFT is UR tier only — 3 per series. Booster Box (${NFT_BOX_PRICE} zkLTC) is 100% NFT, Single Pack only ${NFT_PACK_ODDS}%, direct buy ${NFT_DIRECT_PRICE} zkLTC (50% of box) at ${NFT_DIRECT_ODDS}% rate.</p>
      <button class="walletbtn" data-lf-onclick="h99">OPEN NFT GACHA</button></div>`));
@@ -6219,7 +6222,7 @@ function lfBuildSeriesHTML(){
  if(!lfBuildSeriesOpen)return "";
  const cards=LF_SERIES_ORDER.map(pk=>{const built=lfSeriesBuilt(pk);
   return `<div class="seriescard${built?" built":""}" data-lf-style="--acc:${PACKS[pk].acc}">
-   <img class="seriesimg" src="${A}${PACKS[pk].img}.webp" alt="${PACKS[pk].name}" loading="lazy">
+   <img class="seriesimg" src="${A}pack-sm/${PACKS[pk].img}.webp" alt="${PACKS[pk].name}" loading="lazy">
    <b>${PACKS[pk].name}</b>
    <em>${lfSeriesOwned(pk)} / ${lfSeriesTotal(pk)} cards owned</em>
    <button class="seriesbuild${built?" built":""}" data-lf-onclick="h327" data-lf-args-click="${encodeURIComponent(JSON.stringify([pk]))}">${built?"\u2713 BUILT":"BUILD"}</button>
@@ -6277,7 +6280,7 @@ function renderDeck(){
  const _fOwned=fusionUnlockedIds().length;
  exTray.innerHTML=`<div class="trayhead"><b>FUSION EXTRA DECK</b><span class="traychips"><span>${_fOwned} / ${FUSION_IDS.length} OWNED</span></span></div>
   <div class="traygrid">${FUSION_DISPLAY_IDS.map(id=>{const un=fusionUnlocked(id),q=fusionOrdinaryQty(id);
-   return `<button class="traycard fusion${id==="neosilverchainchampion"?" litvmfusion":""}${un?"":" fusionlocked"}" data-lf-onclick="h128" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="${CARDS[id].name}, ${fusionStatusText(id)}, Fusion Summon needs ${fusionSummonNeed(id)}"><img src="${fusionFrameSrc(id)}" alt="${CARDS[id].name}" loading="lazy"><span class="tatk">${un?"✓ OWNED"+(q>1?" ×"+q:""):"🔒 NFT BOX"}</span></button>`}).join("")}</div>`;
+   return `<button class="traycard fusion${id==="neosilverchainchampion"?" litvmfusion":""}${un?"":" fusionlocked"}" data-lf-onclick="h128" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="${CARDS[id].name}, ${fusionStatusText(id)}, Fusion Summon needs ${fusionSummonNeed(id)}"><img src="${cardFaceSrc(id)}" alt="${CARDS[id].name}" loading="lazy" decoding="async"><span class="tatk">${un?"✓ OWNED"+(q>1?" ×"+q:""):"🔒 NFT BOX"}</span></button>`}).join("")}</div>`;
  $("#decktray").after(exTray);
  if(_stripX){const _newStrip=document.querySelector("#decktray .traygrid");
   if(_newStrip)_newStrip.scrollLeft=_stripX}
@@ -6741,7 +6744,7 @@ async function renderNftMarket(){
    return `<div class="decksec">YOUR NFTS TO SELL <small>${sellable.length} ready · tap SELL NFT</small></div>`+
    (sellable.length?`<div class="mktgrid">${sellable.map(n=>`<div class="cell">
      <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>
-     <div data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">${nftCardOrSlab(n.id,n.token)}</div>
+     <div data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">${nftCardOrSlab(n.id,n.token,true)}</div>
      <div class="mktseller">${esc(CARDS[n.id].name)} #${n.token} · ${nftSeriesLabel(n)}</div>
      ${sellBtnHTML(n)}
     </div>`).join("")}</div>`
@@ -16096,7 +16099,7 @@ function renderProfile(){
  const featCard=feat?CARDS[feat.id]:null;
  const featTok=feat?String(feat.token).padStart(4,"0"):"";
  const showStrip=S.nfts.map((n,i)=>`<button class="lfshow-thumb${i===lfShowSel?" sel":""}" data-lf-onclick="h221" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}" aria-label="Show ${CARDS[n.id].name} NFT #${n.token}">
-   <span class="lfshow-timg">${cardHTML(n.id,{nft:true,token:n.token})}</span>
+   <span class="lfshow-timg">${cardHTML(n.id,{nft:true,token:n.token,small:true})}</span>
    <span class="lfshow-tname">${CARDS[n.id].name.split(/[\s,]/)[0]}</span>
    <span class="lfshow-ttok">#${String(n.token).padStart(4,"0")}</span>
    ${i===eqIdx?'<span class="lfshow-tsel">EQUIPPED</span>':i===lfShowSel?'<span class="lfshow-tsel prev">PREVIEW</span>':""}</button>`).join("")
@@ -16169,7 +16172,7 @@ function renderProfile(){
  if(S.profTab==="nft"){
   body=nftCase+`<div class="panel"><h3>My NFT Collection — ${S.nfts.length} NFT</h3>
    <p>NFTs are the highest tier only (UR), 3 cards per series, full-art action artwork with animated rainbow foil and sparkle effects. NFT holders stake $AEGIS in Predictions and win token + Gems 2x (owned Fusion NFT 4x; rental 2x, cap 500 Gems/day).</p>
-   ${S.nfts.length?`<div class="nftgrid">${mascotFirstNfts(S.nfts).map(n=>`<div class="slot" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}"><span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join("")}</div>`
+   ${S.nfts.length?`<div class="nftgrid">${mascotFirstNfts(S.nfts).map(n=>`<div class="slot" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}"><span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token,true)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join("")}</div>`
     :`<button class="bigbtn" data-lf-style="margin:14px 0 0;width:100%" data-lf-onclick="h99">Gacha Box</button>`}
   </div>
   <div class="panel"><h3>LiteForge Testnet</h3><p>${S.wallet&&S.wallet.linked?`Wallet linked: <b>${esc(S.wallet.addr)}</b> (chain 4441). Combine ${LF_CFG.combineRequired??"…"} UR copies to mint a real testnet NFT.`:"Wallet not connected yet. Connect your EVM wallet on LitVM LiteForge testnet (chain 4441) to link it and mint combine NFTs."} $AEGIS balance (in-game): <b>${AEGIS_IC} ${fmtLedgerAegis(S.token)}</b> · net $AEGIS from Predictions: <b>${AEGIS_IC} ${fmtLedgerAegis(S.predAegisEarned||0)}</b>.</p>
