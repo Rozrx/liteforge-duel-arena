@@ -321,6 +321,77 @@ function lfConfirm(msg,okLabel,noLabel){
   ov.onclick=e=>{if(e.target===ov)done(false)};
  });
 }
+/* lf-custom-select-25des (Bos 25 Des 07:38 screenshot Fusion):
+   popup <select> native Android (kotak cokelat polos) tidak cocok
+   dengan game — SEMUA pilihan (Deck sort, Swap, Liquidity, Fusion
+   NFT material, Player Rent) sekarang tombol + bottom-sheet custom
+   navy-emas yang sama. Logika pilihan lama dipertahankan persis:
+   tiap call-site mendaftarkan opsi + apply() yang menjalankan aksi
+   yang sama seperti handler onchange lama. */
+const LF_PICK={};
+function lfSelHTML(id,spec){
+ LF_PICK[id]=spec;
+ const cur=spec.options.find(o=>String(o.v)===String(spec.value))||spec.options[0]||{label:"—"};
+ const args=encodeURIComponent(JSON.stringify([id]));
+ return `<button type="button" class="lf-sel ${spec.cls||""}" id="${esc(id)}" ${spec.disabled?"disabled":""}`
+  +` aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(spec.aria||spec.title||"Choose")}: ${esc(cur.label)}"`
+  +` data-lf-onclick="h328" data-lf-args-click="${args}">`
+  +(cur.icon?`<img class="lf-sel-ic" src="${esc(cur.icon)}" alt="" loading="lazy">`:"")
+  +`<span class="lf-sel-lab">${esc(cur.label)}</span>`
+  +(spec.disabled?"":`<span class="lf-sel-chev" aria-hidden="true">▾</span>`)+`</button>`;
+}
+function lfSelSync(id,v){
+ const spec=LF_PICK[id];if(!spec)return;
+ const opt=spec.options.find(o=>String(o.v)===String(v));if(!opt)return;
+ spec.value=opt.v;
+ const btn=document.getElementById(id);
+ if(btn){const lab=btn.querySelector(".lf-sel-lab");if(lab)lab.textContent=opt.label}
+}
+function lfPickClose(){
+ const ov=document.getElementById("lfpick");
+ if(ov){ov.classList.remove("on");ov.innerHTML=""}
+ document.removeEventListener("keydown",lfPickKey);
+}
+function lfPickKey(e){if(e.key==="Escape")lfPickClose()}
+function lfPickOpen(id){
+ const spec=LF_PICK[id];if(!spec||spec.disabled)return;
+ sfx("click");
+ let ov=document.getElementById("lfpick");
+ if(!ov){ov=document.createElement("div");ov.id="lfpick";document.body.appendChild(ov)}
+ ov.className="lfpick-ov";
+ const rows=spec.options.map((o,i)=>{
+  const on=String(o.v)===String(spec.value);
+  const args=encodeURIComponent(JSON.stringify([id,i]));
+  return `<button type="button" class="lfpick-opt${on?" on":""}" role="option" aria-selected="${on}"`
+   +` data-lf-onclick="h329" data-lf-args-click="${args}">`
+   +(o.icon?`<img class="lfpick-ic${o.card?" card":""}" src="${esc(o.icon)}" alt="" loading="lazy">`
+     :`<span class="lfpick-dot" aria-hidden="true">${esc(o.badge||"◆")}</span>`)
+   +`<span class="lfpick-txt"><b>${esc(o.label)}</b>${o.sub?`<small>${esc(o.sub)}</small>`:""}</span>`
+   +`<span class="lfpick-radio" aria-hidden="true">${on?"✓":""}</span></button>`}).join("");
+ ov.innerHTML=`<div class="lfpick-sheet" role="listbox" aria-label="${esc(spec.title||"Choose")}">`
+  +`<div class="lfpick-grab" aria-hidden="true"></div>`
+  +`<div class="lfpick-head"><div><h3>${esc(spec.title||"Choose")}</h3>`
+  +(spec.sub?`<p>${esc(spec.sub)}</p>`:"")+`</div>`
+  +`<button type="button" class="lfpick-x" aria-label="Close" data-lf-onclick="h330">✕</button></div>`
+  +`<div class="lfpick-list">${rows}</div></div>`;
+ ov.onclick=e=>{if(e.target===ov)lfPickClose()};
+ ov.classList.remove("on");void ov.offsetWidth;ov.classList.add("on");
+ document.addEventListener("keydown",lfPickKey);
+ const on=ov.querySelector(".lfpick-opt.on")||ov.querySelector(".lfpick-opt");
+ if(on)on.scrollIntoView({block:"nearest"});
+}
+function lfPickChoose(id,idx){
+ const spec=LF_PICK[id];if(!spec)return;
+ const opt=spec.options[Number(idx)];if(!opt)return;
+ spec.value=opt.v;
+ const btn=document.getElementById(id);
+ if(btn){const lab=btn.querySelector(".lf-sel-lab");if(lab)lab.textContent=opt.label;
+  btn.setAttribute("aria-label",(spec.aria||spec.title||"Choose")+": "+opt.label);
+  const ic=btn.querySelector(".lf-sel-ic");
+  if(ic&&opt.icon)ic.src=opt.icon;else if(ic&&!opt.icon)ic.remove()}
+ lfPickClose();sfx("click");
+ if(spec.apply)spec.apply(opt);
+}
 /* sound */
 let AC=null;
 function sfxSynth(kind){if(!S.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;
@@ -1565,10 +1636,14 @@ function buildScreens(){
     <div class="decksec">YOUR CARDS <small id="deckowned">tap to view</small></div>
     <div class="decktools">
      <label class="decksearch">⌕<input id="decksearch" type="search" placeholder="Search card name…" autocomplete="off" data-lf-oninput="h38"></label>
-     <select class="decksort" id="decksort" aria-label="Sort cards" data-lf-onchange="h39">
-      <option value="atk">Sort: ATK</option><option value="name">Sort: Name</option>
-      <option value="rarity">Sort: Rarity</option><option value="level">Sort: Level</option>
-     </select>
+     ${lfSelHTML("decksort",{cls:"decksort",title:"Sort cards",aria:"Sort cards",
+       sub:"Order inside each series — LITVM Mascot stays on top",
+       value:S.deckSortMode||"atk",
+       options:[{v:"atk",label:"Sort: ATK",sub:"Highest ATK first",badge:"⚔"},
+        {v:"name",label:"Sort: Name",sub:"A to Z",badge:"A"},
+        {v:"rarity",label:"Sort: Rarity",sub:"UR first, then SR, then R",badge:"◆"},
+        {v:"level",label:"Sort: Level",sub:"Highest Level first",badge:"Lv"}],
+       apply:o=>{S.deckSortMode=o.v;renderDeckGrid()}})}
     </div>
     <div class="tabs decktabs" id="deckfilter">${[["all","All"],["monster","Monsters"],["spell","Spells"],["trap","Traps"]].map(([k,l])=>`<button data-f="${k}" data-lf-onclick="h40" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}">${l}</button>`).join("")}</div>
     <div class="deckgrid" id="deckgrid"></div>
@@ -3378,18 +3453,26 @@ function lfFmtUnits(v,dec,maxFrac){v=BigInt(v);const base=10n**BigInt(dec);
  if(f.length>(maxFrac||6))f=f.slice(0,maxFrac||6).replace(/0+$/,"");
  return (v/base).toLocaleString("en-US")+(f?"."+f:"")}
 function lfDexLive(){return !/^0x0+$/.test(LF_DEX)}
+function lfTokenOpts(order){
+ const meta={zkLTC:{label:"zkLTC",sub:"LitVM testnet · gas token",icon:"assets/coin-litvm.webp"},
+  AEGIS:{label:"AEGIS",sub:"LiteForge game token",icon:"assets/aegis-token-v2.jpg?v=20261220c"}};
+ return (order||["zkLTC","AEGIS"]).map(s=>({v:s,...meta[s]}));
+}
 function lfSwapCardHTML(){
- const opts=sel=>["zkLTC","AEGIS"].map(s=>`<option value="${s}" ${s===sel?"selected":""}>${s}</option>`).join("");
  return `<div class="wx-sec">SWAP · LiteForge DEX</div><div class="wx-card" id="lf-swap-card">
   <div class="wx-labrow"><label>FROM</label><span class="wx-out" id="lf-swap-rate"></span></div>
   <div class="wx-inrow"><input id="lf-swap-amount" type="number" inputmode="decimal" min="0" step="any" value="0.001" aria-label="Swap amount" data-lf-oninput="h280">
-   <select id="lf-swap-from" aria-label="From token" data-lf-onchange="h281">${opts(lfSwapFrom)}</select></div>
+   ${lfSelHTML("lf-swap-from",{cls:"lf-token-sel",title:"Swap from",aria:"From token",
+     sub:"Token you pay with",value:lfSwapFrom,options:lfTokenOpts(),
+     apply:o=>{lfSwapFrom=o.v;lfSwapQuoteUpdate()}})}</div>
   <div class="lf-swap-pcts" id="lf-swap-pcts">${lfSwapPctsHTML()}</div>
   <p class="wx-limit" id="lf-swap-bal-note"></p>
   <button type="button" class="wx-max lf-flip" data-lf-onclick="h282" aria-label="Flip swap direction">⇅ FLIP</button>
   <div class="wx-labrow"><label>TO (estimated)</label><span class="wx-out" id="lf-swap-out">—</span></div>
   <div class="wx-inrow"><input id="lf-swap-toamount" type="text" readonly value="" aria-label="Estimated receive">
-   <select id="lf-swap-to" aria-label="To token" data-lf-onchange="h283">${opts(lfSwapTo)}</select></div>
+   ${lfSelHTML("lf-swap-to",{cls:"lf-token-sel",title:"Swap to",aria:"To token",
+     sub:"Token you receive (estimated)",value:lfSwapTo,options:lfTokenOpts(),
+     apply:o=>{lfSwapTo=o.v;lfSwapQuoteUpdate()}})}</div>
   <p class="wx-limit" id="lf-swap-info">${lfDexLive()?"LiteForge DEX pool · fee 1% (0.3% treasury, 0.7% LP) · slippage max 0.5% · your own wallet signs":"LiteForge DEX is being deployed on testnet — swap opens as soon as the pool is seeded."}</p>
   <p class="wx-limit">ZKUSDC does not have a LiteForge pool yet — only AEGIS ⇄ zkLTC trades here for now.</p>
   <button class="wx-primary" id="lf-swap-btn" data-lf-onclick="h284" disabled>SWAP</button>
@@ -3768,7 +3851,6 @@ function lfLpRemoveInput(v){
  lfLpPaintRemove();
 }
 function lfAddLpHTML(){
- const opts=sel=>["AEGIS","zkLTC"].map(x=>`<option value="${x}" ${x===sel?"selected":""}>${x}</option>`).join("");
  const head=`<div class="lf-addlp-head"><div><h3>${lfLpMode==="remove"?"Remove Liquidity":"Add Liquidity"}</h3><small>AEGIS / zkLTC · LiteForge DEX · fee 1%</small></div>
    <button type="button" class="lf-addlp-close" data-lf-onclick="h311" aria-label="Close liquidity">✕</button></div>
   ${lfLpModeTabsHTML()}`;
@@ -3780,13 +3862,16 @@ function lfAddLpHTML(){
   ${head}
   <div class="wx-labrow"><label>TOP</label><span class="wx-out" id="lf-lp-top-bal">${esc(lfLpBalText(lfLpTop))}</span></div>
   <div class="wx-inrow lf-lp-inrow"><input id="lf-lp-top-amount" type="number" inputmode="decimal" min="0" step="any" placeholder="${lfLpTop} amount" aria-label="Top liquidity amount" data-lf-oninput="h294">
-   <select id="lf-lp-top-token" aria-label="Top token" data-lf-onchange="h295">${opts(lfLpTop)}</select></div>
+   ${lfSelHTML("lf-lp-top-token",{cls:"lf-token-sel",title:"Top token",aria:"Top token",
+     sub:"Bottom token follows the pool ratio",value:lfLpTop,options:lfTokenOpts(["AEGIS","zkLTC"]),
+     apply:o=>{lfLpTop=o.v;renderExchange();lfPoolListLoad()}})}</div>
   <div class="lf-swap-pcts" id="lf-lp-pcts">${lfLpPctsHTML()}</div>
   <p class="wx-limit" id="lf-lp-bal-note"></p>
   <button type="button" class="wx-max lf-flip lf-lp-flip" data-lf-onclick="h296" aria-label="Switch liquidity tokens">⇅ SWITCH</button>
   <div class="wx-labrow"><label>BOTTOM (auto · pool ratio)</label><span class="wx-out" id="lf-lp-bottom-bal">${esc(lfLpBalText(lfLpBottom()))}</span></div>
   <div class="wx-inrow lf-lp-inrow"><input id="lf-lp-bottom-amount" type="text" readonly placeholder="${lfLpBottom()} amount" aria-label="Bottom liquidity amount">
-   <select id="lf-lp-bottom-token" aria-label="Bottom token" disabled>${opts(lfLpBottom())}</select></div>
+   ${lfSelHTML("lf-lp-bottom-token",{cls:"lf-token-sel",title:"Bottom token",aria:"Bottom token",
+     disabled:true,value:lfLpBottom(),options:lfTokenOpts(["AEGIS","zkLTC"])})}</div>
   <p class="wx-limit">Fee 1% shared with LP · LP shares in the DEX contract · remove anytime · your own wallet signs</p>
   <button class="wx-primary" data-lf-onclick="h285">ADD LIQUIDITY</button>
   <p class="wx-err" id="lf-lp-err" role="alert"></p></div>`;
@@ -3867,12 +3952,13 @@ function lfPoolCardHTML(){
    </div>`:""}
   <div class="lf-liq-tabs" role="tablist" aria-label="Pool categories">${tabs}</div>
   <div class="lf-liq-sortrow">
-   <label class="lf-liq-sort"><span>Sort</span>
-    <select id="lf-liq-sort" aria-label="Sort pools" data-lf-onchange="h304">
-     <option value="rewards" ${lfPoolSort==="rewards"?"selected":""}>24h rewards</option>
-     <option value="tvl" ${lfPoolSort==="tvl"?"selected":""}>TVL</option>
-     <option value="fee" ${lfPoolSort==="fee"?"selected":""}>Fee · lowest</option>
-    </select></label>
+   <div class="lf-liq-sort"><span>Sort</span>
+    ${lfSelHTML("lf-liq-sort",{cls:"lf-liq-sel",title:"Sort pools",aria:"Sort pools",
+      value:lfPoolSort,
+      options:[{v:"rewards",label:"24h rewards",sub:"Highest LP fees first",badge:"◆"},
+       {v:"tvl",label:"TVL",sub:"Deepest pool first",badge:"◈"},
+       {v:"fee",label:"Fee · lowest",sub:"Cheapest swap fee first",badge:"%"}],
+      apply:o=>{lfPoolSort=o.v;lfPoolPaintList()}})}</div>
    <div class="lf-liq-apr" role="group" aria-label="APR mode">
     <button type="button" class="${lfPoolApr==="max"?"on":""}" data-lf-onclick="h305"
      data-lf-args-click="${encodeURIComponent(JSON.stringify(["max"]))}" aria-pressed="${lfPoolApr==="max"}">Max APR</button>
@@ -5665,11 +5751,27 @@ function fusionCombineHTML(){
    const urSel=urOwned.find(n=>n.token===wantTok&&(!wantCon||n.contract===wantCon))||urOwned[0];
    const readyNeo=!order&&urOwned.length>0&&lv4Total>=2&&S.wallet&&S.wallet.linked;
    const urLine=urOwned.length
-    ?`✓ UR Mascot NFT <select data-lf-onchange="h120" data-lf-args-change="${encodeURIComponent(JSON.stringify([String(fid),"ur",String(fid),"ur"]))}">`+
-      urOwned.map(n=>`<option value="${n.token}" data-contract="${n.contract||""}" ${urSel&&urSel.token===n.token&&urSel.contract===n.contract?"selected":""}>${CARDS[n.id].name.split(",")[1]?.trim()||CARDS[n.id].name} #${n.token}</option>`).join("")+`</select>`
+    ?`✓ UR Mascot NFT `+lfSelHTML("fusion-"+fid+"-ur",{cls:"lf-fusion-sel",
+      title:"UR Mascot NFT to burn",aria:"UR Mascot NFT to burn",
+      sub:"This NFT is burned for the Neo Fusion NFT",
+      value:urSel?urSel.token+"|"+(urSel.contract||""):"",
+      options:urOwned.map(n=>({v:n.token+"|"+(n.contract||""),
+       label:(CARDS[n.id].name.split(",")[1]?.trim()||CARDS[n.id].name)+" #"+n.token,
+       sub:"UR LITVM Mascot NFT · will be burned",
+       icon:cardFaceSrc(n.id),card:true,token:n.token,contract:n.contract||""})),
+      apply:o=>{LF_FUSION.sel[fid+":ur"]=Number(o.token);
+       LF_FUSION.sel[fid+":urc"]=o.contract}})
     :`<span data-lf-style="color:#ff9d9d">✕ 1 UR LITVM Mascot NFT</span>`;
-   const lv4Sel=(key,cur)=>`<select data-lf-onchange="h120" data-lf-args-change="${encodeURIComponent(JSON.stringify([String(fid),key,String(fid),key]))}">`+
-    NEO_FORGE_LV4_IDS.map((id,i)=>`<option value="${i}" ${cur===id?"selected":""}>${CARDS[id].name.split(",")[1]?.trim()||CARDS[id].name} ×${S.owned[id]||0}</option>`).join("")+`</select>`;
+   const lv4Sel=(key,cur)=>lfSelHTML("fusion-"+fid+"-"+key,{cls:"lf-fusion-sel",
+    title:"Lv.4 Mascot card to burn",aria:"Lv.4 Mascot card to burn",
+    sub:"This card copy is burned for the Neo Fusion NFT",
+    value:NEO_FORGE_LV4_IDS.indexOf(cur),
+    options:NEO_FORGE_LV4_IDS.map((id,i)=>({v:i,
+     label:(CARDS[id].name.split(",")[1]?.trim()||CARDS[id].name)+" ×"+(S.owned[id]||0),
+     sub:"Lv.4 · ATK "+CARDS[id].atk+" · you own "+(S.owned[id]||0),
+     icon:cardFaceSrc(id),card:true})),
+    apply:o=>{LF_FUSION.sel[fid+":"+key]=Number(o.v);
+     LF_FUSION.sel[fid+":"+key+"c"]=undefined}});
    const lv4Line=lv4Total>=2
     ?`✓ 2 Lv.4 Mascot cards ${lv4Sel("lv4a",picks[0])} + ${lv4Sel("lv4b",picks[1])}`
     :`<span data-lf-style="color:#ff9d9d">✕ 2 Lv.4 LITVM Mascot cards (have ${lv4Total})</span>`;
@@ -5695,8 +5797,17 @@ function fusionCombineHTML(){
   const matLine=mats.map((m,i)=>{
    if(!owned[i].length)return `<span data-lf-style="color:#ff9d9d">✕ ${CARDS[m].name.split(",")[0]} NFT</span>`;
    if(owned[i].length===1)return `✓ ${CARDS[m].name.split(",")[0]} NFT #${owned[i][0].token}`;
-   return `✓ ${CARDS[m].name.split(",")[0]} <select data-lf-onchange="h120" data-lf-args-change="${encodeURIComponent(JSON.stringify([String(fid),String(i),String(fid),String(i)]))}">`+
-    owned[i].map(n=>`<option value="${n.token}" data-contract="${n.contract||""}" ${sel[i]&&sel[i].token===n.token?"selected":""}>#${n.token}</option>`).join("")+`</select>`;
+   return `✓ ${CARDS[m].name.split(",")[0]} `+lfSelHTML("fusion-"+fid+"-"+i,
+    {cls:"lf-fusion-sel",title:CARDS[m].name.split(",")[0]+" NFT to burn",
+     aria:CARDS[m].name.split(",")[0]+" NFT to burn",
+     sub:"This NFT is burned for the Fusion NFT",
+     value:sel[i]?sel[i].token+"|"+(sel[i].contract||""):"",
+     options:owned[i].map(n=>({v:n.token+"|"+(n.contract||""),
+      label:"#"+n.token,
+      sub:CARDS[m].name.split(",")[0]+" NFT · will be burned",
+      icon:cardFaceSrc(m),card:true,token:n.token,contract:n.contract||""})),
+     apply:o=>{LF_FUSION.sel[fid+":"+i]=Number(o.token);
+      LF_FUSION.sel[fid+":"+i+"c"]=o.contract}});
   }).join(" &nbsp;+&nbsp; ");
   const orderLine=order?`<small data-lf-style="color:#ffe9a8">In progress · ${order.materials.filter(m=>m.burned).length}/2 burned</small>`:"";
   const refundTxt=order?((order.costCurrency==="aegis"?(order.cost??cost).toLocaleString("en-US")+" AEGIS":(order.cost??100)+" Coin")):"";
@@ -6170,7 +6281,7 @@ function renderDeck(){
  duel.textContent=ready?"DUEL · THIS DECK":total<20?"ADD "+(20-total)+" MORE":"REMOVE "+(total-30);
  const _own=$("#deckowned");if(_own)_own.textContent=BASE_CARD_IDS.filter(id=>S.owned[id]>0).length+" owned · tap to view";
  const _si=$("#decksearch");if(_si&&_si.value!==(S.deckSearch||""))_si.value=S.deckSearch||"";
- const _so=$("#decksort");if(_so)_so.value=S.deckSortMode||"atk";
+ lfSelSync("decksort",S.deckSortMode||"atk");
  renderDeckGrid();
 }
 function renderDeckGrid(){
@@ -6753,7 +6864,7 @@ async function rentNft(id){
    NFT terkunci LiteForgeRentEscrow; pemilik terima 80% cair
    harian, penyewa manfaat 2x/cap 500 seperti rent treasury. */
 let PLAYERRENT={listings:[],eligibility:null,candidates:[],rentals:[],
- loaded:false,busy:false};
+ loaded:false,busy:false,selKey:null};
 function rentModeTabs(){
  const mode=NFTRENT.mode||"treasury";
  return `<div class="rentmode" role="tablist" aria-label="Rent source">
@@ -6797,15 +6908,30 @@ async function renderPlayerRent(){
     ${can?`data-lf-onclick="h318" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}"`:""}>${label}</button>
   </div>`};
  const cand=[...(PLAYERRENT.candidates||[])].sort((a,b)=>cardPackRank(a.cardId)-cardPackRank(b.cardId));
- const first=cand[0];
- const defPrices=first&&first.fusion?{1:25,7:125,30:400}:{1:10,7:50,30:150};
+ const candKey=c=>(c.contractAddress||"")+"|"+c.tokenId+"|"+c.cardId;
+ const chosen=cand.find(c=>candKey(c)===PLAYERRENT.selKey)||cand[0];
+ if(chosen)PLAYERRENT.selKey=candKey(chosen);
+ const defPrices=chosen&&chosen.fusion?{1:25,7:125,30:400}:{1:10,7:50,30:150};
  const rentOut=el.eligible&&el.slots>0&&cand.length?`
   <div class="prentform">
    <b>◈ RENT OUT MY NFT</b>
    <p>You own <b>${el.totalNfts} NFTs</b> (${el.walletNfts} in wallet). One stays with you as your holder NFT — you can rent out <b>${el.slots}</b> more. You receive <b>80%</b> of the price, released daily. The NFT locks in the rent escrow contract and gives you no holder benefit while rented.<br><b>Minimum price = Treasury Rent:</b> ordinary 10 / 50 / 150 AEGIS, Fusion 25 / 125 / 400 AEGIS for 1 / 7 / 30 days. Player Rent cannot be cheaper than Treasury Rent.</p>
    <label>Choose NFT</label>
-   <select id="prent-token">${cand.map((c,i)=>
-    `<option value="${i}">${esc(CARDS[c.cardId].name.split(",")[0])} NFT #${c.tokenId}${c.fusion?" · Fusion":""}</option>`).join("")}</select>
+   ${lfSelHTML("prent-token",{cls:"lf-prent-sel",title:"Choose NFT to rent out",
+     aria:"Choose NFT",sub:"Locks in rent escrow while listed/rented",
+     value:chosen?candKey(chosen):"",
+     options:cand.map(c=>({v:candKey(c),
+      label:(CARDS[c.cardId].name.startsWith("LITVM Mascot,")
+       ?CARDS[c.cardId].name.split(",")[1].trim()
+       :CARDS[c.cardId].name.split(",")[0])+" NFT #"+c.tokenId+(c.fusion?" · Fusion":""),
+      sub:(c.fusion?"Fusion NFT":"NFT")+" · minimum 1/7/30 days: "
+       +(c.fusion?"25 / 125 / 400":"10 / 50 / 150")+" AEGIS",
+      icon:cardFaceSrc(c.cardId),card:true,fusion:!!c.fusion})),
+     apply:o=>{PLAYERRENT.selKey=o.v;
+      const floor=o.fusion?{1:25,7:125,30:400}:{1:10,7:50,30:150};
+      for(const d of [1,7,30]){const inp=$("#prent-price-"+d);
+       if(inp){inp.min=floor[d];
+        if(!(Number(inp.value)>=floor[d]))inp.value=floor[d]}}}})}
    <div class="prentprices">
     ${[1,7,30].map(d=>`<label>${d} DAY${d===1?"":"S"} · AEGIS
      <input id="prent-price-${d}" inputmode="decimal" min="${defPrices[d]}" value="${defPrices[d]}" autocomplete="off"></label>`).join("")}
@@ -6882,8 +7008,12 @@ async function rentPlayerNft(listingId){
 async function rentOutMyNft(){
  if(PLAYERRENT.busy)return;
  if(lfGuestBlock("rent out NFTs"))return;
- const sel=$("#prent-token");
- const cand=PLAYERRENT.candidates[sel?Number(sel.value):0];
+ /* lf-custom-select: pilihan disimpan sebagai identitas NFT
+    (kontrak|token|kartu), bukan index — daftar tampil terurut
+    maskot dulu, index lama bisa menunjuk NFT yang salah. */
+ const cand=(PLAYERRENT.candidates||[]).find(c=>
+  (c.contractAddress||"")+"|"+c.tokenId+"|"+c.cardId===PLAYERRENT.selKey)
+  ||(PLAYERRENT.candidates||[])[0];
  if(!cand){toast("Pick an NFT first");sfx("error");return}
  const prices={};
  for(const d of [1,7,30]){

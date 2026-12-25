@@ -324,6 +324,9 @@ h324:function(event,__a){claimPrizeToWallet()},
 h325:function(event,__a){lfTransferValidate()},
 h326:function(event,__a){lfToggleBuildSeries()},
 h327:function(event,__a){autoBuildDeck(''+__a[0]+'')},
+h328:function(event,__a){lfPickOpen(''+__a[0]+'')},
+h329:function(event,__a){lfPickChoose(''+__a[0]+'',Number(__a[1]))},
+h330:function(event,__a){lfPickClose()},
 };
 var EVENTS=["click","input","change","keydown","error","pointermove","pointerleave","pointerup"];
 function applyStyle(el){
