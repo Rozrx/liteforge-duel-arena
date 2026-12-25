@@ -7964,7 +7964,8 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "litvm-neochampion":"litvm-neo-bersih1",
  "litvm-vanguard":"litvm-vanguard-bersih1",
  /* lf-holo-maskot-revamp7-25des (Bos 25 Des 07:19 "Ok lah" sesudah preview arena asli 3 zona): 7 hologram lama disamakan kartu revamp, transparan 512/320, nama baru anti-cache; ukuran serasi di HOLO_FIT. */
- "litvm-sovereign":"litvm-sovereign-revamp1",
+ /* lf-holo-sovereign-merah-25des (Bos 25 Des 21:14 "Ok" preview meja, 21:16 lanjut deploy): hologram Sovereign ikut kartu 001 merah kiriman Bos, transparan 512/320, nama baru anti-cache; ukuran tetap HOLO_FIT 1,20x. */
+ "litvm-sovereign":"litvm-sovereign-merah1",
  "litvm-tesseract":"litvm-tesseract-revamp1",
  "litvm-guardian":"litvm-guardian-revamp1",
  "litvm-runner":"litvm-runner-revamp1",
