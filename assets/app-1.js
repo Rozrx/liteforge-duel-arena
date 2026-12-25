@@ -7860,7 +7860,7 @@ async function lfWaitImgReady(im,ms){
    tetap ringan. Gagal muat HD = fallback holo biasa. */
 function lfFusionHdPreload(img){
  const im=new Image();im.decoding="async";im.alt="";
- im.src=A+"holo-hd/"+lfHoloImg(img)+".webp?v=neokristal-25des2045";
+ im.src=A+"holo-hd/"+lfHoloImg(img)+".webp?v=kembalikanholo-25des2134";
  if(im.decode)im.decode().catch(()=>{});
  return im}
 /* LP menghitung halus (easeOutCubic) untuk semua sumber perubahan LP,
@@ -7962,7 +7962,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "litvm-phantom":"litvm-phantom-ungu1",
  "litvm-stormcoin":"litvm-stormcoin-besar",
  "litvm-ember":"litvm-ember-bersih1",
- "litvm-neochampion":"litvm-neo-bersih1",
+ "litvm-neochampion":"litvm-neo-kembali1" /* lf-holo-neo-kembali-25des (Bos 25 Des 21:34 animasi summon hologram kembalikan): hologram Neo sebelum kristal, nama baru anti-cache */,
  "litvm-vanguard":"litvm-vanguard-bersih1",
  /* lf-holo-maskot-revamp7-25des (Bos 25 Des 07:19 "Ok lah" sesudah preview arena asli 3 zona): 7 hologram lama disamakan kartu revamp, transparan 512/320, nama baru anti-cache; ukuran serasi di HOLO_FIT. */
  /* lf-holo-sovereign-merah-25des (Bos 25 Des 21:14 "Ok" preview meja, 21:16 lanjut deploy): hologram Sovereign ikut kartu 001 merah kiriman Bos, transparan 512/320, nama baru anti-cache; ukuran tetap HOLO_FIT 1,20x. */
@@ -9450,7 +9450,7 @@ async function lfBigFusionSummon(id,side,zone,fx,host){
  sealFront.classList.add("front");
  const mon=document.createElement("img");mon.className="lf-bs-monster";
  mon.alt="";mon.decoding="sync";
- mon.src=A+"holo-hd/"+img+".webp?v=neokristal-25des2045";
+ mon.src=A+"holo-hd/"+img+".webp?v=kembalikanholo-25des2134";
  mon.onerror=()=>{mon.onerror=null;mon.src=A+"holo/"+img+".webp"};
  const banner=document.createElement("div");banner.className="lf-bs-banner";
  banner.innerHTML="<b></b><span></span>";
