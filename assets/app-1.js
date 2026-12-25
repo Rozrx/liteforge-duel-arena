@@ -614,10 +614,19 @@ function sfx(kind,big,activatedPopup){
  if(["lightning","fireball","bong"].includes(kind))sfxPremium(kind,big); /* summon+spell+trap+shield+flip/draw+heal+smoke: file saja, pendek bersih */
  const f=SFX_FILES[kind];if(!f){sfxSynth(kind);return}
  try{
-  let base=sfxCache[kind];
-  if(!base){base=new Audio("assets/audio/"+f[0]+".mp3");base.preload="auto";sfxCache[kind]=base}
-  const a=base.cloneNode();a.volume=f[1];
-  const pr=a.play();if(pr)pr.catch(()=>sfxSynth(kind));
+  /* lf-perf-hp-25des: pool Audio per FILE (maks 3), dipakai ulang
+     bergiliran. Dulu cloneNode() tiap bunyi = click-soft.mp3
+     terunduh ulang tiap go() (terukur 10->16 request). */
+  let pool=sfxCache[f[0]];
+  if(!pool){pool=[];sfxCache[f[0]]=pool}
+  let a=pool.find(x=>x.paused||x.ended);
+  if(!a&&pool.length<3){a=new Audio("assets/audio/"+f[0]+".mp3");a.preload="auto";pool.push(a)}
+  if(!a)a=pool[0];
+  a.volume=f[1];
+  try{a.currentTime=0}catch(e){}
+  const pid=(a._lfPlayId=(a._lfPlayId||0)+1);
+  const pr=a.play();
+  if(pr)pr.catch(err=>{if(a._lfPlayId===pid&&(!err||err.name!=="AbortError"))sfxSynth(kind)});
  }catch(e){sfxSynth(kind)}
 }
 /* Bos 19 Des malam: BGM Home lama dihapus — Home & duel sama-sama
@@ -950,9 +959,17 @@ function go(name,keepTab){
     memakai cache render, tapi duel/Home tidak menanggung ribuan
     node + ratusan gambar ter-decode dari Shop/Collection/dll. */
  if(name==="home")lfClearHeavyGrids();
+ /* lf-perf-hp-25des: keluar Shop/Cards/Deck grid beratnya
+    dikosongkan — dulu DOM tumbuh 770->4.996+ (terukur puncak
+    8.163 node) karena semua grid menumpuk hidup. Masuk lagi
+    render ulang dari state S yang utuh (go() render tujuan),
+    _lfHTML direset supaya lfSetHTML tidak mengira masih sama. */
+ if(_cur&&_cur.id==="scr-shop"&&name!=="shop")lfClearHeavyGrids(["#shopwrap"]);
+ if(_cur&&_cur.id==="scr-collection"&&name!=="collection")lfClearHeavyGrids(["#colgrid"]);
+ if(_cur&&_cur.id==="scr-deck"&&name!=="deck")lfClearHeavyGrids(["#deckgrid"]);
 }
-function lfClearHeavyGrids(){
- for(const sel of["#shopwrap","#colgrid","#deckgrid","#mktbody"]){
+function lfClearHeavyGrids(sels){
+ for(const sel of(sels||["#shopwrap","#colgrid","#deckgrid","#mktbody"])){
   const el=$(sel);
   if(el&&el.firstChild){el.innerHTML="";el._lfHTML=null}}
 }
@@ -978,6 +995,16 @@ function refreshServerState(screen,force){
  }).catch(()=>{});
 }
 
+/* lf-perf-hp-25des: lfRefreshEcon dulu dipanggil sesudah daftar
+   Tournament tapi tidak pernah terdefinisi (terjaga typeof, jadi
+   saldo header tidak refresh). Sambungkan ke jalur yang ada:
+   syncGems lokal + fetch state server segar (applyServerState +
+   syncGems + badge Home di refreshServerState). */
+function lfRefreshEcon(){
+ try{syncGems()}catch(e){}
+ refreshServerState("tournament",true);
+}
+
 /* ================= PROFILE · MISSIONS · RANKING · STORY ================= */
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function syncProfile(){
@@ -997,11 +1024,11 @@ function profileBorderHTML(){return profileBorderOverlayHTML(activeProfileBorder
 /* lf-avatar-sinkron-23des: satu tampilan avatar+border NFT+frame
    kosmetik untuk popup Ranking, daftar Ranking, HUD PvP. */
 function avatarFrameHTML(src,border,frame,imgCls){
- const fr=["frame-silver","frame-gold","frame-prismatic"].includes(frame)?" "+frame:"";
+ const fr=["frame-mascot","frame-silver","frame-gold","frame-prismatic"].includes(frame)?" "+frame:"";
  return `<span class="lf-ava-wrap${border?" hasborder":""}${fr}"><img class="${imgCls}" src="${esc(src)}" alt="" data-lf-onerror="h142">${profileBorderOverlayHTML(border)}</span>`}
 function syncHomeBorder(){const b=document.querySelector("#scr-home .homeava");if(!b)return;
  b.classList.toggle("hasborder",!!activeProfileBorder());
- b.classList.remove("frame-silver","frame-gold","frame-prismatic");
+ b.classList.remove("frame-mascot","frame-silver","frame-gold","frame-prismatic");
  if(typeof myCosmetic==="function"&&myCosmetic("frame"))b.classList.add(myCosmetic("frame"));
  const old=b.querySelector(".profborderwrap");if(old)old.remove();
  const html=profileBorderHTML();if(html)b.insertAdjacentHTML("beforeend",html);
@@ -1520,21 +1547,37 @@ function heroShow(i,anim){
     slide dibuat SEKALI lalu crossfade opacity — anti kedap-kedip. */
  if(!el.dataset.slides){
   el.dataset.slides="1";
+  /* lf-perf-hp-25des (Bos: smooth tanpa bug): artwork carousel
+     tetap FULL-SIZE, tapi hanya slide aktif + berikutnya yang
+     src-nya terpasang. Dulu 10 artwork ±1,9MB semua terunduh+
+     decode saat boot HP (Home FPS 6-10 throttle 4x). Slide lain
+     src dipasang saat gilirannya mendekat (heroShow). */
   el.innerHTML=HERO_CARDS.map((id,k)=>{const c=CARDS[id];
-   return `<div class="heroslide"><img src="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k===0?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
+   return `<div class="heroslide"><img data-herosrc="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="eager" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
    +`<span class="herodots" id="herodots" aria-hidden="true">${HERO_CARDS.map(()=>"<i></i>").join("")}</span>`;
  }
+ const _himgs=el.querySelectorAll(".heroslide img");
+ const _hload=k=>{const im=_himgs[(k+HERO_CARDS.length)%HERO_CARDS.length];
+  if(im&&!im.getAttribute("src")&&im.dataset.herosrc)im.src=im.dataset.herosrc;
+  return im};
+ _hload(heroIdx);
  el.querySelectorAll(".heroslide").forEach((sl,k)=>sl.classList.toggle("on",k===heroIdx));
  /* Slide berikut dimuat+decode duluan selama slide ini tampil,
     jadi crossfade tidak kedip menunggu gambar (Bos 23 Des). */
- const nx=el.querySelectorAll(".heroslide img")[(heroIdx+1)%HERO_CARDS.length];
- if(nx){nx.loading="eager";if(nx.decode)nx.decode().catch(()=>{})}
+ const nx=_hload(heroIdx+1);
+ if(nx&&nx.decode)nx.decode().catch(()=>{})
  const d=document.getElementById("herodots");
  if(d)d.querySelectorAll("i").forEach((dot,k)=>dot.classList.toggle("on",k===heroIdx));
 }
 function heroStart(){
  const el=document.getElementById("herocard");if(!el||el.dataset.bound)return;
  el.dataset.bound="1";heroShow(0,false);
+ /* lf-perf-hp-25des: carousel pause total saat tab hidden,
+    jalan lagi saat kembali (interval lama hanya melewati tick). */
+ document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){if(heroTimer)clearInterval(heroTimer);heroTimer=null}
+  else if(document.getElementById("scr-home")?.classList.contains("on"))heroRestart();
+ });
  el.addEventListener("pointerdown",e=>{heroTouchX=e.clientX;heroSwiped=false});
  el.addEventListener("pointerup",e=>{
   if(heroTouchX===null)return;
@@ -4681,6 +4724,7 @@ const COSMETICS={
  "sleeve-dragonforge":{cat:"sleeve",name:"Eclipse Dragon",price:300,sub:"Dragonforge"},
  "arena-nebula":{cat:"arena",name:"Nebula Arena",price:400,sub:"Cosmic nebula on your half"},
  "arena-obsidian":{cat:"arena",name:"Obsidian Gold Arena",price:600,sub:"Black obsidian, gold veins"},
+ "frame-mascot":{cat:"frame",name:"Mascot Avatar Frame",price:200,sub:"Neo character · Silverchain ring"},
  "frame-silver":{cat:"frame",name:"Silver Avatar Frame",price:100,sub:"Clean silver ring"},
  "frame-gold":{cat:"frame",name:"Gold Avatar Frame",price:150,sub:"Classic gold ring"},
  "frame-prismatic":{cat:"frame",name:"Prismatic Avatar Frame",price:200,sub:"Rainbow prismatic ring"},
@@ -4755,7 +4799,7 @@ async function equipCosmetic(item,cat){
 function cosmeticPreviewHTML(item){
  if(item.startsWith("sleeve-"))return `<div class="cosprev sleeveprev"><div class="cardback sleeve-${item.replace("sleeve-","")}"></div></div>`;
  if(item.startsWith("arena-"))return `<div class="cosprev arenaprev ${item}"></div>`;
- if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="assets/icon-game-192.webp" alt=""></span></div>`;
+ if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="${item==="frame-mascot"?"assets/frame-mascot-neo.webp":"assets/icon-game-192.webp"}" alt=""></span></div>`;
  if(item.startsWith("emote-")){const pre=item==="emote-litvm"?"litvm-":"";return `<div class="cosprev emoteprev">${EMOTES.map(e=>`<img src="${emoteImg(pre+e[0])}" alt="${e[1]}">`).join("")}</div>`}
  if(PROFILE_BGS[item])return `<div class="cosprev profbgprev lf-profbg ${PROFILE_BGS[item].cls}">${profileBgFxHTML(item)}<span class="lf-profbg-prevname">${PROFILE_BGS[item].name}</span></div>`;
  return `<div class="cosprev"></div>`}
@@ -4763,7 +4807,7 @@ function cosmeticsShopHTML(){
  const owned=(S.cosmetics&&S.cosmetics.owned)||[];
  const sec=(cat,title,sub)=>{
   const items=Object.keys(COSMETICS).filter(k=>COSMETICS[k].cat===cat)
-   .sort((a,b)=>cat==="emote"?(a==="emote-litvm"?-1:b==="emote-litvm"?1:COSMETICS[a].price-COSMETICS[b].price):cat==="sleeve"?(a==="sleeve-mascot"?-1:b==="sleeve-mascot"?1:COSMETICS[a].price-COSMETICS[b].price):COSMETICS[a].price-COSMETICS[b].price);
+   .sort((a,b)=>cat==="emote"?(a==="emote-litvm"?-1:b==="emote-litvm"?1:COSMETICS[a].price-COSMETICS[b].price):cat==="sleeve"?(a==="sleeve-mascot"?-1:b==="sleeve-mascot"?1:COSMETICS[a].price-COSMETICS[b].price):cat==="frame"?(a==="frame-mascot"?-1:b==="frame-mascot"?1:COSMETICS[a].price-COSMETICS[b].price):COSMETICS[a].price-COSMETICS[b].price);
   const eq=myCosmetic(cat);
   const card=(item)=>{const c=COSMETICS[item],own=owned.includes(item),on=eq===item&&!(cat==="arena"&&myMat());
    const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
@@ -12391,7 +12435,7 @@ function resultRewardHTML(list){
  const items=(list||[]).filter(Boolean);
  if(!items.length)return "";
  return `<div class="resrewards">${items.map((c,i)=>
-  `<div class="resreward ${c.cls||""}" style="--rd:${i*0.16}s">
+  `<div class="resreward ${c.cls||""}" data-lf-style="--rd:${i*0.16}s">
     <span class="resrewardicon">${c.icon||""}</span>
     <b data-res-count="${Number(c.amount)||0}">+0</b>
     <small>${c.label}</small></div>`).join("")}</div>`;
@@ -12428,7 +12472,7 @@ function resultHTML(o){
   ${ranked&&o.rankUp?`<div class="resrankup">${tierLogo(o.rankUp,30)}<span>RANK UP!<small>You reached ${o.rankUp.name}</small></span></div>`:""}
   <div class="resprogress">
    <div class="resprogress-title">${ranked?"Rank Progress":"Level Progress"}</div>
-   <div class="resbar"><span data-res-bar data-from="${progFrom}" data-to="${progTo}" style="width:${progFrom}%"></span><i data-res-knob data-from="${progFrom}" data-to="${progTo}" style="left:${progFrom}%"></i></div>
+   <div class="resbar"><span data-res-bar data-from="${progFrom}" data-to="${progTo}" data-lf-style="width:${progFrom}%"></span><i data-res-knob data-from="${progFrom}" data-to="${progTo}" data-lf-style="left:${progFrom}%"></i></div>
    <p class="resrank">${ranked
      ?`Lv. ${o.level||playerLevel()} · <span data-res-rp data-from="${rpBefore}" data-to="${rpAfter}">${rpBefore.toLocaleString("en-US")}</span> RP (${rpDelta>=0?"+":""}${rpDelta})`
      :`Lv. ${o.level||playerLevel()} · EXP level only · no RP`}</p>

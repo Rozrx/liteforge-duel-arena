@@ -13317,6 +13317,7 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 .cosprev.arenaprev.arena-obsidian{background:linear-gradient(115deg,transparent 42%,rgba(232,193,90,.35) 48%,transparent 54%),linear-gradient(155deg,#17171c,#060607 60%,#101014)}
 .cosframe{display:inline-flex;border-radius:50%;padding:4px}
 .cosframe img{width:72px;height:72px;border-radius:50%;object-fit:cover;display:block}
+.cosframe.frame-mascot{background:linear-gradient(145deg,#f4f8ff,#8fd8ff 30%,#2456c8 58%,#dfe9f5 82%,#6fb7ff)}
 .cosframe.frame-silver{background:linear-gradient(145deg,#f4f6f8,#9aa5b1 55%,#e8edf2)}
 .cosframe.frame-gold{background:linear-gradient(145deg,#ffe9a8,#c9a24a 55%,#f4d67c)}
 .cosframe.frame-prismatic{background:conic-gradient(#ff6b6b,#ffd93d,#6bcb77,#4d96ff,#9d4edd,#ff6b6b)}
@@ -13337,9 +13338,11 @@ button:disabled,.cant[disabled]{opacity:.48!important;filter:grayscale(.45)!impo
 @media(min-width:768px){.cosgrid{grid-template-columns:repeat(3,1fr);gap:14px}
  .cosgrid .cosprev{height:116px}}
 @media(min-width:1181px){.cosgrid{grid-template-columns:repeat(4,1fr)}}
+.hud.frame-mascot .hava{border-color:#7dd3fc;box-shadow:0 0 0 2px rgba(125,211,252,.65),0 0 14px rgba(36,86,200,.55)}
 .hud.frame-silver .hava{border-color:#cfd8e3;box-shadow:0 0 0 2px rgba(207,216,227,.55)}
 .hud.frame-gold .hava{border-color:#e8c15a;box-shadow:0 0 0 2px rgba(232,193,90,.6),0 0 12px rgba(232,193,90,.45)}
 .hud.frame-prismatic .hava{border-color:#c084fc;box-shadow:0 0 0 2px rgba(192,132,252,.6),0 0 14px rgba(77,150,255,.55)}
+.profava.frame-mascot img{box-shadow:0 0 0 4px #7dd3fc,0 0 20px rgba(36,86,200,.6)}
 .profava.frame-silver img{box-shadow:0 0 0 4px #cfd8e3}
 .profava.frame-gold img{box-shadow:0 0 0 4px #e8c15a,0 0 18px rgba(232,193,90,.5)}
 .profava.frame-prismatic img{box-shadow:0 0 0 4px #c084fc,0 0 20px rgba(77,150,255,.6)}
@@ -14664,11 +14667,13 @@ body.fx-low .lf-profbg-fx i,body.fx-low .lf-profbg-fx::after{animation-duration:
 .lf-ava-wrap{position:relative;display:inline-flex;flex:none;line-height:0}
 .lf-ava-wrap>img:first-child{display:block}
 .lf-ava-wrap.hasborder>img:first-child{border-color:transparent!important}
+.lf-ava-wrap.frame-mascot>img:first-child{box-shadow:0 0 0 3px #7dd3fc,0 0 16px rgba(36,86,200,.55)}
 .lf-ava-wrap.frame-silver>img:first-child{box-shadow:0 0 0 3px #cfd8e3}
 .lf-ava-wrap.frame-gold>img:first-child{box-shadow:0 0 0 3px #e8c15a,0 0 14px rgba(232,193,90,.5)}
 .lf-ava-wrap.frame-prismatic>img:first-child{box-shadow:0 0 0 3px #c084fc,0 0 16px rgba(77,150,255,.55)}
 .lf-ava-wrap .profborderwrap{inset:-17%;width:134%;height:134%}
 .lf-hava-wrap{align-self:center}
+#scr-home .homeava.frame-mascot>img:first-child{box-shadow:0 0 0 3px #7dd3fc,0 0 16px rgba(36,86,200,.55)}
 #scr-home .homeava.frame-silver>img:first-child{box-shadow:0 0 0 3px #cfd8e3}
 #scr-home .homeava.frame-gold>img:first-child{box-shadow:0 0 0 3px #e8c15a,0 0 14px rgba(232,193,90,.5)}
 #scr-home .homeava.frame-prismatic>img:first-child{box-shadow:0 0 0 3px #c084fc,0 0 16px rgba(77,150,255,.55)}
@@ -16879,3 +16884,19 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
  #scr-home .hAhero .heroslide:not(.on) *{animation-play-state:paused!important}
  #scr-home .hAhero .heroslide:not(.on)::after{animation:none!important}
 }
+
+/* lf-perf-hp-25des (Bos 25 Des: game harus smooth lancar tanpa
+   bug): HP <=480px beban paint dipangkas, tampilan tetap sama
+   rasa — aurora ambient statis (gradien tetap, animasi mati),
+   box-shadow blur kartu grid Shop/Cards jadi ring datar 1px,
+   animasi layar tersembunyi pause eksplisit. Arena duel dan
+   artwork carousel Home full-size tidak disentuh. */
+@media(max-width:480px){
+ .lf-amb .aur{animation:none!important}
+ #scr-shop .shopcards .cell>.card,#scr-shop .nftgrid .cell>.card,
+ #scr-collection .gridcards .cell>.card,#scr-collection .nftgrid .cell>.card,
+ #scr-shop .products .product,#scr-shop .lfslab-sm{
+  box-shadow:0 0 0 1px rgba(255,201,94,.35)!important}
+}
+.screen:not(.on) *{
+ animation-play-state:paused!important}

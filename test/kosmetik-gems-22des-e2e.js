@@ -51,9 +51,9 @@ async function main() {
     { item: "arena-obsidian", requestId: rid() });
   ck("saldo kurang ditolak", r.status === 400 && /Not enough Gems/.test(r.data.error));
   r = await call("econ/cosmetics", "GET");
-  ck("harga server total 4100 tanpa coin flip, sleeve LitVM 250, emote LitVM 150", r.data.prices["sleeve-mascot"].price === 250 && r.data.prices["sleeve-cosmic"].price === 150 && r.data.prices["sleeve-litvm"].price === 250 &&
+  ck("harga server total 4300 tanpa coin flip, frame maskot 200, sleeve LitVM 250, emote LitVM 150", r.data.prices["frame-mascot"].price === 200 && r.data.prices["sleeve-mascot"].price === 250 && r.data.prices["sleeve-cosmic"].price === 150 && r.data.prices["sleeve-litvm"].price === 250 &&
     r.data.prices["arena-obsidian"].price === 600 &&
-    r.data.prices["emote-litvm"].price === 150 && r.data.prices["emote-pack"].price === 100 && Object.values(r.data.prices).reduce((a, b) => a + b.price, 0) === 4100 && !r.data.prices["coinflip-aegis"]);
+    r.data.prices["emote-litvm"].price === 150 && r.data.prices["emote-pack"].price === 100 && Object.values(r.data.prices).reduce((a, b) => a + b.price, 0) === 4300 && !r.data.prices["coinflip-aegis"]);
   // beri gems cukup lewat DB (simulasi pemain aktif)
   db._sqlite.prepare("UPDATE economy SET gems = 20000").run();
   r = await call("econ/cosmetic-buy", "POST",
