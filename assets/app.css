@@ -14499,8 +14499,9 @@ a[href*="/tx/"]{overflow-wrap:anywhere;word-break:break-all}
 .prentform select,.prentform input{width:100%;box-sizing:border-box;height:42px;border-radius:11px;border:1px solid rgba(255,210,130,.45);background:#06102e;color:#fff;padding:0 10px;font:700 14px var(--sans)}
 .prentprices{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .prentoutbtn{width:100%;height:44px!important;margin-top:12px;font-size:14px!important}
-.prentrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;padding:10px 12px;border-radius:13px;border:1px solid rgba(255,210,130,.35);background:#0a173d;color:#dbe6ff;font-size:12.5px;line-height:1.4}
-.prentrow .mktbtn{flex:none;height:34px;padding:0 12px;border-radius:10px;font-weight:900}
+.prentrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;padding:10px 12px;border-radius:13px;border:1px solid rgba(255,210,130,.35);background:#0a173d;color:#dbe6ff;font-size:12.5px;line-height:1.4;box-sizing:border-box;max-width:100%}
+.prentrow>span{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
+.prentrow .mktbtn{width:auto;flex:0 0 auto;height:34px;margin-top:0;padding:0 14px;border-radius:10px;font-weight:900;white-space:nowrap}
 @media(max-width:380px){.prentprices{gap:6px}.prentform input{padding:0 7px;font-size:13px}.rentmode button{font-size:12px}}
 
 /* lf-profile-backgrounds-23des (Bos "Ok coba"): konsep 2 full-artwork,
