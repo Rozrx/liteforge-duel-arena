@@ -4818,13 +4818,13 @@ const COSMETICS={
  "emote-pack":{cat:"emote",name:"Dragon Emote Pack",price:100,sub:"Chibi dragon emotes for duels"},
  "emote-litvm":{cat:"emote",name:"LitVM Emote Pack",price:150,sub:"Cartoon LitVM mascot emotes for duels"},
  /* lf-profile-backgrounds-23des (Bos "Ok coba"): konsep 2. */
- "profilebg-mascot":{cat:"profilebg",name:"Mascot Profile BG",price:400,sub:"Vanguard · Animated profile"},
+ "profilebg-mascot":{cat:"profilebg",name:"Mascot Profile BG",price:400,sub:"Neo · Animated profile"},
  "profilebg-olympus":{cat:"profilebg",name:"Olympus Throne",price:250,sub:"Animated profile"},
  "profilebg-dragonforge":{cat:"profilebg",name:"Dragonforge Abyss",price:400,sub:"Animated profile"},
  "profilebg-celestial":{cat:"profilebg",name:"Celestial Aegis",price:600,sub:"Animated profile"},
 };
 const PROFILE_BGS={
- "profilebg-mascot":{name:"Mascot Profile BG",img:"assets/profilebg-mascot-vanguard.webp",cls:"mascot"},
+ "profilebg-mascot":{name:"Mascot Profile BG",img:"assets/profilebg-mascot-neomat.webp",cls:"mascot"},
  "profilebg-olympus":{name:"Olympus Throne",img:"assets/home-olympus-v2.webp",cls:"olympus"},
  "profilebg-dragonforge":{name:"Dragonforge Abyss",img:"assets/field-dragon.webp",cls:"dragonforge"},
  "profilebg-celestial":{name:"Celestial Aegis",img:"assets/aegisprime.webp",cls:"celestial"}};
@@ -4888,7 +4888,7 @@ async function equipCosmetic(item,cat){
 function cosmeticPreviewHTML(item){
  if(item.startsWith("sleeve-"))return `<div class="cosprev sleeveprev"><div class="cardback sleeve-${item.replace("sleeve-","")}"></div></div>`;
  if(item.startsWith("arena-"))return `<div class="cosprev arenaprev ${item}"></div>`;
- if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="${item==="frame-mascot"?"assets/frame-mascot-neo.webp":"assets/icon-game-192.webp"}" alt=""></span></div>`;
+ if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="${item==="frame-mascot"?"assets/frame-mascot-neomat.webp":"assets/icon-game-192.webp"}" alt=""></span></div>`;
  if(item.startsWith("emote-")){const pre=item==="emote-litvm"?"litvm-":"";return `<div class="cosprev emoteprev">${EMOTES.map(e=>`<img src="${emoteImg(pre+e[0])}" alt="${e[1]}">`).join("")}</div>`}
  if(PROFILE_BGS[item])return `<div class="cosprev profbgprev lf-profbg ${PROFILE_BGS[item].cls}">${profileBgFxHTML(item)}<span class="lf-profbg-prevname">${PROFILE_BGS[item].name}</span></div>`;
  return `<div class="cosprev"></div>`}
