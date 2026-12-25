@@ -7561,7 +7561,15 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "litvm-stormcoin":"litvm-stormcoin-besar",
  "litvm-ember":"litvm-ember-bersih1",
  "litvm-neochampion":"litvm-neo-bersih1",
- "litvm-vanguard":"litvm-vanguard-bersih1"};
+ "litvm-vanguard":"litvm-vanguard-bersih1",
+ /* lf-holo-maskot-revamp7-25des (Bos 25 Des 07:19 "Ok lah" sesudah preview arena asli 3 zona): 7 hologram lama disamakan kartu revamp, transparan 512/320, nama baru anti-cache; ukuran serasi di HOLO_FIT. */
+ "litvm-sovereign":"litvm-sovereign-revamp1",
+ "litvm-tesseract":"litvm-tesseract-revamp1",
+ "litvm-guardian":"litvm-guardian-revamp1",
+ "litvm-runner":"litvm-runner-revamp1",
+ "litvm-knight":"litvm-knight-revamp1",
+ "litvm-anchor":"litvm-anchor-revamp1",
+ "litvm-sprout":"litvm-sprout-revamp1"};
 function lfHoloImg(img){return LF_HOLO_OVERRIDE[img]||img}
 function lfPreloadHolo(img,decodeNow,small){
  if(!img)return null;img=lfHoloImg(img);
@@ -7846,7 +7854,8 @@ function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
    dihitung dari kotak isi (alpha) tiap berkas holo/*.webp supaya semua
    monster sama tinggi visualnya, kakinya sejajar, badannya tepat di
    tengah kolom, dan lebarnya tidak lewat kotak hologramnya. */
-const HOLO_FIT={};
+/* lf-holo-maskot-revamp7-25des: faktor ukuran serasi pilihan Bos di arena asli 3 zona (001/004 besar, 015 besar, 014/016/018 kecil). */
+const HOLO_FIT={"litvm-sovereign":[1.12,0,-5.55],"litvm-tesseract":[1.12,0,-5.58],"litvm-guardian":[1,0,0],"litvm-runner":[0.9,0,4.49],"litvm-knight":[1.18,0,-8.37],"litvm-anchor":[1.02,0,-0.93],"litvm-sprout":[0.75,0,11.08]};
 /* lf-holo-audit-semua: zona kartu turun persisten antar-renderDuel;
    kelas DOM saja hilang saat baris zona digambar ulang, hologram+
    nameplate lalu muncul menimpa kartu besar yang masih turun. */
