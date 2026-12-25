@@ -58,13 +58,14 @@ async function main() {
   const bId = sq.prepare("SELECT id FROM users WHERE username='neofusb'").get().id;
   const cfg = await A("config", "GET");
   const conf = cfg.data.config || cfg.data;
-  ck("config: 5 Fusion, summon Neo 3 UR Mascot, forge NFT Neo belum dibuka",
+  ck("config: 5 Fusion, summon Neo 3 UR Mascot, forge NFT Neo dibuka (5 kartu termasuk Neo)",
     conf.fusionPack.cards.length === 5 &&
     conf.fusionPack.summonMaterials.neosilverchainchampion.join() ===
       "silverchainsovereign,voidcircuitphantom,stormcointitan" &&
-    conf.fusionCombine.cards.length === 4 &&
-    !conf.fusionCombine.cards.includes("neosilverchainchampion") &&
-    !conf.fusionCombine.recipes.neosilverchainchampion);
+    conf.fusionCombine.cards.length === 5 &&
+    conf.fusionCombine.cards.includes("neosilverchainchampion") &&
+    !!conf.fusionCombine.recipes.neosilverchainchampion &&
+    conf.fusionCombine.neoForge.aegisCost === 0);
   const inv = await A("pvp/invite/create", "POST", {});
   const joined = await B("pvp/invite/join", "POST", { code: inv.data.code });
   const mid = joined.data.view.matchId;
@@ -114,10 +115,10 @@ async function main() {
       .every(id => me().deck.includes(id)) &&
     !me().extra.includes("neosilverchainchampion"),
     JSON.stringify(r.data));
-  ck("tidak bisa menyerang giliran summon + return terjadwal giliran berikut",
+  ck("tidak bisa menyerang giliran summon + return terjadwal giliran pemilik berikutnya",
     me().monsters[1].attacked === true &&
     me().monsters[1].noAttackTurn === 5 &&
-    me().monsters[1].returnExtraTurn === 6);
+    me().monsters[1].returnExtraTurn === 7);
   r = await actA({ type: "endTurn" });
   ck("End Phase giliran summon: Neo belum balik, giliran lawan mulai",
     r.status === 200 && state().turnCount === 6 &&
@@ -139,11 +140,36 @@ async function main() {
     r.status === 200 && !state().pending &&
     foe().monsters[0].atkMod === 500, JSON.stringify(r.data));
   r = await actB({ type: "endTurn" });
-  ck("End Phase giliran berikutnya: Neo balik Extra Deck",
-    r.status === 200 && state().turnCount === 7 &&
-    !me().monsters.some(m => m?.id === "neosilverchainchampion") &&
-    me().extra.includes("neosilverchainchampion"),
+  ck("End Phase lawan: Neo belum balik, giliran pemilik berikutnya mulai",
+    r.status === 200 && state().turnCount === 7 && state().turnUser === aId &&
+    me().monsters[1]?.id === "neosilverchainchampion" &&
+    me().monsters[1].attacked === false,
     JSON.stringify(r.data));
+  r = await actA({ type: "battle" });
+  ck("Neo masuk Battle Phase giliran pemilik berikutnya", r.status === 200,
+    JSON.stringify(r.data));
+  const foeLpBefore = foe().lp;
+  r = await actA({ type: "attack", attacker: 1, target: 0 });
+  ck("Neo sempat menyerang sekali (3400 vs Pegasus 1700, lawan -1700 LP)",
+    r.status === 200 && foe().lp === foeLpBefore - 1700 &&
+    !foe().monsters[0] && me().monsters[1]?.id === "neosilverchainchampion",
+    JSON.stringify(r.data));
+  const foeLpBeforeTag = foe().lp;
+  const stTag = state();
+  stTag.players[aId].deck = [...Array(17).fill("pegasus"), "anchorchainhauler", "embercircuitrunner"];
+  sq.prepare("UPDATE pvp_matches SET state=? WHERE id=?").run(JSON.stringify(stTag), mid);
+  r = await actA({ type: "endTurn" });
+  ck("End Phase giliran pemilik berikutnya: Neo balik Extra Deck + tag-out Lv.4 Ember (burn 200)",
+    r.status === 200 && state().turnCount === 8 &&
+    !me().monsters.some(m => m?.id === "neosilverchainchampion") &&
+    me().extra.includes("neosilverchainchampion") &&
+    me().monsters[1]?.id === "embercircuitrunner" &&
+    me().monsters[1].attacked === true &&
+    foe().lp === foeLpBeforeTag - 200 &&
+    state().events.some(e => e.tagOutId === "embercircuitrunner" &&
+      /Special Summons/.test(e.msg || "")),
+    JSON.stringify(r.data));
+  r = await actB({ type: "endTurn" });
   const st = state();
   st.players[aId].monsters = [mon("silverchainsovereign"), mon("anchorchainhauler"), mon("embercircuitrunner")];
   st.players[aId].extraUsed = false;
@@ -152,7 +178,7 @@ async function main() {
     materials: [0, 1, 2], zone: 0 });
   ck("sesudah balik bisa Contact Fusion lagi dengan UR Mascot lain",
     r.status === 200 && me().monsters[0]?.id === "neosilverchainchampion" &&
-    me().monsters[0].returnExtraTurn === 8, JSON.stringify(r.data));
+    me().monsters[0].returnExtraTurn === 11, JSON.stringify(r.data));
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);
 }

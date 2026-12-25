@@ -9540,6 +9540,28 @@ function pvpSendFusionMaterials(p, zones, id) {
   }
   p.deck.push(...ids); pvpShuffle(p.deck);
 }
+function pvpTagOutLv4Index(state, pid) {
+  // lf-neo-vanguard-tagout-25des (Bos: tag-out Lv4 saat pulang):
+  // otomatis Lv.4 terbaik dari Deck ke zona yang sama — burn
+  // mematikan dulu, lalu Guardian yang bisa draw, lalu ATK/DEF
+  // + nilai efek summon. Token bukan kandidat.
+  const p = state.players[pid];
+  const foe = state.players[state.order.find((id) => id !== pid)];
+  const otherMascot = p.monsters.some((m) => m && m.faceup &&
+    CARD_INFO[m.id] && CARD_INFO[m.id].pack === "litvm");
+  let best = -1, bestScore = -Infinity;
+  p.deck.forEach((id, i) => {
+    const c = pvpCard(id);
+    if (!c || c.kind !== "monster" || c.lv !== 4 || id === "embertoken") return;
+    let score = c.atk + c.def / 10;
+    if (c.fx === "burn") score += foe.lp <= 200 ? 10000 : 200;
+    else if (c.fx === "brandguard" && otherMascot && p.deck.length > 1) score += 500;
+    else if (c.fx === "heal") score += 100;
+    else if (c.fx === "battleprotect") score += 400;
+    if (score > bestScore) { bestScore = score; best = i; }
+  });
+  return best;
+}
 function pvpProcessNeoReturns(state) {
   const returned = [];
   for (const pid of state.order) {
@@ -9547,20 +9569,39 @@ function pvpProcessNeoReturns(state) {
     p.monsters.forEach((m, i) => {
       if (!m || (m.id !== "neosilverchainchampion" && m.id !== "silverchainvanguard") ||
           m.returnExtraTurn !== state.turnCount) return;
+      // lf-neo-vanguard-balance-25des: pulang End Phase giliran pemilik
+      // berikutnya (sempat menyerang sekali, lalu tag-out Lv.4); jadwal
+      // lama +1 di duel aktif yang jatuh di End Phase lawan digeser
+      // satu giliran.
+      if (pid !== state.turnUser) { m.returnExtraTurn++; return; }
       pvpClearEquips(p, i); p.monsters[i] = null;
       if (m.id === "silverchainvanguard") {
-p.hand.push({ uid: state.uidSeq++, id: m.id });
+        p.hand.push({ uid: state.uidSeq++, id: m.id });
       } else {
         p.extra = Array.isArray(p.extra) ? p.extra : [];
         if (!p.extra.includes(m.id)) p.extra.push(m.id);
       }
-      returned.push({ pid, id: m.id, zone: i });
+      const di = pvpTagOutLv4Index(state, pid);
+      let tagOutId = null, fxMsg = null;
+      if (di >= 0) {
+        tagOutId = p.deck.splice(di, 1)[0];
+        const zi = pvpPlaceMonster(p, tagOutId, "atk", state.turnCount, i);
+        if (zi >= 0) {
+          p.monsters[zi].attacked = true;
+          p.monsters[zi].noAttackTurn = state.turnCount;
+        }
+        fxMsg = pvpSummonFx(state, pid, tagOutId);
+      }
+      returned.push({ pid, id: m.id, zone: i, tagOutId, fxMsg });
     });
   }
   for (const r of returned)
     pvpEvent(state, "effect", r.pid, r.id,
-      `${pvpCard(r.id).name} returns to the ${r.id === "silverchainvanguard" ? "hand" : "Extra Deck"} at the End Phase.`,
-      { zone: r.zone, returnExtra: true });
+      `${pvpCard(r.id).name} returns to the ${r.id === "silverchainvanguard" ? "hand" : "Extra Deck"} at the End Phase` +
+      (r.tagOutId
+        ? `, then Special Summons ${pvpCard(r.tagOutId).name} from the Deck!${r.fxMsg ? " " + r.fxMsg : ""}`
+        : " — no Level 4 monster in the Deck to tag out."),
+      { zone: r.zone, returnExtra: true, tagOutId: r.tagOutId });
   return returned;
 }
 function pvpOmegaProtect(state, playerId, zone) {
@@ -10174,6 +10215,7 @@ function pvpEndTurn(state) {
   delete state.endTurnIntent;
   delete state.endTurnGrace;
   pvpProcessNeoReturns(state);
+  if (pvpCheckEnd(state, state.turnUser)) return; // tag-out burn/draw bisa mengakhiri duel
   pvpDiscardToLimit(state, state.turnUser);
   /* atkMod expires end of THIS turn for BOTH sides: a defensive boost
      played on the opponent's turn must not carry into the next turn. */
@@ -12228,11 +12270,11 @@ function pvpApplyActionInner(state, userId, action) {
     if (zi >= 0) {
       me.monsters[zi].attacked = true;
       me.monsters[zi].noAttackTurn = state.turnCount;
-      me.monsters[zi].returnExtraTurn = state.turnCount + 1;
+      me.monsters[zi].returnExtraTurn = state.turnCount + 2;
       if (action._veilNegated) me.monsters[zi].negatedTurn = state.turnCount;
     }
     pvpEvent(state, "summon", userId, h.id,
-      `Special Summon! ${myName} shuffles ${matNames.join(" + ")} into the Deck — ${c.name} descends! It cannot attack this turn and returns to the hand at the End Phase of the next turn.${action._veilNegated ? " Its effects are negated this turn." : ""}`,
+      `Special Summon! ${myName} shuffles ${matNames.join(" + ")} into the Deck — ${c.name} descends! It cannot attack this turn; at the End Phase of your next turn it returns to the hand and Special Summons 1 Level 4 monster from the Deck.${action._veilNegated ? " Its effects are negated this turn." : ""}`,
       { zone: zr.zone, materials: [...zones] });
     pvpCheckEnd(state, userId);
     return null;
@@ -12270,14 +12312,14 @@ function pvpApplyActionInner(state, userId, action) {
       me.monsters[zi].attacked = true; // cannot attack the turn it is Fusion Summoned
       me.monsters[zi].noAttackTurn = state.turnCount;
       if (id === "neosilverchainchampion")
-        me.monsters[zi].returnExtraTurn = state.turnCount + 1;
+        me.monsters[zi].returnExtraTurn = state.turnCount + 2;
       if (action._veilNegated) me.monsters[zi].negatedTurn = state.turnCount;
     }
     const fxMsg = action._veilNegated ? "Its effects are negated this turn."
       : pvpSummonFx(state, userId, id);
     pvpEvent(state, "summon", userId, id,
       id === "neosilverchainchampion"
-        ? `Contact Fusion! ${myName} shuffles ${matNames.join(" + ")} into the Deck — ${c.name} descends! It cannot attack this turn and returns to the Extra Deck at the End Phase of the next turn.${fxMsg ? " " + fxMsg : ""}`
+        ? `Contact Fusion! ${myName} shuffles ${matNames.join(" + ")} into the Deck — ${c.name} descends! It cannot attack this turn; at the End Phase of your next turn it returns to the Extra Deck and Special Summons 1 Level 4 monster from the Deck.${fxMsg ? " " + fxMsg : ""}`
         : `Fusion Summon! ${myName} fuses ${matNames.join(" + ")} — ${c.name} descends! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`,
       { zone: zr.zone, materials: [...zones] });
     pvpCheckEnd(state, userId);

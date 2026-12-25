@@ -41,7 +41,7 @@ try {
   console.log("popup", JSON.stringify(popup));
   ck("popup Vanguard HP390 penuh 296x432 tanpa celah, object-fit fill",
     popup.w === 296 && popup.h === 432 && popup.iw === 296 && popup.ih === 432 &&
-    popup.fit === "fill" && popup.src.includes("litvm-frame-vanguard.webp?v=neo024bos-25des0631"),
+    popup.fit === "fill" && popup.src.includes("litvm-frame-vanguard.webp?v=neovanguardtagout-25des1415"),
     JSON.stringify(popup));
   ck("serial LF-LITVM-025, base 116, Fusion 5",
     popup.serial === "LF-LITVM-025" && popup.base === 116 && popup.fusions === 5);
@@ -68,7 +68,7 @@ try {
     sendFusionMaterials(D.me,zones,"silverchainvanguard");
     D.me.hand=[];D.me.vanguardUsedTurn=5;
     const zi=placeMonster(D.me,"silverchainvanguard","atk",true,1);
-    D.me.monsters[zi].attacked=true;D.me.monsters[zi].noAttackTurn=5;D.me.monsters[zi].returnExtraTurnSeq=6;
+    D.me.monsters[zi].attacked=true;D.me.monsters[zi].noAttackTurn=5;D.me.monsters[zi].returnExtraTurnSeq=7;
     renderDuel();
     const summoned={zi,grave:D.me.grave,deck:D.me.deck.length,
       matsInDeck:["stormcointitan","anchorchainhauler","embercircuitrunner"].every(x=>D.me.deck.includes(x)),
@@ -81,22 +81,28 @@ try {
     const neg1=await negPromise;
     const effTurn=D.me.monsters[zi].effTurn;
     const neg2=await allfatherNegateCheck("ai","mascotrally");
+    const returnedOpponentEnd=processNeoReturns();
+    const fieldOpponentEnd=D.me.monsters.map(m=>m&&m.id);
+    D.turnSeq=7;D.myTurn=true;
     const returned=processNeoReturns();
-    return {zones,wrong,summoned,neg1,neg2,effTurn,returned,
+    return {zones,wrong,summoned,neg1,neg2,effTurn,returnedOpponentEnd,fieldOpponentEnd,returned,
       handAfter:D.me.hand.map(h=>h.id),
-      fieldAfter:D.me.monsters.map(m=>m&&m.id),log:D.log};
+      fieldAfter:D.me.monsters.map(m=>m&&m.id),aiLp:D.ai.lp,log:D.log};
   })()`);
   console.log("local", JSON.stringify(local));
   ck("lokal Special Summon Vanguard: bahan shuffle Deck, grave 0, tidak menyerang",
     JSON.stringify([...local.zones].sort()) === "[0,1,2]" && local.wrong === false &&
     local.summoned.grave === 0 && local.summoned.deck === 18 &&
     local.summoned.matsInDeck && local.summoned.attacked &&
-    local.summoned.noAttackTurn === 5 && local.summoned.returnExtraTurnSeq === 6,
+    local.summoned.noAttackTurn === 5 && local.summoned.returnExtraTurnSeq === 7,
     JSON.stringify(local.summoned));
-  ck("lokal negate sekali/giliran lalu balik tangan",
+  ck("lokal negate giliran lawan, belum balik, lalu balik tangan + tag-out Lv.4 Ember burn 200",
     local.neg1 === true && local.neg2 === false && local.effTurn === 6 &&
+    local.returnedOpponentEnd.length === 0 &&
+    local.fieldOpponentEnd.includes("silverchainvanguard") &&
     local.returned.length === 1 && local.handAfter.includes("silverchainvanguard") &&
-    !local.fieldAfter.includes("silverchainvanguard"),
+    !local.fieldAfter.includes("silverchainvanguard") &&
+    local.fieldAfter.includes("embercircuitrunner") && local.aiLp === 4800,
     JSON.stringify(local));
 
   /* Main lawan bot: bot punya Vanguard + bahan, harus Special Summon. */

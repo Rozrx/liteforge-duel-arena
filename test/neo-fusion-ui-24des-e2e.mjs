@@ -41,7 +41,7 @@ try {
   console.log("popup", JSON.stringify(popup));
   ck("popup Neo HP390 penuh 296x432 tanpa celah, object-fit fill",
     popup.w === 296 && popup.h === 432 && popup.iw === 296 && popup.ih === 432 &&
-    popup.fit === "fill" && popup.src.includes("litvm-frame-neochampion.webp?v=kartu025-25des"),
+    popup.fit === "fill" && popup.src.includes("litvm-frame-neochampion.webp?v=neovanguardtagout-25des1415"),
     JSON.stringify(popup));
   ck("serial LF-LITVM-024, base 116, Fusion 5",
     popup.serial === "LF-LITVM-024" && popup.base === 116 && popup.fusions === 5);
@@ -90,10 +90,13 @@ try {
     const neg1=await negPromise;
     const effTurn=D.me.monsters[zi].effTurn;
     const neg2=await allfatherNegateCheck("ai","mascotrally");
+    const returnedOpponentEnd=processNeoReturns();
+    const fieldOpponentEnd=D.me.monsters.map(m=>m&&m.id);
+    D.turnSeq=7;D.myTurn=true;
     const returned=processNeoReturns();
-    return {extra,zones,wrong,summoned,neg1,neg2,effTurn,returned,
+    return {extra,zones,wrong,summoned,neg1,neg2,effTurn,returnedOpponentEnd,fieldOpponentEnd,returned,
       extraAfter:[...D.me.extra],extraSummonedAfter:[...D.me.extraSummoned],
-      fieldAfter:D.me.monsters.map(m=>m&&m.id),log:D.log};
+      fieldAfter:D.me.monsters.map(m=>m&&m.id),aiLp:D.ai.lp,log:D.log};
   })()`);
   console.log("local", JSON.stringify(local));
   ck("Extra Deck 5 sel, Neo img fill",
@@ -103,12 +106,15 @@ try {
     JSON.stringify([...local.zones].sort()) === "[0,1,2]" && local.wrong === false &&
     local.summoned.grave === 0 && local.summoned.deck === 18 &&
     local.summoned.matsInDeck && local.summoned.attacked &&
-    local.summoned.noAttackTurn === 5 && local.summoned.returnExtraTurnSeq === 6,
+    local.summoned.noAttackTurn === 5 && local.summoned.returnExtraTurnSeq === 7,
     JSON.stringify(local.summoned));
-  ck("lokal negate sekali/giliran lalu balik Extra Deck",
+  ck("lokal negate giliran lawan, belum balik, lalu balik + tag-out Lv.4 Ember burn 200",
     local.neg1 === true && local.neg2 === false && local.effTurn === 6 &&
+    local.returnedOpponentEnd.length === 0 &&
+    local.fieldOpponentEnd.includes("neosilverchainchampion") &&
     local.returned.length === 1 && local.extraAfter.includes("neosilverchainchampion") &&
-    local.extraSummonedAfter.length === 0 && !local.fieldAfter.includes("neosilverchainchampion"),
+    local.extraSummonedAfter.length === 0 && !local.fieldAfter.includes("neosilverchainchampion") &&
+    local.fieldAfter.includes("embercircuitrunner") && local.aiLp === 4800,
     JSON.stringify(local));
 
   /* Main lawan bot sungguhan di UI lokal: Neo di field pemain,
@@ -126,7 +132,8 @@ try {
       me:player(["neosilverchainchampion",null,null]),
       ai:player([null,null,null]),
       foe:{name:"Veyra",title:"TESTNET AI",img:"hades",avatar:null}};
-    D.me.monsters[0].returnExtraTurnSeq=6;
+    D.me.deck=Array(20).fill("anchorchainhauler");
+    D.me.monsters[0].returnExtraTurnSeq=7;D.me.monsters[0].attacked=true;D.me.monsters[0].noAttackTurn=5;
     D.me.extraSummoned=["neosilverchainchampion"];
     renderDuel();
     const done=endMyTurn();
@@ -137,14 +144,29 @@ try {
       await new Promise(r=>setTimeout(r,250));
     }
     await Promise.race([done,new Promise(r=>setTimeout(r,1000))]);
-    return {myTurn:D.myTurn,turnSeq:D.turnSeq,over:D.over,
+    const attackReady={turnSeq:D.turnSeq,field:D.me.monsters.map(m=>m&&m.id),
+      attacked:D.me.monsters[0]?.attacked,extra:[...D.me.extra]};
+    const done2=endMyTurn();
+    for(let i=0;i<160;i++){
+      const prompt=document.querySelector(".trapprompt");
+      if(prompt){const skip=prompt.querySelector(".tpskip"); if(skip)skip.click();}
+      if(D.myTurn&&D.turnSeq>=9)break;
+      await new Promise(r=>setTimeout(r,250));
+    }
+    await Promise.race([done2,new Promise(r=>setTimeout(r,1000))]);
+    return {myTurn:D.myTurn,turnSeq:D.turnSeq,over:D.over,attackReady,
       field:D.me.monsters.map(m=>m&&m.id),extra:[...D.me.extra],
       aiField:D.ai.monsters.map(m=>m&&m.id),log:D.log};
   })()`);
   console.log("bot", JSON.stringify(bot));
-  ck("main lawan bot: giliran bot jalan, Neo balik Extra, giliran kembali",
-    bot.myTurn === true && bot.turnSeq >= 7 && !bot.over &&
+  ck("main lawan bot: Neo siap menyerang giliran pemilik berikutnya, lalu balik Extra + tag-out Lv.4",
+    bot.myTurn === true && bot.turnSeq >= 9 && !bot.over &&
+    bot.attackReady.turnSeq === 7 &&
+    bot.attackReady.field.includes("neosilverchainchampion") &&
+    bot.attackReady.attacked === false &&
+    !bot.attackReady.extra.includes("neosilverchainchampion") &&
     !bot.field.includes("neosilverchainchampion") &&
+    bot.field.includes("anchorchainhauler") &&
     bot.extra.includes("neosilverchainchampion"), JSON.stringify(bot));
 } catch (e) { console.error("ERR", e); fail++; }
 finally { chrome.kill(); server.kill(); }
