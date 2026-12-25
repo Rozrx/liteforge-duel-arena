@@ -4723,15 +4723,12 @@ function lbPersona(username) {
     "assets/sphinx.webp","assets/harpy.webp","assets/ares.webp",
     "assets/hydra.webp","assets/poseidon.webp","assets/odin.webp",
     "assets/hades.webp","assets/aurelion.webp"];
-  const borders = [null,null,"fenrir","zeus","hydra","cerberus",
-    "odin","poseidon","aurelion","voidragon",null,"stormtitan"];
+  // lf-showcase-persona-bersih-25des: border NFT hanya holder asli.
+  const borders = [null];
   const bgs = [null,null,null,"profilebg-olympus",
     "profilebg-dragonforge","profilebg-celestial",null];
-  const showCards = ["zeus","fenrir","cerberus","athena","artemis",
-    "hades","medusa","eclipsedragon","omegaforge","typhon"];
-  const nftCount = h2 % 4;
-  const fusionOwned = Math.min(nftCount, h3 % 3);
-  const cardId = showCards[h % showCards.length];
+  const nftCount = 0;
+  const fusionOwned = 0;
   return {
     name: LB_ALIAS[u] || LB_ALIAS_POOL[h % LB_ALIAS_POOL.length],
     avatar: avatars[h % avatars.length],
@@ -4739,10 +4736,7 @@ function lbPersona(username) {
     profileBackground: bgs[h3 % bgs.length],
     level: 6 + (h % 17),
     collectionKinds: 23 + (h2 % 61),
-    nftCount, fusionOwned,
-    showcase: nftCount > 0 ? { cardId,
-      tokenId: 4 + (h3 % 210),
-      fusion: FUSION_CARDS.includes(cardId) } : null,
+    nftCount, fusionOwned, showcase: null,
   };
 }
 function publicAvatarValue(v, cap) {
@@ -9417,14 +9411,11 @@ function personaProfile(name, rp) {
     "assets/griffin.webp","assets/pegasus-v10.webp","assets/sphinx.webp",
     "assets/harpy.webp","assets/ares.webp","assets/hydra.webp",
     "assets/poseidon.webp","assets/odin.webp","assets/hades.webp","assets/aurelion.webp"];
-  const borders = [null,"fenrir","zeus","hydra","cerberus","odin","poseidon",
-    "aurelion","voidragon",null,"stormtitan","eclipsedragon"];
+  const borders = [null]; // lf-showcase-persona-bersih-25des
   const bgs = [null,null,"profilebg-olympus","profilebg-dragonforge",
     "profilebg-celestial",null];
-  const showCards = ["zeus","fenrir","cerberus","athena","artemis","hades",
-    "medusa","eclipsedragon","omegaforge","typhon"];
   const wins = 18 + (h % 160), losses = 12 + (h2 % 130);
-  const nftCount = h2 % 4;
+  const nftCount = 0;
   return { name, rp: Math.max(0, Math.round(rp || 0)),
     level: 7 + (h % 24), wins, losses,
     winRate: Math.round(wins / (wins + losses) * 100),
@@ -9432,9 +9423,7 @@ function personaProfile(name, rp) {
     border: borders[h2 % borders.length],
     profileBackground: bgs[h3 % bgs.length],
     collectionKinds: 28 + (h2 % 58), nftCount,
-    fusionOwned: Math.min(nftCount, h3 % 3),
-    showcase: nftCount ? { cardId: showCards[h % showCards.length],
-      tokenId: 5 + (h3 % 220), fusion: FUSION_CARDS.includes(showCards[h % showCards.length]) } : null };
+    fusionOwned: 0, showcase: null };
 }
 function personaForRp(rp, seed) {
   const tier = rp >= 900 ? 4 : rp >= 600 ? 3 : rp >= 350 ? 2 : rp >= 150 ? 1 : 0;

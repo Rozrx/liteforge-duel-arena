@@ -1240,20 +1240,22 @@ function tierLogo(t,size){
 }
 /* lf-ranking-natural-23des (Bos 23 Des 18:39-18:40): profil
    ladder beragam seperti pemain asli — level/wins/losses/win rate
-   menyebar wajar, avatar/border/background/showcase/collection
-   beda-beda, semua bisa ditap, tanpa label apa pun. */
+   menyebar wajar, avatar/background/collection beda-beda, semua
+   bisa ditap, tanpa label apa pun. lf-showcase-persona-bersih-25des
+   (Bos: "Bersihkan showcase persona palsu"): persona TIDAK mengklaim
+   NFT/Fusion/border holder/showcase token yang tidak ada on-chain. */
 const LADDER=[
- {name:"ingridv",rp:2840,img:"hades",level:41,wins:212,losses:98,border:"eclipsedragon",bg:"profilebg-celestial",collection:92,nft:4,fusion:2,showcase:{cardId:"eclipsedragon",tokenId:7,fusion:true}},
- {name:"kenjis",rp:2310,img:"fenrir-v2",level:38,wins:186,losses:104,border:"fenrir",bg:"profilebg-dragonforge",collection:88,nft:3,fusion:1,showcase:{cardId:"fenrir",tokenId:23,fusion:false}},
- {name:"eleanorh",rp:1985,img:"athena-v2",level:35,wins:164,losses:91,border:"aurelion",bg:"profilebg-olympus",collection:85,nft:2,fusion:1,showcase:{cardId:"athena",tokenId:41,fusion:false}},
- {name:"rafaelc",rp:1640,img:"cerberus-v2",level:33,wins:149,losses:97,border:"cerberus",bg:null,collection:79,nft:2,fusion:0,showcase:{cardId:"cerberus",tokenId:58,fusion:false}},
- {name:"seomina",rp:1395,img:"medusa",level:31,wins:138,losses:88,border:"voidreaper",bg:"profilebg-dragonforge",collection:76,nft:1,fusion:0,showcase:{cardId:"medusa",tokenId:66,fusion:false}},
- {name:"felixb",rp:1120,img:"minotaur-v2",level:29,wins:121,losses:83,border:null,bg:null,collection:71,nft:1,fusion:0,showcase:{cardId:"ares",tokenId:84,fusion:false}},
- {name:"ameliel",rp:905,img:"artemis",level:27,wins:104,losses:79,border:"poseidon",bg:"profilebg-olympus",collection:68,nft:2,fusion:1,showcase:{cardId:"artemis",tokenId:92,fusion:false}},
+ {name:"ingridv",rp:2840,img:"hades",level:41,wins:212,losses:98,border:null,bg:"profilebg-celestial",collection:92,nft:0,fusion:0,showcase:null},
+ {name:"kenjis",rp:2310,img:"fenrir-v2",level:38,wins:186,losses:104,border:null,bg:"profilebg-dragonforge",collection:88,nft:0,fusion:0,showcase:null},
+ {name:"eleanorh",rp:1985,img:"athena-v2",level:35,wins:164,losses:91,border:null,bg:"profilebg-olympus",collection:85,nft:0,fusion:0,showcase:null},
+ {name:"rafaelc",rp:1640,img:"cerberus-v2",level:33,wins:149,losses:97,border:null,bg:null,collection:79,nft:0,fusion:0,showcase:null},
+ {name:"seomina",rp:1395,img:"medusa",level:31,wins:138,losses:88,border:null,bg:"profilebg-dragonforge",collection:76,nft:0,fusion:0,showcase:null},
+ {name:"felixb",rp:1120,img:"minotaur-v2",level:29,wins:121,losses:83,border:null,bg:null,collection:71,nft:0,fusion:0,showcase:null},
+ {name:"ameliel",rp:905,img:"artemis",level:27,wins:104,losses:79,border:null,bg:"profilebg-olympus",collection:68,nft:0,fusion:0,showcase:null},
  {name:"calebs",rp:720,img:"griffin",level:25,wins:96,losses:74,border:null,bg:null,collection:63,nft:0,fusion:0,showcase:null},
- {name:"yunak",rp:540,img:"pegasus-v10",level:22,wins:81,losses:69,border:"hydra",bg:"profilebg-celestial",collection:57,nft:1,fusion:0,showcase:{cardId:"zeus",tokenId:117,fusion:false}},
+ {name:"yunak",rp:540,img:"pegasus-v10",level:22,wins:81,losses:69,border:null,bg:"profilebg-celestial",collection:57,nft:0,fusion:0,showcase:null},
  {name:"tariqa",rp:385,img:"sphinx",level:19,wins:64,losses:58,border:null,bg:null,collection:49,nft:0,fusion:0,showcase:null},
- {name:"luciam",rp:240,img:"harpy",level:16,wins:47,losses:44,border:"stormtitan",bg:null,collection:42,nft:1,fusion:0,showcase:{cardId:"harpy",tokenId:143,fusion:false}},
+ {name:"luciam",rp:240,img:"harpy",level:16,wins:47,losses:44,border:null,bg:null,collection:42,nft:0,fusion:0,showcase:null},
  {name:"ryanc",rp:130,img:"ares",level:13,wins:35,losses:39,border:null,bg:"profilebg-olympus",collection:36,nft:0,fusion:0,showcase:null}
 ];
 let _lbReal=null,_lbAt=0;
