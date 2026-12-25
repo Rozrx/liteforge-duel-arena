@@ -9457,7 +9457,7 @@ function pvpBotExtra(deckList){const lv4=deckList.filter(id=>{const c=pvpCard(id
 function pvpFusionNeedText(id) {
   if (id === "neosilverchainchampion")
     return "1 UR LITVM Mascot + 2 Level 4 monsters";
-  return FUSION_MATS[id].map((m) => pvpCard(m).name.split(",")[0]).join(" or ")
+  return FUSION_MATS[id].map((m) => pvpShortName(pvpCard(m))).join(" or ")
     + " + 2 Level 4 monsters";
 }
 function pvpFusionMaterialsValid(p, id, zones) {
@@ -9613,6 +9613,14 @@ function pvpOmegaProtect(state, playerId, zone) {
 function pvpCard(id) {
   const c = PVP_CARDS[id];
   return c ? { kind: c[0], lv: c[1], atk: c[2], def: c[3], fx: c[4], ritual: !!c[5], name: c[6] } : null;
+}
+/* Nama pendek server sama client: monster "LITVM Mascot, X"
+   ditampilkan X, bukan archetype-nya berulang-ulang. */
+function pvpShortName(card) {
+  const name = (card && card.name) || "";
+  return name.startsWith("LITVM Mascot,")
+    ? name.slice("LITVM Mascot,".length).trim()
+    : name.split(",")[0].trim();
 }
 function pvpIsQuick(c){return c&&c.kind==="spell"&&["destroy","stkill","boost","facedown"].includes(c.fx)}
 /* Oath of the Double Offering (server): aktivasi 1x/giliran/pemain;
@@ -11073,7 +11081,7 @@ function pvpRitualPlan(p, excludeUids, lv) {
     if (!p.monsters.some((m) => !m) && !field) continue;
     const score = (sum - lv) * 10 + field * 3 + sel.length;
     if (!best || score < best.score)
-      best = { sel, sum, score, names: sel.map((m) => pvpCard(m.id).name.split(",")[0] + ` Lv.${m.lv}`) };
+      best = { sel, sum, score, names: sel.map((m) => pvpShortName(pvpCard(m.id)) + ` Lv.${m.lv}`) };
   }
   return best;
 }
@@ -12097,7 +12105,7 @@ function pvpApplyActionInner(state, userId, action) {
       if (!me.monsters.some((m) => !m) && !sel.some((m) => m.src === "field"))
         return "Monster Zones are full — include a field monster as material.";
       plan = { sel, sum,
-        names: sel.map((m) => pvpCard(m.id).name.split(",")[0] + ` Lv.${m.lv}`) };
+        names: sel.map((m) => pvpShortName(pvpCard(m.id)) + ` Lv.${m.lv}`) };
     } else if (userId === PVP_BOT_ID) {
       plan = pvpRitualPlan(me, [spell.uid, target.uid], tc.lv);
       if (!plan) return "Not enough tribute Levels for the ritual.";

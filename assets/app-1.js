@@ -168,6 +168,12 @@ const PACK_ORDER=["litvm","myth","gods","dragon","mecha"];
 const FUSION_DISPLAY_IDS=["neosilverchainchampion","typhon","allfather","eclipsedragon","omegaforge"];
 function packRank(pk){const i=PACK_ORDER.indexOf(pk);return i<0?PACK_ORDER.length:i}
 function cardPackRank(id){return packRank(CARDS[id]&&CARDS[id].pack)}
+/* lf-nameplate-maskot-25des (Bos: semua nameplate summon tertulis
+   "LITVM Mascot"): nama monster maskot berformat archetype dulu,
+   "LITVM Mascot, Stormcoin Titan". Nama pendeknya bagian sesudah
+   koma; seri lain tetap bagian sebelum koma ("Zeus, King..." -> Zeus). */
+function cardShortName(card){const name=typeof card==="string"?card:(card&&card.name)||"";
+ return name.startsWith("LITVM Mascot,")?name.slice("LITVM Mascot,".length).trim():name.split(",")[0].trim()}
 function mascotFirstIds(ids){return [...ids].sort((a,b)=>cardPackRank(a)-cardPackRank(b))}
 function mascotFirstNfts(list){return [...(list||[])].sort((a,b)=>cardPackRank(a&&a.id)-cardPackRank(b&&b.id)||String(a&&a.token).localeCompare(String(b&&b.token),undefined,{numeric:true}))}
 const STARTER={pegasus:2,harpy:2,amaterasu:2,pyrewing:2,emberwhelp:2,pyrejet:2,emberbot:1,griffin:1,ares:1,cerberus:1,fenrir:1,ritelabyrinth:1,wratholympus:1,shattersnare:1,ambrosia:1,mirrormedusa:1,sealfates:1,nectargods:1,fieldmyth:1,fieldgods:1,fielddragon:1,fieldmecha:1}; /* 28 kartu: 13 monster Lv1-4 (anti-brick Mat ronde 4), 2 tribute Lv5-6, Cerberus, pasangan Ritual Fenrir, 6 spell/trap */
@@ -1016,7 +1022,7 @@ const AVATARS=["hero","zeus-v2","athena-v2","fenrir-v2","medusa","hades","pegasu
 const NFT_BORDER_IDS=["neosilverchainchampion","litvmmascot","hydra","fenrir","cerberus","zeus","odin","poseidon","aurelion","voidragon","voltragon","aegisprime","voidreaper","stormtitan","typhon","allfather","eclipsedragon","omegaforge"]; /* lf-border-neo-fusion-25des + lf-border-nft-mascot-25des Bos ok: khusus holder */
 const LITVM_MASCOT_NFT_IDS=["silverchainsovereign","voidcircuitphantom","stormcointitan","silverchainvanguard"];
 function nftBorderOwned(id){return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&(id==="litvmmascot"?LITVM_MASCOT_NFT_IDS.includes(n.id):n.id===id))}
-function nftBorderName(id){return id==="litvmmascot"?"LITVM Mascot NFT":CARDS[id].name.split(",")[0]}
+function nftBorderName(id){return id==="litvmmascot"?"LITVM Mascot NFT":cardShortName(CARDS[id])}
 function activeProfileBorder(){return NFT_BORDER_IDS.includes(S.profileBorder)&&nftBorderOwned(S.profileBorder)?S.profileBorder:""}
 const BORDER_FX={neosilverchainchampion:"#22d3ee",litvmmascot:"#38bdf8",hydra:"#5ee86e",fenrir:"#9fdcff",cerberus:"#ff8a3d",zeus:"#ffd94d",odin:"#bfe3ff",poseidon:"#38e1ff",aurelion:"#ffe9a8",voidragon:"#c084fc",voltragon:"#ffe94d",aegisprime:"#ffc456",voidreaper:"#67e8f9",stormtitan:"#7dd3fc",typhon:"#8be86e",allfather:"#ffd94d",eclipsedragon:"#d8b4fe",omegaforge:"#ffb340"};
 function profileBorderOverlayHTML(id){if(!NFT_BORDER_IDS.includes(id))return"";
@@ -1557,7 +1563,7 @@ function heroShow(i,anim){
      decode saat boot HP (Home FPS 6-10 throttle 4x). Slide lain
      src dipasang saat gilirannya mendekat (heroShow). */
   el.innerHTML=HERO_CARDS.map((id,k)=>{const c=CARDS[id];
-   return `<div class="heroslide"><img data-herosrc="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k===0?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(c.name.split(",")[0].toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
+   return `<div class="heroslide"><img data-herosrc="${A}${c.img}.webp${c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k===0?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(cardShortName(c).toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
    +`<span class="herodots" id="herodots" aria-hidden="true">${HERO_CARDS.map(()=>"<i></i>").join("")}</span>`;
  }
  const _himgs=el.querySelectorAll(".heroslide img");
@@ -1801,7 +1807,7 @@ function lfSetHTML(el,html){if(!el)return false;
 function slabHTML(id,token,small){
  const c=CARDS[id];if(!c)return cardHTML(id,{nft:true,token});
  const series=c.fusion?"Fusion Series":{myth:"Mythic Series",gods:"Pantheon Series",dragon:"Dragon Series",mecha:"Mecha Series",litvm:"LITVM Mascot Series"}[c.pack]||"LiteForge Series";
- const short=(c.fusion?c.name.split(",")[0].split(" ")[0]:c.name.split(",")[0]).trim();
+ const short=(c.fusion?cardShortName(c).split(" ")[0]:cardShortName(c)).trim();
  return `<div class="lfslab lfslab-v2 lfslab-v4${small?" lfslab-sm":""}${c.fusion?" lfslab-fusion":""}" data-slab-id="${id}" data-slab-token="${token||0}"><div class="lfslab-label">
   <span class="lfslab-logo"><img src="assets/aegis-token-v2.jpg?v=20261220c" alt="LiteForge"></span>
   <span class="lfslab-meta"><span class="lfslab-brand">LITEFORGE<small>TRADING CARD</small></span>
@@ -5051,7 +5057,7 @@ function renderShop(){
       <div class="hb-pack">${bp.tag}</div>
       <div class="hb-title">Get Rare<br>Cards!</div>
       <div class="hb-sub">${bp.name} — power up your deck!</div>
-      <div class="hb-chips"><span>UR 2%</span><span>SR 25%</span><span>R 73%</span><span>★ ${CARDS[bp.chase].name.split(",")[0]}</span></div>
+      <div class="hb-chips"><span>UR 2%</span><span>SR 25%</span><span>R 73%</span><span>★ ${cardShortName(CARDS[bp.chase])}</span></div>
       <button class="hb-btn" data-lf-onclick="h108">Shop Now »</button>
     </div>
     <div class="hb-cards" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(bp.chase)]))}">${cardHTML(bp.chase,{small:true})}</div>
@@ -5082,11 +5088,11 @@ function renderShop(){
   <button class="nftlink" data-lf-onclick="h110"><span>◈ NFT Gacha — Box 100% NFT · Fusion 10%</span><span>›</span></button>
   ${(()=>{const o=fusionOddsText();return `<div class="panel premium shopfusion"><h3>◈ Ordinary Fusion Cards — Extra Deck</h3>
    <p>Not free and not in the main deck: ordinary Fusion cards drop <b>only from the NFT Gacha Box</b> (0.10 zkLTC) — <b>${o.box}% per Box</b> for 1 random Fusion of the ${FUSION_IDS.length}, on top of the guaranteed NFT + 15 bonus cards. Shop packs never contain Fusion. Then Fusion Summon it with its named UR material + 2 Level 4 monsters face-up on your field (Neo Silverchain Champion: any 1 UR LITVM Mascot, Contact Fusion). Locked Fusion cards stay visible in Collection, Deck Builder and your Extra Deck, but cannot be summoned until you own the card.</p>
-   <div class="shopfusion-recipes">${FUSION_DISPLAY_IDS.map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>NFT Gacha Box ${o.box}% · Summon: ${fusionSummonNeed(id)}</span><em>${fusionStatusText(id)}</em></div>`).join("")}</div>
+   <div class="shopfusion-recipes">${FUSION_DISPLAY_IDS.map(id=>`<div class="shopfusion-row"><b>${cardShortName(CARDS[id])}</b><span>NFT Gacha Box ${o.box}% · Summon: ${fusionSummonNeed(id)}</span><em>${fusionStatusText(id)}</em></div>`).join("")}</div>
    <p>Extra Deck holds <b>1 copy</b>. Duplicates above 1 burn for <b>1,000 Gems</b> each under the daily duplicate cap. Owning a matching <b>Fusion NFT</b> also unlocks its ordinary card where Fusion NFT forge is open.</p></div>`})()}
   <div class="panel premium shopfusion"><h3>◈ NFT Fusion — 4x Prediction Gems</h3>
    <p>Burn 2 material UR NFTs + <b>${AEGIS_IC} 1,000 AEGIS</b> → 1 Fusion NFT, <b>100% success</b>. Fusion holders win Prediction Gems <b>4x</b> (UR NFT 2x).</p>
-   <div class="shopfusion-recipes"><div class="shopfusion-row"><b>Neo Silverchain Champion</b><span>Burn 1 UR LITVM Mascot NFT + 2 Lv.4 LITVM Mascot cards · no AEGIS · cap 10</span><em>ATK 3,400</em></div>${FUSION_FORGE_IDS.filter(id=>id!=="neosilverchainchampion").map(id=>`<div class="shopfusion-row"><b>${CARDS[id].name.split(",")[0]}</b><span>${fusionMatNames(id)}</span><em>ATK ${CARDS[id].atk.toLocaleString("en-US")}</em></div>`).join("")}</div>
+   <div class="shopfusion-recipes"><div class="shopfusion-row"><b>Neo Silverchain Champion</b><span>Burn 1 UR LITVM Mascot NFT + 2 Lv.4 LITVM Mascot cards · no AEGIS · cap 10</span><em>ATK 3,400</em></div>${FUSION_FORGE_IDS.filter(id=>id!=="neosilverchainchampion").map(id=>`<div class="shopfusion-row"><b>${cardShortName(CARDS[id])}</b><span>${fusionMatNames(id)}</span><em>ATK ${CARDS[id].atk.toLocaleString("en-US")}</em></div>`).join("")}</div>
    <button class="bigbtn shopfusion-btn" data-lf-onclick="h18">GO TO FUSION · 1,000 AEGIS · 100%</button></div>
   <div class="rarfilter" role="tablist" aria-label="Filter by rarity">${[["all","All Cards"],["UR","★ Ultra Rare"],["SR","Super Rare"],["R","Rare"]].map(([r,l])=>`<button class="${S.shopRar===r?"on":""}" data-lf-onclick="h111" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(r)]))}">${l}</button>`).join("")}</div>
   ${Object.entries(PACKS).map(([k,pk])=>{const all=BASE_CARD_IDS.filter(id=>CARDS[id].pack===k);
@@ -5097,7 +5103,7 @@ function renderShop(){
    return `
    <div class="shopsec">INSIDE · ${pk.name.toUpperCase()} · ${all.length} COIN CARDS${extra?" + 1 FUSION":""} · ${got}/${all.length+extra} COLLECTED</div>
    <div class="colprog" aria-label="${got} of ${all.length+extra} collected"><i data-lf-style="width:${Math.round(got/(all.length+extra)*100)}%"></i></div>
-   <div class="shopmissing">${miss.length?`<b>Missing ${miss.length}:</b> ${miss.map(id=>`<button data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${CARDS[id].name.split(",")[0]} <em>${CARDS[id].rar}</em></button>`).join("")}`:`<b class="complete">★ Series complete — ${all.length+extra}/${all.length+extra}!</b>`}</div>
+   <div class="shopmissing">${miss.length?`<b>Missing ${miss.length}:</b> ${miss.map(id=>`<button data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${cardShortName(CARDS[id])} <em>${CARDS[id].rar}</em></button>`).join("")}`:`<b class="complete">★ Series complete — ${all.length+extra}/${all.length+extra}!</b>`}</div>
    <div class="shopcards">${insideGrid(k)}</div>`}).join("")}
   <div class="shopfoot">
     <span class="footic">✦</span>
@@ -5865,22 +5871,22 @@ function fusionCombineHTML(){
   }
   const owned=mats.map(m=>fusionMatsOwned(m));
   const missing=mats.filter((m,i)=>!owned[i].length)
-   .map(m=>CARDS[m].name.split(",")[0]+" NFT");
+   .map(m=>cardShortName(CARDS[m])+" NFT");
   const sel=mats.map((m,i)=>{
    const want=LF_FUSION.sel[fid+":"+i];
    return owned[i].find(n=>n.token===want&&n.contract===LF_FUSION.sel[fid+":"+i+"c"])||owned[i][0]});
   const ready=!order&&!missing.length&&S.token>=cost&&S.wallet&&S.wallet.linked;
   const matLine=mats.map((m,i)=>{
-   if(!owned[i].length)return `<span data-lf-style="color:#ff9d9d">✕ ${CARDS[m].name.split(",")[0]} NFT</span>`;
-   if(owned[i].length===1)return `✓ ${CARDS[m].name.split(",")[0]} NFT #${owned[i][0].token}`;
-   return `✓ ${CARDS[m].name.split(",")[0]} `+lfSelHTML("fusion-"+fid+"-"+i,
-    {cls:"lf-fusion-sel",title:CARDS[m].name.split(",")[0]+" NFT to burn",
-     aria:CARDS[m].name.split(",")[0]+" NFT to burn",
+   if(!owned[i].length)return `<span data-lf-style="color:#ff9d9d">✕ ${cardShortName(CARDS[m])} NFT</span>`;
+   if(owned[i].length===1)return `✓ ${cardShortName(CARDS[m])} NFT #${owned[i][0].token}`;
+   return `✓ ${cardShortName(CARDS[m])} `+lfSelHTML("fusion-"+fid+"-"+i,
+    {cls:"lf-fusion-sel",title:cardShortName(CARDS[m])+" NFT to burn",
+     aria:cardShortName(CARDS[m])+" NFT to burn",
      sub:"This NFT is burned for the Fusion NFT",
      value:sel[i]?sel[i].token+"|"+(sel[i].contract||""):"",
      options:owned[i].map(n=>({v:n.token+"|"+(n.contract||""),
       label:"#"+n.token,
-      sub:CARDS[m].name.split(",")[0]+" NFT · will be burned",
+      sub:cardShortName(CARDS[m])+" NFT · will be burned",
       icon:cardFaceSrc(m),card:true,token:n.token,contract:n.contract||""})),
      apply:o=>{LF_FUSION.sel[fid+":"+i]=Number(o.token);
       LF_FUSION.sel[fid+":"+i+"c"]=o.contract}});
@@ -6196,7 +6202,7 @@ function renderCollection(){
    .reduce((a,x)=>a+(S.owned[x]||0),0);
   const mats=c.materials.map(m=>{
    const have=(S.owned[m]||0)>0;
-   return `<span class="${have?"matok":"matno"}">${have?"\u2713":"\u2715"} ${CARDS[m].name.split(",")[0]}${have?" \u00d7"+S.owned[m]:""}</span>`}).join(" or ")
+   return `<span class="${have?"matok":"matno"}">${have?"\u2713":"\u2715"} ${cardShortName(CARDS[m])}${have?" \u00d7"+S.owned[m]:""}</span>`}).join(" or ")
    +` + <span class="${lv4Owned>=2?"matok":"matno"}">${lv4Owned>=2?"\u2713":"\u2715"} 2 Level 4 monsters (owned \u00d7${lv4Owned})</span>`;
   const o=fusionOddsText();
   return `<div class="colextra"><span>EXTRA DECK \u00b7 FUSION</span><b>${c.name}</b><em>${fusionStatusText(id)}</em></div>`
@@ -6216,7 +6222,7 @@ function renderCollection(){
   const exGot=exId&&fusionUnlocked(exId)?1:0;
   const miss=all.filter(id=>!(S.owned[id]>0));
   return `<div class="colseries" data-lf-style="--acc:${PACKS[pk].acc}"><span>${PACKS[pk].tag}</span><b>${PACKS[pk].name}</b><em>${got} / ${all.length} cards${showExtra?" \u00b7 Extra Deck "+exGot+" / 1":""}</em></div>`
-   +(miss.length&&miss.length<=4?`<div class="colmissing"><b>Missing ${miss.length}:</b> ${miss.map(id=>CARDS[id].name.split(",")[0]+" ("+CARDS[id].rar+")").join(" \u00b7 ")}</div>`:"")
+   +(miss.length&&miss.length<=4?`<div class="colmissing"><b>Missing ${miss.length}:</b> ${miss.map(id=>cardShortName(CARDS[id])+" ("+CARDS[id].rar+")").join(" \u00b7 ")}</div>`:"")
    +list.map(cellHTML).join("")+extraHTML(pk);
  }).join(""));
 }
@@ -6225,12 +6231,12 @@ function renderCollection(){
    dengan stepper −/+ di tiap kartu. */
 /* FUSION EXTRA DECK: semua Fusion terlihat di Deck Builder, tetapi
    hanya yang dimiliki (pack/NFT) yang masuk Extra Deck duel. */
-function fusionMatNames(id){return id==="neosilverchainchampion"?"1 UR LITVM Mascot":CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" + ")}
+function fusionMatNames(id){return id==="neosilverchainchampion"?"1 UR LITVM Mascot":CARDS[id].materials.map(m=>cardShortName(CARDS[m])).join(" + ")}
 /* lf-fusion-summon-1ur-2lv4 (Bos 19 Des 23:12): memanggil Fusion di
    duel = 1 UR nama bahan resmi + 2 monster tepat Level 4 face-up.
    Membuat NFT Fusion tetap burn 2 NFT bahan persis + 1.000 AEGIS. */
-function fusionSummonNeed(id){return id==="neosilverchainchampion"?"1 UR LITVM Mascot + 2 Lv.4 monsters":CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" or ")+" + 2 Lv.4 monsters"}
-function fusionSummonNeedUpper(id){return id==="neosilverchainchampion"?"1 UR LITVM MASCOT + 2 LV4":CARDS[id].materials.map(m=>CARDS[m].name.split(",")[0]).join(" OR ").toUpperCase()+" + 2 LV4"}
+function fusionSummonNeed(id){return id==="neosilverchainchampion"?"1 UR LITVM Mascot + 2 Lv.4 monsters":CARDS[id].materials.map(m=>cardShortName(CARDS[m])).join(" or ")+" + 2 Lv.4 monsters"}
+function fusionSummonNeedUpper(id){return id==="neosilverchainchampion"?"1 UR LITVM MASCOT + 2 LV4":CARDS[id].materials.map(m=>cardShortName(CARDS[m])).join(" OR ").toUpperCase()+" + 2 LV4"}
 function deckTotal(){return Object.values(S.deck).reduce((a,b)=>a+b,0)}
 /* lf-slot-deck-22des: 2 slot gratis, slot 3-4 masing-masing
    300 Gems, total maks 4 deck (limit server). */
@@ -6780,7 +6786,7 @@ async function renderNftMarket(){
    <span class="mktqtybadge">${qty>1?"×"+qty+" for sale":"1 NFT"}</span>${Number(l.price)===nftLowest[l.currency]?`<span class="mktlowbadge">LOWEST</span>`:""}
    <span class="ownbadge">#${String(l.tokenId).padStart(4,"0")}</span>
    <div data-lf-onclick="h55" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.cardId),String(Number(l.tokenId)||0)]))}">${nftCardOrSlab(l.cardId,l.tokenId)}</div>
-   <div class="mktseller">${esc(CARDS[l.cardId].name.split(",")[0])} #${l.tokenId} · ${mktSeriesLabel(l)}</div>
+   <div class="mktseller">${esc(cardShortName(CARDS[l.cardId]))} #${l.tokenId} · ${mktSeriesLabel(l)}</div>
    <div class="mktseller">${shortAddr(l.contractAddress)} · Seller&nbsp;<b class="ppname" role="button" tabindex="0" data-lf-onclick="h136" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.seller||"")]))}">${esc(l.seller||"")}</b></div>
    <div class="nftmkt-price">${nftPriceLabel(l)}<small>${l.currency==="aegis"?"in-game AEGIS balance":"atomic zkLTC buy"} · fee ${NFTMKT.feePct}%</small></div>
    ${l.mine?`<button class="mktbtn cant" data-lf-onclick="h145" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}">CANCEL LISTING</button>`
@@ -6888,7 +6894,7 @@ async function renderNftRent(){
   return `<div class="cell rentcell">
    <span class="mktqtybadge">1 NFT</span>${price===rentLowest?`<span class="mktlowbadge">LOWEST</span>`:""}
    <div data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${nftCardOrSlab(id,0)}</div>
-   <div class="mktseller rentname">${esc(CARDS[id].name.split(",")[0])}</div>
+   <div class="mktseller rentname">${esc(cardShortName(CARDS[id]))}</div>
    <div class="rentbenefit">${fusion?"2x Gems · cap 500/day · Fusion unlock":"2x Gems · cap 500/day · NFT tier"}</div>
    ${exp?`<div class="rentactive">✓ RENTED · ${rentLeftLabel(exp)}<br>until ${new Date(exp).toLocaleString()}</div>`:""}
    <button class="mktbtn rentbtn ${can?"sell":"cant"}" ${NFTRENT.busy||!can?"disabled":""}
@@ -6987,7 +6993,7 @@ async function renderPlayerRent(){
   return `<div class="cell rentcell">
    <span class="mktqtybadge">NFT #${l.tokenId}</span>
    <div data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.cardId)]))}">${nftCardOrSlab(l.cardId,l.tokenId)}</div>
-   <div class="mktseller rentname">${esc(CARDS[l.cardId].name.split(",")[0])}</div>
+   <div class="mktseller rentname">${esc(cardShortName(CARDS[l.cardId]))}</div>
    <div class="rentbenefit">by ${esc(l.owner||"player")} · 2x Gems${l.fusion?" · Fusion unlock":""}</div>
    <button class="mktbtn rentbtn ${can?"sell":"cant"}" ${PLAYERRENT.busy||!can?"disabled":""}
     ${can?`data-lf-onclick="h318" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}"`:""}>${label}</button>
@@ -7008,7 +7014,7 @@ async function renderPlayerRent(){
      options:cand.map(c=>({v:candKey(c),
       label:(CARDS[c.cardId].name.startsWith("LITVM Mascot,")
        ?CARDS[c.cardId].name.split(",")[1].trim()
-       :CARDS[c.cardId].name.split(",")[0])+" NFT #"+c.tokenId+(c.fusion?" · Fusion":""),
+       :cardShortName(CARDS[c.cardId]))+" NFT #"+c.tokenId+(c.fusion?" · Fusion":""),
       sub:(c.fusion?"Fusion NFT":"NFT")+" · minimum 1/7/30 days: "
        +(c.fusion?"25 / 125 / 400":"10 / 50 / 150")+" AEGIS",
       icon:cardFaceSrc(c.cardId),card:true,fusion:!!c.fusion})),
@@ -7034,7 +7040,7 @@ async function renderPlayerRent(){
  const myListings=PLAYERRENT.listings.filter(l=>l.mine).sort((a,b)=>cardPackRank(a.cardId)-cardPackRank(b.cardId));
  const myRentals=(PLAYERRENT.rentals||[]).filter(r=>r.role==="owner").sort((a,b)=>cardPackRank(a.cardId)-cardPackRank(b.cardId));
  const mineRows=myRentals.map(r=>`<div class="prentrow">
-   <span><b>${esc(CARDS[r.cardId]?CARDS[r.cardId].name.split(",")[0]:r.cardId)} NFT #${r.tokenId}</b>
+   <span><b>${esc(CARDS[r.cardId]?cardShortName(CARDS[r.cardId]):r.cardId)} NFT #${r.tokenId}</b>
    · ${r.status} · until ${new Date(r.expiresAt).toLocaleDateString()}</span>
    <span>earned <b>${r.released}</b> / ${r.ownerShare} AEGIS</span></div>`).join("");
  mktSetBody(rentModeTabs()+`
@@ -7056,7 +7062,7 @@ async function renderPlayerRent(){
     :`<div class="rentnote">No player NFT listed yet. Owners with at least 2 NFTs can rent out their spare NFT above.</div>`}
   ${myListings.length||mineRows?`<div class="decksec">MY RENTALS OUT</div>
    ${myListings.map(l=>`<div class="prentrow">
-     <span><b>${esc(CARDS[l.cardId].name.split(",")[0])} NFT #${l.tokenId}</b> · ${l.status}
+     <span><b>${esc(cardShortName(CARDS[l.cardId]))} NFT #${l.tokenId}</b> · ${l.status}
      · ${l.prices[1]}/${l.prices[7]}/${l.prices[30]} AEGIS</span>
      ${l.status==="awaiting_escrow"
        ?`<button class="mktbtn sell" data-lf-onclick="h322" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(l.id)]))}">FINISH LISTING</button>`
@@ -8208,7 +8214,7 @@ function zoneHTML(side,i){
   ${equipAtkOf(m)?`<div class="posbadge" data-lf-style="left:auto;right:2px;background:rgba(120,52,0,.88);border-color:#ffb340;color:#ffe1a8">⚔ +${equipAtkOf(m)} PIERCE</div>`:""}
   ${bannerAtkOf(m)?`<div class="posbadge" data-lf-style="left:2px;right:auto;top:auto;bottom:24px;background:rgba(20,70,35,.9);border-color:#7ee2a0;color:#dcffe6">⚑ +${bannerAtkOf(m)} ATK</div>`:""}
   ${effectsNegated(m)?`<div class="posbadge" data-lf-style="top:auto;bottom:24px;background:rgba(70,20,90,.9);border-color:#d9a6ff;color:#f2dcff">EFFECTS NEGATED</div>`:""}
-  <div class="nameplate"><span class="npstars">${"★".repeat(c.lv)}</span><span class="npname">${c.name.split(",")[0]}</span><span class="npstats"><span class="a">ATK/${atkOf(m)}</span> <span class="d">DEF/${defOf(m)}</span></span></div>${pickLabel}</div>`;
+  <div class="nameplate"><span class="npstars">${"★".repeat(c.lv)}</span><span class="npname">${cardShortName(c)}</span><span class="npstats"><span class="a">ATK/${atkOf(m)}</span> <span class="d">DEF/${defOf(m)}</span></span></div>${pickLabel}</div>`;
 }
 function stHTML(side,i){
  /* lf-trap-flip-popup-meja-22des (Bos 07:14): kartu Trap/Spell Set
@@ -8246,7 +8252,7 @@ function graveTap(side){
  if(!D||!D[side])return;
  normalizeGrave(D[side]);
  const p=D[side],cards=[...(p.graveCards||[])].reverse(),ban=[...(p.banished||[])].reverse();
- const cell=id=>CARDS[id]?`<button type="button" class="lf-gravecell" data-lf-onclick="h128" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="View ${esc(CARDS[id].name)}">${cardHTML(id,{small:true})}<span>${esc(CARDS[id].name.split(",")[0])}</span></button>`:"";
+ const cell=id=>CARDS[id]?`<button type="button" class="lf-gravecell" data-lf-onclick="h128" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="View ${esc(CARDS[id].name)}">${cardHTML(id,{small:true})}<span>${esc(cardShortName(CARDS[id]))}</span></button>`:"";
  let ov=document.getElementById("graveov");
  if(!ov){ov=document.createElement("div");ov.id="graveov";ov.className="overlay";document.body.appendChild(ov)}
  ov.innerHTML=`<div class="resultbox lf-gravebox">
@@ -8920,7 +8926,7 @@ function handTap(i){
    const _needRite=Object.values(CARDS).find(x=>x.fx==="ritual"&&x.pack===c.pack);
    const _wrongRite=D.me.hand.find(x=>CARDS[x.id].fx==="ritual"&&CARDS[x.id].pack!==c.pack);
    acts=plan?`<span data-lf-style="font-weight:800;color:#8fd8ff">Ritual Monster Lv.${c.lv} — tap “${CARDS[rite.id].name}” in your hand, then choose your Ritual materials (total Lv.${c.lv}+)</span>`
-    :`<span data-lf-style="font-weight:800;color:#ffd28a">${c.name.split(",")[0]} needs “${_needRite?_needRite.name:"its own Ritual Spell"}” plus tributes totaling Lv.${c.lv}+ from hand/field${_wrongRite?` — “${CARDS[_wrongRite.id].name}” in your hand summons a different series`:""}</span>`;
+    :`<span data-lf-style="font-weight:800;color:#ffd28a">${cardShortName(c)} needs “${_needRite?_needRite.name:"its own Ritual Spell"}” plus tributes totaling Lv.${c.lv}+ from hand/field${_wrongRite?` — “${CARDS[_wrongRite.id].name}” in your hand summons a different series`:""}</span>`;
   }else if(c.kind==="monster"&&c.vanguard){
    acts=D.me.vanguardUsedTurn===duelTurnSeq()?`<span data-lf-style="font-weight:800;color:#ffd28a">Silverchain Vanguard already Special Summoned this turn.</span>`
     :fusionZones(D.me,h.id)?`<button class="actbtn summonbtn" data-lf-onclick="h173" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SPECIAL SUMMON · ATK</button><span class="nftnote">Shuffle 1 UR LITVM Mascot + 2 Level 4 monsters you control into the Deck. Cannot attack this turn; returns to your hand at the End Phase of your next turn, then Special Summons 1 Level 4 monster from your Deck.</span>`
@@ -8939,8 +8945,8 @@ function handTap(i){
    const _ownMon=Object.values(CARDS).find(x=>x.ritual&&x.kind==="monster"&&x.pack===c.pack);
    const _wrongMon=D.me.hand.find(x=>CARDS[x.id].ritual&&CARDS[x.id].kind==="monster"&&CARDS[x.id].pack!==c.pack);
    const _needForWrong=_wrongMon?Object.values(CARDS).find(x=>x.fx==="ritual"&&x.pack===CARDS[_wrongMon.id].pack):null;
-   acts=targets.length?targets.map(t=>`<button class="actbtn summonbtn" data-lf-onclick="h175" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid),String(t.x.uid)]))}">RITUAL SUMMON · ${CARDS[t.x.id].name.split(",")[0]} (Lv.${CARDS[t.x.id].lv})</button>`).join("")
-    :`<span data-lf-style="font-weight:800;color:#ffd28a">“${c.name}” Ritual Summons ${_ownMon?_ownMon.name.split(",")[0]:"its own series Ritual Monster"} — needs that monster in hand plus tributes totaling its Level or more${_wrongMon?`. ${CARDS[_wrongMon.id].name.split(",")[0]} in your hand needs “${_needForWrong?_needForWrong.name:"its own Ritual Spell"}” instead`:""}</span>`;
+   acts=targets.length?targets.map(t=>`<button class="actbtn summonbtn" data-lf-onclick="h175" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid),String(t.x.uid)]))}">RITUAL SUMMON · ${cardShortName(CARDS[t.x.id])} (Lv.${CARDS[t.x.id].lv})</button>`).join("")
+    :`<span data-lf-style="font-weight:800;color:#ffd28a">“${c.name}” Ritual Summons ${_ownMon?cardShortName(_ownMon):"its own series Ritual Monster"} — needs that monster in hand plus tributes totaling its Level or more${_wrongMon?`. ${cardShortName(CARDS[_wrongMon.id])} in your hand needs “${_needForWrong?_needForWrong.name:"its own Ritual Spell"}” instead`:""}</span>`;
   }else if(c.field){
    /* lf-field-spell-dua-sisi: zona sendiri-sendiri. Yang sama di
       zona SENDIRI dicegah; punya lawan tidak menghalangi dan tidak
@@ -9869,7 +9875,7 @@ function materialPicker(o){
     return `<button type="button" class="matcand${sel.has(c.key)?" sel":""}" data-key="${esc(c.key)}">
      <span class="mpcheck">✓</span><img src="${cardFaceSrc(c.id)}" alt=""
       data-lf-onerror="h142">
-     <span class="mpname">${esc(card.name.split(",")[0])}</span>
+     <span class="mpname">${esc(cardShortName(card))}</span>
      <span class="mpmeta">Lv.${card.lv} · ${esc(c.meta)}</span></button>`}).join("")}</div>
    <div class="mpstatus"></div>
    <div class="mprow"><button type="button" class="mpcancel">CANCEL</button>
@@ -9932,7 +9938,7 @@ async function summonFromHand(uid,pos){
  }
  /* Tekan Summon -> pilih kolom di meja (Bos 19 Des). */
  const zone=await zonePicker({legal:legalSummonZones(tributeZones||[]),
-  cardName:c.name.split(",")[0]});
+  cardName:cardShortName(c)});
  if(zone===null)return; /* cancel pemain sendiri: senyap */
  if(!D||D.over||D.busy||!D.myTurn||D.phase!=="main"||D.summonUsed){
   toast("Summon cancelled — the duel state changed. Your card stays in hand.");sfx("error");return}
@@ -9978,7 +9984,7 @@ function ritualPlan(p,excludeUids,lv){
   const field=sel.filter(m=>m.src==="field").length;
   if(!p.monsters.some(m=>!m)&&!field)continue; /* need a free zone after tributes */
   const score=(sum-lv)*10+field*3+sel.length;
-  if(!best||score<best.score)best={sel,sum,score,names:sel.map(m=>CARDS[m.id].name.split(",")[0]+` Lv.${m.lv}`)};
+  if(!best||score<best.score)best={sel,sum,score,names:sel.map(m=>cardShortName(CARDS[m.id])+` Lv.${m.lv}`)};
  }
  return best;
 }
@@ -10015,11 +10021,11 @@ async function ritualSummon(side,spellUid,targetUid){
    ?{src:"hand",uid:x.uid,id:x.id,lv:x.lv}
    :{src:"field",i:x.zone,id:x.id,lv:x.lv});
   plan={sel,sum:sel.reduce((a,m)=>a+m.lv,0),
-   names:sel.map(m=>CARDS[m.id].name.split(",")[0]+` Lv.${m.lv}`)};
+   names:sel.map(m=>cardShortName(CARDS[m.id])+` Lv.${m.lv}`)};
   /* Bahan dipilih -> pilih kolom di meja (boleh bekas bahan field). */
   const zone=await zonePicker({
    legal:legalSummonZones(sel.filter(m=>m.src==="field").map(m=>m.i)),
-   cardName:tc.name.split(",")[0]});
+   cardName:cardShortName(tc)});
   if(zone===null)return;
   if(!D||D.over||D.busy||!D.myTurn||D.phase!=="main"){
    toast("Ritual Summon cancelled — the duel state changed. Your cards stay in hand.");sfx("error");return}
@@ -10261,7 +10267,7 @@ function extraTap(){
       !p.monsters.some(m=>m&&m.id===id))p.extra.push(id)}
  const cells=FUSION_DISPLAY_IDS.map(id=>{
    const c=CARDS[id],owned=ownedIds.includes(id),inExtra=(p.extra||[]).includes(id),mats=!!fusionZones(p,id),ok=canAct&&owned&&inExtra&&mats;
-   const short=c.name.split(",")[0];
+   const short=cardShortName(c);
    const label=!owned?"🔒 LOCKED · NFT GACHA BOX 10%"
      :!inExtra?"SUMMONED":ok?"★ FUSION SUMMON":mats?"✓ OWNED · READY NEXT TURN":"✓ OWNED · NEEDS "+fusionSummonNeedUpper(id);
    return `<button class="xcell${ok?" ready":""}${owned?" owned":" locked"}${owned&&!inExtra?" used":""}" ${ok?"":"disabled"} data-lf-onclick="h179" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" title="${c.name} — ${fusionSummonNeed(id)} · ${FUSION_EFF[id]}" aria-label="${c.name}, ${owned?"owned":"locked, NFT Gacha Box only"}, Fusion Summon needs ${fusionSummonNeed(id)}"><img class="${id==="neosilverchainchampion"?"litvmfusionframe":"fusionframe"}" src="${fusionFrameSrc(id)}" alt="${short}" decoding="async"><span class="xname">${short}</span><span class="xreq">${label}</span></button>`;
@@ -10302,7 +10308,7 @@ async function extraSummon(id){
   toast("Fusion materials are no longer legal — Fusion Summon cancelled.");sfx("error");return}
  /* Bahan dipilih -> pilih kolom di meja (boleh bekas bahan). */
  const pickZone=await zonePicker({legal:legalSummonZones(zones),
-  cardName:c.name.split(",")[0]});
+  cardName:cardShortName(c)});
  if(pickZone===null)return;
  if(!D||D.over||D.busy||!D.myTurn||D.phase!=="main"||p.extraUsed){
   toast("Fusion Summon cancelled — the duel state changed.");sfx("error");return}
@@ -10381,7 +10387,7 @@ async function activateSpell(i){
     _uniq.map(x=>({id:x.id,zone:x.gi})),"SUMMON");
    if(!_pick||!D||D.over)return;
    const _zone=await zonePicker({legal:legalSummonZones([]),
-    cardName:CARDS[D.me.graveCards[_pick.zone]].name.split(",")[0]});
+    cardName:cardShortName(CARDS[D.me.graveCards[_pick.zone]])});
    if(_zone===null||!D||D.over)return;
    pvpAction({type:"spell",handUid:h.uid,cardId:h.id,graveIndex:_pick.zone,zone:_zone});
   }else if(c.fx==="discarddraw"){
@@ -10448,7 +10454,7 @@ async function activateSpell(i){
    _uniq.map(x=>({id:x.id,zone:x.gi})),"SUMMON");
   if(!_pick||!D||D.over)return;
   const _zone=await zonePicker({legal:legalSummonZones([]),
-   cardName:CARDS[D.me.graveCards[_pick.zone]].name.split(",")[0]});
+   cardName:cardShortName(CARDS[D.me.graveCards[_pick.zone]])});
   if(_zone===null||!D||D.over||D.busy)return;
   _coreChoice={graveIndex:_pick.zone,zone:_zone};
  }else if(c.fx==="discarddraw"){
@@ -11265,7 +11271,7 @@ async function attackFx(o){
   tgtEl.classList.add("occupied","defpos","lf-flip-reveal");
   tgtEl.innerHTML=`<div class="mini">${cardHTML(revealDef.id,{small:true})}</div>
    <div class="posbadge defbadge">DEF</div>
-   <div class="nameplate"><span class="npstars">${"★".repeat(c.lv)}</span><span class="npname">${c.name.split(",")[0]}</span><span class="npstats"><span class="a">ATK/${atkOf(m)}</span> <span class="d">DEF/${defOf(m)}</span></span></div>`;
+   <div class="nameplate"><span class="npstars">${"★".repeat(c.lv)}</span><span class="npname">${cardShortName(c)}</span><span class="npstats"><span class="a">ATK/${atkOf(m)}</span> <span class="d">DEF/${defOf(m)}</span></span></div>`;
   const mini=tgtEl.querySelector(".mini");
   if(mini&&mini.animate)lfTrackWaapi(mini,mini.animate([
     {transform:"rotate(90deg) rotateY(85deg) scale(.55)",opacity:.35},
@@ -16223,7 +16229,7 @@ function renderProfile(){
  const featTok=feat?String(feat.token).padStart(4,"0"):"";
  const showStrip=S.nfts.map((n,i)=>`<button class="lfshow-thumb${i===lfShowSel?" sel":""}" data-lf-onclick="h221" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}" aria-label="Show ${CARDS[n.id].name} NFT #${n.token}">
    <span class="lfshow-timg">${cardHTML(n.id,{nft:true,token:n.token,small:true})}</span>
-   <span class="lfshow-tname">${CARDS[n.id].name.split(/[\s,]/)[0]}</span>
+   <span class="lfshow-tname">${cardShortName(CARDS[n.id]).split(/[\s,]/)[0]}</span>
    <span class="lfshow-ttok">#${String(n.token).padStart(4,"0")}</span>
    ${i===eqIdx?'<span class="lfshow-tsel">EQUIPPED</span>':i===lfShowSel?'<span class="lfshow-tsel prev">PREVIEW</span>':""}</button>`).join("")
   +`<button class="lfshow-thumb empty" data-lf-onclick="h99" aria-label="Get another NFT">
