@@ -1013,10 +1013,12 @@ function syncProfile(){
  document.querySelectorAll(".pnameup").forEach(e=>e.textContent=S.name.toUpperCase());
 }
 const AVATARS=["hero","zeus-v2","athena-v2","fenrir-v2","medusa","hades","pegasus-v10","cerberus-v2","artemis","poseidon"];
-const NFT_BORDER_IDS=["neosilverchainchampion","hydra","fenrir","cerberus","zeus","odin","poseidon","aurelion","voidragon","voltragon","aegisprime","voidreaper","stormtitan","typhon","allfather","eclipsedragon","omegaforge"]; /* lf-border-neo-fusion-25des Bos ok: khusus holder Fusion NFT Neo */
-function nftBorderOwned(id){return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&n.id===id)}
+const NFT_BORDER_IDS=["neosilverchainchampion","litvmmascot","hydra","fenrir","cerberus","zeus","odin","poseidon","aurelion","voidragon","voltragon","aegisprime","voidreaper","stormtitan","typhon","allfather","eclipsedragon","omegaforge"]; /* lf-border-neo-fusion-25des + lf-border-nft-mascot-25des Bos ok: khusus holder */
+const LITVM_MASCOT_NFT_IDS=["silverchainsovereign","voidcircuitphantom","stormcointitan","silverchainvanguard"];
+function nftBorderOwned(id){return Array.isArray(S.nfts)&&S.nfts.some(n=>n&&(id==="litvmmascot"?LITVM_MASCOT_NFT_IDS.includes(n.id):n.id===id))}
+function nftBorderName(id){return id==="litvmmascot"?"LITVM Mascot NFT":CARDS[id].name.split(",")[0]}
 function activeProfileBorder(){return NFT_BORDER_IDS.includes(S.profileBorder)&&nftBorderOwned(S.profileBorder)?S.profileBorder:""}
-const BORDER_FX={neosilverchainchampion:"#22d3ee",hydra:"#5ee86e",fenrir:"#9fdcff",cerberus:"#ff8a3d",zeus:"#ffd94d",odin:"#bfe3ff",poseidon:"#38e1ff",aurelion:"#ffe9a8",voidragon:"#c084fc",voltragon:"#ffe94d",aegisprime:"#ffc456",voidreaper:"#67e8f9",stormtitan:"#7dd3fc",typhon:"#8be86e",allfather:"#ffd94d",eclipsedragon:"#d8b4fe",omegaforge:"#ffb340"};
+const BORDER_FX={neosilverchainchampion:"#22d3ee",litvmmascot:"#38bdf8",hydra:"#5ee86e",fenrir:"#9fdcff",cerberus:"#ff8a3d",zeus:"#ffd94d",odin:"#bfe3ff",poseidon:"#38e1ff",aurelion:"#ffe9a8",voidragon:"#c084fc",voltragon:"#ffe94d",aegisprime:"#ffc456",voidreaper:"#67e8f9",stormtitan:"#7dd3fc",typhon:"#8be86e",allfather:"#ffd94d",eclipsedragon:"#d8b4fe",omegaforge:"#ffb340"};
 function profileBorderOverlayHTML(id){if(!NFT_BORDER_IDS.includes(id))return"";
  const c=BORDER_FX[id]||"#ffc456";
  return `<span class="profborderwrap" data-lf-style="--bfx:${c}" aria-hidden="true"><i class="bfxglow"></i><img class="profborder" src="${A}border-${id}.webp" alt=""><span class="bfxparts">${"<i></i>".repeat(6)}</span></span>`}
@@ -1036,15 +1038,15 @@ function syncHomeBorder(){const b=document.querySelector("#scr-home .homeava");i
 function pickProfileBorder(id){
  if(id&&!nftBorderOwned(id)){toast("Own this NFT to unlock its profile border");return}
  S.profileBorder=id||"";sfx("confirm");renderProfile();syncHomeBorder();saveGame&&saveGame(true);if(typeof lfSave==="function")lfSave(true);
- toast(id?CARDS[id].name.split(",")[0]+" border equipped":"Profile border removed");
+ toast(id?nftBorderName(id)+" border equipped":"Profile border removed");
 }
 function profileBorderPickerHTML(){
  const active=activeProfileBorder();
  return `<div class="panel borderpanel"><h3>◈ NFT Profile Borders</h3>
- <p>Each UR and Fusion NFT unlocks its own profile border. Own the NFT in your linked wallet to equip it.</p>
+ <p>Each UR and Fusion NFT unlocks its own profile border. LITVM Mascot NFT holders also unlock the special Mascot border.</p>
  <div class="borderedit">
  <button class="${active?"":"sel"}" data-lf-onclick="h5" aria-label="No profile border"><span>None</span></button>
- ${NFT_BORDER_IDS.map(id=>{const owned=nftBorderOwned(id);return `<button class="${active===id?"sel":""}${owned?"":" locked"}" data-lf-onclick="h6" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="${owned?"Equip":"Locked"} ${CARDS[id].name} border"><img src="${A}border-${id}.webp" alt="" loading="lazy">${owned?"":'<i class="lock">🔒</i>'}<span>${CARDS[id].name.split(",")[0]}</span></button>`}).join("")}
+ ${NFT_BORDER_IDS.map(id=>{const owned=nftBorderOwned(id);return `<button class="${active===id?"sel":""}${owned?"":" locked"}" data-lf-onclick="h6" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}" aria-label="${owned?"Equip":"Locked"} ${nftBorderName(id)} border"><img src="${A}border-${id}.webp" alt="" loading="lazy">${owned?"":'<i class="lock">🔒</i>'}<span>${nftBorderName(id)}</span></button>`}).join("")}
  </div></div>`;
 }
 

@@ -4657,7 +4657,7 @@ const COSMETICS = {
    server untuk Profile, popup Ranking, daftar Ranking, Home, PvP.
    Avatar upload (data URI) ikut dikirim — dulu profil publik hanya
    menerima assets/ sehingga avatar upload jatuh ke hero.webp. */
-const PROFILE_BORDER_IDS = ["neosilverchainchampion", "hydra", "fenrir", "cerberus", "zeus", "odin",
+const PROFILE_BORDER_IDS = ["neosilverchainchampion", "litvmmascot", "hydra", "fenrir", "cerberus", "zeus", "odin",
   "poseidon", "aurelion", "voidragon", "voltragon", "aegisprime",
   "voidreaper", "stormtitan", "typhon", "allfather", "eclipsedragon",
   "omegaforge"];
@@ -16175,7 +16175,9 @@ export async function onRequest(context) {
       // benar-benar dimiliki (daftar NFT server), atau kosong (None).
       if (typeof client.profileBorder === "string") {
         const borderIds = PROFILE_BORDER_IDS;
-        const ownedBorder = (serverState.nfts || []).some((n) => n && n.id === client.profileBorder);
+        const ownedBorder = (serverState.nfts || []).some((n) => n &&
+          (client.profileBorder === "litvmmascot"
+            ? LITVM_CARDS.includes(n.id) : n.id === client.profileBorder));
         if (client.profileBorder === "" ||
             (borderIds.includes(client.profileBorder) && ownedBorder))
           next.profileBorder = client.profileBorder;
