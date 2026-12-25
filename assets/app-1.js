@@ -8177,8 +8177,10 @@ function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
    lf-holo-vanguard-besar-25des (Bos 25 Des 14:50 "Ok" preview meja 05b):
    Vanguard 1.00 -> 1.25, kaki tetap sejajar di atas nameplate.
    lf-holo-guardian-besar-25des (Bos 25 Des 14:55 "Ok" preview meja 06b):
-   Guardian 1.00 -> 1.25, kaki tetap sejajar di atas nameplate. */
-const HOLO_FIT={"litvm-sovereign":[1.12,0,-5.55],"litvm-tesseract":[1.12,0,-5.58],"litvm-guardian":[1.25,0,-5],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-12.37],"litvm-anchor":[1.02,0,-0.93],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,6.5],"litvm-vanguard":[1.25,0,-5]};
+   Guardian 1.00 -> 1.25, kaki tetap sejajar di atas nameplate.
+   lf-holo-ember-besar-25des (Bos 25 Des 14:57 "Pasang aja" preview meja 07):
+   Ember 1.00 -> 1.15, kaki tetap sejajar di atas nameplate. */
+const HOLO_FIT={"litvm-sovereign":[1.12,0,-5.55],"litvm-tesseract":[1.12,0,-5.58],"litvm-guardian":[1.25,0,-5],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-12.37],"litvm-anchor":[1.02,0,-0.93],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,6.5],"litvm-vanguard":[1.25,0,-5],"litvm-ember":[1.15,0,-3]};
 /* lf-holo-audit-semua: zona kartu turun persisten antar-renderDuel;
    kelas DOM saja hilang saat baris zona digambar ulang, hologram+
    nameplate lalu muncul menimpa kartu besar yang masih turun. */
