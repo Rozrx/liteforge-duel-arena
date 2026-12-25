@@ -2990,7 +2990,7 @@ function nftDirectHTML(){
 function nftShopHTML(){
  const mine=S.nfts.length?`<div class="shopsec">YOUR NFT · ${S.nfts.length} UR FOIL CARD${S.nfts.length>1?"S":""}</div>
   <div class="shopcards">${mascotFirstNfts(S.nfts).map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
-   <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${slabHTML(n.id,n.token,true)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("")}</div>`
+   <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${slabHTML(n.id,n.token,true)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join("")}</div>`
   :`<div class="panel"><h3>No NFT yet</h3><p>Box always drops an NFT. Hits land here + Collection › NFT Foil.</p></div>`;
  return `<div class="shopsec2 nftsec"><span class="secic"><img class="cursecic" src="assets/aegis-token-v2.jpg?v=20261220c" alt="AEGIS"></span>
    <div><div class="secname">NFT Gacha</div><div class="secsub">UR only · 3 NFT per series</div></div>
@@ -5660,7 +5660,7 @@ function burnMenuHTML(){
   <p>Burning an NFT is permanent: UR NFT pays <b>${AEGIS_IC} 1,000 AEGIS</b>, Fusion NFT pays <b>${AEGIS_IC} 2,500 AEGIS</b> (in-game balance, spendable in game). Your wallet signs the burn transaction on-chain.</p>
   ${S.nfts.length?"":`<p class="burnempty">No NFT cards yet — mint one from Combine or the NFT Gacha in the Shop.</p>`}</div>`;
  const nftCells=mascotFirstNfts(S.nfts).map(n=>`<div class="cell" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">
-   <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("");
+   <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join("");
  return dupePanel+nftPanel+nftCells;
 }
 let _burnBusy=false;
@@ -6553,7 +6553,7 @@ async function renderMyListings(){
      <div class="hn"><b>${esc(CARDS[h.cardId]?CARDS[h.cardId].name:h.cardId)} #${h.tokenId} · ${nftPriceLabel(h)}</b>
       <small>${h.status.replace(/_/g," ")}${h.status==="sold"?" · seller got "+h.sellerNet+" "+(h.currency==="aegis"?"AEGIS":"zkLTC"):""}</small></div>
      <span class="st ${h.status}">${h.status.replace(/_/g," ")}</span></div>`).join("")}</div>`
-   :`<div class="panel" data-lf-style="margin:0"><h3>No NFT listings</h3><p>Sell a UR or Fusion NFT from Collection → NFT Foil → SELL NFT.</p></div>`}`);
+   :`<div class="panel" data-lf-style="margin:0"><h3>No NFT listings</h3><p>Sell a UR or Fusion NFT with SELL NFT in NFT MARKET.</p></div>`}`);
  syncGems();
 }
 function marketBuyDetail(lid){
@@ -6731,12 +6731,21 @@ async function renderNftMarket(){
     <button class="walletbtn" data-lf-style="margin-top:8px" data-lf-onclick="h316">WITHDRAW TO WALLET</button>`:""}
    ${S.wallet&&S.wallet.linked?`Your wallet: <b>${shortAddr(S.wallet.addr)}</b> · AEGIS balance <b>${fmtLedgerAegis(S.token)}</b>`
     :`<button class="walletbtn" data-lf-style="margin-top:8px" data-lf-onclick="h147">CONNECT WALLET</button>`}
-   <br>Sell yours from <b>Collection → NFT Foil → SELL NFT</b>.</div>
+   <br>Sell yours below with <b>SELL NFT</b>, or from Collection → NFT Foil.</div>
+  ${(()=>{const sellable=mascotFirstNfts((S.nfts||[]).filter(n=>n.onchain&&!n.listed&&CARDS[n.id]));
+   return `<div class="decksec">YOUR NFTS TO SELL <small>${sellable.length} ready · tap SELL NFT</small></div>`+
+   (sellable.length?`<div class="mktgrid">${sellable.map(n=>`<div class="cell">
+     <span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>
+     <div data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}">${nftCardOrSlab(n.id,n.token)}</div>
+     <div class="mktseller">${esc(CARDS[n.id].name)} #${n.token} · ${nftSeriesLabel(n)}</div>
+     ${sellBtnHTML(n)}
+    </div>`).join("")}</div>`
+   :`<div class="panel" data-lf-style="margin:0"><h3>No NFT ready to sell</h3><p>Mint a UR or Fusion NFT first, or cancel an active listing to sell it again.</p></div>`)})()}
   <div class="mktsortbar"><div class="mktsortbtn"><span>⇅&nbsp; Cheapest first</span><span class="mktcountpill">${NFTMKT.listings.length} NFT for sale</span></div></div>
   <div class="decksec">NFTS FOR SALE <small>${NFTMKT.listings.length} listed · lowest first</small></div>
   ${nftGroups.length?`<div class="mktgrid">${nftGroups.map(cell).join("")}</div>`
    :`<div class="panel" data-lf-style="margin:0"><h3>No NFTs for sale right now</h3>
-     <p>When a duelist lists a UR or Fusion NFT it appears here. Be first — sell one from your Collection.</p></div>`}
+     <p>When a duelist lists a UR or Fusion NFT it appears here. Be first — tap SELL NFT above.</p></div>`}
   ${mine.length?`<div class="decksec">MY LISTINGS <small>cancel anytime before it sells</small></div>
    <div class="nftmkt-hist">${mine.map(h=>`<div class="nftmkt-row">
     <img src="${CARDS[h.cardId]?cardFaceSrc(h.cardId):A+"hero.webp"}" alt="" loading="lazy" decoding="async" data-lf-onerror="h142">
@@ -16155,7 +16164,7 @@ function renderProfile(){
  if(S.profTab==="nft"){
   body=nftCase+`<div class="panel"><h3>My NFT Collection — ${S.nfts.length} NFT</h3>
    <p>NFTs are the highest tier only (UR), 3 cards per series, full-art action artwork with animated rainbow foil and sparkle effects. NFT holders stake $AEGIS in Predictions and win token + Gems 2x (owned Fusion NFT 4x; rental 2x, cap 500 Gems/day).</p>
-   ${S.nfts.length?`<div class="nftgrid">${mascotFirstNfts(S.nfts).map(n=>`<div class="slot" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}"><span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}</div>`).join("")}</div>`
+   ${S.nfts.length?`<div class="nftgrid">${mascotFirstNfts(S.nfts).map(n=>`<div class="slot" data-lf-onclick="h78" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(n.token),String(n.contract||"")]))}"><span class="ownbadge">#${String(n.token).padStart(4,"0")}</span>${nftCardOrSlab(n.id,n.token)}${nftMetaHTML(n)}${burnBtnHTML(n)}${sellBtnHTML(n)}</div>`).join("")}</div>`
     :`<button class="bigbtn" data-lf-style="margin:14px 0 0;width:100%" data-lf-onclick="h99">Gacha Box</button>`}
   </div>
   <div class="panel"><h3>LiteForge Testnet</h3><p>${S.wallet&&S.wallet.linked?`Wallet linked: <b>${esc(S.wallet.addr)}</b> (chain 4441). Combine ${LF_CFG.combineRequired??"…"} UR copies to mint a real testnet NFT.`:"Wallet not connected yet. Connect your EVM wallet on LitVM LiteForge testnet (chain 4441) to link it and mint combine NFTs."} $AEGIS balance (in-game): <b>${AEGIS_IC} ${fmtLedgerAegis(S.token)}</b> · net $AEGIS from Predictions: <b>${AEGIS_IC} ${fmtLedgerAegis(S.predAegisEarned||0)}</b>.</p>
