@@ -49,7 +49,7 @@ try {
   ck("tombol FUSION Neo aktif (UR+Lv4+wallet cukup)",
     out.btns.some(b => b.t.includes("1 UR NFT + 2 Lv.4") && !b.dis));
   ck("picks Lv4 tepat 2", out.picks.length === 2);
-  ck("Neo tidak di katalog Rent", out.rentHasNeo === false);
+  ck("Neo di katalog Rent", out.rentHasNeo === true);
   ck("forge list 5 termasuk Neo", out.forge.length === 5 &&
     out.forge.includes("neosilverchainchampion"));
   await sleep(700);

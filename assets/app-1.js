@@ -6763,7 +6763,7 @@ async function renderNftMarket(){
 /* lf-nft-litvm-24des: katalog rent = semua UR semua seri + Fusion,
    turunan CARDS — seri baru otomatis ikut, tidak hardcode lagi. */
 const RENT_NFT_IDS=[...Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR"&&id!=="silverchainvanguard"),
- ...FUSION_FORGE_IDS.filter(id=>id!=="neosilverchainchampion")]; /* Neo belum masuk Rent treasury */
+ ...FUSION_FORGE_IDS]; /* lf-rent-neo-25des (Bos: "Mana g ada di daftar klo neo bisa di rent"): whitelist LFLITVMF Marketplace+Rent sudah true on-chain, Neo masuk katalog Rent treasury + Player Rent seperti Fusion lain */
 let NFTRENT={days:7,catalog:[],mine:[],loaded:false,busy:false,mode:"treasury"};
 function rentPrice(id,days){
  const row=NFTRENT.catalog.find(x=>x.cardId===id);

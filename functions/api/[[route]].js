@@ -344,9 +344,10 @@ const NFT_MARKET_ZKLTC_MAX_WEI = 10000000000000000000n; // 10 zkLTC
    Harga AEGIS in-game, debit atomik + split revenue
    Marketplace 20 burn / 60 treasury / 20 Holder Pool. Sewa kartu
    yang sama memperpanjang dari expiry aktif, tidak tumpang tindih. */
-const NFT_RENT_CARDS = [...ALL_UR_CARDS,
-  ...FUSION_FORGE_CARDS.filter((id) => id !== "neosilverchainchampion")];
-  // Neo belum masuk Rent treasury (whitelist LFLITVMF belum)
+const NFT_RENT_CARDS = [...ALL_UR_CARDS, ...FUSION_FORGE_CARDS];
+  // lf-rent-neo-25des: whitelist LFLITVMF di escrow Marketplace+Rent
+  // sudah true on-chain (Safe Bos 25 Des), Neo masuk katalog Rent
+  // treasury + Player Rent seperti Fusion lain (harga tier Fusion).
 const NFT_RENT_DURATIONS = [1, 7, 30];
 const NFT_RENT_BONUS_MULT = 2;            // sewa Fusion pun maks 2x (holder Fusion asli 4x)
 const NFT_RENT_BONUS_DAILY_CAP = 500;     // cap bonus Gems sewa/hari (biasa 1.000, Fusion asli 2.000)

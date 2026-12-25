@@ -66,19 +66,26 @@ async function main() {
 
   const G = client();
   let r = await G("config", "GET");
-  ck("config rent semua 19 kartu (15 UR + 4 Fusion, maskot ikut) durasi 1/7/30 harga biasa/Fusion",
-    r.data.nftRent.cards.length === 19 &&
+  ck("config rent semua 20 kartu (15 UR + 5 Fusion, maskot + Neo ikut) durasi 1/7/30 harga biasa/Fusion",
+    r.data.nftRent.cards.length === 20 &&
+    r.data.nftRent.cards.includes("neosilverchainchampion") &&
     r.data.nftRent.durations.join() === "1,7,30" &&
     r.data.nftRent.prices.ordinary[7] === 50 &&
     r.data.nftRent.prices.fusion[7] === 125 &&
     r.data.nftRent.holderPoolWeight === 0);
   r = await G("nft-rent/catalog", "GET");
   const ids = (r.data.catalog || []).map((x) => x.cardId);
-  ck("katalog publik 15 UR + 4 Fusion, mine kosong untuk guest",
-    r.status === 200 && ids.length === 19 &&
+  ck("katalog publik 15 UR + 5 Fusion termasuk Neo, mine kosong untuk guest",
+    r.status === 200 && ids.length === 20 && ids.includes("neosilverchainchampion") &&
     ids.filter((id) => ["typhon","allfather","eclipsedragon","omegaforge"]
       .includes(id)).length === 4 && r.data.mine.length === 0,
     JSON.stringify(ids));
+  const neoRow = (r.data.catalog || []).find((x) => x.cardId === "neosilverchainchampion");
+  ck("Neo di katalog Rent: Fusion, kontrak LFLITVMF, harga 25/125/400",
+    !!neoRow && neoRow.fusion === true &&
+    neoRow.contractAddress === "0x020Ee5AD8BA4ee1033dC82e50135c0c160129032" &&
+    neoRow.prices[1] === 25 && neoRow.prices[7] === 125 && neoRow.prices[30] === 400,
+    JSON.stringify(neoRow));
   r = await G("nft-rent/rent", "POST",
     { cardId: "hydra", days: 7, requestId: "rent-guest-1" });
   ck("guest tidak bisa sewa 401", r.status === 401);

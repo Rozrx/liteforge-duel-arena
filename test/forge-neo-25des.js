@@ -47,9 +47,9 @@ ck("voucher Fusion ke kontrak kartu (Neo LFLITVMF)",
       srv.indexOf("/* Verify one material burn"))));
 ck("Neo tidak valid di LFNFT v2, hanya LFLITVMF",
   srv.includes('cardId !== "neosilverchainchampion"); // Neo hanya LFLITVMF'));
-ck("Neo tidak ikut Rent treasury server+client",
-  srv.includes('FUSION_FORGE_CARDS.filter((id) => id !== "neosilverchainchampion")') &&
-  app.includes('FUSION_FORGE_IDS.filter(id=>id!=="neosilverchainchampion")'));
+ck("Neo ikut Rent treasury+Player Rent server+client (whitelist true)",
+  srv.includes("const NFT_RENT_CARDS = [...ALL_UR_CARDS, ...FUSION_FORGE_CARDS];") &&
+  app.includes("...FUSION_FORGE_IDS]; /* lf-rent-neo-25des"));
 ck("config membuka resep Neo",
   srv.includes("neoForge: { urCards: NEO_FORGE_UR_CARDS,"));
 ck("UI Fusion baris Neo pilihan UR + 2 Lv4",
