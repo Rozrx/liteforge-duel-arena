@@ -4604,8 +4604,10 @@ async function ledger(db, userId, kind, detail) {
     .bind(userId, kind, JSON.stringify(detail), Date.now()).run();
 }
 
-/* ---------- arena playmat themes (Coin sink, cosmetic) ---------- */
-const PLAYMATS = { marble: 500, forge: 800, cosmic: 1200 }; // Coin prices
+/* ---------- arena playmat themes (Gems sink, cosmetic) ----------
+   lf-arena-gems-25des (Bos 25 Des "perbaharui"): Marble Temple /
+   Dragon Forge / Cosmic Void pindah Coin -> Gems, harga sama. */
+const PLAYMATS = { marble: 500, forge: 800, cosmic: 1200 }; // Gems prices
 async function playmatState(db, userId) {
   try {
     const rows = await db.prepare(
@@ -6272,7 +6274,8 @@ async function syncMirror(db, user) {
           at: r.created_at });
       } else if (r.kind === "playmat_buy") {
         hist.push({ id: "ledger-" + r.id, kind: "playmat", label: "Arena theme: " + d.mat,
-          price: d.price + " Coin", at: r.created_at });
+          price: d.price + (d.currency === "gems" ? " Gems" : " Coin"),
+          at: r.created_at });
       } else if (r.kind === "mission_reroll") {
         hist.push({ id: "ledger-" + r.id, kind: "mission_reroll",
           label: "Mission reroll: " + d.from + " → " + d.to,
@@ -21570,7 +21573,7 @@ export async function onRequest(context) {
           max, RATE_WINDOW_MS));
 
       if (route === "econ/playmats" && method === "GET") {
-        return json({ ok: true, prices: PLAYMATS,
+        return json({ ok: true, prices: PLAYMATS, currency: "gems",
           playmats: await playmatState(db, user.id) });
       }
       if (route === "econ/playmat-buy" && method === "POST") {
@@ -21587,23 +21590,23 @@ export async function onRequest(context) {
         const gate = econGate(user.id, req).sql;
         const res = await db.batch([
           econRequestDoneStmt(db, user.id, req, { ok: true, mat, price },
-            `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND coin >= ${price})
+            `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND gems >= ${price})
              AND NOT EXISTS (SELECT 1 FROM playmats_owned
                WHERE user_id = ${user.id} AND mat_id = '${mat}')`),
-          gatedBalanceStmt(db, user.id, req, "coin", -price),
+          gatedBalanceStmt(db, user.id, req, "gems", -price),
           db.prepare(`INSERT INTO playmats_owned (user_id, mat_id, equipped, bought_at)
             SELECT ?, ?, 1, ? WHERE ${gate}`).bind(user.id, mat, Date.now()),
           db.prepare(`UPDATE playmats_owned SET equipped = 0
             WHERE user_id = ? AND mat_id != ? AND ${gate}`).bind(user.id, mat),
           gatedLedgerStmt(db, user.id, req, "playmat_buy",
-            { mat, price, currency: "coin" }),
+            { mat, price, currency: "gems" }),
         ]);
         if (!res[0].meta || res[0].meta.changes !== 1) {
           await econRequestAbort(db, user.id, req);
           const before = await playmatState(db, user.id);
           return json({ error: before.owned.includes(mat)
             ? "You already own this arena theme."
-            : `Not enough Coin — this theme costs ${price} Coin.` },
+            : `Not enough Gems — this theme costs ${price} Gems.` },
             before.owned.includes(mat) ? 409 : 400);
         }
         return json({ ok: true, mat, price, state: await syncMirror(db, user) });

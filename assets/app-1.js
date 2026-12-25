@@ -4656,7 +4656,10 @@ async function lfResumePaidOrders(){
  }catch(e){}
 }
 setTimeout(lfResumePaidOrders,4600);
-/* ---- arena playmat themes: your theme on your half, foe's on theirs ---- */
+/* ---- arena playmat themes: your theme on your half, foe's on theirs ----
+   lf-arena-gems-25des (Bos 25 Des "perbaharui"): Marble Temple /
+   Dragon Forge / Cosmic Void tidak lagi Coin — Gems, harga sama
+   500/800/1.200 seperti kosmetik Arena lain. */
 const PLAYMATS={
  marble:{name:"Marble Temple",price:500,img:"assets/mat-marble.webp",sub:"Dark marble, gold veins, temple of the gods"},
  forge:{name:"Dragon Forge",price:800,img:"assets/mat-forge.webp",sub:"Volcanic obsidian, lava cracks, dragon carvings"},
@@ -4680,8 +4683,8 @@ function matHalfHTML(side){
 async function buyPlaymat(mat){
  if(lfGuestBlock("buy Arena"))return;
  if(!PLAYMATS[mat])return;
- if(S.coin<PLAYMATS[mat].price){
-  toast("Not enough Coin — "+PLAYMATS[mat].name+" costs "+PLAYMATS[mat].price+" Coin, you have "+S.coin+". Exchange Gems in the Exchange menu.",6000);
+ if(S.gems<PLAYMATS[mat].price){
+  toast("Not enough Gems — "+PLAYMATS[mat].name+" costs "+PLAYMATS[mat].price.toLocaleString("en-US")+" Gems, you have "+S.gems.toLocaleString("en-US")+".",6000);
   sfx("error");return}
  try{await lfEcon("/api/econ/playmat-buy",{mat});
   if(myCosmetic("arena"))await lfEcon("/api/econ/cosmetic-equip",{item:null,cat:"arena"})}
@@ -4713,7 +4716,7 @@ function playmatShopHTML(){
  const card=(mat)=>{const m=PLAYMATS[mat],own=owned.includes(mat),on=eq===mat;
   const btn=on?`<button class="bigbtn matbtn" disabled>EQUIPPED</button>`
    :own?`<button class="bigbtn matbtn" data-lf-onclick="h86" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(mat)]))}">EQUIP</button>`
-   :`<button class="bigbtn matbtn ${S.coin<m.price?"cant":""}" data-lf-onclick="h87" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(mat)]))}">BUY · <span class="coinic">C</span> ${m.price} COIN</button>`;
+   :`<button class="bigbtn matbtn ${S.gems<m.price?"cant":""}" data-lf-onclick="h87" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(mat)]))}">BUY · <span class="dia">◆</span> ${m.price.toLocaleString("en-US")}</button>`;
   return `<div class="matcard"><img src="${m.img}" alt="${m.name} Arena">
    <div class="matrow"><div><div class="matname">${m.name}</div>
    <div class="matsub">${m.sub} · permanent</div></div>${btn}</div></div>`};
