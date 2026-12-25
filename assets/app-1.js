@@ -7958,15 +7958,15 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "embertoken-hammer-v5":"embertoken-hammer-v9", /* lf-embertoken-versi-lain (Bos 21 Des 02:15 ok): kartu versi lain pose beda + hologram hammer/spear revamp transparan badan utuh, HD 1024/512 */
  "embertoken-spear-v5":"embertoken-spear-v9",
  /* lf-holo-maskot-bersih-25des (Bos 25 Des 06:50 "G apap" sesudah preview meja arena): hologram bersih Phantom/Stormcoin besar/Ember/Neo/Vanguard pilihan Bos, transparan 512/320, nama baru anti-cache. */
- /* lf-holo-phantom-ungu-25des (Bos 25 Des 21:19 "Ok" preview meja): hologram Phantom ikut kartu 002 ungu-perak gambar Bos, transparan 512/320, nama baru anti-cache; ukuran tetap HOLO_FIT 1,08x. */
- "litvm-phantom":"litvm-phantom-ungu1",
+ /* lf-holo-phantom-kembali-25des (Bos 25 Des 21:50 "Kembalikan"): hologram Phantom kembali semula bersih1 sesudah kartu 002 dikembalikan, transparan 512/320; ukuran tetap HOLO_FIT 1,08x. */
+ "litvm-phantom":"litvm-phantom-bersih1",
  "litvm-stormcoin":"litvm-stormcoin-besar",
  "litvm-ember":"litvm-ember-bersih1",
  "litvm-neochampion":"litvm-neo-kembali1" /* lf-holo-neo-kembali-25des (Bos 25 Des 21:34 animasi summon hologram kembalikan): hologram Neo sebelum kristal, nama baru anti-cache */,
  "litvm-vanguard":"litvm-vanguard-bersih1",
  /* lf-holo-maskot-revamp7-25des (Bos 25 Des 07:19 "Ok lah" sesudah preview arena asli 3 zona): 7 hologram lama disamakan kartu revamp, transparan 512/320, nama baru anti-cache; ukuran serasi di HOLO_FIT. */
- /* lf-holo-sovereign-merah-25des (Bos 25 Des 21:14 "Ok" preview meja, 21:16 lanjut deploy): hologram Sovereign ikut kartu 001 merah kiriman Bos, transparan 512/320, nama baru anti-cache; ukuran tetap HOLO_FIT 1,20x. */
- "litvm-sovereign":"litvm-sovereign-merah1",
+ /* lf-holo-sovereign-kembali-25des (Bos 25 Des 21:50 "Kembalikan"): hologram Sovereign kembali semula revamp1 sesudah kartu 001 dikembalikan, transparan 512/320; ukuran tetap HOLO_FIT 1,20x. */
+ "litvm-sovereign":"litvm-sovereign-revamp1",
  "litvm-tesseract":"litvm-tesseract-revamp1",
  "litvm-guardian":"litvm-guardian-revamp1",
  "litvm-runner":"litvm-runner-revamp1",
