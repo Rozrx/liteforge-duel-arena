@@ -61,7 +61,7 @@ try {
   };
 
   await viewport(390, 844);
-  await cdp("Page.navigate", { url: BASE + "/?check=sovereignanime-25des1931" });
+  await cdp("Page.navigate", { url: BASE + "/?check=sovereignmerah-25des1933" });
   await sleep(3500);
   let m = await ev(`(() => {
     const a = document.querySelector("#lfauth");
@@ -69,7 +69,7 @@ try {
     return { cards: Object.keys(CARDS).length,
       version: document.querySelector('script[src*="app-1.js"]')?.src || "" };
   })()`);
-  ck("game termuat HP390", m.cards > 100 && /sovereignanime-25des1931/.test(m.version),
+  ck("game termuat HP390", m.cards > 100 && /sovereignmerah-25des1933/.test(m.version),
     JSON.stringify(m));
 
   // Semua kartu: deskripsi (bila ada) tertutup dan di bawah kartu, nol tumpang tindih.
