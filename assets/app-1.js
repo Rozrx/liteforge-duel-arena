@@ -837,14 +837,14 @@ function artFxHTML(id){
   default:return "";}
 }
 function fusionFrameFile(id){return id==="typhon"?"typhon-v2":id} /* lf-typhon-seram (Bos 21 Des 06:19 ok mantap): frame Fusion Typhon pose seram, template sama persis */
-function fusionFrameSrc(id){return id==="neosilverchainchampion"?A+"litvm-frame-neochampion.webp?v=teks10maskot-26des0234":A+"fusion-frame-"+fusionFrameFile(id)+".webp?v=fusionteks-26des0240"}
-function cardFaceSrc(id){const c=CARDS[id];if(!c)return A+"aegis-watermark.webp";if(c.pack==="litvm")return "assets/card-sm/litvm-frame-"+c.img.slice(6)+".webp?v="+(["silverchainsovereign","tesseractmage","brandsguardian","riteofsilverchain","silverchainarena","neocontactrelay","silverchainveil","shatterthesilverseal","silverchainvanguard","neosilverchainchampion"].includes(id)?"teks10maskot-26des0234":id==="voidcircuitphantom"?"kembalikankartu-25des2132":id==="pocketsproutkeeper"?"sproutangka-25des2150":"buffmaskot-25des1605");if(c.fusion)return "assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=fusionteks-26des0240";return A+"card-sm/"+c.img+".webp"} /* lf-combine-gambar-revamp-25des (Bos: "Di combine juga belom update gambar nya"): thumbnail wajah kartu di Combine/Burn/Wallet NFT/Deck tray/material picker/trap prompt/profil showcase wajib frame revamp yang sama dengan kartu, bukan artwork lama c.img; seri lain tetap thumbnail artwork-nya. */
+function fusionFrameSrc(id){return id==="neosilverchainchampion"?A+"litvm-frame-neochampion.webp?v=neomat-26des0310":A+"fusion-frame-"+fusionFrameFile(id)+".webp?v=fusionteks-26des0240"}
+function cardFaceSrc(id){const c=CARDS[id];if(!c)return A+"aegis-watermark.webp";if(c.pack==="litvm")return "assets/card-sm/litvm-frame-"+c.img.slice(6)+".webp?v="+(["silverchainsovereign","tesseractmage","brandsguardian","riteofsilverchain","silverchainarena","neocontactrelay","silverchainveil","shatterthesilverseal","silverchainvanguard","neosilverchainchampion"].includes(id)?(id==="neosilverchainchampion"?"neomat-26des0310":"teks10maskot-26des0234"):id==="voidcircuitphantom"?"kembalikankartu-25des2132":id==="pocketsproutkeeper"?"sproutangka-25des2150":"buffmaskot-25des1605");if(c.fusion)return "assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=fusionteks-26des0240";return A+"card-sm/"+c.img+".webp"} /* lf-combine-gambar-revamp-25des (Bos: "Di combine juga belom update gambar nya"): thumbnail wajah kartu di Combine/Burn/Wallet NFT/Deck tray/material picker/trap prompt/profil showcase wajib frame revamp yang sama dengan kartu, bukan artwork lama c.img; seri lain tetap thumbnail artwork-nya. */
 function cardHTML(id,opt){
  const c=CARDS[id],nft=!!(opt&&opt.nft),small=!!(opt&&opt.small),eager=!!(opt&&opt.eager);
  /* lf-duel-perf2: kartu kecil di arena (mini/tangan/Field) memakai
     thumbnail 192px, bukan art 576px/frame Fusion 800px — decode dan
     tekstur GPU HP jauh lebih ringan, tampilan ukuran arena sama. */
- if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6),lv=["silverchainsovereign","tesseractmage","brandsguardian","riteofsilverchain","silverchainarena","neocontactrelay","silverchainveil","shatterthesilverseal","silverchainvanguard","neosilverchainchampion"].includes(id)?"teks10maskot-26des0234":id==="voidcircuitphantom"?"kembalikankartu-25des2132":id==="pocketsproutkeeper"?"sproutangka-25des2150":"buffmaskot-25des1605";return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${c.fusion?" fusion":""}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v="+lv:A+lf+".webp?v="+lv}" alt="${c.name}${c.fusion?" — Fusion":""}" loading="${eager?"eager":"lazy"}" decoding="${eager?"sync":"async"}"${eager?' fetchpriority="high"':""}><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
+ if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6),lv=["silverchainsovereign","tesseractmage","brandsguardian","riteofsilverchain","silverchainarena","neocontactrelay","silverchainveil","shatterthesilverseal","silverchainvanguard","neosilverchainchampion"].includes(id)?(id==="neosilverchainchampion"?"neomat-26des0310":"teks10maskot-26des0234"):id==="voidcircuitphantom"?"kembalikankartu-25des2132":id==="pocketsproutkeeper"?"sproutangka-25des2150":"buffmaskot-25des1605";return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${c.fusion?" fusion":""}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v="+lv:A+lf+".webp?v="+lv}" alt="${c.name}${c.fusion?" — Fusion":""}" loading="${eager?"eager":"lazy"}" decoding="${eager?"sync":"async"}"${eager?' fetchpriority="high"':""}><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
  if(c.fusion)return `<div class="card monster fusion fusionframe${nft?" nft":""}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v=fusionteks-26des0240":fusionFrameSrc(id)}" alt="${c.name} — Fusion" loading="${eager?"eager":"lazy"}" decoding="${eager?"sync":"async"}"${eager?' fetchpriority="high"':""} data-lf-onerror="h0" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(fusionFrameSrc(id))]))}"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div>'+artFxHTML(id):""}</div>`;
  const stars=c.kind==="monster"?Array.from({length:c.lv},()=>"<i>★</i>").join(""):`<span class="kind">${c.field?"FIELD SPELL":c.fx==="handtrap"?"HAND TRAP":c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":c.ritual?"RITUAL":c.kind==="spell"?"SPELL":(c.fx==="counter"||c.fx==="fieldcounter")?"COUNTER TRAP":"TRAP"}</span>`;
  const stats=c.kind==="monster"?`<div class="cstats"><span>ATK/${c.atk}</span><span>DEF/${c.def}</span></div>`:"";
@@ -7866,7 +7866,7 @@ async function lfWaitImgReady(im,ms){
    tetap ringan. Gagal muat HD = fallback holo biasa. */
 function lfFusionHdPreload(img){
  const im=new Image();im.decoding="async";im.alt="";
- im.src=A+"holo-hd/"+lfHoloImg(img)+".webp?v=kembalikanholo-25des2134";
+ im.src=A+"holo-hd/"+lfHoloImg(img)+".webp?v=neomat-26des0310";
  if(im.decode)im.decode().catch(()=>{});
  return im}
 /* LP menghitung halus (easeOutCubic) untuk semua sumber perubahan LP,
@@ -7968,7 +7968,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "litvm-phantom":"litvm-phantom-bersih1",
  "litvm-stormcoin":"litvm-stormcoin-besar",
  "litvm-ember":"litvm-ember-bersih1",
- "litvm-neochampion":"litvm-neo-kembali1" /* lf-holo-neo-kembali-25des (Bos 25 Des 21:34 animasi summon hologram kembalikan): hologram Neo sebelum kristal, nama baru anti-cache */,
+ "litvm-neochampion":"litvm-neo-mat1" /* lf-holo-neo-kembali-25des (Bos 25 Des 21:34 animasi summon hologram kembalikan): hologram Neo sebelum kristal, nama baru anti-cache */,
  "litvm-vanguard":"litvm-vanguard-bersih1",
  /* lf-holo-maskot-revamp7-25des (Bos 25 Des 07:19 "Ok lah" sesudah preview arena asli 3 zona): 7 hologram lama disamakan kartu revamp, transparan 512/320, nama baru anti-cache; ukuran serasi di HOLO_FIT. */
  /* lf-holo-sovereign-kembali-25des (Bos 25 Des 21:50 "Kembalikan"): hologram Sovereign kembali semula revamp1 sesudah kartu 001 dikembalikan, transparan 512/320; ukuran tetap HOLO_FIT 1,20x. */
@@ -9487,7 +9487,7 @@ async function lfBigFusionSummon(id,side,zone,fx,host){
  sealFront.classList.add("front");
  const mon=document.createElement("img");mon.className="lf-bs-monster";
  mon.alt="";mon.decoding="sync";
- mon.src=A+"holo-hd/"+img+".webp?v=kembalikanholo-25des2134";
+ mon.src=A+"holo-hd/"+img+".webp?v=neomat-26des0310";
  mon.onerror=()=>{mon.onerror=null;mon.src=A+"holo/"+img+".webp"};
  const banner=document.createElement("div");banner.className="lf-bs-banner";
  banner.innerHTML="<b></b><span></span>";
