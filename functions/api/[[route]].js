@@ -4655,7 +4655,7 @@ const COSMETICS = {
    server untuk Profile, popup Ranking, daftar Ranking, Home, PvP.
    Avatar upload (data URI) ikut dikirim — dulu profil publik hanya
    menerima assets/ sehingga avatar upload jatuh ke hero.webp. */
-const PROFILE_BORDER_IDS = ["hydra", "fenrir", "cerberus", "zeus", "odin",
+const PROFILE_BORDER_IDS = ["neosilverchainchampion", "hydra", "fenrir", "cerberus", "zeus", "odin",
   "poseidon", "aurelion", "voidragon", "voltragon", "aegisprime",
   "voidreaper", "stormtitan", "typhon", "allfather", "eclipsedragon",
   "omegaforge"];
