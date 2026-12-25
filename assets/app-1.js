@@ -8284,8 +8284,12 @@ function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
    Sovereign 1.12 -> 1.20 dan diturunkan ke area nameplate.
    lf-holo-knight-turun-25des (Bos 25 Des 21:41 hologram Knight terlalu
    naik, "Ok" preview meja, 21:44 lanjut deploy): Knight tetap 1.38,
-   geserY -12.37 -> -1.37 (turun 11px di HP390), kaki di atas nameplate. */
-const HOLO_FIT={"litvm-sovereign":[1.2,0,-0.55],"litvm-tesseract":[1.28,0,-11.58],"litvm-guardian":[1.25,0,-5],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-1.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,16.5],"litvm-vanguard":[1.25,0,-5],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.08,0,-1]};
+   geserY -12.37 -> -1.37 (turun 11px di HP390), kaki di atas nameplate.
+   lf-holo-vanguard-brand-tesseract-turun-25des (Bos 25 Des 21:52
+   Vanguard, Brand, Tesseract kurang ke bawah, "Ok" preview meja):
+   ukuran tetap, geserY +11 poin (turun ~11-12px HP390), kaki di atas
+   nameplate. */
+const HOLO_FIT={"litvm-sovereign":[1.2,0,-0.55],"litvm-tesseract":[1.28,0,-0.58],"litvm-guardian":[1.25,0,6],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-1.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,16.5],"litvm-vanguard":[1.25,0,6],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.08,0,-1]};
 /* lf-holo-audit-semua: zona kartu turun persisten antar-renderDuel;
    kelas DOM saja hilang saat baris zona digambar ulang, hologram+
    nameplate lalu muncul menimpa kartu besar yang masih turun. */
