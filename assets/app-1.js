@@ -8185,8 +8185,10 @@ function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
    lf-holo-anchor-besar-25des (Bos 25 Des 15:02 "Ok" preview meja 08c):
    Anchor 1.02 -> 1.25 dan diturunkan lagi ke area nameplate.
    lf-holo-phantom-besar-25des (Bos 25 Des 15:05 "Ok" preview meja 09):
-   Phantom 1.00 -> 1.08, kaki tetap sejajar di atas nameplate. */
-const HOLO_FIT={"litvm-sovereign":[1.12,0,-5.55],"litvm-tesseract":[1.12,0,-5.58],"litvm-guardian":[1.25,0,-5],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-12.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,16.5],"litvm-vanguard":[1.25,0,-5],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.08,0,-1]};
+   Phantom 1.00 -> 1.08, kaki tetap sejajar di atas nameplate.
+   lf-holo-tesseract-besar-25des (Bos 25 Des 15:08 "Ok" preview meja 10b):
+   Tesseract 1.12 -> 1.28, kaki tetap sejajar di atas nameplate. */
+const HOLO_FIT={"litvm-sovereign":[1.12,0,-5.55],"litvm-tesseract":[1.28,0,-11.58],"litvm-guardian":[1.25,0,-5],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-12.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,16.5],"litvm-vanguard":[1.25,0,-5],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.08,0,-1]};
 /* lf-holo-audit-semua: zona kartu turun persisten antar-renderDuel;
    kelas DOM saja hilang saat baris zona digambar ulang, hologram+
    nameplate lalu muncul menimpa kartu besar yang masih turun. */
