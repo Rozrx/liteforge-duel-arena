@@ -9609,7 +9609,7 @@ function pvpProcessNeoReturns(state) {
           p.monsters[zi].attacked = true;
           p.monsters[zi].noAttackTurn = state.turnCount;
         }
-        fxMsg = pvpSummonFx(state, pid, tagOutId);
+        fxMsg = pvpSummonFx(state, pid, tagOutId, { noDrawExtra: true });
       }
       returned.push({ pid, id: m.id, zone: i, tagOutId, fxMsg });
     });
@@ -10039,7 +10039,7 @@ async function pvpCreateMatch(db, a, b, mode, opts) {
     names: { [a.userId]: a.username, [b.userId]: b.username },
     order: [first.userId, second.userId],
     turnUser: first.userId, turn: 1, turnCount: 1, phase: "main",
-    summonUsed: false, firstTurn: true, fields: {},
+    summonUsed: false, drawExtraAvailableTurn: null, drawExtraUsedTurn: null, firstTurn: true, fields: {},
     /* lf-duel-intro-2s: jeda arena 2 dtk di awal tidak memakan
        waktu berpikir giliran pertama. */
     deadline: pvpTurnDeadline(mode || "ranked", 2000),
@@ -10845,7 +10845,10 @@ function pvpView(match, userId) {
     mode: state.mode || "ranked", storyIdx: state.storyIdx ?? null,
     turn: state.turn, turnCount: state.turnCount, phase: state.phase,
     myTurn: match.status === "active" && state.turnUser === userId,
-    summonUsed: state.summonUsed, firstTurn: state.firstTurn,
+    summonUsed: state.summonUsed,
+    drawExtraSummon: state.turnUser === userId &&
+      state.drawExtraAvailableTurn === state.turnCount,
+    firstTurn: state.firstTurn,
     fields: { mine: pvpFieldOf(state, userId)
         ? { id: pvpFieldOf(state, userId).id } : null,
       foe: pvpFieldOf(state, foeId)
@@ -11072,7 +11075,23 @@ function pvpSummonZone(userId, action, me, willFree) {
   }
   return { error: "Choose an empty Monster Zone on your field." };
 }
-function pvpSummonFx(state, sideId, cardId) {
+/* lf-draw-extra-summon-26des: sesudah draw 11 kartu, sekali/
+   giliran, bila Normal Summon/Set sudah habis, 1 Normal
+   Summon/Set tambahan Lv.4 ke bawah, tidak bisa menyerang. */
+function pvpGrantDrawExtra(state, sideId) {
+  if (state.phase !== "main" || state.turnUser !== sideId ||
+      !state.summonUsed ||
+      state.drawExtraAvailableTurn === state.turnCount ||
+      state.drawExtraUsedTurn === state.turnCount) return false;
+  state.drawExtraAvailableTurn = state.turnCount;
+  return true;
+}
+function pvpDrawExtraReady(state, card) {
+  return !!state.summonUsed &&
+    state.drawExtraAvailableTurn === state.turnCount &&
+    card && card.kind === "monster" && !card.ritual && card.lv <= 4;
+}
+function pvpSummonFx(state, sideId, cardId, opt) {
   const c = pvpCard(cardId);
   const foeId = state.order.find((id) => id !== sideId);
   if (c.fx === "burn") { const b = state.players[foeId].lp; state.players[foeId].lp -= 200; return `${c.name} burns for 200 damage!${pvpLpNote(state, foeId, b)}`; }
@@ -11085,14 +11104,18 @@ function pvpSummonFx(state, sideId, cardId) {
       CARD_INFO[m.id] && CARD_INFO[m.id].pack === "litvm").length;
     if (others < 2 || pl.brandTurn === state.turnCount) return null;
     pl.brandTurn = state.turnCount;
-    return pvpDraw(state, pl, sideId)
-      ? `${c.name} draws 1 card.`
-      : `${c.name} — ${state.names[sideId]} cannot draw, deck is empty!`;
+    if (!pvpDraw(state, pl, sideId))
+      return `${c.name} — ${state.names[sideId]} cannot draw, deck is empty!`;
+    const extra = !(opt && opt.noDrawExtra) && pvpGrantDrawExtra(state, sideId);
+    return `${c.name} draws 1 card.` + (extra
+      ? " Additional Level 4 or lower Normal Summon/Set available this turn (cannot attack)." : "");
   }
   if (c.fx === "draw") {
-    return pvpDraw(state, state.players[sideId], sideId)
-      ? `${c.name} draws 1 card.`
-      : `${c.name} — ${state.names[sideId]} cannot draw, deck is empty!`;
+    if (!pvpDraw(state, state.players[sideId], sideId))
+      return `${c.name} — ${state.names[sideId]} cannot draw, deck is empty!`;
+    const extra = !(opt && opt.noDrawExtra) && pvpGrantDrawExtra(state, sideId);
+    return `${c.name} draws 1 card.` + (extra
+      ? " Additional Level 4 or lower Normal Summon/Set available this turn (cannot attack)." : "");
   }
   return null;
 }
@@ -12053,11 +12076,13 @@ function pvpApplyActionInner(state, userId, action) {
     const c = pvpCard(h.id);
     if (c.kind !== "monster" || c.ritual || FUSION_IDS.includes(h.id) || h.id === "silverchainvanguard") return "That card cannot be Normal Summoned.";
     const specialAnubis = action.special === true;
+    const drawExtra = !specialAnubis && state.summonUsed &&
+      pvpDrawExtraReady(state, c);
     if (specialAnubis && (h.id !== "anubis" || action.pos === "def" ||
         me.monsters.some(Boolean)))
       return "Anubis can only Special Summon itself while you control no monsters.";
-    if (state.summonUsed && !specialAnubis) return "Normal Summon already used this turn.";
-    const need = specialAnubis ? 0 : pvpTributeMonstersNeeded(state, me, c);
+    if (state.summonUsed && !specialAnubis && !drawExtra) return "Normal Summon already used this turn.";
+    const need = specialAnubis || drawExtra ? 0 : pvpTributeMonstersNeeded(state, me, c);
     const own = me.monsters.map((m, j) => (m ? j : -1)).filter((j) => j >= 0);
     if (need > own.length) return `Needs ${need} Tribute${need > 1 ? "s" : ""}.`;
     if (!me.monsters.some((m) => !m) && need === 0) return "Monster Zones are full.";
@@ -12089,8 +12114,12 @@ function pvpApplyActionInner(state, userId, action) {
     chosen.forEach((j) => pvpSendMonsterToGrave(me, j));
     me.hand = me.hand.filter((x) => x.uid !== h.uid);
     if (!specialAnubis) state.summonUsed = true;
+    if (drawExtra) {
+      state.drawExtraAvailableTurn = null;
+      state.drawExtraUsedTurn = state.turnCount;
+    }
     pvpPlaceMonster(me, h.id, pos, state.turnCount, zr.zone);
-    if (specialAnubis && me.monsters[zr.zone]) {
+    if ((specialAnubis || drawExtra) && me.monsters[zr.zone]) {
       me.monsters[zr.zone].attacked = true;
       me.monsters[zr.zone].noAttackTurn = state.turnCount;
     }
@@ -12100,12 +12129,16 @@ function pvpApplyActionInner(state, userId, action) {
         : pvpSummonFx(state, userId, h.id);
       pvpEvent(state, "summon", userId, h.id, specialAnubis
         ? `${myName} Special Summoned ${c.name}! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`
-        : `${myName} summoned ${c.name}!${fxMsg ? " " + fxMsg : ""}`,
+        : drawExtra
+          ? `Draw effect: ${myName} additionally Normal Summoned ${c.name}! It cannot attack this turn.${fxMsg ? " " + fxMsg : ""}`
+          : `${myName} summoned ${c.name}!${fxMsg ? " " + fxMsg : ""}`,
         { zone: zr.zone, materials: [...chosen] }); /* lf-staging-material: bahan Tribute ditahan klien sampai event ini */
     } else {
       /* lf-tumbal-v3-22des: materials ikut event set supaya klien
          menganimasikan tumbal larut sebelum kartu Set tampil */
-      pvpEvent(state, "set", userId, null, `${myName} set a monster face-down.`,
+      pvpEvent(state, "set", userId, null, drawExtra
+        ? `Draw effect: ${myName} additionally Set a Level 4 or lower monster face-down.`
+        : `${myName} set a monster face-down.`,
         { zone: zr.zone, materials: [...chosen] });
     }
     pvpCheckEnd(state, userId);
@@ -12586,8 +12619,10 @@ function pvpApplyActionInner(state, userId, action) {
       pvpSendToGrave(me, gone.id);
       const drew1 = pvpDraw(state, me, userId);
       const drew2 = drew1 && pvpDraw(state, me, userId);
+      const extra = drew2 && pvpGrantDrawExtra(state, userId);
       pvpEvent(state, "spell", userId, h.id, drew2
-        ? `${c.name}: ${myName} discards ${pvpCard(gone.id).name} and draws 2 cards.`
+        ? `${c.name}: ${myName} discards ${pvpCard(gone.id).name} and draws 2 cards.` +
+          (extra ? " Additional Level 4 or lower Normal Summon/Set available this turn (cannot attack)." : "")
         : `${c.name}: ${myName} discards ${pvpCard(gone.id).name} — deck is empty, cannot draw!`, { fromSet, stZone: fromSet ? action.setZone : undefined });
       pvpCheckEnd(state, userId);
     } else if (c.fx === "tokens") {
@@ -13090,7 +13125,9 @@ function pvpBotAction(state) {
     // 3) Normal Summon (Normal): nilai papan, bukan ATK mentah.
     // Tribute dipilih eksplisit: korbankan yang paling tidak
     // berharga, jaga bahan Fusion bernama + monster ber-Equip.
-    if (!state.summonUsed) {
+    const drawExtraBot = state.summonUsed &&
+      state.drawExtraAvailableTurn === state.turnCount;
+    if (!state.summonUsed || drawExtraBot) {
       const fusionMats = new Set((me.extra || []).flatMap((fid) =>
         FUSION_MATS[fid] || []));
       const tributeValue = (x) => (x.m.faceup ? pvpAtk(state, x.m) : 900) +
@@ -13099,7 +13136,8 @@ function pvpBotAction(state) {
       const pickTributes = (need) => [...myMons]
         .sort((a, b) => tributeValue(a) - tributeValue(b))
         .slice(0, need);
-      const cands = hand.filter((h) => h.c.kind === "monster" && !h.c.ritual && h.id !== "silverchainvanguard")
+      const cands = hand.filter((h) => h.c.kind === "monster" && !h.c.ritual && h.id !== "silverchainvanguard" &&
+          (!drawExtraBot || h.c.lv <= 4))
         .map((h) => {
           const need = pvpTributeMonstersNeeded(state, me, h.c);
           const tribs = need ? pickTributes(need) : [];
@@ -13132,7 +13170,8 @@ function pvpBotAction(state) {
           : !foe.monsters.some(Boolean) || top.c.atk >= foeBest ||
             (top.c.def < 1500 && top.c.atk >= 1500) ? "atk" : "def";
         return { type: "summon", handUid: top.uid, cardId: top.id, pos,
-          ...(cands[0].need ? { tributes: cands[0].tribs.map((x) => x.i) } : {}) };
+          ...(drawExtraBot ? { drawExtra: true } : {}),
+          ...(!drawExtraBot && cands[0].need ? { tributes: cands[0].tribs.map((x) => x.i) } : {}) };
       }
     }
     /* lf-bot-normal-22des: botDig (buang+draw khusus bot) dihapus

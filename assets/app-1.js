@@ -20,12 +20,12 @@ const CARDS={
  /* ===== SERIES 01 · MYTHIC LEGENDS (monster mitologi) ===== */
  hydra:{name:"Lernaean Hydra",kind:"monster",lv:8,atk:2850,def:2400,attr:"WATER",ac:"#0b7fd4",type:"Sea Serpent / Effect",rar:"UR",img:"hydra",desc:"When summoned: inflict 200 damage. Cut one head, and two more rise from the storm.",pack:"myth",fx:"burn"},
  fenrir:{name:"Fenrir, the World Wolf",kind:"monster",ritual:true,lv:8,atk:2900,def:2300,attr:"DARK",ac:"#5b2ea6",type:"Beast / Ritual / Effect",rar:"UR",img:"fenrir-v2",desc:"Ritual Summon with \"Rite of the Ancient Labyrinth\". On summon: inflict 400 damage.",pack:"myth",fx:"ritualburn"},
- medusa:{name:"Medusa, the Gorgon Queen",kind:"monster",lv:6,atk:2200,def:1900,attr:"EARTH",ac:"#8a5a1e",type:"Fiend / Effect",rar:"SR",img:"medusa",desc:"When summoned: draw 1 card. One look turns heroes to statues in her garden.",pack:"myth",fx:"draw"},
+ medusa:{name:"Medusa, the Gorgon Queen",kind:"monster",lv:6,atk:2200,def:1900,attr:"EARTH",ac:"#8a5a1e",type:"Fiend / Effect",rar:"SR",img:"medusa",desc:"When summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. One look turns heroes to statues in her garden.",pack:"myth",fx:"draw"},
  cerberus:{name:"Cerberus, Hound of Hades",kind:"monster",lv:7,atk:2600,def:2100,attr:"DARK",ac:"#5b2ea6",type:"Beast / Effect",rar:"UR",img:"cerberus-v2",desc:"When summoned: inflict 200 damage. Three heads guard the gate no soul leaves.",pack:"myth",fx:"burn"},
  minotaur:{name:"Minotaur of the Labyrinth",kind:"monster",lv:6,atk:2350,def:1800,attr:"EARTH",ac:"#8a5a1e",type:"Beast-Warrior",rar:"R",img:"minotaur-v2",desc:"Every corridor of the labyrinth echoes with his roar. None echo back.",pack:"myth"},
  pegasus:{name:"Pegasus, Winged Steed",kind:"monster",lv:4,atk:1700,def:1400,attr:"LIGHT",ac:"#e8b400",type:"Winged Beast / Effect",rar:"R",img:"pegasus-v10",desc:"When summoned: gain 500 LP. Dawn arrives on white and golden wings.",pack:"myth",fx:"heal"},
  griffin:{name:"Griffin of the Marble Cliffs",kind:"monster",lv:4,atk:1850,def:1600,attr:"LIGHT",ac:"#e8b400",type:"Winged Beast",rar:"R",img:"griffin",desc:"Half eagle, half lion, entirely unwilling to share its treasure.",pack:"myth"},
- sphinx:{name:"Sphinx of the Golden Sands",kind:"monster",lv:5,atk:2000,def:2300,attr:"EARTH",ac:"#8a5a1e",type:"Beast / Effect",rar:"R",img:"sphinx",desc:"When summoned: draw 1 card. Answer her riddle, or join the desert.",pack:"myth",fx:"draw"},
+ sphinx:{name:"Sphinx of the Golden Sands",kind:"monster",lv:5,atk:2000,def:2300,attr:"EARTH",ac:"#8a5a1e",type:"Beast / Effect",rar:"R",img:"sphinx",desc:"When summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. Answer her riddle, or join the desert.",pack:"myth",fx:"draw"},
  harpy:{name:"Harpy of the Storm Cliffs",kind:"monster",lv:3,atk:1500,def:1100,attr:"LIGHT",ac:"#e8b400",type:"Winged Beast",rar:"R",img:"harpy",desc:"Her shriek rides the storm. Sailors hear it exactly once.",pack:"myth"},
  ritelabyrinth:{name:"Rite of the Ancient Labyrinth",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"rite-labyrinth",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"myth",fx:"ritual"},
  wratholympus:{name:"Wrath of Olympus",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"wrath-olympus",desc:"Destroy 1 monster your opponent controls. The mountain always collects.",pack:"myth",fx:"destroy"},
@@ -40,9 +40,9 @@ const CARDS={
  counterfieldmyth:{name:"Labyrinth Collapse",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"counterfieldmyth",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"myth",fx:"fieldcounter"},
  /* ===== SERIES 02 · PANTHEON OF GODS (monster dewa) ===== */
  zeus:{name:"Zeus, King of Olympus",kind:"monster",lv:8,atk:2900,def:2500,attr:"LIGHT",ac:"#e8b400",type:"Divine-Beast / Effect",rar:"UR",img:"zeus-v2",desc:"When summoned: inflict 200 damage. The sky itself kneels when he raises his bolt.",pack:"gods",fx:"burn"},
- odin:{name:"Odin, the All-Father",kind:"monster",ritual:true,lv:8,atk:2850,def:2600,attr:"DARK",ac:"#5b2ea6",type:"Divine-Beast / Ritual / Effect",rar:"UR",img:"odin-v2",desc:"Ritual Summon with \"Rite of the Pantheon\". On summon: draw 1 card.",pack:"gods",fx:"draw"},
+ odin:{name:"Odin, the All-Father",kind:"monster",ritual:true,lv:8,atk:2850,def:2600,attr:"DARK",ac:"#5b2ea6",type:"Divine-Beast / Ritual / Effect",rar:"UR",img:"odin-v2",desc:"Ritual Summon with \"Rite of the Pantheon\". On summon: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn.",pack:"gods",fx:"draw"},
  poseidon:{name:"Poseidon, Lord of the Seas",kind:"monster",lv:7,atk:2600,def:2200,attr:"WATER",ac:"#0b7fd4",type:"Divine-Beast / Effect",rar:"UR",img:"poseidon",desc:"When summoned: inflict 200 damage. Every wave is a soldier in his army.",pack:"gods",fx:"burn"},
- hades:{name:"Hades, King of the Dead",kind:"monster",lv:7,atk:2550,def:2300,attr:"DARK",ac:"#5b2ea6",type:"Divine-Beast / Effect",rar:"SR",img:"hades",desc:"When summoned: draw 1 card. The dead whisper every secret to their king.",pack:"gods",fx:"draw"},
+ hades:{name:"Hades, King of the Dead",kind:"monster",lv:7,atk:2550,def:2300,attr:"DARK",ac:"#5b2ea6",type:"Divine-Beast / Effect",rar:"SR",img:"hades",desc:"When summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. The dead whisper every secret to their king.",pack:"gods",fx:"draw"},
  athena:{name:"Athena, Goddess of Wisdom",kind:"monster",lv:4,atk:1850,def:2100,attr:"LIGHT",ac:"#e8b400",type:"Warrior / Effect",rar:"R",img:"athena-v2",desc:"When summoned: gain 500 LP. Wars are won in her mind before the field.",pack:"gods",fx:"heal"},
  ares:{name:"Ares, God of War",kind:"monster",lv:6,atk:2400,def:1600,attr:"FIRE",ac:"#e83a00",type:"Warrior",rar:"R",img:"ares",desc:"He does not start wars. He simply arrives, and wars follow.",pack:"gods"},
  artemis:{name:"Artemis, Goddess of the Hunt",kind:"monster",lv:4,atk:1800,def:1500,attr:"EARTH",ac:"#8a5a1e",type:"Warrior / Effect",rar:"R",img:"artemis",desc:"When summoned: inflict 200 damage. Her arrow never misses under the moon.",pack:"gods",fx:"burn"},
@@ -60,10 +60,10 @@ const CARDS={
  fieldgods:{name:"Mount Olympus",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"field-gods",desc:"Field Spell: Pantheon of Gods monsters gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"gods",fx:"field"},
  counterfieldgods:{name:"Olympus Shattered",kind:"trap",attr:"TRAP",ac:"#a02a8f",type:"Counter Trap Card",rar:"SR",img:"counterfieldgods",desc:"Counter Trap: when your opponent activates a Field Spell, negate it and destroy it. If your opponent's Field Spell is already active, activate this Set card to destroy it.",pack:"gods",fx:"fieldcounter"},
  /* ===== SERIES 03 · DRAGONFORGE ASCENDANT (monster naga) ===== */
- aurelion:{name:"Aurelion, Dawnforged Dragon",kind:"monster",ritual:true,lv:8,atk:2900,def:2600,attr:"LIGHT",ac:"#e8b400",type:"Dragon / Ritual / Effect",rar:"UR",img:"aurelion",desc:"Ritual Summon with \"Rite of the First Dawn\". On summon: draw 1 card.",pack:"dragon",fx:"draw"},
+ aurelion:{name:"Aurelion, Dawnforged Dragon",kind:"monster",ritual:true,lv:8,atk:2900,def:2600,attr:"LIGHT",ac:"#e8b400",type:"Dragon / Ritual / Effect",rar:"UR",img:"aurelion",desc:"Ritual Summon with \"Rite of the First Dawn\". On summon: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn.",pack:"dragon",fx:"draw"},
  voidragon:{name:"Vexalith, the Void Dragon",kind:"monster",lv:8,atk:2850,def:2400,attr:"DARK",ac:"#5b2ea6",type:"Dragon / Effect",rar:"UR",img:"voidragon-v2",desc:"When summoned: inflict 200 damage. It nests in the silence between stars.",pack:"dragon",fx:"burn"},
  voltragon:{name:"Voltragon, Stormscale Tyrant",kind:"monster",lv:7,atk:2650,def:2200,attr:"LIGHT",ac:"#e8b400",type:"Dragon / Effect",rar:"UR",img:"voltragon-v8",desc:"When summoned: inflict 200 damage. Every scale carries a captured storm.",pack:"dragon",fx:"burn"},
- aurorawing:{name:"Aurorawing, Prism Serpent",kind:"monster",lv:6,atk:2300,def:2100,attr:"WATER",ac:"#0b7fd4",type:"Dragon / Effect",rar:"SR",img:"aurorawing-bidadari1",desc:"When summoned: draw 1 card. Dawn paints her scales in living color.",pack:"dragon",fx:"draw"},
+ aurorawing:{name:"Aurorawing, Prism Serpent",kind:"monster",lv:6,atk:2300,def:2100,attr:"WATER",ac:"#0b7fd4",type:"Dragon / Effect",rar:"SR",img:"aurorawing-bidadari1",desc:"When summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. Dawn paints her scales in living color.",pack:"dragon",fx:"draw"},
  nerion:{name:"Nerion, Tidebound Dragon",kind:"monster",lv:6,atk:2350,def:1900,attr:"WATER",ac:"#0b7fd4",type:"Dragon",rar:"R",img:"nerion",desc:"Sailors mistake his wake for a second coastline.",pack:"dragon"},
  thornwyrm:{name:"Thornwyrm of the Deepwood",kind:"monster",lv:5,atk:2250,def:2300,attr:"EARTH",ac:"#8a5a1e",type:"Dragon / Effect",rar:"R",img:"thornwyrm",desc:"When summoned: gain 500 LP. The forest grows armor around its guardian.",pack:"dragon",fx:"heal"},
  dunefang:{name:"Dunefang, Ashen Marauder",kind:"monster",lv:4,atk:1900,def:1500,attr:"EARTH",ac:"#8a5a1e",type:"Dragon",rar:"R",img:"dunefang",desc:"He hunts beneath the dunes and strikes with the sunset.",pack:"dragon"},
@@ -84,7 +84,7 @@ const CARDS={
  aegisprime:{name:"Aegis Prime, Forgeheart Titan",kind:"monster",ritual:true,lv:8,atk:2900,def:2600,attr:"LIGHT",ac:"#e8b400",type:"Machine / Ritual / Effect",rar:"UR",img:"aegisprime",desc:"Ritual Summon with \"Rite of the Forgeheart\". On summon: inflict 400 damage.",pack:"mecha",fx:"ritualburn"},
  voidreaper:{name:"Voidreaper, Eclipse Engine",kind:"monster",lv:8,atk:2850,def:2400,attr:"DARK",ac:"#5b2ea6",type:"Machine / Effect",rar:"UR",img:"voidreaper",desc:"When summoned: inflict 200 damage. Its scythe cuts the light out of the sky.",pack:"mecha",fx:"burn"},
  stormtitan:{name:"Stormtitan, Railgun Colossus",kind:"monster",lv:7,atk:2650,def:2200,attr:"LIGHT",ac:"#e8b400",type:"Machine / Effect",rar:"UR",img:"stormtitan",desc:"When summoned: inflict 200 damage. Every shot arrives with thunder.",pack:"mecha",fx:"burn"},
- prismara:{name:"Prismara, Crystal Seraph Mech",kind:"monster",lv:6,atk:2300,def:2100,attr:"WATER",ac:"#0b7fd4",type:"Machine / Effect",rar:"SR",img:"prismara-v2",desc:"When summoned: draw 1 card. Dawn breaks into a thousand colors on her wings.",pack:"mecha",fx:"draw"},
+ prismara:{name:"Prismara, Crystal Seraph Mech",kind:"monster",lv:6,atk:2300,def:2100,attr:"WATER",ac:"#0b7fd4",type:"Machine / Effect",rar:"SR",img:"prismara-v2",desc:"When summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. Dawn breaks into a thousand colors on her wings.",pack:"mecha",fx:"draw"},
  hydrojuggernaut:{name:"Hydrojuggernaut, Tidebreaker",kind:"monster",lv:6,atk:2350,def:1900,attr:"WATER",ac:"#0b7fd4",type:"Machine",rar:"R",img:"hydrojuggernaut",desc:"The harbor walls were built after it walked ashore. Once was enough.",pack:"mecha"},
  thornmech:{name:"Thornmech of the Deepwood",kind:"monster",lv:5,atk:2250,def:2300,attr:"EARTH",ac:"#8a5a1e",type:"Machine / Effect",rar:"R",img:"thornmech",desc:"When summoned: gain 500 LP. The forest grew armor around its heart.",pack:"mecha",fx:"heal"},
  dunestriker:{name:"Dunestriker, Scorpion Engine",kind:"monster",lv:4,atk:1900,def:1500,attr:"EARTH",ac:"#8a5a1e",type:"Machine",rar:"R",img:"dunestriker",desc:"It hunts beneath the dunes and strikes with the sunset.",pack:"mecha"},
@@ -112,18 +112,18 @@ const CARDS={
  eternalbanner:{name:"Eternal Banner",kind:"spell",continuous:true,attr:"SPELL",ac:"#0b8a6e",type:"Continuous Spell Card",rar:"SR",img:"eternalbanner-v1",desc:"While this card is face-up, monsters you control gain 300 ATK. Limit 2.",pack:"gods",fx:"banner",limit:2},
  piercingwarhorn:{name:"Piercing Warhorn",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Equip Spell Card",rar:"R",img:"piercingwarhorn-v4",desc:"Equip to 1 face-up monster you control. It gains 400 ATK and inflicts piercing battle damage.",pack:"dragon",fx:"equip"},
  twinemberservants:{name:"Twin Ember Servants",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"twinemberservants-v5",desc:"Special Summon 2 Ember Tokens (Level 4, ATK/DEF 800) to chosen empty Monster Zones. They cannot attack this turn, but can be used as Fusion or Tribute material. Limit 1.",pack:"dragon",fx:"tokens",limit:1},
- sealedtome:{name:"Sealed Tome of Two Fates",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"sealedtome-v4",desc:"Discard 1 card from your hand, then draw 2 cards.",pack:"mecha",fx:"discarddraw"},
+ sealedtome:{name:"Sealed Tome of Two Fates",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"R",img:"sealedtome-v4",desc:"Discard 1 card from your hand, then draw 2 cards. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn.",pack:"mecha",fx:"discarddraw"},
  mirrorbackgolem:{name:"Mirrorback Golem",kind:"monster",lv:4,atk:1200,def:2100,attr:"EARTH",ac:"#8a5a1e",type:"Machine / Effect",rar:"SR",img:"mirrorbackgolem-v4",desc:"Once per turn, this card cannot be destroyed by battle. Battle damage is still applied. Limit 2.",pack:"mecha",fx:"battleprotect",limit:2},
  banishingrift:{name:"Banishing Rift",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"banishingrift-v2",desc:"Banish 1 monster your opponent controls. Limit 1.",pack:"mecha",fx:"banish",limit:1},
  oathdoubleoffering:{name:"Oath of the Double Offering",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Spell Card",rar:"SR",img:"oathdoubleoffering-v1",desc:"During this turn, 1 monster you Tribute counts as 2 Tributes for a Tribute Summon. You can only activate 1 Oath of the Double Offering per turn.",pack:"dragon",fx:"oath",limit:2},
  embertoken:{name:"Ember Token",kind:"monster",token:true,lv:4,atk:800,def:800,attr:"FIRE",ac:"#e83a00",type:"Dragon / Token",rar:"R",img:"embertoken-v6",desc:"Token summoned by Twin Ember Servants. It cannot attack the turn it is summoned, but can be used as Fusion or Tribute material. It disappears when it leaves the field.",pack:"dragon",fx:"token"},
  /* ===== SERIES 05 · LITVM MASCOT (Bos 24 Des, gelombang pertama 15 kartu;
     Twinblade TIDAK dipasang atas perintah Bos, kekurangan menyusul) ===== */
- silverchainsovereign:{name:"LITVM Mascot, Silverchain Sovereign",kind:"monster",ritual:true,lv:8,atk:2900,def:2600,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Ritual / Effect",rar:"UR",img:"litvm-sovereign",desc:"Ritual Summon with \"Rite of the Silverchain\". When Ritual Summoned: draw 1 card.",pack:"litvm",fx:"draw"},
+ silverchainsovereign:{name:"LITVM Mascot, Silverchain Sovereign",kind:"monster",ritual:true,lv:8,atk:2900,def:2600,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Ritual / Effect",rar:"UR",img:"litvm-sovereign",desc:"Ritual Summon with \"Rite of the Silverchain\". When Ritual Summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn.",pack:"litvm",fx:"draw"},
  voidcircuitphantom:{name:"LITVM Mascot, Void Circuit Phantom",kind:"monster",lv:8,atk:2850,def:2400,attr:"DARK",ac:"#5b2ea6",type:"Character / Effect",rar:"UR",img:"litvm-phantom",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
  stormcointitan:{name:"LITVM Mascot, Stormcoin Titan",kind:"monster",lv:7,atk:2650,def:2200,attr:"LIGHT",ac:"#e8b400",type:"Character / Effect",rar:"UR",img:"litvm-stormcoin",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
- tesseractmage:{name:"LITVM Mascot, Tesseract Mage",kind:"monster",lv:6,atk:2300,def:2100,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-tesseract",desc:"When summoned: draw 1 card.",pack:"litvm",fx:"draw"},
- brandsguardian:{name:"LITVM Mascot, The Brand's Guardian",kind:"monster",lv:4,atk:1800,def:1200,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-guardian",desc:"If you control another LITVM Mascot monster: draw 1 card (once per turn). While you control 2+ LITVM Mascot cards, this card gains 100 ATK. Limit 2.",pack:"litvm",fx:"brandguard",limit:2},
+ tesseractmage:{name:"LITVM Mascot, Tesseract Mage",kind:"monster",lv:6,atk:2300,def:2100,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-tesseract",desc:"When summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn.",pack:"litvm",fx:"draw"},
+ brandsguardian:{name:"LITVM Mascot, The Brand's Guardian",kind:"monster",lv:4,atk:1800,def:1200,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-guardian",desc:"If you control another LITVM Mascot monster: draw 1 card (once per turn). Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. While you control 2+ LITVM Mascot cards, this card gains 100 ATK. Limit 2.",pack:"litvm",fx:"brandguard",limit:2},
  riteofsilverchain:{name:"Rite of the Silverchain",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"litvm-rite",desc:"Ritual Summon 1 Ritual Monster from hand. Tribute hand/field monsters totaling its Level or more.",pack:"litvm",fx:"ritual"},
  silverchainjudgment:{name:"Silverchain Judgment",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"litvm-judgment",desc:"Destroy 1 monster your opponent controls.",pack:"litvm",fx:"destroy"},
  silverchainarena:{name:"Silverchain Arena",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"litvm-arena",desc:"Field Spell: LITVM Mascot monsters gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"litvm",fx:"field"},
@@ -1862,6 +1862,7 @@ function cardTermsHTML(id){
   rows.push(["SPECIAL SUMMON","Shuffle 1 UR LITVM Mascot + 2 Level 4 monsters you control into the Deck. It cannot attack the turn it is Summoned."]);
   rows.push(["TAG-OUT","At the End Phase of your next turn it returns to your hand, then Special Summons 1 Level 4 monster from your Deck."]);
  }
+ if(["draw","brandguard","discarddraw"].includes(c.fx))rows.push(["DRAW + EXTRA SUMMON","After this draw, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster. It cannot attack this turn."]);
  if(id==="anubis")rows.push(["SPECIAL SUMMON","If your Monster Zones are empty, Special Summon it from hand without a Tribute. It cannot attack that turn, and your Normal Summon is not used."]);
  if(c.fx==="nectarsearch")rows.push(["SEARCH + HEAL","Choose a Level 4 Pantheon of Gods monster, Odin, or Rite of the Pantheon from your Deck, then gain 700 LP."]);
  if(c.fx==="oraclesearch")rows.push(["SEARCH","Choose a Level 4 Mythic Legends monster, a Ritual Monster, or a Ritual Spell from your Deck and add it to your hand."]);
@@ -8465,7 +8466,7 @@ function duelHint(){
  const summonable=(!D.summonUsed&&D.me.hand.some(h=>{const c=CARDS[h.id];
   if(!c||c.kind!=="monster"||c.ritual)return false;
   const need=tributeMonstersNeeded(c,"me");return need<=own&&(free||need>0)}))
-  ||D.me.hand.some(h=>anubisSpecialReady(h.id,"me"));
+  ||D.me.hand.some(h=>anubisSpecialReady(h.id,"me")||drawExtraReady(h.id,"me"));
  if(oathActive("me")&&summonable&&D.me.hand.some(h=>{const c=CARDS[h.id];
    return c&&c.kind==="monster"&&!c.ritual&&c.lv>=7}))
   return "Oath active — 1 Tribute counts as 2: tap your Lv.7+ monster!";
@@ -8989,6 +8990,24 @@ function tributeMonstersNeeded(c,side){const need=tributeNeeded(c);
    dari tangan bila meja kosong; Nectar searcher Gods + heal. */
 function anubisSpecialReady(id,side){const p=D&&D[side||"me"];
  return id==="anubis"&&!!p&&!p.monsters.some(Boolean)}
+/* lf-draw-extra-summon-26des (Bos: hasil draw tidak bisa langsung
+   dipakai): sesudah draw 11 kartu, sekali/giliran, bila Normal
+   Summon/Set sudah habis, 1 Normal Summon/Set tambahan Lv.4 ke
+   bawah dan tidak bisa menyerang giliran itu. */
+function drawExtraReady(id,side){
+ const c=CARDS[id];if(!D||!c||c.kind!=="monster"||c.ritual||c.fusion||c.vanguard||c.lv>4)return false;
+ if((side||"me")==="ai")return !!D.aiSummoned&&!!D.drawExtraTurn&&D.drawExtraTurn.ai===D.turnSeq;
+ return !!D.summonUsed&&(D.pvpServer?!!D.drawExtraSummon:!!D.drawExtraTurn&&D.drawExtraTurn.me===D.turnSeq)}
+function grantDrawExtra(side){
+ if(!D||D.pvpServer||D.phase!=="main")return false;
+ const used=side==="me"?D.summonUsed:D.aiSummoned;
+ if(!used)return false;
+ D.drawExtraTurn=D.drawExtraTurn||{};D.drawExtraUsedTurn=D.drawExtraUsedTurn||{};
+ if(D.drawExtraTurn[side]===D.turnSeq||D.drawExtraUsedTurn[side]===D.turnSeq)return false;
+ D.drawExtraTurn[side]=D.turnSeq;return true}
+function consumeDrawExtra(side){
+ D.drawExtraTurn=D.drawExtraTurn||{};D.drawExtraUsedTurn=D.drawExtraUsedTurn||{};
+ D.drawExtraTurn[side]=null;D.drawExtraUsedTurn[side]=D.turnSeq}
 function nectarTarget(id){return id==="odin"||id==="ritepantheon"||
  (CARDS[id]&&CARDS[id].pack==="gods"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4)}
 /* lf-paket-a-25des: Oracle cari Lv4 Mythic / Ritual Monster / Ritual Spell */
@@ -9031,7 +9050,7 @@ function handTap(i){
    showDetail(h.id,D.me.st.some(s=>!s)
     ?`<button class="actbtn" data-lf-onclick="h178" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${c.kind==="trap"?"SET TRAP":isQuickPlay(c)?"SET QUICK-PLAY":"SET CONTINUOUS SPELL"}</button><span class="nftnote">Animation is finishing — this Set is queued and will be sent automatically.</span>`
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Spell/Trap Zones are full</span>`);
-  }else if(c.kind==="monster"&&!c.ritual&&D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||c.vanguard||anubisSpecialReady(h.id,"me"))){
+  }else if(c.kind==="monster"&&!c.ritual&&D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||c.vanguard||anubisSpecialReady(h.id,"me")||drawExtraReady(h.id,"me"))){
    sfx("click");
    const _need=c.vanguard||anubisSpecialReady(h.id,"me")?0:tributeMonstersNeeded(c,"me"),_own=D.me.monsters.filter(Boolean).length;
    showDetail(h.id,c.vanguard&&!fusionZones(D.me,h.id)
@@ -9069,6 +9088,7 @@ function handTap(i){
   }else if(c.kind==="monster"){
    const need=tributeMonstersNeeded(c,"me"),own=D.me.monsters.filter(Boolean).length,free=D.me.monsters.some(m=>!m);
    if(anubisSpecialReady(h.id,"me"))acts=`<button class="actbtn summonbtn" data-lf-onclick="h331" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">SPECIAL SUMMON · ATK</button>`+`<span class="nftnote">Special Summon needs no Tribute and does not use your Normal Summon, but Anubis cannot attack this turn.</span>`;
+   else if(drawExtraReady(h.id,"me"))acts=free?`<button class="actbtn summonbtn" data-lf-onclick="h173" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">EXTRA SUMMON · ATK</button><button class="actbtn blue" data-lf-onclick="h174" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">EXTRA SET · DEF</button><span class="nftnote">Draw effect: 1 additional Level 4 or lower Normal Summon/Set this turn. It cannot attack this turn.</span>`:`<span data-lf-style="font-weight:800;color:#ffd28a">Monster Zones are full</span>`;
    else if(D.summonUsed)acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Normal Summon already used this turn — 1 Normal/Tribute Summon per turn. ${need?"Lv."+c.lv+" needs "+need+" Tribute"+(need>1?"s":"")+" already on the field from an earlier turn.":""}</span>`;
    else if(need>own)acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Lv.${c.lv} needs ${need} Tribute${need>1?"s":""} on your field (you have ${own}) — summon a weaker monster this turn, Tribute Summon next turn</span>`;
    else if(!free&&need===0)acts=`<span data-lf-style="font-weight:800;color:#ffd28a">Monster Zones are full</span>`;
@@ -10269,7 +10289,7 @@ function legalSummonZones(willFree){
  const free=willFree||[];
  return [0,1,2].filter(j=>!D.me.monsters[j]||free.includes(j));
 }
-function applySummonFx(side,id){
+function applySummonFx(side,id,opt){
  const c=CARDS[id],me=D.me,ai=D.ai;
  if(c.fx==="burn"){sfx("fireball");const t=side==="me"?ai:me;t.lp-=200;queuePop(side==="me"?"ai":"me","-200");D.log=(D.log?D.log+" ":"")+`${c.name} burns for 200 damage!`}
  if(c.fx==="ritualburn"){sfx("fireball");const t=side==="me"?ai:me;t.lp-=400;queuePop(side==="me"?"ai":"me","-400");D.log=(D.log?D.log+" ":"")+`${c.name} burns for 400 damage!`}
@@ -10280,10 +10300,12 @@ function applySummonFx(side,id){
   if(_others>=2&&D.brandTurn[side]!==D.turnSeq){D.brandTurn[side]=D.turnSeq;sfx("flip");
    const before=D[side].hand.length;drawCard(D[side]);
    const got=D[side].hand.length>before?D[side].hand[D[side].hand.length-1]:null;
-   D.log=(D.log?D.log+" ":"")+(side==="me"&&got?`${c.name} draws 1 card: ${CARDS[got.id].name}.`:`${c.name} draws 1 card.`)}}
+   const _extra=got&&!(opt&&opt.noDrawExtra)&&grantDrawExtra(side);
+   D.log=(D.log?D.log+" ":"")+(side==="me"&&got?`${c.name} draws 1 card: ${CARDS[got.id].name}.`:`${c.name} draws 1 card.`)+(_extra?" Additional Level 4 or lower Normal Summon/Set available this turn (cannot attack).":"")}}
  if(c.fx==="draw"){sfx("flip");const before=D[side].hand.length;drawCard(D[side]);
   const got=D[side].hand.length>before?D[side].hand[D[side].hand.length-1]:null;
-  D.log=(D.log?D.log+" ":"")+(D.deckOut?`${c.name} — ${side==="me"?"your deck is":"opponent deck is"} empty, cannot draw!`:side==="me"&&got?`${c.name} draws 1 card: ${CARDS[got.id].name}.`:`${c.name} draws 1 card.`)}
+  const _extra=got&&!(opt&&opt.noDrawExtra)&&grantDrawExtra(side);
+  D.log=(D.log?D.log+" ":"")+(D.deckOut?`${c.name} — ${side==="me"?"your deck is":"opponent deck is"} empty, cannot draw!`:side==="me"&&got?`${c.name} draws 1 card: ${CARDS[got.id].name}.`:`${c.name} draws 1 card.`)+(_extra?" Additional Level 4 or lower Normal Summon/Set available this turn (cannot attack).":"")}
 }
 /* Pilihan bahan oleh pemain (Bos 19 Des): Tribute + Ritual material
    tidak lagi otomatis terlemah. Picker tidak mengubah state apa pun
@@ -10337,15 +10359,16 @@ async function summonFromHand(uid,pos){
  if(D&&!D.over&&D.myTurn&&D.phase==="battle"){
   toast("Battle Phase — Summon only during your Main Phase.");sfx("error");return}
  if(D&&(D.busy||(D.pvpServer&&typeof PVP!=="undefined"&&PVP.busy))&&
-    D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||(D.me.hand.find(x=>x.uid===uid)&&(CARDS[D.me.hand.find(x=>x.uid===uid).id].vanguard||(_special&&anubisSpecialReady(D.me.hand.find(x=>x.uid===uid).id,"me")))))){
+    D.myTurn&&!D._lfOppReplay&&D.phase==="main"&&!D.pending&&(!D.summonUsed||(D.me.hand.find(x=>x.uid===uid)&&(CARDS[D.me.hand.find(x=>x.uid===uid).id].vanguard||(_special&&anubisSpecialReady(D.me.hand.find(x=>x.uid===uid).id,"me"))||drawExtraReady(D.me.hand.find(x=>x.uid===uid).id,"me"))))){
   closeDetail();lfQueueHandAction("summon",uid,_special?"special":pos);return}
  if(!D||D.busy||D.over||!D.myTurn||D.phase!=="main"||D.pending)return;
  const h=D.me.hand.find(x=>x.uid===uid);if(!h)return;
  const c=CARDS[h.id];if(!c||c.kind!=="monster"||c.ritual||c.fusion)return;
  if(c.vanguard)return vanguardSummon(uid);
  if(_special&&!anubisSpecialReady(h.id,"me")){toast("Anubis can only Special Summon itself while you control no monsters");sfx("error");return}
- if(D.summonUsed&&!_special)return;
- const needBase=_special?0:tributeNeeded(c),need=_special?0:tributeMonstersNeeded(c,"me"),
+ const _drawExtra=!_special&&D.summonUsed&&drawExtraReady(h.id,"me");
+ if(D.summonUsed&&!_special&&!_drawExtra)return;
+ const needBase=_special||_drawExtra?0:tributeNeeded(c),need=_special||_drawExtra?0:tributeMonstersNeeded(c,"me"),
   oathDouble=needBase===2&&need===1,own=D.me.monsters.filter(Boolean).length;
  if(need>own||(!need&&!D.me.monsters.some(m=>!m)))return;
  closeDetail();
@@ -10371,11 +10394,11 @@ async function summonFromHand(uid,pos){
  const zone=await zonePicker({legal:legalSummonZones(tributeZones||[]),
   cardName:cardShortName(c)});
  if(zone===null)return; /* cancel pemain sendiri: senyap */
- if(!D||D.over||D.busy||!D.myTurn||D.phase!=="main"||(D.summonUsed&&!_special)||(_special&&!anubisSpecialReady(h.id,"me"))){
+ if(!D||D.over||D.busy||!D.myTurn||D.phase!=="main"||(D.summonUsed&&!_special&&!_drawExtra)||(_drawExtra&&!drawExtraReady(h.id,"me"))||(_special&&!anubisSpecialReady(h.id,"me"))){
   toast("Summon cancelled — the duel state changed. Your card stays in hand.");sfx("error");return}
  if(!D.me.hand.some(x=>x.uid===uid)){toast("Summon cancelled — card is no longer in hand.");sfx("error");return}
  if(D.pvpServer){pvpAction({type:"summon",handUid:h.uid,cardId:h.id,pos,zone,
-  ...(_special?{special:true}:{}),
+  ...(_special?{special:true}:{}),...(_drawExtra?{drawExtra:true}:{}),
   ...(tributeZones?{tributes:tributeZones}:{})});return}
  D.busy=true;
  /* Commit summon ke state + snapshot SEBELUM animasi (Bos 19 Des):
@@ -10387,9 +10410,9 @@ async function summonFromHand(uid,pos){
  if(need){tributeZones.forEach(j=>sendMonsterToGrave(D.me,j));
   D.log=oathDouble?"Tributed 1 monster — counts as 2 Tributes (Oath)…"
    :`Tributed ${need} monster${need>1?"s":""}…`}
- D.me.hand.splice(hi,1);if(!_special)D.summonUsed=true;missionTrack("summon");
+ D.me.hand.splice(hi,1);if(!_special)D.summonUsed=true;if(_drawExtra)consumeDrawExtra("me");missionTrack("summon");
  const zi=placeMonster(D.me,h.id,pos,pos==="atk",zone);
- if(_special&&zi>=0){D.me.monsters[zi].attacked=true;D.me.monsters[zi].noAttackTurn=D.turnSeq}
+ if((_special||_drawExtra)&&zi>=0){D.me.monsters[zi].attacked=true;D.me.monsters[zi].noAttackTurn=D.turnSeq}
  if(pos==="atk")D._summonFx={side:"me",id:h.id,zone:zi};
  renderDuel();lfFlushDuelSnapshot();
  if(need){ /* lf-tumbal-v3-22des: material larut dulu, monster
@@ -10401,7 +10424,7 @@ async function summonFromHand(uid,pos){
  if(pos==="atk")await summonFx(h.id,"me",zi);
  if(zi>=0&&D.me.monsters[zi])delete D.me.monsters[zi].summoning;
  D.justSummoned={side:"me",i:zi};
- D.log=_special?`You Special Summoned ${c.name}! It cannot attack this turn.`:pos==="atk"?`You summoned ${c.name}!`:`You set a monster face-down.`;
+ D.log=_special?`You Special Summoned ${c.name}! It cannot attack this turn.`:_drawExtra?(pos==="atk"?`Draw effect: you additionally Normal Summoned ${c.name}! It cannot attack this turn.`:`Draw effect: you additionally Set a Level 4 or lower monster face-down.`):pos==="atk"?`You summoned ${c.name}!`:`You set a monster face-down.`;
  if(pos==="atk")await summonFxThenVeil("me",zi,h.id);
  D.busy=false;renderDuel();summonLanded("me",zi,"#8fe3ff");checkEnd();flushEndQueued();
 }
@@ -10645,7 +10668,7 @@ function processNeoReturns(){
    const zi=placeMonster(p,tagId,"atk",false,i);
    if(zi>=0){p.monsters[zi].attacked=true;p.monsters[zi].noAttackTurn=D.turnSeq;
     D.justSummoned={side,i:zi}}
-   D.log="";applySummonFx(side,tagId);
+   D.log="";applySummonFx(side,tagId,{noDrawExtra:true});
    const fxLog=D.log?` ${D.log}`:"";
    returned.push(CARDS[m.id].name+(m.id==="silverchainvanguard"?" to the hand":" to the Extra Deck")+" + tag-out "+CARDS[tagId].name);
    logs.push(`✦ ${CARDS[m.id].name} returns to ${dest} at the End Phase, then Special Summons ${CARDS[tagId].name} from the Deck!${fxLog}`);
@@ -11060,8 +11083,9 @@ async function activateSpell(i){
    if(_di<0){busyDone();return}
    const _gone=D.me.hand.splice(_di,1)[0];sendToGrave(D.me,_gone.id);
    drawCard(D.me);if(!D.deckOut)drawCard(D.me);
-   D.log=D.deckOut?`${c.name}: discarded ${CARDS[_gone.id].name} — your deck is empty, cannot draw!`
-    :`${c.name}: discarded ${CARDS[_gone.id].name}, drew 2 cards.`;
+   const _extra=!D.deckOut&&grantDrawExtra("me");
+   D.log=(D.deckOut?`${c.name}: discarded ${CARDS[_gone.id].name} — your deck is empty, cannot draw!`
+    :`${c.name}: discarded ${CARDS[_gone.id].name}, drew 2 cards.`)+(_extra?" Additional Level 4 or lower Normal Summon/Set available this turn (cannot attack).":"");
    sfx("draw");busyDone();checkEnd();return;
   }
   const _zones=_coreChoice.zones;
@@ -12494,7 +12518,8 @@ async function aiCoreSpells(phase){
     const di=D.ai.hand.findIndex(h=>h.uid===discard.uid);
     const gone=D.ai.hand.splice(di,1)[0];sendToGrave(D.ai,gone.id);
     drawCard(D.ai);if(!D.deckOut)drawCard(D.ai);
-    D.log=foeName()+" discards "+CARDS[gone.id].name+" and draws 2 with Sealed Tome of Two Fates.";
+    const _extra=!D.deckOut&&grantDrawExtra("ai");
+    D.log=foeName()+" discards "+CARDS[gone.id].name+" and draws 2 with Sealed Tome of Two Fates."+(_extra?" Additional Level 4 or lower Normal Summon/Set available this turn (cannot attack).":"");
     renderDuel();await sleep(450);if(checkEnd())return}}
   si=handIdx("revive");
   const grave=(D.ai.graveCards||[]).map((id,gi)=>({id,gi}))
@@ -12795,11 +12820,24 @@ async function aiTurnInner(){
   const _zi0=D.ai.monsters.findIndex(m=>!m);
   if(pos==="atk")await summonFx(x.h.id,"ai",_zi0);
   const zi=placeMonster(D.ai,x.h.id,pos,false,_zi0>=0?_zi0:undefined);
-  D.justSummoned={side:"ai",i:zi};
+  D.justSummoned={side:"ai",i:zi};summoned=true;D.aiSummoned=true;
   D.log=pos==="atk"?`${foeName()} summoned ${x.c.name}!`:foeName()+" set a monster.";
-  if(pos==="atk")await summonFxThenVeil("ai",zi,x.h.id);
-  summoned=true;D.aiSummoned=true;D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?1600:1400);break;
+  if(pos==="atk")await summonFxThenVeil("ai",zi,x.h.id);D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?1600:1400);break;
  }
+ if(summoned&&D.drawExtraTurn&&D.drawExtraTurn.ai===D.turnSeq&&D.ai.monsters.some(m=>!m)){
+  const _ex=D.ai.hand.map((h,i)=>({h,i,c:CARDS[h.id]}))
+   .filter(x=>drawExtraReady(x.h.id,"ai")).sort((a,b)=>b.c.atk-a.c.atk)[0];
+  if(_ex){D.ai.hand.splice(D.ai.hand.indexOf(_ex.h),1);consumeDrawExtra("ai");renderDuel();
+   const _pos=_ex.c.atk<1500&&D.me.monsters.some(m=>m&&m.faceup&&atkOf(m)>defOf({id:_ex.h.id}))?"def":"atk";
+   const _zi0=D.ai.monsters.findIndex(m=>!m);
+   if(_pos==="atk")await summonFx(_ex.h.id,"ai",_zi0);
+   const _zi=placeMonster(D.ai,_ex.h.id,_pos,false,_zi0>=0?_zi0:undefined);
+   if(_zi>=0){D.ai.monsters[_zi].attacked=true;D.ai.monsters[_zi].noAttackTurn=D.turnSeq}
+   D.justSummoned={side:"ai",i:_zi};
+   D.log=_pos==="atk"?`Draw effect: ${foeName()} additionally Normal Summoned ${_ex.c.name}! It cannot attack this turn.`:foeName()+" additionally Set a Level 4 or lower monster face-down.";
+   if(_pos==="atk")await summonFxThenVeil("ai",_zi,_ex.h.id);
+   D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",_zi,"#ff9ec0");
+   if(checkEnd())return;await sleep(_pos==="atk"?1600:1400)}}
  if(!summoned){D.log=foeName()+" passes the Main Phase.";renderDuel();await sleep(550)}
  _go(11);renderDuel()}
  /* Vanguard AI: kartu tangan UR bukan Fusion, bahan sama Neo */
@@ -13893,7 +13931,7 @@ async function pvpApplyView(view,animate){
      monsters:view.foe.monsters.map(m=>m?(m.facedown?{id:null,pos:"def",faceup:false,atkMod:0,attacked:false}:m):null),
      st:view.foe.st,extra:new Array(view.foe.extraCount||0).fill(null),extraUsed:false,
      oathUsedTurn:view.foe.oathUsedTurn??null,oathActiveTurn:view.foe.oathActiveTurn??null},
-    turn:view.turnCount||view.turn,phase:view.phase,myTurn:view.myTurn,summonUsed:view.summonUsed,
+    turn:view.turnCount||view.turn,phase:view.phase,myTurn:view.myTurn,summonUsed:view.summonUsed,drawExtraSummon:!!view.drawExtraSummon,
     attacker:view.myTurn?prevAttacker:null,pending:prevPending,
     busy:false,over:view.status==="finished"&&!(animate&&(view.events||[]).some(e=>e.seq>PVP.lastEventSeq)),justSet:null,trapFx:null,
     log:view.log,story:(view.storyIdx===undefined?null:view.storyIdx),pvp:true,pvpServer:true,matchId:view.matchId,
