@@ -44,7 +44,7 @@ const db = { prepare: sql => wrap(sql, []),
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg",
   ".svg": "image/svg+xml", ".mp3": "audio/mpeg", ".json": "application/json" };
-let UIDSEQ = 100000;
+let UIDSEQ = 0; /* lf-uid-audit-27des: uid kecil 1,2,3 seperti match asli */
 function seedMatch(matchId, spec, userA, userB) {
   const row = sqlite.prepare("SELECT * FROM pvp_matches WHERE id=?").get(matchId);
   if (!row) throw new Error("match tidak ada");
@@ -89,7 +89,7 @@ function seedMatch(matchId, spec, userA, userB) {
   st.log = "";
   st.startedAt = Date.now() - 180000;
   st.deadline = Date.now() + 120000;
-  st.uidSeq = UIDSEQ + 1000;
+  st.uidSeq = 100000;
   sqlite.prepare("UPDATE pvp_matches SET state=?,turn_user=?,turn_deadline=?,version=version+1,status='active',winner=NULL WHERE id=?")
     .run(JSON.stringify(st), st.turnUser, st.deadline, matchId);
   return sqlite.prepare("SELECT version FROM pvp_matches WHERE id=?").get(matchId).version;

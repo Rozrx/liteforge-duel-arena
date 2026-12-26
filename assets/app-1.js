@@ -8758,7 +8758,7 @@ function renderDuel(){
   ["monme",`<div class="zrow">${fieldHTML("me")}${[0,1,2].map(i=>zoneHTML("me",i)).join("")}${pileHTML("DECK",D.me.deck.length,false,"me")}</div>`],
   ["stme",`<div class="zrow st">${extraHTML("me")}${[0,1,2].map(i=>stHTML("me",i)).join("")}${pileHTML("GRAVE",D.me.grave,true,"me")}</div>`],
   ["hudme",hudHTML("me")],
-  ["hand",`<div class="handrow" data-lf-style="--n:${Math.max(1,D.me.hand.length)}">${!D.over?`<button class="emotebtn handemote" data-lf-onclick="h272" aria-label="Send emote" title="Send emote"><img src="assets/emote-icon.webp" alt=""></button>`:""}${D.me.hand.map((h,i)=>`<div class="handcard" data-lf-style="--r:${((i-(D.me.hand.length-1)/2)*2.4).toFixed(1)}deg" data-lf-onclick="h171" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">${cardHTML(h.id,{small:true})}</div>`).join("")}</div>`],
+  ["hand",`<div class="handrow" data-lf-style="--n:${Math.max(1,D.me.hand.length)}">${!D.over?`<button class="emotebtn handemote" data-lf-onclick="h272" aria-label="Send emote" title="Send emote"><img src="assets/emote-icon.webp" alt=""></button>`:""}${D.me.hand.map((h,i)=>`<div class="handcard" data-lf-style="--r:${((i-(D.me.hand.length-1)/2)*2.4).toFixed(1)}deg" data-lf-onclick="h171" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">${cardHTML(h.id,{small:true})}</div>`).join("")}</div>`],
   ["action",`<div class="actionbar">${D.over
    ?`<button class="quitbtn" data-lf-onclick="h172" aria-label="Leave duel">✕</button>`
    :`<button class="surrenderbtn" data-lf-onclick="h172" aria-label="Surrender duel">Surrender</button>`}
@@ -9054,8 +9054,11 @@ function lfFlushQueuedHand(){
  _lfQueuedHand=null;
  if(q.kind==="setTrap")setTrap(q.uid);
  else summonFromHand(q.uid,q.pos)}
-function handTap(i){
+function handTap(uid){
  if(!D||D.over)return;
+ /* lf-uid-audit-27des: tap tangan membawa uid, bukan indeks —
+    uid kecil (1,2,3) tidak boleh tertukar posisi tangan. */
+ const i=D.me.hand.findIndex(x=>String(x.uid)===String(uid));
  const h=D.me.hand[i];if(!h||!CARDS[h.id])return;
  const c=CARDS[h.id];
  /* lf-settrap-antre-22des: Bos tidak bisa Set Mirror Aegis saat
@@ -9129,7 +9132,7 @@ function handTap(i){
    acts=(fieldOf("me")&&fieldOf("me").id===h.id)
     ?`<span data-lf-style="font-weight:800;color:#ffd28a">${c.name} is already active in your Field Zone. Keep this copy in hand. A different Field Spell would replace only your own.</span>`
     :(D.phase==="main"&&D.myTurn&&!D.busy)
-    ?`<button class="actbtn activatebtn" data-lf-onclick="h176" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">ACTIVATE FIELD SPELL</button>`+(fieldOf("me")?`<span class="nftnote">Replaces your ${CARDS[fieldOf("me").id].name} — it goes to your Graveyard. Your opponent's Field Spell stays active.</span>`:`<span class="nftnote">Goes to your Field Zone — your opponent's Field Spell stays active.</span>`)
+    ?`<button class="actbtn activatebtn" data-lf-onclick="h176" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(h.uid)]))}">ACTIVATE FIELD SPELL</button>`+(fieldOf("me")?`<span class="nftnote">Replaces your ${CARDS[fieldOf("me").id].name} — it goes to your Graveyard. Your opponent's Field Spell stays active.</span>`:`<span class="nftnote">Goes to your Field Zone — your opponent's Field Spell stays active.</span>`)
     :`<span data-lf-style="font-weight:800;color:#ffd28a">Field Spells activate from your hand during your Main Phase.</span>`;
   }else if(c.kind==="spell"){
    const _freeZ=D.me.monsters.filter(m=>!m).length;
@@ -10538,12 +10541,13 @@ async function ritualSummon(side,spellUid,targetUid){
  await summonFxThenVeil(side,zi,target.id);
  D.busy=false;renderDuel();summonLanded(side,zi,"#ffd28a");checkEnd();flushEndQueued();
 }
-function setTrap(uidOrIndex){
+function setTrap(uid){
  if(!D||D.over)return;
- /* Tombol baru mengirim handUid. Fallback indeks hanya untuk
-    pemanggil lama; uid tidak bergeser saat replay mengubah tangan. */
- let i=D.me.hand.findIndex(x=>x.uid===uidOrIndex);
- if(i<0)i=uidOrIndex;
+ /* lf-uid-audit-27des: uid saja, TANPA fallback indeks — kartu
+    yang sudah keluar tangan tidak boleh menggeser Set ke kartu
+    lain di posisi uid itu. */
+ const i=D.me.hand.findIndex(x=>String(x.uid)===String(uid));
+ if(i<0)return;
  const h=D.me.hand[i];
  if(!h||!CARDS[h.id]||CARDS[h.id].fx==="handtrap"||!(CARDS[h.id].kind==="trap"||isQuickPlay(CARDS[h.id])||CARDS[h.id].continuous))return;
  if(!D.myTurn||D.phase!=="main"||D.pending){
@@ -10571,8 +10575,8 @@ async function destroyFieldFx(side){
  await sleep(reducedMotion()?220:760);
  const dead=clearField(side);renderDuel();
  return dead}
-async function activateField(i){
- const h=D.me.hand[i],id=h&&h.id;if(!id||!CARDS[id]||!CARDS[id].field)return;
+async function activateField(uid){
+ const h=D.me.hand.find(x=>String(x.uid)===String(uid)),id=h&&h.id;if(!id||!CARDS[id]||!CARDS[id].field)return;
  if(fieldOf("me")&&fieldOf("me").id===id){toast(CARDS[id].name+" is already active in your Field Zone");sfx("error");return}
  closeDetail();
  if(D.pvpServer){pvpAction({type:"field",handUid:h.uid,cardId:id});return}
@@ -11136,9 +11140,10 @@ async function activateSpell(i){
  D.log=c.fx==="relay"?`${c.name}: tap YOUR LITVM Mascot monster to shuffle it into the Deck.`:c.fx==="boost"?`${c.name}: tap YOUR monster — +500 ATK.`:c.fx==="equip"?`${c.name}: tap YOUR face-up monster — +400 ATK and piercing.`:c.fx==="facedown"?`${c.name}: tap a face-up ENEMY monster to flip it face-down.`:c.fx==="destroy"?`${c.name}: tap an ENEMY monster to destroy it.`:c.fx==="banish"?`${c.name}: tap an ENEMY monster to banish it.`:`${c.name}: tap an enemy Set card or the Field Spell to destroy it.`;
  renderDuel();
 }
-async function activateSetSpell(z){
+async function activateSetSpell(z,expectId){
  if(!D||D.busy||D.over||D.pending)return;
- const s=D.me.st[z];if(!s||!s.id||s.continuous||s.equip)return;const c=CARDS[s.id];
+ const s=D.me.st[z];if(!s||!s.id||s.continuous||s.equip)return;
+ if(expectId&&s.id!==expectId)return; /* zona sudah berganti kartu */const c=CARDS[s.id];
  if(!isQuickPlay(c)&&!c.continuous)return;
  if(c.continuous&&(!D.myTurn||D.phase!=="main")){toast("Continuous Spells activate during your Main Phase.");sfx("error");return}
  if(s.setTurn!==undefined&&s.setTurn>=(D.pvpServer?(D.turnCount||D.turn||1):(D.turnSeq||1))){toast(c.continuous?"A Set Continuous Spell cannot activate the turn it was Set.":"A Set Quick-Play cannot activate the turn it was Set.");sfx("error");return}
@@ -11177,7 +11182,7 @@ function ownMonsterDetail(i){
  const m=D&&D.me.monsters[i];if(!m||!m.id)return;
  let acts="";
  if(canSwitchPos(m)){
-  acts=`<button class="actbtn" data-lf-onclick="h180" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">${!m.faceup?"⇪ FLIP SUMMON · ATTACK":m.pos==="def"?"⚔ SWITCH TO ATTACK":"🛡 SWITCH TO DEFENSE"}</button>`;
+  acts=`<button class="actbtn" data-lf-onclick="h180" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i),String(m.id)]))}">${!m.faceup?"⇪ FLIP SUMMON · ATTACK":m.pos==="def"?"⚔ SWITCH TO ATTACK":"🛡 SWITCH TO DEFENSE"}</button>`;
  }else if(D.myTurn&&D.phase==="main"&&!D.over){
   acts=`<span class="nftnote">${m.noAttackTurn===duelTurnSeq()?"Cannot attack this turn — switch position next turn.":m.attacked?"Already attacked — switch position next turn.":"Just Summoned/Set — switch position next turn."}</span>`;
  }else if(!D.over){
@@ -11186,9 +11191,10 @@ function ownMonsterDetail(i){
  if(m.faceup&&CARDS[m.id].kind==="monster")acts+=`<span class="nftnote">Current ATK ${atkOf(m)} / DEF ${defOf(m)}${equipAtkOf(m)?" (Equip +"+equipAtkOf(m)+" ATK, piercing)":""}${bannerAtkOf(m)?" (Eternal Banner +"+bannerAtkOf(m)+" ATK)":""}${effectsNegated(m)?" · Effects negated until end of turn":""}${fieldMod(m)[0]?" (Field Spell +"+fieldMod(m)[0]+" ATK / "+fieldMod(m)[1]+" DEF)":""}</span>`;
  sfx("click");showDetail(m.id,acts);
 }
-async function switchPosition(i){
+async function switchPosition(i,expectId){
  if(!D||D.busy||D.over)return;
  const m=D.me.monsters[i];if(!m||!canSwitchPos(m))return;
+ if(expectId&&m.id!==expectId)return;
  closeDetail();
  if(D.pvpServer){pvpAction({type:"position",zone:i});return}
  if(!m.faceup){ /* Flip Summon */
@@ -11214,19 +11220,20 @@ function ownStTap(i){
  const canBanner=c.continuous&&!s.continuous&&D.myTurn&&D.phase==="main"&&!D.over&&!D.busy&&!D.pending&&(s.setTurn===undefined||s.setTurn<_tn);
  const canFC=c.fx==="fieldcounter"&&!D.over&&!D.busy&&!D.pending&&fieldOf("ai")&&(s.setTurn===undefined||s.setTurn<_tn);
  const acts=s.continuous?`<span class="nftnote">Continuous Spell face-up: monsters you control gain 300 ATK. If it leaves the field, the bonus ends at once.</span>`
-  :canBanner?`<button class="actbtn activatebtn" data-lf-onclick="h181" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">ACTIVATE CONTINUOUS SPELL</button><span class="nftnote">Flip it face-up — your monsters gain 300 ATK while it stays on the field.</span>`
+  :canBanner?`<button class="actbtn activatebtn" data-lf-onclick="h181" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i),String(s.id)]))}">ACTIVATE CONTINUOUS SPELL</button><span class="nftnote">Flip it face-up — your monsters gain 300 ATK while it stays on the field.</span>`
   :c.continuous?`<span class="nftnote">Set this turn — activate it in a later Main Phase.</span>`
   :s.equip?`<span class="nftnote">Equip Spell attached to your monster in Monster Zone ${s.equipZone+1}: +400 ATK and piercing battle damage. It goes to the Graveyard if that monster leaves the field or flips face-down.</span>`
-  :canFC?`<button class="actbtn activatebtn" data-lf-onclick="h182" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">ACTIVATE — DESTROY FIELD SPELL</button><span class="nftnote">Destroy your opponent's active Field Spell. Its +300 ATK / -200 DEF ends at once.</span>`
+  :canFC?`<button class="actbtn activatebtn" data-lf-onclick="h182" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i),String(s.id)]))}">ACTIVATE — DESTROY FIELD SPELL</button><span class="nftnote">Destroy your opponent's active Field Spell. Its +300 ATK / -200 DEF ends at once.</span>`
   :c.fx==="fieldcounter"&&fieldOf("ai")?`<span class="nftnote">Set this turn — a Set Counter Trap cannot activate until your next turn. Then tap it here to destroy the Field Spell.</span>`
   :c.fx==="fieldcounter"?`<span class="nftnote">Your Set Field Counter — it prompts you when your opponent activates a Field Spell (from your next turn), or tap it after one is active.</span>`
-  :canQ?`<button class="actbtn" data-lf-onclick="h181" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i)]))}">ACTIVATE SET QUICK-PLAY</button><span class="nftnote">Your Set Quick-Play — only you can see this until it activates.</span>`
+  :canQ?`<button class="actbtn" data-lf-onclick="h181" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(i),String(s.id)]))}">ACTIVATE SET QUICK-PLAY</button><span class="nftnote">Your Set Quick-Play — only you can see this until it activates.</span>`
   :isQuickPlay(c)?`<span class="nftnote">Set this turn — a Set Quick-Play cannot activate until your opponent's next turn.</span>`
   :`<span class="nftnote">Your Set card — only you can see this.</span>`;
  showDetail(s.id,acts);
 }
-async function activateFieldCounter(z){
+async function activateFieldCounter(z,expectId){
  const s=D&&D.me.st[z];if(!s||CARDS[s.id].fx!=="fieldcounter"||!fieldOf("ai"))return;
+ if(expectId&&s.id!==expectId)return;
  closeDetail();
  if(D.pvpServer){pvpAction({type:"fieldCounter",setZone:z,cardId:s.id});return}
  if(D.busy||D.over)return;
