@@ -9210,6 +9210,42 @@ const PVP_BOT_OFFER_MS = 15000;
 const CASUAL_BOT_FALLBACK_MS = 10000; /* lf-casual-player-first: cari player asli dulu 10 dtk, baru bot */
 const PVP_BOT_DAILY_FULL = 5;
 const PVP_INVITE_TTL_MS = 30 * 60 * 1000;
+/* lf-bot-mascot-27des (Bos: bot Mascot dulu): deck bot seri LITVM
+   Mascot sungguhan — bahan UR Sovereign/Phantom/Stormcoin, Lv.4
+   cukup untuk Neo/Vanguard, Vanguard di Main Deck, Relay + Beacon.
+   Kurva tetap 30 kartu dan limit kartu sama pemain. */
+const MASCOT_BOT_DECK_A = [
+  "anchorchainhauler","anchorchainhauler","anchorchainhauler",
+  "embercircuitrunner","embercircuitrunner","brandsguardian","brandsguardian",
+  "pocketsproutkeeper","pocketsproutkeeper","tesseractmage","tesseractmage",
+  "guardianknight","skylinechainrunner","stormcointitan","voidcircuitphantom",
+  "silverchainsovereign","riteofsilverchain","silverchainvanguard",
+  "silverchainbeacon","silverchainbeacon","neocontactrelay","neocontactrelay",
+  "silverchainarena","silverchainjudgment","shatterthesilverseal","mascotrally",
+  "mirrorofsilverchain","silverchaindecree","silverchainsnare","silverchainveil",
+];
+const MASCOT_BOT_DECK_B = [
+  "anchorchainhauler","anchorchainhauler","anchorchainhauler",
+  "embercircuitrunner","embercircuitrunner","embercircuitrunner",
+  "brandsguardian","brandsguardian","pocketsproutkeeper",
+  "tesseractmage","tesseractmage","guardianknight","guardianknight",
+  "skylinechainrunner","stormcointitan","stormcointitan","voidcircuitphantom",
+  "silverchainvanguard","silverchainbeacon","neocontactrelay","neocontactrelay",
+  "silverchainarena","silverchainjudgment","silverchainjudgment",
+  "shatterthesilverseal","mascotrally","mirrorofsilverchain","arenacollapse",
+  "silverchainsnare","silverchainveil",
+];
+const MASCOT_BOT_DECK_HARD = [
+  "anchorchainhauler","anchorchainhauler","anchorchainhauler",
+  "embercircuitrunner","embercircuitrunner","embercircuitrunner",
+  "brandsguardian","brandsguardian","pocketsproutkeeper",
+  "tesseractmage","tesseractmage","guardianknight","skylinechainrunner",
+  "stormcointitan","voidcircuitphantom","silverchainsovereign",
+  "riteofsilverchain","silverchainvanguard","silverchainbeacon",
+  "silverchainbeacon","neocontactrelay","neocontactrelay","silverchainarena",
+  "silverchainjudgment","silverchainjudgment","shatterthesilverseal",
+  "mascotrally","mirrorofsilverchain","silverchaindecree","silverchainveil",
+];
 /* Balanced bot deck from the existing series (curve: 7 low, 5 mid,
    3 high monsters + spells/traps incl. ritual pieces). */
 const PVP_BOT_DECK = [
@@ -9352,7 +9388,7 @@ const PVP_CARDS = {
 const FUSION_IDS = FUSION_CARDS;
 const FUSION_MATS = FUSION_SUMMON_MATS;
 const FUSION_PACK = FUSION_SERIES;
-const PVP_BOT_EXTRA = ["allfather", "eclipsedragon"]; // named UR + Lv.4 materials are in PVP_BOT_DECK
+const PVP_BOT_EXTRA = [...FUSION_IDS]; /* lf-bot-mascot-27des: Neo ikut Extra bot, bukan hanya Allfather/Eclipse */
 /* lf-tournament-bot-keras-24des (Bos 24 Des 02:36): Tournament
    zkLTC + King bot-nya KERAS — deck teroptimasi 30 kartu (kurva
    rendah padat Lv4 ATK 1800-1900, removal, Trap, bahan Fusion
@@ -9386,6 +9422,7 @@ const TOURNEY_HARD_DECKS = [
    "wratholympus","wratholympus","banishingrift","moonlitshackles","ambrosia",
    "callancestors","twinemberservants","oathdoubleoffering","mirrormedusa",
    "sealfates","webarachne","veilfallenstar"],
+  [...MASCOT_BOT_DECK_HARD],
 ];
 function tourneyHardKind(kind) { return kind === "zkltc" || kind === "king"; }
 function tourneyHardDeck(seed) {
@@ -9398,6 +9435,10 @@ function tourneyPersona(kind, seat, tid) {
   const persona = personaForRp(kind === "king" ? 1200 + seat * 40
     : 1000 + seat * 40, tid + "|" + seat);
   persona.deck = tourneyHardDeck(tid + "|" + seat);
+  if (persona.deck.includes("neocontactrelay")) {
+    persona.style = "Silverchain Contact"; persona.img = "litvm-vanguard";
+    persona.mat = "cosmic";
+  }
   persona.extra = [...FUSION_IDS];
   persona.tier = 4;
   persona.title = kind === "king" ? "King Duelist" : "zkLTC Duelist";
@@ -9405,7 +9446,9 @@ function tourneyPersona(kind, seat, tid) {
 }
 /* lf-server-casual-story: roster/deck Casual BOT + Story persis klien lama,
    kini hanya server yang memilih lawan, mengocok, dan menjalankan AI. */
-const CASUAL_BOTS = [{"name":"ingridv","title":"Mythic Duelist","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"calebs","title":"Mythic Duelist","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"eleanorh","title":"Pantheon Duelist","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","griffin","mirroraegis","chainshades","harpy","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"felixb","title":"Pantheon Duelist","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","griffin","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"kenjis","title":"Dragonforge Duelist","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","griffin","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","pegasus","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"seomina","title":"Dragonforge Duelist","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","dunefang","pegasus","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"rafaelc","title":"Mecha Duelist","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"tariqa","title":"Mecha Duelist","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]}];
+const CASUAL_BOTS = [{"name":"ingridv","title":"Mythic Duelist","style":"Labyrinth Control","img":"hades","mat":"cosmic","lp":5000,"deck":["harpy","flipwoodtrickster","gravelanternwisp","pegasus","pegasus","callancestors","griffin","griffin","griffin","fieldmyth","counterfieldmyth","sphinx","minotaur","medusa","cerberus","hydra","fenrir","ritelabyrinth","wratholympus","ambrosia","mirrormedusa","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"calebs","title":"Mythic Duelist","style":"Marble Defense","img":"griffin","mat":"forge","lp":5000,"deck":["harpy","harpy","pegasus","pegasus","callancestors","griffin","griffin","gravelanternwisp","sphinx","sphinx","fieldmyth","counterfieldmyth","minotaur","minotaur","medusa","cerberus","hydra","ambrosia","mirrormedusa","sealfates","webarachne","webarachne","webarachne","curselabyrinth","shattersnare","amaterasu","amaterasu","emberwhelp","emberwhelp","pyrewing"]},{"name":"eleanorh","title":"Pantheon Duelist","style":"Olympus Ritual","img":"athena-v2","mat":"marble","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","anubis","fieldgods","counterfieldgods","athena","athena","ares","ares","hades","poseidon","zeus","odin","ritepantheon","divinethunderbolt","blessingathena","griffin","mirroraegis","chainshades","harpy","harpy","pegasus","pegasus","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"felixb","title":"Pantheon Duelist","style":"War Rush","img":"zeus-v2","mat":"forge","lp":5000,"deck":["amaterasu","amaterasu","artemis","artemis","veilfallenstar","ares","ares","fieldgods","counterfieldgods","athena","anubis","hades","poseidon","zeus","divinethunderbolt","divinethunderbolt","blessingathena","blessingathena","nectargods","mirroraegis","cursetartarus","griffin","harpy","harpy","griffin","griffin","pyrewing","moonlitshackles","eternalbanner","emberwhelp"]},{"name":"kenjis","title":"Dragonforge Duelist","style":"Dawn Ritual","img":"aurelion","mat":"forge","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","dunefang","piercingwarhorn","fielddragon","counterfielddragon","griffin","thornwyrm","nerion","twinemberservants","aurorawing","voltragon","voidragon","aurelion","riteofdawn","dragonfirejudgment","scaleancients","calldragonwood","mirrordragonglass","lotussnare","fallingstarcurse","pegasus","harpy","oathdoubleoffering","pegasus","pegasus","amaterasu","amaterasu"]},{"name":"seomina","title":"Dragonforge Duelist","style":"Void Control","img":"voidragon-v2","mat":"cosmic","lp":5000,"deck":["emberwhelp","emberwhelp","pyrewing","pyrewing","piercingwarhorn","dunefang","dunefang","fielddragon","thornwyrm","thornwyrm","nerion","twinemberservants","aurorawing","aurorawing","voltragon","voidragon","dragonfirejudgment","dragonfirejudgment","scaleancients","mirrordragonglass","voidscaledecree","lotussnare","lotussnare","dunefang","pegasus","harpy","oathdoubleoffering","amaterasu","amaterasu","pegasus"]},{"name":"rafaelc","title":"Mecha Duelist","style":"Forgeheart Ritual","img":"aegisprime","mat":"marble","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","fieldmecha","counterfieldmecha","counterfieldmecha","dunestriker","dunestriker","sealedtome","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","stormtitan","voidreaper","aegisprime","riteofforge","orbitaljudgment","titanplating","callforge","mirrormech","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},{"name":"tariqa","title":"Mecha Duelist","style":"Eclipse Control","img":"voidreaper","mat":"cosmic","lp":5000,"deck":["emberbot","emberbot","pyrejet","pyrejet","sealedtome","dunestriker","dunestriker","fieldmecha","thornmech","thornmech","hydrojuggernaut","mirrorbackgolem","prismara","prismara","stormtitan","voidreaper","orbitaljudgment","orbitaljudgment","titanplating","mirrormech","voidcircuitdecree","magnetsnare","magnetsnare","orbitalcurse","shattercircuit","harpy","harpy","amaterasu","amaterasu","pegasus"]},
+{"name":"sora.exe","title":"LITVM Mascot Duelist","style":"Silverchain Ritual","img":"litvm-sovereign","mat":"cosmic","lp":5000,"deck":[...MASCOT_BOT_DECK_A]},
+{"name":"lunamarsh","title":"LITVM Mascot Duelist","style":"Neo Contact Rush","img":"litvm-vanguard","mat":"forge","lp":5000,"deck":[...MASCOT_BOT_DECK_B]}];
 const STORY_BOTS = [{"name":"Bram","style":"Gatekeeper Defense","mat":"forge","title":"Gatekeeper of Ashes","img":"griffin","lp":5000,"storyIdx":0,"deck":["griffin","griffin","harpy","flipwoodtrickster","gravelanternwisp","fieldmyth","counterfieldmyth","pegasus","pegasus","callancestors","minotaur","sphinx","amaterasu","amaterasu","amaterasu","anubis","ares","ambrosia","nectargods","shattersnare","webarachne","webarachne","curselabyrinth","wratholympus","banishomen","sealfates","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Nyxara","style":"Weaver Control","mat":"cosmic","title":"the Weaver","img":"medusa","lp":5500,"storyIdx":1,"deck":["medusa","harpy","harpy","harpy","fieldmyth","minotaur","minotaur","sphinx","griffin","pegasus","pegasus","callancestors","cerberus","athena","mirrormedusa","webarachne","webarachne","curselabyrinth","sealfates","shattersnare","wratholympus","ambrosia","banishomen","nectargods","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Dorian","style":"Houndmaster Ritual","mat":"cosmic","title":"Houndmaster of Hades","img":"cerberus-v2","lp":6000,"storyIdx":2,"deck":["cerberus","fenrir","ritelabyrinth","medusa","minotaur","minotaur","harpy","harpy","fieldmyth","sphinx","griffin","ares","artemis","mirrormedusa","sealfates","wratholympus","shattersnare","ambrosia","banishomen","curselabyrinth","webarachne","oracledelphi","pegasus","callancestors","amaterasu","gravelanternwisp","pyrewing","pyrewing","emberwhelp","emberwhelp"]},{"name":"Seraphine","style":"Olympus Ritual","mat":"marble","title":"Herald of the Storm","img":"athena-v2","lp":6000,"storyIdx":3,"deck":["athena","ares","ares","artemis","veilfallenstar","anubis","amaterasu","fieldgods","counterfieldgods","poseidon","zeus","blessingathena","divinethunderbolt","nectargods","griffin","mirroraegis","chainshades","cursetartarus","decreefate","banishomen","wratholympus","harpy","pegasus","pegasus","pyrewing","pyrewing","emberwhelp","emberwhelp","pyrejet","moonlitshackles"]},{"name":"Veyra","style":"Labyrinth Control","mat":"cosmic","title":"Queen of the Labyrinth","img":"hades","lp":6500,"storyIdx":4,"deck":["hades","odin","ritepantheon","poseidon","zeus","cerberus","medusa","athena","ares","pegasus","artemis","anubis","divinethunderbolt","banishomen","blessingathena","mirroraegis","griffin","chainshades","cursetartarus","nectargods","harpy","fieldgods","pegasus","pegasus","amaterasu","amaterasu","pyrewing","moonlitshackles","emberwhelp","emberwhelp"]},{"name":"Fenrir","style":"World Wolf Ritual","mat":"cosmic","title":"the World Wolf","img":"fenrir-v2","lp":7000,"storyIdx":5,"deck":["fenrir","amaterasu","ritelabyrinth","griffin","hydra","cerberus","medusa","hades","zeus","odin","ritepantheon","poseidon","athena","ares","mirrormedusa","mirroraegis","sealfates","wratholympus","divinethunderbolt","pegasus","harpy","fieldmyth","pegasus","callancestors","amaterasu","amaterasu","pyrewing","oathdoubleoffering","emberwhelp","emberwhelp"]}];
 
 /* lf-persona-ecosystem-23des (Bos): lawan pengisi tampil sebagai
@@ -9450,13 +9493,22 @@ function personaForRp(rp, seed) {
   const name = PERSONA_NAMES[h % PERSONA_NAMES.length];
   const base = CASUAL_BOTS[h % CASUAL_BOTS.length];
   const strong = STORY_BOTS[Math.min(STORY_BOTS.length - 1, 2 + tier)];
-  const deck = tier >= 4 ? [...PVP_BOT_DECK]
+  /* lf-bot-mascot-27des: Mascot muncul di semua tier persona —
+     Casual dari roster, tier 2-3 rotasi deck kuat, tier 4 rotasi
+     deck puncak. Style/img mengikuti deck supaya tidak mismatch. */
+  const mascotDeck = tier >= 4 ? (h % 2 ? MASCOT_BOT_DECK_HARD : null)
+    : tier >= 2 ? ((h >> 3) % 3 === 0 ? MASCOT_BOT_DECK_A : null) : null;
+  const deck = mascotDeck ? [...mascotDeck]
+    : tier >= 4 ? [...PVP_BOT_DECK]
     : tier >= 2 ? [...strong.deck]
     : [...base.deck];
+  const isMascot = deck.includes("neocontactrelay");
   const personaRp = Math.max(0, Math.round((rp || 0) + ((h >> 5) % 121) - 60));
   return { name, tier, rp: personaRp, title: tier >= 3 ? "Ranked Duelist"
       : tier >= 1 ? "Arena Duelist" : "Duelist",
-    style: base.style, img: base.img, mat: base.mat, deck,
+    style: isMascot ? "Silverchain Contact" : base.style,
+    img: isMascot ? "litvm-vanguard" : base.img,
+    mat: isMascot ? "cosmic" : base.mat, deck,
     extra: tier >= 1 ? [...FUSION_IDS] : pvpBotExtra(deck),
     profile: personaProfile(name, personaRp) };
 }
@@ -13158,6 +13210,46 @@ function pvpBotAction(state) {
     if (anubis && !myMons.length)
       return { type: "summon", handUid: anubis.uid, cardId: anubis.id,
         pos: "atk", special: true };
+    // 2d) Neo Contact Relay: hanya bila hasilnya nyata — upgrade
+    // monster lemah/Defense/sudah menyerang menjadi Lv.4 segar yang
+    // bisa menyerang, atau mengubah non-Lv.4 menjadi Lv.4 kedua
+    // untuk Neo/Vanguard. Boss UR/Vanguard/Neo tidak pernah di-shuffle.
+    const relay = (!fxUsed("relay") && hand.find((h) => h.c.fx === "relay"));
+    if (relay) {
+      const relayLv4 = me.deck.filter((id) => CARD_INFO[id] &&
+        CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
+        pvpCard(id).lv === 4);
+      const relayMinAtk = relayLv4.length
+        ? Math.min(...relayLv4.map((id) => pvpCard(id).atk)) : 0;
+      const namedBoss = myMons.some((x) => x.m.faceup &&
+        FUSION_MATS.neosilverchainchampion.includes(x.m.id));
+      const lv4Count = myMons.filter((x) => x.m.faceup &&
+        pvpCard(x.m.id).lv === 4).length;
+      const wantsContact = namedBoss && lv4Count === 1 &&
+        (hand.some((h) => h.id === "silverchainvanguard") ||
+         (!me.extraUsed && (me.extra || []).includes("neosilverchainchampion")));
+      const relayTarget = myMons.filter((x) => x.m.faceup &&
+          CARD_INFO[x.m.id] && CARD_INFO[x.m.id].pack === "litvm" &&
+          !FUSION_IDS.includes(x.m.id) && x.m.id !== "silverchainvanguard" &&
+          !FUSION_MATS.neosilverchainchampion.includes(x.m.id) &&
+          !me.st.some((st) => st && st.equip && st.equipZone === x.i))
+        .map((x) => {
+          const c = pvpCard(x.m.id);
+          const convert = wantsContact && c.lv !== 4;
+          const upgrade = relayMinAtk >= pvpAtk(state, x.m) + 100 &&
+            (c.lv !== 4 || x.m.pos === "def" || x.m.attacked);
+          const freshAttack = x.m.attacked && !state.firstTurn &&
+            (!foe.monsters.some(Boolean) || foeFace.some((y) =>
+              y.m.pos === "atk" ? relayMinAtk >= pvpAtk(state, y.m)
+                : relayMinAtk > pvpDef(state, y.m)));
+          return { x, ok: relayLv4.length && (convert || upgrade || freshAttack),
+            score: (convert ? 1000 : 0) + (freshAttack ? 500 : 0) -
+              pvpAtk(state, x.m) };
+        }).filter((x) => x.ok).sort((a, b) => b.score - a.score)[0];
+      if (relayTarget)
+        return { type: "spell", handUid: relay.uid, cardId: relay.id,
+          targetZone: relayTarget.x.i };
+    }
     // 3) Normal Summon (Normal): nilai papan, bukan ATK mentah.
     // Tribute dipilih eksplisit: korbankan yang paling tidak
     // berharga, jaga bahan Fusion bernama + monster ber-Equip.
@@ -13186,6 +13278,21 @@ function pvpBotAction(state) {
         })
         .filter((x) => x.need <= myMons.length &&
           (me.monsters.some((m) => !m) || x.need > 0))
+        .filter((x) => {
+          /* lf-bot-mascot-27des: jangan Tribute pasangan Lv.4 yang
+             sedang disiapkan untuk Neo/Vanguard hanya untuk summon
+             monster besar lain; tunggu Lv.4 ketiga/Relay/Beacon. */
+          if (!x.need || x.h.c.lv < 5) return true;
+          const lv4Up = myMons.filter((m) => m.m.faceup &&
+            pvpCard(m.m.id).lv === 4).length;
+          const wantsContact = hand.some((h) => h.id === "silverchainvanguard") ||
+            (!me.extraUsed && (me.extra || []).includes("neosilverchainchampion"));
+          if (!wantsContact || lv4Up < 2) return true;
+          const lv4Left = myMons.filter((m) => m.m.faceup &&
+            pvpCard(m.m.id).lv === 4 &&
+            !x.tribs.some((t) => t.i === m.i)).length;
+          return lv4Left >= 2;
+        })
         .filter((x) => {
           if (!x.need) return true;
           const hasAlt = hand.some((h) => h.c.kind === "monster" &&
@@ -13294,11 +13401,24 @@ function pvpBotAction(state) {
     if (search && ritualIncomplete)
       return { type: "spell", handUid: search.uid, cardId: search.id };
     const beacon = (!fxUsed("beaconsearch") && hand.find((h) => h.c.fx === "beaconsearch"));
-    if (beacon && me.deck.some((id) =>
-        id === "silverchainsovereign" || id === "riteofsilverchain" ||
-        (CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
-        pvpCard(id).kind === "monster" && pvpCard(id).lv === 4)))
-      return { type: "spell", handUid: beacon.uid, cardId: beacon.id };
+    if (beacon) {
+      const beaconLv4 = me.deck.filter((id) => CARD_INFO[id] &&
+          CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
+          pvpCard(id).lv === 4)
+        .sort((a, b) => pvpCard(b).atk - pvpCard(a).atk)[0];
+      const beaconWant = !hand.some((h) => h.id === "silverchainsovereign") &&
+          hand.some((h) => h.id === "riteofsilverchain") &&
+          me.deck.includes("silverchainsovereign") ? "silverchainsovereign"
+        : hand.some((h) => h.id === "silverchainsovereign") &&
+          !hand.some((h) => h.id === "riteofsilverchain") &&
+          me.deck.includes("riteofsilverchain") ? "riteofsilverchain"
+        : beaconLv4 || (me.deck.includes("silverchainsovereign")
+          ? "silverchainsovereign" : me.deck.includes("riteofsilverchain")
+          ? "riteofsilverchain" : null);
+      if (beaconWant)
+        return { type: "spell", handUid: beacon.uid, cardId: beacon.id,
+          searchChoice: beaconWant };
+    }
     // 7b) Flip Defense monsters that can fight into Attack Position.
     const flip = myMons.find((x) => x.m.pos === "def" && !x.m.attacked &&
       (x.m.posTurn === undefined || x.m.posTurn < state.turnCount) &&

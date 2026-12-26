@@ -4743,7 +4743,7 @@ const PLAYMATS={
  marble:{name:"Marble Temple",price:500,img:"assets/mat-marble.webp",sub:"Dark marble, gold veins, temple of the gods"},
  forge:{name:"Dragon Forge",price:800,img:"assets/mat-forge.webp",sub:"Volcanic obsidian, lava cracks, dragon carvings"},
  cosmic:{name:"Cosmic Void",price:1200,img:"assets/mat-cosmic.webp",sub:"Nebula void, glowing magic circle"}};
-const FOE_MATS={Veyra:"forge",Fenrir:"cosmic",Seraphine:"marble",Nyxara:"cosmic",Bram:"forge",Dorian:"cosmic",ingridv:"cosmic",calebs:"forge",eleanorh:"marble",felixb:"forge",kenjis:"forge",seomina:"cosmic",rafaelc:"marble",tariqa:"cosmic"};
+const FOE_MATS={Veyra:"forge",Fenrir:"cosmic",Seraphine:"marble",Nyxara:"cosmic",Bram:"forge",Dorian:"cosmic",ingridv:"cosmic",calebs:"forge",eleanorh:"marble",felixb:"forge",kenjis:"forge",seomina:"cosmic",rafaelc:"marble",tariqa:"cosmic","sora.exe":"cosmic",lunamarsh:"forge"};
 function myMat(){return (S.playmats&&S.playmats.equipped)||null}
 function foeMat(){return (D&&D.foe&&D.foe.mat)||null}
 function matHalfHTML(side){
@@ -7616,8 +7616,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function expandDeck(obj){const a=[];Object.entries(obj).forEach(([id,n])=>{for(let i=0;i<n;i++)a.push(id)});return shuffle(a)}
 const AI_DECK={harpy:2,pegasus:3,amaterasu:2,pyrewing:2,emberwhelp:2,pyrejet:1,griffin:2,minotaur:1,medusa:1,cerberus:1,hydra:1,athena:2,ares:2,poseidon:1,odin:1,ritepantheon:1,divinethunderbolt:1,mirroraegis:1,oathdoubleoffering:1,banishingrift:1,eternalbanner:1}; /* deck cadangan 30 kartu */
-/* lf-casual-ai-roster: Casual tidak lagi selalu Veyra/deck yang sama.
-   8 lawan acak, 2 per series, deck 30 kartu seimbang, gaya berbeda
+/* lf-casual-ai-roster + lf-bot-mascot-27des: Casual tidak lagi
+   selalu Veyra/deck yang sama. 10 lawan acak, 2 per series termasuk
+   LITVM Mascot, deck 30 kartu seimbang, gaya berbeda
    dari komposisi deck. Pemilihan memakai kantong acak persisten:
    semua lawan muncul dulu sebelum kantong diisi ulang, dan lawan yang
    sama tidak pernah muncul dua duel berturut-turut. */
@@ -7637,7 +7638,11 @@ const CASUAL_AI=[
  {name:"rafaelc",title:"Mecha Duelist",style:"Forgeheart Ritual",img:"aegisprime",mat:"marble",
   deck:{emberbot:2,pyrejet:2,fieldmecha:1,counterfieldmecha:2,dunestriker:2,sealedtome:1,thornmech:1,hydrojuggernaut:1,mirrorbackgolem:1,prismara:1,stormtitan:1,voidreaper:1,aegisprime:1,riteofforge:1,orbitaljudgment:1,titanplating:1,callforge:1,mirrormech:1,magnetsnare:1,orbitalcurse:1,shattercircuit:1,harpy:2,amaterasu:2,pegasus:1}},
  {name:"tariqa",title:"Mecha Duelist",style:"Eclipse Control",img:"voidreaper",mat:"cosmic",
-  deck:{emberbot:2,pyrejet:2,sealedtome:1,dunestriker:2,fieldmecha:1,thornmech:2,hydrojuggernaut:1,mirrorbackgolem:1,prismara:2,stormtitan:1,voidreaper:1,orbitaljudgment:2,titanplating:1,mirrormech:1,voidcircuitdecree:1,magnetsnare:2,orbitalcurse:1,shattercircuit:1,harpy:2,amaterasu:2,pegasus:1}}];
+  deck:{emberbot:2,pyrejet:2,sealedtome:1,dunestriker:2,fieldmecha:1,thornmech:2,hydrojuggernaut:1,mirrorbackgolem:1,prismara:2,stormtitan:1,voidreaper:1,orbitaljudgment:2,titanplating:1,mirrormech:1,voidcircuitdecree:1,magnetsnare:2,orbitalcurse:1,shattercircuit:1,harpy:2,amaterasu:2,pegasus:1}},
+ {name:"sora.exe",title:"LITVM Mascot Duelist",style:"Silverchain Ritual",img:"litvm-sovereign",mat:"cosmic",
+  deck:{anchorchainhauler:3,embercircuitrunner:2,brandsguardian:2,pocketsproutkeeper:2,tesseractmage:2,guardianknight:1,skylinechainrunner:1,stormcointitan:1,voidcircuitphantom:1,silverchainsovereign:1,riteofsilverchain:1,silverchainvanguard:1,silverchainbeacon:2,neocontactrelay:2,silverchainarena:1,silverchainjudgment:1,shatterthesilverseal:1,mascotrally:1,mirrorofsilverchain:1,silverchaindecree:1,silverchainsnare:1,silverchainveil:1}},
+ {name:"lunamarsh",title:"LITVM Mascot Duelist",style:"Neo Contact Rush",img:"litvm-vanguard",mat:"forge",
+  deck:{anchorchainhauler:3,embercircuitrunner:3,brandsguardian:2,pocketsproutkeeper:1,tesseractmage:2,guardianknight:2,skylinechainrunner:1,stormcointitan:2,voidcircuitphantom:1,silverchainvanguard:1,silverchainbeacon:1,neocontactrelay:2,silverchainarena:1,silverchainjudgment:2,shatterthesilverseal:1,mascotrally:1,mirrorofsilverchain:1,arenacollapse:1,silverchainsnare:1,silverchainveil:1}}];
 let lfCasualLast=null;
 function pickCasualAI(){
  let bag=[],last=lfCasualLast;
@@ -12605,6 +12610,37 @@ async function aiCoreSpells(phase){
     renderDuel();await summonFx("embertoken","ai",free.slice(0,2));
     free.slice(0,2).forEach(z=>{if(D.ai.monsters[z])delete D.ai.monsters[z].summoning});
     renderDuel();await sleep(2300)}} /* dua Ember Token + hologram selesai */
+  /* lf-bot-mascot-27des: Neo Contact Relay lokal — upgrade monster
+     lemah/Defense/sudah menyerang, atau ubah non-Lv.4 menjadi Lv.4
+     kedua untuk Neo/Vanguard. Boss/Vanguard/Neo tidak di-shuffle. */
+  si=handIdx("relay");
+  if(si>=0){
+   const _relayLv4=D.ai.deck.filter(id=>CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4);
+   const _relayMin=_relayLv4.length?Math.min(..._relayLv4.map(id=>CARDS[id].atk)):0;
+   const _namedBoss=D.ai.monsters.some(m=>m&&m.faceup&&CARDS.neosilverchainchampion.materials.includes(m.id));
+   const _lv4Count=D.ai.monsters.filter(m=>m&&m.faceup&&CARDS[m.id].lv===4).length;
+   const _wantsContact=_namedBoss&&_lv4Count===1&&(D.ai.hand.some(h=>h.id==="silverchainvanguard")||(!D.ai.extraUsed&&(D.ai.extra||[]).includes("neosilverchainchampion")));
+   const _relayTarget=D.ai.monsters.map((m,i)=>({m,i})).filter(x=>x.m&&x.m.faceup&&CARDS[x.m.id].pack==="litvm"&&!CARDS[x.m.id].fusion&&!CARDS[x.m.id].vanguard&&!CARDS.neosilverchainchampion.materials.includes(x.m.id)&&!D.ai.st.some(st=>st&&st.equip&&st.equipZone===x.i))
+    .map(x=>{const c=CARDS[x.m.id];
+     const convert=_wantsContact&&c.lv!==4;
+     const upgrade=_relayMin>=atkOf(x.m)+100&&(c.lv!==4||x.m.pos==="def"||x.m.attacked);
+     const fresh=x.m.attacked&&(D.turnSeq||1)>1&&(!D.me.monsters.some(Boolean)||D.me.monsters.some(m=>m&&m.faceup&&(m.pos==="atk"?_relayMin>=atkOf(m):_relayMin>defOf(m))));
+     return {...x,ok:_relayLv4.length&&(convert||upgrade||fresh),score:(convert?1000:0)+(fresh?500:0)-atkOf(x.m)}})
+    .filter(x=>x.ok).sort((a,b)=>b.score-a.score)[0];
+   if(_relayTarget&&await consume(si)){
+    const _goneId=_relayTarget.m.id,_zone=_relayTarget.i;
+    clearEquipsFor(D.ai,_zone);D.ai.monsters[_zone]=null;
+    D.ai.deck.splice(Math.floor(Math.random()*(D.ai.deck.length+1)),0,_goneId);
+    const _di=D.ai.deck.findIndex(id=>CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4);
+    if(_di>=0){const _newId=D.ai.deck.splice(_di,1)[0];
+     const _zi=placeMonster(D.ai,_newId,"atk",true,_zone);
+     D.justSummoned={side:"ai",i:_zi};
+     D.log=`${foeName()}'s Neo Contact Relay shuffles ${CARDS[_goneId].name} into the Deck and Special Summons ${CARDS[_newId].name}!`;
+     renderDuel();await summonFx(_newId,"ai",_zi);
+     if(_zi>=0&&D.ai.monsters[_zi])delete D.ai.monsters[_zi].summoning;
+     await summonFxThenVeil("ai",_zi,_newId);
+     renderDuel();summonLanded("ai",_zi,"#8fe3ff");
+     if(checkEnd())return;await sleep(1200)}}}
  }
  if(phase==="battle"){
   let si=handIdx("facedown");
@@ -12863,6 +12899,9 @@ async function aiTurnInner(){
   if(!D.ai.monsters.some(m=>!m)&&need===0)continue;
   if(need&&x.c.atk<=Math.max(...own.map(atkOf))&&D.ai.hand.length<=6&&
      mons.some(y=>tributeNeeded(y.c)===0))continue; /* ada pilihan Lv1-4: pakai itu dulu */
+  /* lf-bot-mascot-27des: jangan Tribute pasangan Lv.4 untuk
+     Neo/Vanguard demi monster besar lain. */
+  if(need&&x.c.lv>=5&&(D.ai.hand.some(h=>h.id==="silverchainvanguard")||(!D.ai.extraUsed&&(D.ai.extra||[]).includes("neosilverchainchampion")))&&own.filter(m=>m.faceup&&CARDS[m.id].lv===4).length>=2)continue;
   let _tribCap=null;
   if(need){const idx=D.ai.monsters.map((m,j)=>m?j:-1).filter(j=>j>=0).sort((a,b)=>atkOf(D.ai.monsters[a])-atkOf(D.ai.monsters[b])).slice(0,need);
    _tribCap=lfCaptureTribute("ai",idx);

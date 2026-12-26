@@ -67,7 +67,8 @@ function duel(hardDeck, oldDeck, oldExtra, aFirst) {
   while (!state.winner && guard++ < 600) {
     if (state.pending) {
       const pend = state.pending;
-      const zone = pend.trapZone ?? pend.counterZone;
+      const zone = pend.stage === "countercounter" ? pend.attackerCounterZone
+        : pend.stage === "counter" ? pend.counterZone : pend.trapZone;
       const act = ["flip", "wisp", "veil", "quickplay"].includes(pend.stage)
         ? { type: "trapResponse", activate: false }
         : { type: "trapResponse", activate: true,
@@ -99,7 +100,8 @@ function duel(hardDeck, oldDeck, oldExtra, aFirst) {
         const empty = meB.monsters.findIndex((m) => !m);
         action.zone = empty >= 0 ? empty : (action.tributes || [0])[0];
       }
-      if (action.type === "fusionSummon" && action.zone === undefined)
+      if ((action.type === "fusionSummon" || action.type === "vanguardSummon") &&
+          action.zone === undefined)
         action.zone = (action.materials || [0])[0];
       if (action.type === "ritual") {
         const target = meB.hand.find((h) => h.uid === action.targetUid);
@@ -124,7 +126,7 @@ function duel(hardDeck, oldDeck, oldExtra, aFirst) {
 let hardWins = 0, oldWins = 0, draws = 0, totalErrors = 0, totalTurns = 0;
 const N = 60;
 for (let i = 0; i < N; i++) {
-  const hardDeck = M.TOURNEY_HARD_DECKS[i % 4];
+  const hardDeck = M.TOURNEY_HARD_DECKS[i % M.TOURNEY_HARD_DECKS.length];
   const old = M.personaForRp(250 + (i % 7) * 90, "sim|" + i);
   const r = duel(hardDeck, old.deck, old.extra, i % 2 === 0);
   totalErrors += r.errors; totalTurns += r.turns;
