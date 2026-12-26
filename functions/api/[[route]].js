@@ -9945,7 +9945,7 @@ function pvpProcessFlipQueue(state) {
 }
 function pvpResponseOk(state,defender,x,target,attackerId){
  if(!x||x.equip||x.continuous)return false;const c=pvpCard(x.id);
- if(c.kind==="trap")return c.fx!=="counter"&&c.fx!=="fieldcounter"&&c.fx!=="handtrap";
+ if(c.kind==="trap")return c.fx!=="counter"&&c.fx!=="fieldcounter"&&c.fx!=="handtrap"&&(x.setTurn===undefined||x.setTurn<state.turnCount); /* lf-spell-trap-chain-27des: Trap tidak aktif giliran Set */
  if(!pvpIsQuick(c)||!(x.setTurn===undefined||x.setTurn<state.turnCount))return false;
  if(c.fx==="destroy"||c.fx==="facedown")return true;
  if(c.fx==="boost")return target!==null&&target!==undefined&&!!defender.monsters[target]&&defender.monsters[target].faceup;
@@ -11694,18 +11694,7 @@ function pvpResolvePending(state, activate) {
         return;
       }
     }
-    if (false) { // Counter Traps only negate Traps; Oath is a Spell
-      const ctr = responder.st[pend.counterZone];
-      if (ctr && pvpCard(ctr.id).fx === "counter" &&
-          (ctr.setTurn === undefined || ctr.setTurn < state.turnCount)) {
-        pvpSendStToGrave(responder, pend.counterZone);
-        pvpConsumeActivation(state, pend.activatorId, pend.spellAction);
-        pvpEvent(state, "trap", pend.responderId, ctr.id,
-          `Counter Trap ${pvpCard(ctr.id).name} negates ${pvpCard(pend.cardId).name}! No Tribute effect this turn.`,
-          { fromSet: true, stZone: pend.counterZone });
-        return;
-      }
-    }
+    /* Counter Trap tidak bisa negate Oath (Spell); hanya Allfather di atas. */
     pvpApplyAction(state, pend.activatorId, pend.spellAction);
     return;
   }
@@ -12536,12 +12525,13 @@ function pvpApplyActionInner(state, userId, action) {
     if (c.fx === "stkill" && !((tz >= 0 && tz < 3 && pvpStkillTargetOk(h.id, foe.st[tz])) ||
         (tz === 3 && pvpFieldOf(state, foeId))))
       return "Choose an opponent Set Spell/Trap or Field Spell to destroy.";
-    if (c.fx === "boost" && !(tz >= 0 && tz < 3 && me.monsters[tz]))
-      return "Choose a monster you control.";
+    if (c.fx === "boost" && !(tz >= 0 && tz < 3 && me.monsters[tz] && me.monsters[tz].faceup))
+      return "Choose a face-up monster you control."; /* lf-spell-trap-chain-27des: sama respon Set boost */
     if (c.fx === "relay" && !(tz >= 0 && tz < 3 && me.monsters[tz] &&
         me.monsters[tz].faceup && CARD_INFO[me.monsters[tz].id] &&
-        CARD_INFO[me.monsters[tz].id].pack === "litvm"))
-      return "Choose a face-up LITVM Mascot monster you control.";
+        CARD_INFO[me.monsters[tz].id].pack === "litvm" &&
+        !FUSION_IDS.includes(me.monsters[tz].id)))
+      return "Choose a face-up LITVM Mascot monster you control (not Neo).";
     if (c.fx === "beaconsearch" && !me.deck.some((id) =>
         id === "silverchainsovereign" || id === "riteofsilverchain" ||
         (CARD_INFO[id] && CARD_INFO[id].pack === "litvm" &&
@@ -12561,6 +12551,33 @@ function pvpApplyActionInner(state, userId, action) {
       return "No Oracle target left in your Deck.";
     if (c.fx === "ritualsearch" && !me.deck.some((id) => pvpCard(id).ritual || pvpCard(id).fx === "ritual"))
       return "No Ritual card left in your Deck.";
+    /* lf-spell-trap-chain-27des: pilihan pemain divalidasi, tanpa fallback diam-diam.
+       Bot tanpa pilihan tetap boleh (server memilih legal untuk bot). */
+    if (c.fx === "beaconsearch" && userId !== PVP_BOT_ID) {
+      const beaconTarget = (id) => id === "silverchainsovereign" ||
+        id === "riteofsilverchain" || (CARD_INFO[id] &&
+        CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
+        pvpCard(id).lv === 4);
+      if (!action.searchChoice || !me.deck.includes(action.searchChoice) ||
+          !beaconTarget(action.searchChoice))
+        return "Choose a Level 4 LITVM Mascot monster, Silverchain Sovereign, or Rite of the Silverchain in your Deck.";
+    }
+    if (c.fx === "ritualsearch" && userId !== PVP_BOT_ID) {
+      if (action.ritualChoice !== "monster" && action.ritualChoice !== "spell")
+        return "Choose Ritual Monster or Ritual Spell.";
+      const pairMon = Object.keys(RITUAL_PAIRS).find((mon) =>
+        me.hand.some((x) => x.id === mon) && me.deck.includes(RITUAL_PAIRS[mon]));
+      const pairRite = Object.keys(RITUAL_PAIRS).find((mon) =>
+        me.hand.some((x) => x.id === RITUAL_PAIRS[mon]) && me.deck.includes(mon));
+      const partner = pairMon ? RITUAL_PAIRS[pairMon] : pairRite || null;
+      if (!partner) {
+        const ok = action.ritualChoice === "monster"
+          ? me.deck.some((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster")
+          : me.deck.some((id) => pvpCard(id).fx === "ritual");
+        if (!ok) return action.ritualChoice === "monster"
+          ? "No Ritual Monster left in your Deck." : "No Ritual Spell left in your Deck.";
+      }
+    }
     if (c.fx === "facedown" && !(tz >= 0 && tz < 3 && foe.monsters[tz] && foe.monsters[tz].faceup))
       return "Choose a face-up opponent monster.";
     if (c.fx === "equip" && !(tz >= 0 && tz < 3 && me.monsters[tz] && me.monsters[tz].faceup))
@@ -12612,9 +12629,7 @@ function pvpApplyActionInner(state, userId, action) {
           _oathDeclared: true, _afChecked: true };
         me.oathUsedTurn = state.turnCount;
         const af = pvpAllfather(state, foeId);
-        const ctrIdx = foe.st.findIndex((x) => x &&
-          pvpCard(x.id).fx === "counter" &&
-          (x.setTurn === undefined || x.setTurn < state.turnCount));
+        /* Counter Trap hanya negate Trap; Oath Spell hanya Allfather. */
         if (foeId === PVP_BOT_ID && af) {
           pvpConsumeActivation(state, userId, checked);
           af.m.effTurn = state.turnCount;
@@ -12730,16 +12745,20 @@ function pvpApplyActionInner(state, userId, action) {
     } else if (c.fx === "relay") {
       const gone = me.monsters[tz];
       pvpClearEquips(me, tz); me.monsters[tz] = null;
-      me.deck.splice(Math.floor(Math.random() * (me.deck.length + 1)), 0, gone.id);
+      /* lf-spell-trap-chain-27des: kandidat diambil SEBELUM kartu
+         yang di-shuffle masuk Deck — kartu yang sama tidak bisa
+         langsung kembali (Ember tidak burn berulang). */
       const di = me.deck.findIndex((id) => CARD_INFO[id] &&
         CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
         pvpCard(id).lv === 4);
-      if (di < 0) {
+      const relayNewId = di >= 0 ? me.deck.splice(di, 1)[0] : null;
+      me.deck.splice(Math.floor(Math.random() * (me.deck.length + 1)), 0, gone.id);
+      if (!relayNewId) {
         pvpEvent(state, "spell", userId, h.id,
-          `${c.name} shuffles ${pvpCard(gone.id).name} into the Deck — no Level 4 LITVM Mascot monster in Deck to Summon.`,
+          `${c.name} shuffles ${pvpCard(gone.id).name} into the Deck — no other Level 4 LITVM Mascot monster in Deck to Summon.`,
           { fromSet, stZone: fromSet ? action.setZone : undefined, targetZone: tz });
       } else {
-        const newId = me.deck.splice(di, 1)[0];
+        const newId = relayNewId;
         const zi = pvpPlaceMonster(me, newId, "atk", state.turnCount, tz);
         const fxMsg = pvpSummonFx(state, userId, newId);
         pvpEvent(state, "spell", userId, h.id,
@@ -12785,7 +12804,7 @@ function pvpApplyActionInner(state, userId, action) {
         CARD_INFO[id].pack === "litvm" && pvpCard(id).kind === "monster" &&
         pvpCard(id).lv === 4);
       let idx = me.deck.indexOf(action.searchChoice);
-      if (idx < 0 || !beaconTarget(me.deck[idx])) {
+      if ((idx < 0 || !beaconTarget(me.deck[idx])) && userId === PVP_BOT_ID) {
         const hasSovereign = me.hand.some((x) => x.id === "silverchainsovereign");
         const hasRite = me.hand.some((x) => x.id === "riteofsilverchain");
         const want = !hasSovereign && hasRite ? "silverchainsovereign"
@@ -12857,8 +12876,8 @@ function pvpApplyActionInner(state, userId, action) {
         : hasRite && !hasMon
         ? me.deck.findIndex((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster")
         : me.deck.findIndex((id) => pvpCard(id).fx === "ritual");
-      if (idx < 0) idx = me.deck.findIndex((id) => pvpCard(id).ritual && pvpCard(id).kind === "monster");
-      if (idx < 0) idx = me.deck.findIndex((id) => pvpCard(id).fx === "ritual");
+      /* tanpa fallback lintas tipe: validasi di atas menjamin idx ada
+         (partner pasangan, atau tipe pilihan pemain). */
       if (idx >= 0) {
         const got = me.deck.splice(idx, 1)[0];
         me.hand.push({ uid: state.uidSeq++, id: got });

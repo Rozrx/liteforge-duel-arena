@@ -8344,7 +8344,7 @@ function lfCancelWaapi(el){if(el&&el._lfWaapi){el._lfWaapi.forEach(a=>{try{a.can
 function zoneHTML(side,i){
  const p=D[side],m=p.monsters[i];
  const targetable=D.myTurn&&D.phase==="battle"&&D.attacker!==null&&side==="ai"&&m;
- const pendingTarget=D.pending&&(((D.pending.fx==="destroy"||D.pending.fx==="banish"||D.pending.fx==="facedown")&&side==="ai"&&m&&(D.pending.fx!=="facedown"||m.faceup))||((D.pending.fx==="boost"&&side==="me"&&m)||(D.pending.fx==="equip"&&side==="me"&&m&&m.faceup)));
+ const pendingTarget=D.pending&&(((D.pending.fx==="destroy"||D.pending.fx==="banish"||D.pending.fx==="facedown")&&side==="ai"&&m&&(D.pending.fx!=="facedown"||m.faceup))||((D.pending.fx==="boost"&&side==="me"&&m&&m.faceup)||(D.pending.fx==="equip"&&side==="me"&&m&&m.faceup)));
  /* lf-summon-zone-pick: kolom legal menyala + bisa diketuk; kolom
     terisi yang bukan bekas bahan tidak menyala dan ditolak zoneTap */
  const pickable=side==="me"&&_zonePick&&_zonePick.legal.includes(i);
@@ -9152,7 +9152,7 @@ function handTap(uid){
     :c.fx==="banner"&&!D.me.st.some(s=>!s)?"Spell/Trap Zones are full — Eternal Banner needs an empty Spell/Trap Zone."
     :(c.fx==="destroy"||c.fx==="banish")&&!D.ai.monsters.some(Boolean)?"Needs an enemy monster to target."
     :c.fx==="stkill"&&!(D.ai.st||[]).some(st=>stkillTargetOk(h.id,st))&&!fieldOf("ai")?"Needs an enemy Set Spell/Trap or Field Spell."
-    :c.fx==="boost"&&!D.me.monsters.some(Boolean)?"Needs your monster to boost."
+    :c.fx==="boost"&&!D.me.monsters.some(m=>m&&m.faceup)?"Needs your face-up monster to boost."
     :c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm"&&!CARDS[m.id].fusion)?"Needs your face-up LITVM Mascot monster (not Neo) to relay."
     :c.fx==="nectarsearch"&&!(D.pvpServer?(D.me.nectarDeckIds||[]).length:D.me.deck.some(nectarTarget))?"No Nectar target left in your Deck."
     :c.fx==="oraclesearch"&&!(D.pvpServer?(D.me.oracleDeckIds||[]).length:D.me.deck.some(oracleTarget))?"No Oracle target left in your Deck."
@@ -10840,7 +10840,7 @@ async function activateSpell(i){
      target buntu tanpa target (audit 20 Des). */
   if(c.fx==="destroy"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to destroy");sfx("error");return}
   if(c.fx==="banish"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to banish");sfx("error");return}
-  if(c.fx==="boost"&&!D.me.monsters.some(Boolean)){toast("You need a monster first");sfx("error");return}
+  if(c.fx==="boost"&&!D.me.monsters.some(m=>m&&m.faceup)){toast("You need a face-up monster first");sfx("error");return}
   if(c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")){toast("Needs your face-up LITVM Mascot monster");sfx("error");return}
   if(c.fx==="facedown"&&!D.ai.monsters.some(m=>m&&m.faceup)){toast("Needs a face-up enemy monster");sfx("error");return}
   if(c.fx==="equip"&&(!D.me.monsters.some(m=>m&&m.faceup)||!D.me.st.some(x=>!x))){toast("Needs your face-up monster and an empty Spell/Trap Zone");sfx("error");return}
@@ -10915,7 +10915,7 @@ async function activateSpell(i){
   return}
  if(c.fx==="destroy"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to destroy");return}
  if(c.fx==="banish"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to banish");return}
- if(c.fx==="boost"&&!D.me.monsters.some(Boolean)){toast("You need a monster first");return}
+ if(c.fx==="boost"&&!D.me.monsters.some(m=>m&&m.faceup)){toast("You need a face-up monster first");return}
  if(c.fx==="relay"&&!D.me.monsters.some(m=>m&&m.faceup&&CARDS[m.id].pack==="litvm")){toast("Needs your face-up LITVM Mascot monster");return}
  if(c.fx==="beaconsearch"&&!D.me.deck.some(id=>id==="silverchainsovereign"||id==="riteofsilverchain"||(CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4))){toast("No Beacon target left in your Deck");return}
  if(c.fx==="nectarsearch"&&!D.me.deck.some(nectarTarget)){toast("No Nectar target left in your Deck");return}
@@ -11153,7 +11153,7 @@ async function activateSetSpell(z,expectId){
  if(c.continuous&&(!D.myTurn||D.phase!=="main")){toast("Continuous Spells activate during your Main Phase.");sfx("error");return}
  if(s.setTurn!==undefined&&s.setTurn>=(D.pvpServer?(D.turnCount||D.turn||1):(D.turnSeq||1))){toast(c.continuous?"A Set Continuous Spell cannot activate the turn it was Set.":"A Set Quick-Play cannot activate the turn it was Set.");sfx("error");return}
  if(c.fx==="destroy"&&!D.ai.monsters.some(Boolean)){toast("No enemy monster to destroy");return}
- if(c.fx==="boost"&&!D.me.monsters.some(Boolean)){toast("You need a monster first");return}
+ if(c.fx==="boost"&&!D.me.monsters.some(m=>m&&m.faceup)){toast("You need a face-up monster first");return}
  if(c.fx==="stkill"&&!D.ai.st.some(st=>stkillTargetOk(s.id,st))&&!fieldOf("ai")){toast("Opponent has no Set Spell/Trap or Field Spell to destroy");return}
  if(c.fx==="facedown"&&!D.ai.monsters.some(m=>m&&m.faceup)){toast("Needs a face-up enemy monster");return}
  closeDetail();
@@ -11271,8 +11271,8 @@ async function zoneTap(side,i){
   if(D.pvpServer){
    if(((p.fx==="destroy"||p.fx==="banish")&&side==="ai"&&D.ai.monsters[i])||
       (p.fx==="facedown"&&side==="ai"&&D.ai.monsters[i]&&D.ai.monsters[i].faceup)||
-      ((p.fx==="boost"||p.fx==="equip")&&side==="me"&&D.me.monsters[i]&&(p.fx!=="equip"||D.me.monsters[i].faceup))||
-      (p.fx==="relay"&&side==="me"&&D.me.monsters[i]&&D.me.monsters[i].faceup&&CARDS[D.me.monsters[i].id].pack==="litvm")){
+      ((p.fx==="boost"||p.fx==="equip")&&side==="me"&&D.me.monsters[i]&&D.me.monsters[i].faceup)||
+      (p.fx==="relay"&&side==="me"&&D.me.monsters[i]&&D.me.monsters[i].faceup&&CARDS[D.me.monsters[i].id].pack==="litvm"&&!CARDS[D.me.monsters[i].id].fusion)){
     D.pending=null;pvpAction(p.setZone!==undefined?{type:"spell",setZone:p.setZone,cardId:p.id,targetZone:i}:{type:"spell",handUid:p.handUid,cardId:p.id,targetZone:i})}
    else toast(p.fx==="relay"?"Wrong target — tap YOUR face-up LITVM Mascot monster":p.fx==="boost"?"Wrong target — tap YOUR monster (+500 ATK)":p.fx==="equip"?"Wrong target — tap YOUR face-up monster":p.fx==="facedown"?"Wrong target — tap a face-up ENEMY monster":"Wrong target — tap an ENEMY monster");
    return}
@@ -11297,10 +11297,11 @@ async function zoneTap(side,i){
    await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
    sendToGrave(D.me,p.id);missionTrack("spell");
    clearEquipsFor(D.me,i);D.me.monsters[i]=null;
-   D.me.deck.splice(Math.floor(Math.random()*(D.me.deck.length+1)),0,_goneId);
+   /* lf-spell-trap-chain-27des: kandidat sebelum shuffle masuk */
    const _di=D.me.deck.findIndex(id=>CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4);
-   if(_di<0){D.log=`${CARDS[p.id].name} shuffles ${CARDS[_goneId].name} into the Deck — no Level 4 LITVM Mascot monster in Deck to Summon.`;busyDone();return}
-   const _newId=D.me.deck.splice(_di,1)[0];
+   const _newId=_di>=0?D.me.deck.splice(_di,1)[0]:null;
+   D.me.deck.splice(Math.floor(Math.random()*(D.me.deck.length+1)),0,_goneId);
+   if(!_newId){D.log=`${CARDS[p.id].name} shuffles ${CARDS[_goneId].name} into the Deck — no other Level 4 LITVM Mascot monster in Deck to Summon.`;busyDone();return}
    const _zi=placeMonster(D.me,_newId,"atk",true,i);
    D.justSummoned={side:"me",i:_zi};
    D.log=`${CARDS[p.id].name} shuffles ${CARDS[_goneId].name} into the Deck and Special Summons ${CARDS[_newId].name}!`;
@@ -11309,7 +11310,7 @@ async function zoneTap(side,i){
    if(_zi>=0&&D.me.monsters[_zi])delete D.me.monsters[_zi].summoning;
    await summonFxThenVeil("me",_zi,_newId);
    D.busy=false;D._snapHold=false;renderDuel();summonLanded("me",_zi,"#2f7bff");checkEnd();flushEndQueued();return}
-  if(p.fx==="boost"&&side==="me"&&D.me.monsters[i]){
+  if(p.fx==="boost"&&side==="me"&&D.me.monsters[i]&&D.me.monsters[i].faceup){
    D.pending=null;D.busy=true;D._snapHold=true;renderDuel();
    if(await allfatherNegateCheck("me",p.id,CARDS[D.me.monsters[i].id].name)){sendToGrave(D.me,p.id);busyDone();return}
    await spellCastFx(p.id,null,{side:"me",zone:p.setZone,fromSet:p.setZone!==undefined});
@@ -12630,9 +12631,10 @@ async function aiCoreSpells(phase){
    if(_relayTarget&&await consume(si)){
     const _goneId=_relayTarget.m.id,_zone=_relayTarget.i;
     clearEquipsFor(D.ai,_zone);D.ai.monsters[_zone]=null;
-    D.ai.deck.splice(Math.floor(Math.random()*(D.ai.deck.length+1)),0,_goneId);
     const _di=D.ai.deck.findIndex(id=>CARDS[id].pack==="litvm"&&CARDS[id].kind==="monster"&&CARDS[id].lv===4);
-    if(_di>=0){const _newId=D.ai.deck.splice(_di,1)[0];
+    const _newId=_di>=0?D.ai.deck.splice(_di,1)[0]:null;
+    D.ai.deck.splice(Math.floor(Math.random()*(D.ai.deck.length+1)),0,_goneId);
+    if(_newId){
      const _zi=placeMonster(D.ai,_newId,"atk",true,_zone);
      D.justSummoned={side:"ai",i:_zi};
      D.log=`${foeName()}'s Neo Contact Relay shuffles ${CARDS[_goneId].name} into the Deck and Special Summons ${CARDS[_newId].name}!`;
