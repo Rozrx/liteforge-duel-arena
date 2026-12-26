@@ -11102,7 +11102,7 @@ function pvpBrandAtk(state, m) {
     const n = pl.monsters.filter((x) => x && ((CARD_INFO[x.id] && CARD_INFO[x.id].pack === "litvm") || FUSION_PACK[x.id] === "litvm")).length
       + (pl.st || []).filter((x) => x && CARD_INFO[x.id] && CARD_INFO[x.id].pack === "litvm").length
       + (pvpFieldOf(state, pid) && CARD_INFO[pvpFieldOf(state, pid).id].pack === "litvm" ? 1 : 0);
-    return n >= 2 ? 100 : 0;
+    return n >= 2 ? 300 : 0;
   }
   return 0;
 }

@@ -123,7 +123,7 @@ const CARDS={
  voidcircuitphantom:{name:"LITVM Mascot, Void Circuit Phantom",kind:"monster",lv:8,atk:2850,def:2400,attr:"DARK",ac:"#5b2ea6",type:"Character / Effect",rar:"UR",img:"litvm-phantom",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
  stormcointitan:{name:"LITVM Mascot, Stormcoin Titan",kind:"monster",lv:7,atk:2650,def:2200,attr:"LIGHT",ac:"#e8b400",type:"Character / Effect",rar:"UR",img:"litvm-stormcoin",desc:"When summoned: inflict 200 damage.",pack:"litvm",fx:"burn"},
  tesseractmage:{name:"LITVM Mascot, Silverchain Dimension Knight",kind:"monster",lv:6,atk:2300,def:2100,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-tesseract",desc:"When summoned: draw 1 card. Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn.",pack:"litvm",fx:"draw"},
- brandsguardian:{name:"LITVM Mascot, The Brand's Guardian",kind:"monster",lv:4,atk:1800,def:1200,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-guardian",desc:"When this card is Summoned, if you control another face-up LITVM Mascot monster: draw 1 card (once per turn). Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. While you control 2+ LITVM Mascot cards (including this card and Set cards), this card gains 100 ATK. Limit 2.",pack:"litvm",fx:"brandguard",limit:2},
+ brandsguardian:{name:"LITVM Mascot, The Brand's Guardian",kind:"monster",lv:4,atk:1800,def:1200,attr:"LIGHT",ac:"#1d6fe0",type:"Character / Effect",rar:"SR",img:"litvm-guardian",desc:"When this card is Summoned, if you control another face-up LITVM Mascot monster: draw 1 card (once per turn). Then, once per turn, if you already Normal Summoned/Set this turn, you can Normal Summon/Set 1 additional Level 4 or lower monster, but it cannot attack this turn. While you control 2+ LITVM Mascot cards (including this card and Set cards), this card gains 300 ATK. Limit 2.",pack:"litvm",fx:"brandguard",limit:2},
  riteofsilverchain:{name:"Rite of the Silverchain",kind:"spell",ritual:true,attr:"SPELL",ac:"#1d6fe0",type:"Ritual Spell Card",rar:"SR",img:"litvm-rite",desc:"Ritual Summon \"LITVM Mascot, Silverchain Sovereign\" from your hand. Tribute monsters from your hand/field totaling Level 8 or more.",pack:"litvm",fx:"ritual"},
  silverchainjudgment:{name:"Silverchain Judgment",kind:"spell",attr:"SPELL",ac:"#0b8a6e",type:"Quick-Play Spell Card",rar:"SR",img:"litvm-judgment",desc:"Destroy 1 monster your opponent controls.",pack:"litvm",fx:"destroy"},
  silverchainarena:{name:"Silverchain Arena",kind:"spell",field:true,attr:"SPELL",ac:"#0b8a6e",type:"Field Spell Card",rar:"SR",img:"litvm-arena",desc:"Field Spell: LITVM Mascot monsters you control gain 300 ATK but lose 200 DEF. Each player has their own Field Zone: your Field Spell stays active when your opponent activates theirs. Activating a different Field Spell replaces only your own.",pack:"litvm",fx:"field"},
@@ -8264,13 +8264,13 @@ function hasPiercing(m){if(!D||!m||!m.faceup)return false;
   if(p.st.some(st=>st&&st.equip&&st.equipZone===zi&&CARDS[st.id].fx==="equip"))return true}
  return false}
 function effectsNegated(m){return !!(m&&D&&m.negatedTurn!=null&&m.negatedTurn===D.turnSeq)}
-function brandAtkOf(m){ /* Brand's Guardian: +100 ATK bila kontrol 2+ kartu LITVM Mascot */
+function brandAtkOf(m){ /* Brand's Guardian: +300 ATK bila kontrol 2+ kartu LITVM Mascot (buff Bos 27 Des) */
  if(!D||!m||m.id!=="brandsguardian"||!m.faceup||effectsNegated(m))return 0;
  for(const side of["me","ai"]){const pl=D[side];if(!pl||pl.monsters.indexOf(m)<0)continue;
   let n=pl.monsters.filter(x=>x&&CARDS[x.id]&&CARDS[x.id].pack==="litvm").length
    +(pl.st||[]).filter(x=>x&&CARDS[x.id]&&CARDS[x.id].pack==="litvm").length
    +(fieldOf(side)&&CARDS[fieldOf(side).id].pack==="litvm"?1:0);
-  return n>=2?100:0}
+  return n>=2?300:0}
  return 0}
 function atkOf(m){const c=CARDS[m.id];return Math.max(0,c.atk+(m.atkMod||0)+fieldMod(m)[0]+equipAtkOf(m)+bannerAtkOf(m)+brandAtkOf(m))}
 function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
