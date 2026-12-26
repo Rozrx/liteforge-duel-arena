@@ -17090,3 +17090,10 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
  padding:3.4% 3.6% 2.8%}
 #scr-profile .card.nft:not(.fusionframe):not(.litvmframe)::before{
  inset:1.5%}
+
+/* lf-label-lawan-atas-26des2337 (Bos 26 Des 23:35 pasang): label
+   lawan lengkap nama+bintang+ATK/DEF dipindah ke atas monster,
+   sejajar satu garis, tidak tertutup hologram sendiri dan tidak
+   menutupi wajah hologram lawan. Hanya posisi yang berubah;
+   kotak semi-transparan dan font persis nameplate sendiri. */
+#scr-duel .zone.opp .nameplate{bottom:auto;top:-70px;z-index:30}
