@@ -10815,10 +10815,11 @@ async function extraSummon(id){
 }
 async function activateSpell(i){
  if(!D||D.busy||D.over||D.pending)return;
- /* lf-sam-wrath-uid: tombol mengirim uid, bukan indeks tangan yang
-    bisa geser selagi dialog detail terbuka. */
- if(!(D.me.hand[i]&&CARDS[D.me.hand[i].id]&&CARDS[D.me.hand[i].id].kind==="spell")){
-  const _ui=D.me.hand.findIndex(x=>String(x.uid)===String(i));if(_ui>=0)i=_ui}
+ /* lf-beacon-uid-27des: tombol SELALU mengirim uid. UID kecil
+    (mis. 1) jangan pernah dibaca sebagai indeks tangan — Beacon
+    uid 1 di indeks 0 dulu salah mengambil Rite di indeks 1. */
+ const _ui=D.me.hand.findIndex(x=>String(x.uid)===String(i));
+ if(_ui<0)return;i=_ui;
  const _c0=D.me.hand[i]&&CARDS[D.me.hand[i].id];
  if(!_c0||_c0.kind!=="spell")return;
  if(!D.myTurn){toast("Quick-Play Spells cannot activate from hand on your opponent's turn — Set it first, then activate it from the field.");sfx("error");return}

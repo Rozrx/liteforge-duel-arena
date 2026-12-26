@@ -58,7 +58,8 @@ function seedMatch(matchId, spec, userA, userB) {
     const p = st.players[ids[k]], sp = spec[k] || {};
     p.lp = sp.lp ?? 5000;
     p.deck = sp.deck ? [...sp.deck] : Array(20).fill("pegasus");
-    p.hand = (sp.hand || []).map(id => ({ uid: ++UIDSEQ, id }));
+    p.hand = (sp.hand || []).map(x => typeof x === "string"
+      ? { uid: ++UIDSEQ, id: x } : { uid: x.uid, id: x.id });
     p.graveCards = sp.graveCards ? [...sp.graveCards] : [];
     p.graveUnknown = 0; p.grave = p.graveCards.length;
     p.banished = [];
@@ -693,7 +694,11 @@ function scenarioFor(id) {
       case "oraclesearch": case "nectarsearch": case "beaconsearch": {
         const target = c.fx === "oraclesearch" ? "pegasus"
           : c.fx === "nectarsearch" ? "athena" : "anchorchainhauler";
-        return { spec: { A: { hand: [id], deck: [target, ...Array(19).fill("harpy")] } },
+        /* Beacon regresi Bos 27 Des: uid 1 di indeks 0, Rite di
+           indeks 1 — uid kecil jangan dibaca sebagai indeks. */
+        const hand = c.fx === "beaconsearch"
+          ? [{ uid: 1, id }, "riteofsilverchain", "silverchainjudgment"] : [id];
+        return { spec: { A: { hand, deck: [target, ...Array(19).fill("harpy")] } },
           run: async () => { await activateFlow(A, id);
             await promptActivate(A, id + " choice");
             await waitSrv(s => handIds(P(s)).includes(target), 25000, id + " search"); },
