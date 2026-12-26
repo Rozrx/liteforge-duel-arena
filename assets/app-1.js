@@ -7979,7 +7979,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "litvm-vanguard":"litvm-vanguard-aura2" /* lf-vanguard-tanpa-selendang-26des (Bos 26 Des pasang): hologram/summon Vanguard aura tanpa selendang/sayap, skala fit sama 1.28 */,
  /* lf-holo-maskot-revamp7-25des (Bos 25 Des 07:19 "Ok lah" sesudah preview arena asli 3 zona): 7 hologram lama disamakan kartu revamp, transparan 512/320, nama baru anti-cache; ukuran serasi di HOLO_FIT. */
  /* lf-holo-sovereign-kembali-25des (Bos 25 Des 21:50 "Kembalikan"): hologram Sovereign kembali semula revamp1 sesudah kartu 001 dikembalikan, transparan 512/320; ukuran tetap HOLO_FIT 1,20x. */
- "litvm-sovereign":"litvm-sovereign-001a" /* lf-sovereign-001-hires-26des (Bos 26 Des pasang): hologram/summon karakter 001 hires L emote mulut anime, skala fit sama 1.20 */,
+ "litvm-sovereign":"litvm-sovereign-001b" /* lf-holo-001-bersih-27des (Bos 27 Des pasang): hologram/summon 001 bersih tanpa aura/garis biru, rantai diagonal tidak bulat, badan112 fit sama */,
  "litvm-tesseract":"litvm-tesseract-revamp1",
  "litvm-guardian":"litvm-guardian-revamp1",
  "litvm-runner":"litvm-runner-revamp1",
