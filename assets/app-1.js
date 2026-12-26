@@ -7965,7 +7965,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "embertoken-spear-v5":"embertoken-spear-v9",
  /* lf-holo-maskot-bersih-25des (Bos 25 Des 06:50 "G apap" sesudah preview meja arena): hologram bersih Phantom/Stormcoin besar/Ember/Neo/Vanguard pilihan Bos, transparan 512/320, nama baru anti-cache. */
  /* lf-holo-phantom-kembali-25des (Bos 25 Des 21:50 "Kembalikan"): hologram Phantom kembali semula bersih1 sesudah kartu 002 dikembalikan, transparan 512/320; ukuran tetap HOLO_FIT 1,08x. */
- "litvm-phantom":"litvm-phantom-002a" /* lf-phantom-002-26des (Bos 26 Des pasang): hologram/summon Phantom frame025 L emote mulut anime, skala fit sama 1.08 */,
+ "litvm-phantom":"litvm-phantom-sabit1" /* lf-holo-phantom-sabit-besar-turun-26des (Bos 26 Des 17:03 "Ok psng"): hologram/summon Phantom sabit utuh transparan, lebih besar dan diturunkan */,
  "litvm-stormcoin":"litvm-stormcoin-besar",
  "litvm-ember":"litvm-ember-bersih1",
  "litvm-neochampion":"litvm-neo-aura1" /* lf-holo-neo-kembali-25des (Bos 25 Des 21:34 animasi summon hologram kembalikan): hologram Neo sebelum kristal, nama baru anti-cache */,
@@ -8297,8 +8297,12 @@ function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
    lf-holo-vanguard-brand-tesseract-turun-25des (Bos 25 Des 21:52
    Vanguard, Brand, Tesseract kurang ke bawah, "Ok" preview meja):
    ukuran tetap, geserY +11 poin (turun ~11-12px HP390), kaki di atas
-   nameplate. */
-const HOLO_FIT={"litvm-sovereign":[1.2,0,-0.55],"litvm-tesseract":[1.28,0,-0.58],"litvm-guardian":[1.25,0,6],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-1.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,27.5],"litvm-vanguard":[1.28,0,8],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.08,0,-1]};
+   nameplate.
+   lf-holo-001-phantom-besar-26des (Bos 26 Des 16:58-17:03):
+   Sovereign 1.20 -> 1.47 (80x142px HP390), Phantom sabit utuh
+   1.08 -> 1.49 (tinggi tampil +-150px) dan diturunkan; geserY
+   dikompensasi supaya alas kaki tetap rapat di atas nameplate. */
+const HOLO_FIT={"litvm-sovereign":[1.47,0,1.03],"litvm-tesseract":[1.28,0,-0.58],"litvm-guardian":[1.25,0,6],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-1.37],"litvm-anchor":[1.25,0,12],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.4,0,27.5],"litvm-vanguard":[1.28,0,8],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.49,0,0.6]};
 /* lf-holo-audit-semua: zona kartu turun persisten antar-renderDuel;
    kelas DOM saja hilang saat baris zona digambar ulang, hologram+
    nameplate lalu muncul menimpa kartu besar yang masih turun. */
