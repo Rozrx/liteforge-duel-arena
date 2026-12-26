@@ -9636,9 +9636,20 @@ async function lfBigFusionSummon(id,side,zone,fx,host){
  zNow.classList.remove("lf-card-landing");
  /* Crossfade selesai: kunci hologram/nameplate terlihat sebelum
     override landed dilepas, supaya delay justsummoned lama tidak
-    membuat zona kosong lagi satu frame pun. */
+    membuat zona kosong lagi satu frame pun.
+    lf-neo-holo-float-27des (Bos 27 Des 01:39 "G ada animasinya
+    g kyk yang lain naik turun"): animation:none inline DULU tidak
+    pernah dilepas, jadi hologram Fusion (Neo dkk) beku selamanya
+    sesudah summon besar. Sekarang justsummoned + tokennya dibersihkan
+    dan inline animation dilepas, float idle holofloat jalan lagi
+    sama monster summon biasa. */
+ if(D&&D.justSummoned&&D.justSummoned.side===side&&D.justSummoned.i===z)
+  D.justSummoned=null;
+ if(D&&Array.isArray(D.justSummonedZones))
+  D.justSummonedZones=D.justSummonedZones.filter(q=>!(q.side===side&&q.i===z));
+ zNow.classList.remove("justsummoned");
  zNow.querySelectorAll(".holo,.nameplate").forEach(el=>{
-  el.style.animation="none";el.style.opacity="1";el.style.visibility="visible"});
+  el.style.animation="";el.style.opacity="1";el.style.visibility="visible"});
  zNow.classList.remove("lf-bs-landed");
  ov.remove();
  /* host tetap lf-bs-cardout sampai lfFadeClear membersihkan
