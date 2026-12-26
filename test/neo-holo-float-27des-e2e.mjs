@@ -12,7 +12,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const shots = path.join(root, "shots-neo-holo-float-27des");
 fs.mkdirSync(shots, { recursive: true });
-const PORT = 8871, CDP = 9371, BASE = `http://localhost:${PORT}`;
+const PORT = 8871, CDP = 9371, BASE = process.env.LF_BASE || `http://localhost:${PORT}`;
 let server = null;
 try { await fetch(BASE + "/") } catch {
   server = spawn("node", ["test/local-server.mjs"], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });
@@ -42,7 +42,10 @@ try {
     if (r.result.exceptionDetails) return { err: JSON.stringify(r.result.exceptionDetails).slice(0, 1000) };
     return r.result.result.value };
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await cdp("Page.navigate", { url: BASE + "/?check=neofloat-27des0143" }); await sleep(3500);
+  await cdp("Page.navigate", { url: BASE + "/?check=neofloat-27des0143" });
+  for (let k = 0; k < 30; k++) { await sleep(1000);
+    if (await ev(`typeof summonFx`) === "function" &&
+        await ev(`!!document.querySelector("#scr-duel")`)) break; }
   const setup = await ev(`(()=>{
     const a=document.querySelector("#lfauth");if(a){a.classList.remove("on");a.style.display="none"}
     document.querySelectorAll(".screen").forEach(e=>e.classList.remove("on"));
