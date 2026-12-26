@@ -14084,7 +14084,18 @@ async function pvpApplyView(view,animate){
     pemain benar-benar dimainkan. */
  if(animate&&D&&fresh.length){
   const _firstTurn=fresh.find(e=>e.type==="turn");
-  if((_firstTurn&&!_firstTurn.mine)||(!view.myTurn&&fresh.some(e=>!e.mine))){
+  /* lf-tombol-trap-giliran-lawan-26des (Bos 26 Des 22:50: giliran
+     lawan tombol masih hidup sesudah pakai Trap): batch sesudah
+     respons Trap di giliran bot tidak memuat event turn lawan
+     (giliran bot sudah berjalan dari batch sebelumnya, wasMyTurn
+     false) dan view final sudah kembali giliran pemain karena bot
+     menyelesaikan sisa gilirannya seketika di server. Kondisi lama
+     lolos, tombol BATTLE/END TURN hidup selama replay bot masih
+     beraksi di layar. Batch apa pun yang dimulai saat bukan
+     giliran pemain adalah replay giliran lawan sampai event turn
+     pemain dimainkan. */
+  if((_firstTurn&&!_firstTurn.mine)||(!view.myTurn&&fresh.some(e=>!e.mine))||
+     wasMyTurn===false){
    D._lfOppReplay=true;D.myTurn=false;closeDetail()}}
  if(fresh.length)PVP.lastEventSeq=fresh[fresh.length-1].seq;
  if((!animate||!fresh.length)&&(window._lfCoinBannerUntil||0)>Date.now()){
@@ -14732,16 +14743,20 @@ async function pvpApplyView(view,animate){
     else if(ev.type==="phase"){
      D.phase="battle";banner("BATTLE PHASE",!ev.mine);sfx("bong");renderDuel();
      await _pace(_botPace?2400:650)}
-    else if(ev.type==="turn"&&ev.mine){if(D){D._lfOppReplay=false;if(Number.isInteger(D._lfDispTurn))D._lfDispTurn++} /* giliran bot bukan YOUR TURN walau view final kembali ke pemain */
+    else if(ev.type==="turn"&&ev.mine){if(D&&Number.isInteger(D._lfDispTurn))D._lfDispTurn++ /* giliran bot bukan YOUR TURN walau view final kembali ke pemain */
      if(_botPace&&view.myTurn){D.myTurn=true;D.phase="main";
       D.me.hand=_fin.hand.map(h=>({...h}));
       D.ai.hand=new Array(_fin.foeHandCount).fill({});renderDuel()}
      else if(!_botPace){D.myTurn=true;D.phase="main";renderDuel()}
      /* lf-banner-end-turn-23des: lawan selesai dulu (END TURN
         merah), baru YOUR TURN — bot maupun manusia, termasuk
-        batch poll yang memuat lebih dari satu pergantian. */
+        batch poll yang memuat lebih dari satu pergantian.
+        lf-tombol-trap-giliran-lawan-26des: _lfOppReplay ditahan
+        selama banner+pacing, tombol tetap OPPONENT TURN mati
+        sampai giliran pemain benar-benar mulai di layar. */
      await lfEndTurnBanner(true,"YOUR TURN",false,_botPace?_pace:null);
-     await _pace(_botPace?1800:650)}
+     await _pace(_botPace?1800:650);
+     if(D){D._lfOppReplay=false;renderDuel()}}
     else if(ev.type==="turn"&&!ev.mine&&(!_botPaced||_botEndBannerPending)){
      _botPaced=true;_botEndBannerPending=false;
      D._lfOppReplay=true;closeDetail();
