@@ -9321,7 +9321,7 @@ const PVP_CARDS = {
   silverchainsovereign:["monster",8,2900,2600,"draw",1,"LITVM Mascot, Silverchain Sovereign"],
   voidcircuitphantom:["monster",8,2850,2400,"burn",0,"LITVM Mascot, Void Circuit Phantom"],
   stormcointitan:["monster",7,2650,2200,"burn",0,"LITVM Mascot, Stormcoin Titan"],
-  tesseractmage:["monster",6,2300,2100,"draw",0,"LITVM Mascot, Tesseract Mage"],
+  tesseractmage:["monster",6,2300,2100,"draw",0,"LITVM Mascot, Silverchain Dimension Knight"],
   brandsguardian:["monster",4,1800,1200,"brandguard",0,"LITVM Mascot, The Brand's Guardian"],
   riteofsilverchain:["spell",0,0,0,"ritual",1,"Rite of the Silverchain"],
   silverchainjudgment:["spell",0,0,0,"destroy",0,"Silverchain Judgment"],
