@@ -837,14 +837,14 @@ function artFxHTML(id){
   default:return "";}
 }
 function fusionFrameFile(id){return id==="typhon"?"typhon-v2":id} /* lf-typhon-seram (Bos 21 Des 06:19 ok mantap): frame Fusion Typhon pose seram, template sama persis */
-function fusionFrameSrc(id){return id==="neosilverchainchampion"?A+"litvm-frame-neochampion.webp?v=neolemote-26des1540":A+"fusion-frame-"+fusionFrameFile(id)+".webp?v="+(id==="eclipsedragon"?"eclipservamp-26des0335":"fusionteks-26des0240")}
-function cardFaceSrc(id){const c=CARDS[id];if(!c)return A+"aegis-watermark.webp";if(c.pack==="litvm")return "assets/card-sm/litvm-frame-"+c.img.slice(6)+".webp?v="+(["silverchainsovereign","tesseractmage","brandsguardian","riteofsilverchain","silverchainarena","neocontactrelay","silverchainveil","shatterthesilverseal","silverchainvanguard","neosilverchainchampion"].includes(id)?(id==="neosilverchainchampion"?"neolemote-26des1540":id==="silverchainvanguard"?"vanguardaura-26des1551":"teks10maskot-26des0234"):id==="voidcircuitphantom"?"kembalikankartu-25des2132":id==="pocketsproutkeeper"?"sproutangka-25des2150":"buffmaskot-25des1605");if(c.fusion)return "assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v="+(id==="eclipsedragon"?"eclipservamp-26des0335":"fusionteks-26des0240");return A+"card-sm/"+c.img+".webp"} /* lf-combine-gambar-revamp-25des (Bos: "Di combine juga belom update gambar nya"): thumbnail wajah kartu di Combine/Burn/Wallet NFT/Deck tray/material picker/trap prompt/profil showcase wajib frame revamp yang sama dengan kartu, bukan artwork lama c.img; seri lain tetap thumbnail artwork-nya. */
+function fusionFrameSrc(id){return id==="neosilverchainchampion"?A+"litvm-frame-neochampion.webp?v=neoaura-26des1604":A+"fusion-frame-"+fusionFrameFile(id)+".webp?v="+(id==="eclipsedragon"?"eclipservamp-26des0335":"fusionteks-26des0240")}
+function cardFaceSrc(id){const c=CARDS[id];if(!c)return A+"aegis-watermark.webp";if(c.pack==="litvm")return "assets/card-sm/litvm-frame-"+c.img.slice(6)+".webp?v="+(["silverchainsovereign","tesseractmage","brandsguardian","riteofsilverchain","silverchainarena","neocontactrelay","silverchainveil","shatterthesilverseal","silverchainvanguard","neosilverchainchampion"].includes(id)?(id==="neosilverchainchampion"?"neoaura-26des1604":id==="silverchainvanguard"?"vanguardaura-26des1551":"teks10maskot-26des0234"):id==="voidcircuitphantom"?"kembalikankartu-25des2132":id==="pocketsproutkeeper"?"sproutangka-25des2150":"buffmaskot-25des1605");if(c.fusion)return "assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v="+(id==="eclipsedragon"?"eclipservamp-26des0335":"fusionteks-26des0240");return A+"card-sm/"+c.img+".webp"} /* lf-combine-gambar-revamp-25des (Bos: "Di combine juga belom update gambar nya"): thumbnail wajah kartu di Combine/Burn/Wallet NFT/Deck tray/material picker/trap prompt/profil showcase wajib frame revamp yang sama dengan kartu, bukan artwork lama c.img; seri lain tetap thumbnail artwork-nya. */
 function cardHTML(id,opt){
  const c=CARDS[id],nft=!!(opt&&opt.nft),small=!!(opt&&opt.small),eager=!!(opt&&opt.eager);
  /* lf-duel-perf2: kartu kecil di arena (mini/tangan/Field) memakai
     thumbnail 192px, bukan art 576px/frame Fusion 800px — decode dan
     tekstur GPU HP jauh lebih ringan, tampilan ukuran arena sama. */
- if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6),lv=["silverchainsovereign","tesseractmage","brandsguardian","riteofsilverchain","silverchainarena","neocontactrelay","silverchainveil","shatterthesilverseal","silverchainvanguard","neosilverchainchampion"].includes(id)?(id==="neosilverchainchampion"?"neolemote-26des1540":id==="silverchainvanguard"?"vanguardaura-26des1551":"teks10maskot-26des0234"):id==="voidcircuitphantom"?"kembalikankartu-25des2132":id==="pocketsproutkeeper"?"sproutangka-25des2150":"buffmaskot-25des1605";return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${c.fusion?" fusion":""}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v="+lv:A+lf+".webp?v="+lv}" alt="${c.name}${c.fusion?" — Fusion":""}" loading="${eager?"eager":"lazy"}" decoding="${eager?"sync":"async"}"${eager?' fetchpriority="high"':""}><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
+ if(c.pack==="litvm"){const lf="litvm-frame-"+c.img.slice(6),lv=["silverchainsovereign","tesseractmage","brandsguardian","riteofsilverchain","silverchainarena","neocontactrelay","silverchainveil","shatterthesilverseal","silverchainvanguard","neosilverchainchampion"].includes(id)?(id==="neosilverchainchampion"?"neoaura-26des1604":id==="silverchainvanguard"?"vanguardaura-26des1551":"teks10maskot-26des0234"):id==="voidcircuitphantom"?"kembalikankartu-25des2132":id==="pocketsproutkeeper"?"sproutangka-25des2150":"buffmaskot-25des1605";return `<div class="card ${c.kind} ${c.rar.toLowerCase()} litvmframe${c.fusion?" fusion":""}${nft?" nft":""}" data-card="${id}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/"+lf+".webp?v="+lv:A+lf+".webp?v="+lv}" alt="${c.name}${c.fusion?" — Fusion":""}" loading="${eager?"eager":"lazy"}" decoding="${eager?"sync":"async"}"${eager?' fetchpriority="high"':""}><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div><span class="nftbadge">\u25c8 NFT</span>'+artFxHTML(id):""}</div>`}
  if(c.fusion)return `<div class="card monster fusion fusionframe${nft?" nft":""}"${nft?` data-lf-style="--nftacc:${c.ac}"`:""}><img class="ffimg" src="${small?"assets/card-sm/fusion-frame-"+fusionFrameFile(id)+".webp?v="+(id==="eclipsedragon"?"eclipservamp-26des0335":"fusionteks-26des0240"):fusionFrameSrc(id)}" alt="${c.name} — Fusion" loading="${eager?"eager":"lazy"}" decoding="${eager?"sync":"async"}"${eager?' fetchpriority="high"':""} data-lf-onerror="h0" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(fusionFrameSrc(id))]))}"><div class="foil"></div><div class="foilshine"></div><div class="glitter"></div>${nft?'<div class="nftaction" aria-hidden="true"></div>'+artFxHTML(id):""}</div>`;
  const stars=c.kind==="monster"?Array.from({length:c.lv},()=>"<i>★</i>").join(""):`<span class="kind">${c.field?"FIELD SPELL":c.fx==="handtrap"?"HAND TRAP":c.fx==="equip"?"EQUIP SPELL":c.continuous?"CONTINUOUS SPELL":c.ritual?"RITUAL":c.kind==="spell"?"SPELL":(c.fx==="counter"||c.fx==="fieldcounter")?"COUNTER TRAP":"TRAP"}</span>`;
  const stats=c.kind==="monster"?`<div class="cstats"><span>ATK/${c.atk}</span><span>DEF/${c.def}</span></div>`:"";
@@ -1571,7 +1571,7 @@ function heroShow(i,anim){
      decode saat boot HP (Home FPS 6-10 throttle 4x). Slide lain
      src dipasang saat gilirannya mendekat (heroShow). */
   el.innerHTML=HERO_CARDS.map((id,k)=>{const c=CARDS[id];
-   return `<div class="heroslide"><img data-herosrc="${A}${c.img}.webp${id==="neosilverchainchampion"?"?v=neolemote-26des1540":id==="silverchainvanguard"?"?v=vanguardaura-26des1551":c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k===0?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(cardShortName(c).toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
+   return `<div class="heroslide"><img data-herosrc="${A}${c.img}.webp${id==="neosilverchainchampion"?"?v=neoaura-26des1604":id==="silverchainvanguard"?"?v=vanguardaura-26des1551":c.pack==="litvm"?"?v=combinegambar-25des":""}" alt="${esc(c.name)}" loading="${k===0?"eager":"lazy"}" fetchpriority="${k===0?"high":"low"}" decoding="async"><span class="herocap"><b>${esc(cardShortName(c).toUpperCase())}</b><small>${esc(c.rar)} · ${esc(c.type.split("/")[0].trim().toUpperCase())}</small></span></div>`}).join("")
    +`<span class="herodots" id="herodots" aria-hidden="true">${HERO_CARDS.map(()=>"<i></i>").join("")}</span>`;
  }
  const _himgs=el.querySelectorAll(".heroslide img");
@@ -4824,7 +4824,7 @@ const COSMETICS={
  "profilebg-celestial":{cat:"profilebg",name:"Celestial Aegis",price:600,sub:"Animated profile"},
 };
 const PROFILE_BGS={
- "profilebg-mascot":{name:"Mascot Profile BG",img:"assets/profilebg-mascot-neolemote.webp",cls:"mascot"},
+ "profilebg-mascot":{name:"Mascot Profile BG",img:"assets/profilebg-mascot-neoaura.webp",cls:"mascot"},
  "profilebg-olympus":{name:"Olympus Throne",img:"assets/home-olympus-v2.webp",cls:"olympus"},
  "profilebg-dragonforge":{name:"Dragonforge Abyss",img:"assets/field-dragon.webp",cls:"dragonforge"},
  "profilebg-celestial":{name:"Celestial Aegis",img:"assets/aegisprime.webp",cls:"celestial"}};
@@ -4888,7 +4888,7 @@ async function equipCosmetic(item,cat){
 function cosmeticPreviewHTML(item){
  if(item.startsWith("sleeve-"))return `<div class="cosprev sleeveprev"><div class="cardback sleeve-${item.replace("sleeve-","")}"></div></div>`;
  if(item.startsWith("arena-"))return `<div class="cosprev arenaprev ${item}"></div>`;
- if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="${item==="frame-mascot"?"assets/frame-mascot-neolemote.webp":"assets/icon-game-192.webp"}" alt=""></span></div>`;
+ if(item.startsWith("frame-"))return `<div class="cosprev frameprev"><span class="cosframe ${item}"><img src="${item==="frame-mascot"?"assets/frame-mascot-neoaura.webp":"assets/icon-game-192.webp"}" alt=""></span></div>`;
  if(item.startsWith("emote-")){const pre=item==="emote-litvm"?"litvm-":"";return `<div class="cosprev emoteprev">${EMOTES.map(e=>`<img src="${emoteImg(pre+e[0])}" alt="${e[1]}">`).join("")}</div>`}
  if(PROFILE_BGS[item])return `<div class="cosprev profbgprev lf-profbg ${PROFILE_BGS[item].cls}">${profileBgFxHTML(item)}<span class="lf-profbg-prevname">${PROFILE_BGS[item].name}</span></div>`;
  return `<div class="cosprev"></div>`}
@@ -7866,7 +7866,7 @@ async function lfWaitImgReady(im,ms){
    tetap ringan. Gagal muat HD = fallback holo biasa. */
 function lfFusionHdPreload(img){
  const im=new Image();im.decoding="async";im.alt="";
- im.src=A+"holo-hd/"+lfHoloImg(img)+".webp?v=neolemote-26des1540";
+ im.src=A+"holo-hd/"+lfHoloImg(img)+".webp?v=neoaura-26des1604";
  if(im.decode)im.decode().catch(()=>{});
  return im}
 /* LP menghitung halus (easeOutCubic) untuk semua sumber perubahan LP,
@@ -7968,7 +7968,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "litvm-phantom":"litvm-phantom-bersih1",
  "litvm-stormcoin":"litvm-stormcoin-besar",
  "litvm-ember":"litvm-ember-bersih1",
- "litvm-neochampion":"litvm-neo-lemote1" /* lf-holo-neo-kembali-25des (Bos 25 Des 21:34 animasi summon hologram kembalikan): hologram Neo sebelum kristal, nama baru anti-cache */,
+ "litvm-neochampion":"litvm-neo-aura1" /* lf-holo-neo-kembali-25des (Bos 25 Des 21:34 animasi summon hologram kembalikan): hologram Neo sebelum kristal, nama baru anti-cache */,
  "litvm-vanguard":"litvm-vanguard-aura1" /* lf-vanguard-aura-26des (Bos 26 Des pasang): hologram/summon Vanguard L emote mulut garis aura biru-emas, skala fit sama 1.28 */,
  /* lf-holo-maskot-revamp7-25des (Bos 25 Des 07:19 "Ok lah" sesudah preview arena asli 3 zona): 7 hologram lama disamakan kartu revamp, transparan 512/320, nama baru anti-cache; ukuran serasi di HOLO_FIT. */
  /* lf-holo-sovereign-kembali-25des (Bos 25 Des 21:50 "Kembalikan"): hologram Sovereign kembali semula revamp1 sesudah kartu 001 dikembalikan, transparan 512/320; ukuran tetap HOLO_FIT 1,20x. */
@@ -9487,7 +9487,7 @@ async function lfBigFusionSummon(id,side,zone,fx,host){
  sealFront.classList.add("front");
  const mon=document.createElement("img");mon.className="lf-bs-monster";
  mon.alt="";mon.decoding="sync";
- mon.src=A+"holo-hd/"+img+".webp?v=neolemote-26des1540";
+ mon.src=A+"holo-hd/"+img+".webp?v=neoaura-26des1604";
  mon.onerror=()=>{mon.onerror=null;mon.src=A+"holo/"+img+".webp"};
  const banner=document.createElement("div");banner.className="lf-bs-banner";
  banner.innerHTML="<b></b><span></span>";
