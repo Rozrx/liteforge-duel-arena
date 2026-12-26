@@ -9358,7 +9358,7 @@ const PVP_CARDS = {
   voidcircuitphantom:["monster",8,2850,2400,"burn",0,"LITVM Mascot, Void Circuit Phantom"],
   stormcointitan:["monster",7,2650,2200,"burn",0,"LITVM Mascot, Stormcoin Titan"],
   tesseractmage:["monster",6,2300,2100,"draw",0,"LITVM Mascot, Silverchain Dimension Knight"],
-  brandsguardian:["monster",4,1800,1200,"brandguard",0,"LITVM Mascot, The Brand's Guardian"],
+  brandsguardian:["monster",4,1800,1200,"brandguard",0,"LITVM Mascot, Silverchain Portal Guardian"],
   riteofsilverchain:["spell",0,0,0,"ritual",1,"Rite of the Silverchain"],
   silverchainjudgment:["spell",0,0,0,"destroy",0,"Silverchain Judgment"],
   silverchainarena:["spell",0,0,0,"field",0,"Silverchain Arena"],
@@ -18407,7 +18407,7 @@ export async function onRequest(context) {
         : [];
       if (isNeoForge && (lv4In.length !== 2 ||
           lv4In.some((id) => !NEO_FORGE_LV4_CARDS.includes(id))))
-        return json({ error: "Pick exactly 2 Level 4 LITVM Mascot cards (Brand's Guardian, Anchorchain Hauler or Ember Circuit Runner)." }, 400);
+        return json({ error: "Pick exactly 2 Level 4 LITVM Mascot cards (Silverchain Portal Guardian, Anchorchain Hauler or Ember Circuit Runner)." }, 400);
       const lv4Cards = [...lv4In].sort();
       const matsIn = Array.isArray(body.materials) ? body.materials : [];
       if (matsIn.length !== (isNeoForge ? 1 : 2))
