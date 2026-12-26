@@ -16941,7 +16941,12 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 .trapprompt .tpskipnote{margin:0 0 9px!important;padding:8px 9px;
  border:1px solid rgba(140,190,255,.28);border-radius:10px;
  background:rgba(8,18,48,.58);font-size:11px!important;line-height:1.35}
-.trapprompt .tpeff{display:block;overflow:visible}
+/* lf-prompt-desc-panjang-26des: desc Vanguard/Neo panjang membuat
+   opsi prompt 361px, tombol ACTIVATE tenggelam di bawah timer.
+   Batasi desc 3 baris, opsi tetap ringkas dan bisa diketuk. */
+.trapprompt .tpeff{display:-webkit-box;-webkit-line-clamp:3;
+ -webkit-box-orient:vertical;overflow:hidden}
+.trapprompt .tpopt{max-height:96px}
 .lf-card-terms{flex:1 1 100%;box-sizing:border-box;width:100%;padding:10px 12px;
  border:1px solid rgba(111,195,255,.42);border-radius:13px;
  background:linear-gradient(165deg,rgba(13,42,96,.96),rgba(5,16,44,.96));
