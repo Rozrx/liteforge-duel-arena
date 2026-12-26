@@ -15690,7 +15690,25 @@ async function pvpRoute(db, request, route, method) {
                       .eventSeq || null,
                     version: match.version,
                     view: pvpView(match, user.id) }, 409);
-    if (Number(body.version) !== match.version) {
+    /* lf-version-response-26des (Bos: Silverchain Judgment Set
+       ditolak "version changed" dua kali): jawaban prompt dan
+       aktivasi kartu Set adalah respons terhadap state yang sedang
+       berjalan — versi klien boleh tertinggal karena ack prompt/
+       popup baca/replay menaikkan versi di belakang prompt.
+       Terima terhadap state TERSEGAR selama pending masih milik
+       pemain ini / kartu Set masih sah; pvpApplyAction tetap
+       memvalidasi legalitas penuh dari state server, jadi ini
+       bukan bypass aturan. Aksi biasa tetap wajib versi persis. */
+    const _act = body.action || {};
+    const _responseAction =
+      (_act.type === "trapResponse" && state.pending &&
+        state.pending.responderId === user.id) ||
+      (_act.type === "spell" && Number.isInteger(_act.setZone) &&
+        (!state.pending || (state.pending.stage === "quickplay" &&
+          state.pending.responderId === user.id))) ||
+      (_act.type === "fieldCounter" && Number.isInteger(_act.setZone) &&
+        !state.pending);
+    if (Number(body.version) !== match.version && !_responseAction) {
       await pvpLogRejected(db, match, user.id, body.action,
         "version changed", state);
       return json({ error: "The duel state changed — refreshed.", view: pvpView(match, user.id) }, 409);
@@ -15706,10 +15724,38 @@ async function pvpRoute(db, request, route, method) {
       await pvpLogRejected(db, match, user.id, clientAction, err, state);
       return json({ error: err, view: pvpView(match, user.id) }, 400);
     }
-    if (!(await pvpPersist(db, match, state)))
-      return json({ error: "The duel state changed — refreshed.",
-                    view: pvpView(await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
-                      .bind(match.id).first(), user.id) }, 409);
+    if (!(await pvpPersist(db, match, state))) {
+      /* Balapan CAS sesudah aksi respons dinilai: terapkan ulang
+         SEKALI ke state tersegar bila pending/kartu Set masih sah,
+         jangan suruh pemain pencet lagi. */
+      let _retried = false;
+      if (_responseAction) {
+        const freshM = await db.prepare(
+          "SELECT * FROM pvp_matches WHERE id = ?").bind(match.id).first()
+          .catch(() => null);
+        if (freshM && freshM.status === "active") {
+          const freshState = JSON.parse(freshM.state);
+          const stillResponse =
+            (_act.type === "trapResponse" && freshState.pending &&
+              freshState.pending.responderId === user.id) ||
+            (_act.type === "spell" && Number.isInteger(_act.setZone) &&
+              (!freshState.pending ||
+                (freshState.pending.stage === "quickplay" &&
+                  freshState.pending.responderId === user.id))) ||
+            (_act.type === "fieldCounter" &&
+              Number.isInteger(_act.setZone) && !freshState.pending);
+          if (stillResponse &&
+              !pvpApplyAction(freshState, user.id, clientAction) &&
+              await pvpPersist(db, freshM, freshState)) {
+            match = freshM; _retried = true;
+          }
+        }
+      }
+      if (!_retried)
+        return json({ error: "The duel state changed — refreshed.",
+                      view: pvpView(await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
+                        .bind(match.id).first(), user.id) }, 409);
+    }
     await db.prepare(`INSERT INTO pvp_actions (match_id, user_id, action, version_after, created_at)
       VALUES (?, ?, ?, ?, ?)`)
       .bind(match.id, user.id, JSON.stringify(clientAction), match.version, Date.now()).run();

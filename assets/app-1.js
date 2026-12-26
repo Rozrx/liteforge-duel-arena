@@ -1420,7 +1420,14 @@ async function serverBotDuel(body){
   /* lf-restorasi-22des: deck yang baru diedit (<350ms) wajib
      tersimpan dulu — duel memakai deck persis Deck Builder. */
   if(typeof lfSave==="function")await lfSave(true);
-  const d=await pvpApi("/api/pvp/bot","POST",body||{});
+  const _gen=body&&body._searchGen;
+  const _body={...(body||{})};delete _body._searchGen;
+  const d=await pvpApi("/api/pvp/bot","POST",_body);
+  if(pvpSearchCancelled(_gen)){
+   const keep=await pvpCleanupCancelledSearch(d.view);
+   if(keep){PVP._restartSearchMode=null;pvpEnter(keep)}
+   else pvpMaybeRestartSearch();
+   return}
   pvpQueueUi(false);
   if(d.view&&(d.view.status==="finished"||d.view.winner)&&!(body&&body._retryFinished))return await serverBotDuel({...(body||{}),_retryFinished:true,_inner:true});
   if(d.resumeMismatch&&PVP.surrenderedMatchId&&d.view.matchId===PVP.surrenderedMatchId){
@@ -7687,7 +7694,7 @@ function startDuel(){
  matchTimers.push(setTimeout(()=>{fx.classList.remove("on");
   beginDuel({deck:opp.deck,foe:{name:opp.name,title:opp.title,style:opp.style,img:opp.img,mat:opp.mat}})},2420));
 }
-function cancelMatch(){if(typeof PVP!=="undefined"&&PVP.searching){pvpLeave();return}
+function cancelMatch(){if(typeof PVP!=="undefined"&&(PVP.searching||PVP._joining||PVP.casualFallback||PVP.rankedFallback||PVP._restartSearchMode)){pvpLeave();return}
  matchTimers.forEach(clearTimeout);matchTimers=[];$("#matchfx").classList.remove("on");sfx("click");toast("Matchmaking cancelled")}
 function beginDuel(cfg){
  /* Token duel server untuk reward/misi (anti laporan palsu).
@@ -13569,20 +13576,55 @@ function pvpQueueUi(searching,mode){
  if(sub&&!searching)sub.textContent="Server queue: you will be paired with a duelist near your RP. Decks hold 20–30 cards — yours is "+deckTotal()+"/30, arena opponents and Story foes use full 30-card decks. Every move is validated by the server.";
  pvpMatchSearchUi(searching,mode);
 }
+/* lf-cancel-search-gen-26des (Bos: pencet DUEL, langsung Cancel,
+   pencet lagi tidak bisa malah nemu match): tiap pencarian punya
+   token generasi. Cancel menaikkan generasi sehingga hasil join/
+   antre/fallback generasi lama tidak boleh masuk duel; match bot
+   yang terlanjur terbentuk di-surrender diam-diam, antrean
+   dibersihkan, dan pencet DUEL lagi sesudah Cancel antre restart
+   yang jalan begitu cleanup selesai. */
+function pvpSearchCancelled(gen){return gen!==undefined&&gen!==null&&PVP._searchGen!==gen}
+async function pvpCleanupCancelledSearch(view){
+ try{await pvpApi("/api/pvp/queue/leave","POST",{})}catch(e){}
+ if(view&&view.status==="active"&&view.foe&&view.foe.isBot){
+  try{await pvpApi("/api/pvp/action","POST",
+   {matchId:view.matchId,version:view.version,action:{type:"surrender"}})}catch(e){}
+  return null}
+ return view&&view.status==="active"?view:null}
+function pvpMaybeRestartSearch(){
+ if(!PVP._restartSearchMode||PVP._joining||PVP._leaveTask)return;
+ const mode=PVP._restartSearchMode;PVP._restartSearchMode=null;
+ pvpFindMatch(mode)}
 async function pvpFindMatch(modeArg){
  if(PVP.resumeView&&!PVP.matchId){const v=PVP.resumeView;PVP.resumeView=null;pvpEnter(v,{resume:true});return}
  const mode=modeArg==="casual"?"casual":"ranked";
  if(!lfAuthed){if(mode==="casual"){startDuel();return}
   pvpStatus("Log in with your account to play ranked PvP — guests cannot queue.","err");return}
- if(PVP.searching||PVP._joining||PVP._startBusy)return;
+ if(PVP._joining||PVP._leaveTask){
+  /* Pencet DUEL lagi selagi Cancel lama dibersihkan: antre restart,
+     jangan ditelan penjaga single-flight. */
+  if(PVP._cancelledJoinGen===PVP._joinGen||PVP._leaveTask){
+   PVP._restartSearchMode=mode;pvpQueueUi(true,mode);
+   pvpStatus("Searching for a duelist…","wait")}
+  return}
+ if(PVP.searching||PVP._startBusy)return;
+ const _gen=(PVP._searchGen=(PVP._searchGen||0)+1);
+ PVP._joinGen=_gen;PVP._cancelledJoinGen=null;
  PVP._joining=true;
  PVP.queueMode=mode;PVP.casualFallback=false;
  sfx("spell");pvpQueueUi(true,mode);
  if(typeof lfSave==="function")await lfSave(true);
+ if(pvpSearchCancelled(_gen)){PVP._joining=false;
+  await pvpCleanupCancelledSearch(null);pvpMaybeRestartSearch();return}
  pvpStatus(mode==="casual"?"Searching for a duelist…":"Entering the ranked queue…","wait");
  try{
   const d=await pvpApi("/api/pvp/queue/join","POST",{mode});
   PVP._joining=false;
+  if(pvpSearchCancelled(_gen)){
+   const keep=await pvpCleanupCancelledSearch(
+    d.status==="matched"?d.view:null);
+   if(keep){PVP._restartSearchMode=null;pvpEnter(keep);return}
+   pvpMaybeRestartSearch();return}
   if(d.status==="matched"){pvpQueueUi(false);
    if(d.view&&(d.view.status==="finished"||d.view.winner))return pvpFindMatch(mode);
    if(d.view&&PVP.matchId&&d.view.matchId===PVP.matchId){
@@ -13592,12 +13634,14 @@ async function pvpFindMatch(modeArg){
        dimasuki diam-diam saat antre Casual — tawarkan Resume vs
        surrender & antre baru, sama seperti jalur serverBotDuel. */
     const resume=await lfConfirm("You already have an active "+(d.view.mode==="bot"?"Ranked Duel":d.view.mode)+" duel vs "+((d.view.foe||{}).name||"your opponent")+".\n\nResume that duel, or surrender it and start the "+mode+" duel you tapped?","RESUME ACTIVE DUEL");
+    if(pvpSearchCancelled(_gen)){pvpMaybeRestartSearch();return}
     if(resume){pvpEnter(d.view,{resume:true});return}
     PVP.surrenderedMatchId=d.view.matchId;PVP.resumeView=null;
     const sur=await pvpApi("/api/pvp/action","POST",
      {matchId:d.view.matchId,version:d.view.version,action:{type:"surrender"}});
     if(!sur.view||sur.view.status!=="finished")
      throw new Error("Surrender could not be recorded — the old duel is still active. Try again.");
+    if(pvpSearchCancelled(_gen)){pvpMaybeRestartSearch();return}
     return pvpFindMatch(mode)}
    pvpEnter(d.view);return}
   PVP.searchingSince=Date.now();PVP.searching=true;
@@ -13608,6 +13652,7 @@ async function pvpFindMatch(modeArg){
   pvpQueueLoop();
  }catch(e){
   PVP._joining=false;
+  if(pvpSearchCancelled(_gen)){pvpMaybeRestartSearch();return}
   pvpQueueUi(false);
   pvpStatus(e.message,"err");sfx("error");
  }
@@ -13639,10 +13684,17 @@ function pvpQueueTick(){
  if(_fill)_fill.style.width=Math.min(92,12+sec*5)+"%";
 }
 async function pvpQueueLoop(){
+ const _gen=PVP._searchGen;
  // Long-poll: server answers the instant an opponent queues.
- while(PVP.searching){
+ while(PVP.searching&&!pvpSearchCancelled(_gen)){
   try{
    const d=await pvpApi("/api/pvp/queue?wait=5000");
+   if(pvpSearchCancelled(_gen)){
+    const keep=await pvpCleanupCancelledSearch(
+     d.status==="matched"?d.view:null);
+    if(keep){PVP._restartSearchMode=null;pvpEnter(keep)}
+    else pvpMaybeRestartSearch();
+    return}
    if(!PVP.searching)return;
    if(d.status==="matched"){
     PVP.searching=false;clearInterval(PVP.queueTimer);PVP.queueTimer=null;pvpQueueUi(false);
@@ -13662,6 +13714,7 @@ async function casualBotFallback(){
     player ketemu di detik yang sama, server mengembalikan match
     itu dan kita masuk duel player, BUKAN bot. */
  if(PVP.casualFallback||PVP.queueMode!=="casual")return;
+ const _gen=PVP._searchGen;
  PVP.casualFallback=true;
  const wasSearching=PVP.searching;
  PVP.searching=false;
@@ -13669,40 +13722,57 @@ async function casualBotFallback(){
  try{
   const d=await pvpApi("/api/pvp/queue/leave","POST",{});
   PVP.casualFallback=false;
+  if(pvpSearchCancelled(_gen)){
+   const keep=await pvpCleanupCancelledSearch(
+    d.status==="matched"?d.view:null);
+   if(keep){PVP._restartSearchMode=null;pvpEnter(keep)}
+   else pvpMaybeRestartSearch();
+   return}
   if(d.status==="matched"&&d.view){pvpQueueUi(false);pvpEnter(d.view);return}
  }catch(e){
   PVP.casualFallback=false;
+  if(pvpSearchCancelled(_gen)){pvpMaybeRestartSearch();return}
   if(wasSearching){ /* koneksi goyang: tetap cari player, coba lagi */
    PVP.searching=true;PVP.searchingSince=Date.now()-7000;PVP._queueSecShown=-1;
    PVP.queueTimer=setInterval(pvpQueueTick,500);pvpQueueLoop();
    toast("Connection hiccup — still searching for a duelist…");return}
  }
+ if(pvpSearchCancelled(_gen)){pvpMaybeRestartSearch();return}
  pvpQueueUi(false);PVP.queueMode="ranked";
  PVP.casualFallback=true;
- try{await serverBotDuel({mode:"casual"})}finally{PVP.casualFallback=false}
+ try{await serverBotDuel({mode:"casual",_searchGen:_gen})}finally{PVP.casualFallback=false}
 }
 async function rankedBotFallback(){
  /* Keluar antrean dulu — player yang ketemu di detik yang sama
     tetap masuk duel manusia, bukan bot (pola casualBotFallback). */
  if(PVP.rankedFallback||PVP.queueMode!=="ranked"||PVP.matchId)return;
+ const _gen=PVP._searchGen;
  PVP.rankedFallback=true;
  const wasSearching=PVP.searching;
  PVP.searching=false;
  if(PVP.queueTimer){clearInterval(PVP.queueTimer);PVP.queueTimer=null}
  try{
   const d=await pvpApi("/api/pvp/queue/leave","POST",{});
+  if(pvpSearchCancelled(_gen)){PVP.rankedFallback=false;
+   const keep=await pvpCleanupCancelledSearch(
+    d.status==="matched"?d.view:null);
+   if(keep){PVP._restartSearchMode=null;pvpEnter(keep)}
+   else pvpMaybeRestartSearch();
+   return}
   if(d.status==="matched"&&d.view){PVP.rankedFallback=false;pvpQueueUi(false);pvpEnter(d.view);return}
  }catch(e){
   PVP.rankedFallback=false;
+  if(pvpSearchCancelled(_gen)){pvpMaybeRestartSearch();return}
   if(wasSearching){
    PVP.searching=true;PVP.searchingSince=Date.now()-12000;PVP._queueSecShown=-1;
    PVP.queueTimer=setInterval(pvpQueueTick,500);pvpQueueLoop();
    toast("Connection hiccup — still searching for a duelist…");return}
  }
  PVP.rankedFallback=false;
- await pvpPlayBot();
+ if(pvpSearchCancelled(_gen)){pvpMaybeRestartSearch();return}
+ await pvpPlayBot(_gen);
 }
-async function pvpPlayBot(){
+async function pvpPlayBot(_gen){
  if(!lfAuthed){pvpStatus("Log in with your account to duel right away — guests cannot play server duels.","err");return}
  /* lf-duel-start-singleflight-22des */ if(PVP._startBusy||PVP.matchId)return;
  PVP._startBusy=true;
@@ -13712,6 +13782,11 @@ async function pvpPlayBot(){
  pvpStatus("Starting ranked duel…","wait");
  try{
   const d=await pvpApi("/api/pvp/bot","POST",{});
+  if(pvpSearchCancelled(_gen)){
+   const keep=await pvpCleanupCancelledSearch(d.view);
+   if(keep){PVP._restartSearchMode=null;pvpEnter(keep)}
+   else pvpMaybeRestartSearch();
+   return}
   pvpQueueUi(false);
   if(d.resumeMismatch){await serverBotDuel({mode:"bot",_inner:true});return}
   pvpEnter(d.view);
@@ -13782,9 +13857,16 @@ async function pvpInviteJoin(codeArg){
  }catch(e){pvpStatus(e.message,"err");sfx("error")}
 }
 async function pvpLeave(){
+ /* Cancel membatalkan generasi pencarian di SEMUA tahap: join yang
+    masih jalan, antrean, dan fallback bot (lf-cancel-search-gen). */
+ PVP._searchGen=(PVP._searchGen||0)+1;
+ if(PVP._joining)PVP._cancelledJoinGen=PVP._joinGen;
+ PVP._restartSearchMode=null;
  lfDuelLive(false);PVP.searching=false;
- if(PVP.queueTimer){clearInterval(PVP.queueTimer);PVP.queueTimer=null;
-  pvpApi("/api/pvp/queue/leave","POST",{}).catch(()=>{})}
+ if(PVP.queueTimer){clearInterval(PVP.queueTimer);PVP.queueTimer=null}
+ PVP._leaveTask=pvpApi("/api/pvp/queue/leave","POST",{})
+  .catch(()=>null).finally(()=>{PVP._leaveTask=null;
+   pvpMaybeRestartSearch()});
  pvpStopPoll();
  PVP.matchId=null;PVP.version=0;PVP.lastEventSeq=0;PVP.resultShown=false;PVP.resumeView=null;
  clearDuelPrompts();
@@ -15117,8 +15199,21 @@ async function pvpAction(action){
  sfx(action.type==="endTurn"||action.type==="phase"?"bong":"click"); /* lf-bos-sfx-attack-sekali: slash hanya dari attackFx animasi */
  lfBusy(true);
  try{
-  const d=await pvpApi("/api/pvp/action","POST",
-   {matchId:PVP.matchId,version:PVP.version,action});
+  let d=null;
+  for(let _try=0;;_try++){
+   try{d=await pvpApi("/api/pvp/action","POST",
+     {matchId:PVP.matchId,version:PVP.version,action});break}
+   catch(e){
+    /* lf-version-response-26des: aktivasi Set/trapResponse yang
+       kena "state changed" di-retry otomatis dengan versi segar,
+       Bos tidak perlu pencet ulang. */
+    const _resp=action.type==="trapResponse"||
+     (action.type==="spell"&&Number.isInteger(action.setZone))||
+     (action.type==="fieldCounter"&&Number.isInteger(action.setZone));
+    if(_resp&&_try<2&&e.data&&e.data.view&&
+       /state changed/i.test(e.message||"")){
+     PVP.version=e.data.view.version;continue}
+    throw e}}
   lfBusy(false);
   PVP.busy=false;
   if(D&&(action.type==="battle"||action.type==="endTurn"))D._lfPhaseTap=null;
