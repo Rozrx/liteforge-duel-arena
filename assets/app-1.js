@@ -12869,7 +12869,7 @@ async function aiTurnInner(){
   const zi=placeMonster(D.ai,x.h.id,pos,false,_zi0>=0?_zi0:undefined);
   D.justSummoned={side:"ai",i:zi};summoned=true;D.aiSummoned=true;
   D.log=pos==="atk"?`${foeName()} summoned ${x.c.name}!`:foeName()+" set a monster.";
-  if(pos==="atk")await summonFxThenVeil("ai",zi,x.h.id);D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?2300:1900);break;
+  if(pos==="atk")await summonFxThenVeil("ai",zi,x.h.id);D.aiSafe=true;lfFlushDuelSnapshot();renderDuel();summonLanded("ai",zi,"#ff9ec0");if(checkEnd())return;await sleep(pos==="atk"?1400:1900);break; /* lf-bot-pacing-4detik-26des: sesudah summon 1,4 dtk */
  }
  if(summoned&&D.drawExtraTurn&&D.drawExtraTurn.ai===D.turnSeq&&D.ai.monsters.some(m=>!m)){
   const _ex=D.ai.hand.map((h,i)=>({h,i,c:CARDS[h.id]}))
@@ -12956,13 +12956,13 @@ async function aiTurnInner(){
  if(_st()<=15){if(!duelAlive(_genAiTurn))return;D.aiSafe=false;
  if((D.turnSeq||1)<=1){D.log=foeName()+" cannot enter the Battle Phase on the first turn.";renderDuel();await sleep(1200)}
  else{
- D.phase="battle";D.log=foeName()+" enters the Battle Phase!";renderDuel();banner("BATTLE PHASE",true);sfx("bong");await sleep(2400); /* banner terbaca sebelum attack */
+ D.phase="battle";D.log=foeName()+" enters the Battle Phase!";renderDuel();banner("BATTLE PHASE",true);sfx("bong");await sleep(1400); /* lf-bot-pacing-4detik-26des: Battle Phase 1,4 dtk, banner tetap terbaca */
  for(let i=0;i<3;i++){
   if(!duelAlive(_genAi))return;
   D.aiSafe=false;
   const m=D.ai.monsters[i];if(!m||!m.faceup||m.pos!=="atk"||m.attacked)continue;
   const targets=D.me.monsters.map((t,j)=>t?j:-1).filter(j=>j>=0);
-  if(!targets.length){D.busy=false;await resolveAttack("ai",i,null);D.busy=true;D.aiSafe=true;lfFlushDuelSnapshot();continue}
+  if(!targets.length){await sleep(1200); /* lf-bot-pacing-4detik-26des: sebelum direct attack 1,2 dtk */ D.busy=false;await resolveAttack("ai",i,null);D.busy=true;D.aiSafe=true;lfFlushDuelSnapshot();continue}
   /* lf-bos-ai-tidak-intip-tangan: target face-down identitas/DEF-nya
      tidak dipakai AI lokal; hanya monster face-up yang dinilai. */
   const win=targets.filter(j=>{const t=D.me.monsters[j];return t.faceup&&(t.pos==="atk"?atkOf(m)>=atkOf(t):atkOf(m)>defOf(t))})
@@ -12973,7 +12973,7 @@ async function aiTurnInner(){
      face-down tetap boleh diprobe karena DEF-nya belum diketahui. */
   const pick=win!==undefined?win
     :(facedown!==undefined&&atkOf(m)>=1000?facedown:undefined);
-  if(pick!==undefined){await sleep(1900); /* bot membaca target dulu */
+  if(pick!==undefined){await sleep(1200); /* lf-bot-pacing-4detik-26des: sebelum attack 1,2 dtk */
    D.busy=false;await resolveAttack("ai",i,pick);D.busy=true;D.aiSafe=true;lfFlushDuelSnapshot();await sleep(1900)}
  }
  }
@@ -14560,7 +14560,7 @@ async function pvpApplyView(view,animate){
       await _pace(2600)}} /* lf-bot-pacing-26des: banner + membaca papan */
     if(ev.msg){D.log=ev.msg;renderDuel()}
     /* Bot membaca kartu/target dulu, tidak langsung menyerang. */
-    if(_botPace&&!ev.mine&&ev.type==="attack")await _pace(1800); /* membaca target */
+    if(_botPace&&!ev.mine&&ev.type==="attack")await _pace(1200); /* lf-bot-pacing-4detik-26des: sebelum attack 1,2 dtk */
     else if(_botPace&&!ev.mine&&["summon","spell","trap","handtrap","effect"].includes(ev.type))
      await _pace(1500); /* lf-bot-pacing-26des membaca kartu sebelum summon/spell/trap */
     /* lf-tumbal-v3-22des: Set face-down hasil Tribute (sendiri/bot/
@@ -14607,7 +14607,7 @@ async function pvpApplyView(view,animate){
       renderDuel();D.justSet=null}
      _applyGraveSnap(ev);renderDuel();
      if(ev.type==="phase"){D.phase="battle";banner("BATTLE PHASE",true);sfx("bong");renderDuel();
-      await _pace(2400);continue}
+      await _pace(1400);continue} /* lf-bot-pacing-4detik-26des: Battle Phase 1,4 dtk */
      await _pace(1900);continue}
     if(ev.type==="spell"&&ev.cardId&&CARDS[ev.cardId]&&CARDS[ev.cardId].field){
      /* lf-mat-uncertain-fieldcounter PvP: prompt tidak muncul bila
@@ -14742,7 +14742,7 @@ async function pvpApplyView(view,animate){
     }
     else if(ev.type==="phase"){
      D.phase="battle";banner("BATTLE PHASE",!ev.mine);sfx("bong");renderDuel();
-     await _pace(_botPace?2400:650)}
+     await _pace(_botPace?1400:650)} /* lf-bot-pacing-4detik-26des: Battle Phase 1,4 dtk */
     else if(ev.type==="turn"&&ev.mine){if(D&&Number.isInteger(D._lfDispTurn))D._lfDispTurn++ /* giliran bot bukan YOUR TURN walau view final kembali ke pemain */
      if(_botPace&&view.myTurn){D.myTurn=true;D.phase="main";
       D.me.hand=_fin.hand.map(h=>({...h}));
@@ -14839,7 +14839,7 @@ async function pvpApplyView(view,animate){
         turun+pause 0,35+hologram fade 0,5 dtk selesai penuh + jeda
         membaca sebelum aksi berikutnya; spell/trap/attack juga
         diberi napas membaca 900ms sesudah animasi/popup. */
-     await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?2300:1900); /* lf-bot-pacing-26des napas sesudah aksi */
+     await _pace(ev.type==="summon"||/^Flip Summon/.test(ev.msg||"")?1400:1900); /* lf-bot-pacing-4detik-26des: sesudah summon 1,4 dtk; aksi lain tetap 1,9 dtk */
    }
   }finally{PVP.busy=false;if(D){delete D._lfDispTurn;delete D._lfOppReplay}
    if(PVP.surrenderedMatchId===view.matchId&&view.status==="active"){
