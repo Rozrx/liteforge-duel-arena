@@ -53,11 +53,11 @@ try {
       profbgImg:PROFILE_BGS["profilebg-mascot"].img};
   })()`);
   console.log(JSON.stringify(audit, null, 2));
-  ok("sleeve Neo Mat", (audit.sleeve.bg || "").includes("sleeve-mascot-neomat.webp"), audit.sleeve.bg);
+  ok("sleeve Neo Mat", (audit.sleeve.bg || "").includes("sleeve-mascot-neolemote.webp"), audit.sleeve.bg);
   ok("sleeve penuh rasio kartu tidak cebol", audit.sleeve.el && audit.sleeve.el[1] > 170 && Math.abs(audit.sleeve.el[0] / audit.sleeve.el[1] - 59 / 86) < 0.02, JSON.stringify(audit.sleeve));
-  ok("avatar frame Neo Mat termuat", !!audit.frame.img && audit.frame.img.src.includes("frame-mascot-neomat.webp") && audit.frame.img.complete && audit.frame.img.natural === "192x192", JSON.stringify(audit.frame.img));
+  ok("avatar frame Neo Mat termuat", !!audit.frame.img && audit.frame.img.src.includes("frame-mascot-neolemote.webp") && audit.frame.img.complete && audit.frame.img.natural === "192x192", JSON.stringify(audit.frame.img));
   ok("avatar frame penuh lingkaran", audit.frame.el && audit.frame.el[0] >= 59 && audit.frame.el[1] >= 59, JSON.stringify(audit.frame.el));
-  ok("profile BG Neo Mat", audit.profbgImg.includes("profilebg-mascot-neomat.webp") && (audit.profbg.bg || "").includes("profilebg-mascot-neomat.webp"), audit.profbg.bg);
+  ok("profile BG Neo Mat", audit.profbgImg.includes("profilebg-mascot-neolemote.webp") && (audit.profbg.bg || "").includes("profilebg-mascot-neolemote.webp"), audit.profbg.bg);
   ok("profile BG penuh preview", audit.profbg.el && audit.profbg.el[0] >= audit.profbg.prev[0] && audit.profbg.el[1] >= audit.profbg.prev[1], JSON.stringify(audit.profbg));
   ok("sub profile BG Neo bukan Vanguard", audit.profbgSub.startsWith("Neo"), audit.profbgSub);
   fs.mkdirSync("shots-shop-mascot-item-26des", { recursive: true });
