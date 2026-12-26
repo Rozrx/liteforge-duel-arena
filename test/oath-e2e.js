@@ -1,6 +1,6 @@
 /* Oath of the Double Offering (Bos 20 Des): Dragonforge SR Spell,
    Limit 2, 1 monster Tribute dihitung 2 giliran itu, aktivasi
-   1x/giliran, chain Counter Trap/Allfather, PvP server + bot.
+   1x/giliran, Counter Trap TIDAK negate Oath (Spell), Allfather negate, PvP server + bot.
    Handler asli + D1 in-memory; state match di-seed deterministik.
      node test/oath-e2e.js */
 const fs = require("fs"); const path = require("path"); const os = require("os");
@@ -51,7 +51,7 @@ async function main() {
     fs.existsSync(path.join(__dirname, "..", "assets", "oathdoubleoffering-v1.webp")) &&
     fs.existsSync(path.join(__dirname, "..", "assets", "card-sm", "oathdoubleoffering-v1.webp")));
   ck("label Shop dinamis (bukan 22/23 keras)",
-    html.includes("${all.length} COIN CARDS + 1 FUSION") && !html.includes("22 CARDS + 1 FUSION"));
+    html.includes('${all.length} COIN CARDS${extra?" + 1 FUSION":""}') && !html.includes("22 CARDS + 1 FUSION"));
 
   const tmp = path.join(os.tmpdir(), "lf-route-oath-test.mjs");
   fs.writeFileSync(tmp, route);
@@ -184,7 +184,9 @@ async function main() {
   ck("PvP Battle Phase: Oath ditolak", r.status === 400 &&
     state().players[aId].oathActiveTurn === null);
 
-  /* ---- negate Counter Trap: pending, tidak ada efek, tetap 1x ---- */
+  /* ---- Counter Trap TIDAK negate Oath (keputusan Bos 27 Des):
+     Oath adalah Spell, desc Counter hanya menyebut Trap lawan.
+     Oath resolve langsung, Counter tetap Set, efek aktif. ---- */
   seed((st) => {
     oathHand(st, aId); oathHand(st, aId, 102);
     st.players[aId].hand.push({ uid: 103, id: "zeus" });
@@ -192,35 +194,22 @@ async function main() {
     st.players[bId].st = [{ id: "voidscaledecree", setTurn: 3 }, null, null];
   });
   r = await act(A, { type: "spell", handUid: 101, cardId: "oathdoubleoffering" });
-  ck("chain Counter: aktivasi ditahan pending oathcounter + opsi Counter",
-    r.status === 200 && state().pending?.stage === "oathcounter" &&
-    state().players[aId].oathActiveTurn === null);
-  const bView = await B("pvp/state?matchId=" + mid, "GET");
-  ck("chain Counter: responder melihat opsi Counter Trap",
-    bView.data.view.pending?.mine === true &&
-    bView.data.view.pending.options.some((o) => o.id === "voidscaledecree" && o.zone === 0),
-    JSON.stringify(bView.data.view.pending));
-  r = await act(B, { type: "trapResponse", activate: true, zone: 0 });
-  ck("negate Counter: Oath + Counter ke Graveyard, efek tidak aktif",
-    r.status === 200 && state().players[aId].oathActiveTurn === null &&
-    state().players[aId].oathUsedTurn === 5 &&
-    state().players[aId].graveCards.includes("oathdoubleoffering") &&
-    state().players[bId].graveCards.includes("voidscaledecree"));
-  r = await act(A, { type: "spell", handUid: 102, cardId: "oathdoubleoffering" });
-  ck("negate Counter: aktivasi kedua tetap ditolak (1x terhitung)", r.status === 400);
-  r = await act(A, { type: "summon", handUid: 103, cardId: "zeus", pos: "atk", tributes: [0], zone: 0 });
-  ck("negate Counter: Lv8 tetap butuh 2 Tribute", r.status === 400);
-
-  /* ---- pass chain = resolve ---- */
-  seed((st) => {
-    oathHand(st, aId);
-    st.players[bId].st = [{ id: "voidscaledecree", setTurn: 3 }, null, null];
-  });
-  await act(A, { type: "spell", handUid: 101, cardId: "oathdoubleoffering" });
-  r = await act(B, { type: "trapResponse", activate: false, zone: null });
-  ck("chain pass: Oath resolve sesudah responder melewatkan",
-    r.status === 200 && state().players[aId].oathActiveTurn === 5 &&
+  ck("Counter vs Oath: tidak ada pending, Oath resolve langsung",
+    r.status === 200 && !state().pending &&
+    state().players[aId].oathActiveTurn === 5 &&
     state().players[bId].st[0]?.id === "voidscaledecree");
+  const bView = await B("pvp/state?matchId=" + mid, "GET");
+  ck("Counter vs Oath: responder tidak melihat prompt Counter",
+    !bView.data.view.pending, JSON.stringify(bView.data.view.pending));
+  r = await act(B, { type: "trapResponse", activate: true, zone: 0 });
+  ck("Counter vs Oath: trapResponse tanpa pending ditolak, Counter tetap Set",
+    r.status === 400 && state().players[bId].st[0]?.id === "voidscaledecree" &&
+    !state().players[bId].graveCards.includes("voidscaledecree"));
+  r = await act(A, { type: "spell", handUid: 102, cardId: "oathdoubleoffering" });
+  ck("Counter vs Oath: aktivasi kedua tetap ditolak (1x terhitung)", r.status === 400);
+  r = await act(A, { type: "summon", handUid: 103, cardId: "zeus", pos: "atk", tributes: [0], zone: 0 });
+  ck("Counter vs Oath: Lv8 cukup 1 Tribute karena Oath aktif",
+    r.status === 200 && state().players[aId].monsters.some((m) => m && m.id === "zeus"));
 
   /* ---- negate Allfather ---- */
   seed((st) => {
@@ -280,46 +269,24 @@ async function main() {
     bst.players[-1].graveCards.includes("pegasus") &&
     bst.events.some((e) => /Oath of the Double Offering resolves/.test(e.msg)),
     JSON.stringify(bst.events.map((e) => e.msg)));
-  /* bot Oath dibalas Counter pemain: pending, lalu Zeus gagal summon */
+  /* bot Oath + Counter pemain Set: Counter tidak negate Spell,
+     tidak ada prompt, Oath resolve dan Zeus ter-summon. */
   seedBot((st) => {
     st.players[-1].hand = [{ uid: 301, id: "oathdoubleoffering" }, { uid: 302, id: "zeus" }];
     st.players[-1].monsters = [mon("pegasus"), null, null];
     st.players[cId].st = [{ id: "voidscaledecree", setTurn: 3 }, null, null];
   });
   r = await C("pvp/state?matchId=" + bmid, "GET");
-  ck("bot: Oath bot ditahan prompt Counter pemain",
-    bstate().pending?.stage === "oathcounter" &&
-    r.data.view.pending?.mine === true &&
-    r.data.view.pending.options.some((o) => o.id === "voidscaledecree"),
-    JSON.stringify(r.data.view.pending));
-  r = await C("pvp/action", "POST", { matchId: bmid, version: brow().version,
-    action: { type: "trapResponse", activate: true, zone: 0 } });
   const bst2 = bstate();
-  ck("bot: Oath dinegasi Counter, Zeus tidak ter-summon, Pegasus tetap",
-    r.status === 200 && !bst2.players[-1].monsters.some((m) => m && m.id === "zeus") &&
-    bst2.players[-1].monsters.some((m) => m && m.id === "pegasus") &&
-    bst2.players[-1].graveCards.includes("oathdoubleoffering"),
+  ck("bot Counter vs Oath: tidak ada prompt Counter pemain",
+    !bst2.pending && !r.data.view.pending,
+    JSON.stringify(r.data.view.pending));
+  ck("bot Counter vs Oath: Oath resolve, Zeus ter-summon, Counter tetap Set",
+    bst2.players[-1].monsters.some((m) => m && m.id === "zeus") &&
+    bst2.players[-1].graveCards.includes("oathdoubleoffering") &&
+    bst2.players[cId].st[0]?.id === "voidscaledecree" &&
+    bst2.events.some((e) => /Oath of the Double Offering resolves/.test(e.msg)),
     JSON.stringify(bst2.events.map((e) => e.msg)));
-
-  /* bot Oath, pemain decline: Oath resolve, giliran bot lanjut
-     (Zeus Tribute Summon 1 monster), duel tidak macet di prompt. */
-  seedBot((st) => {
-    st.players[-1].hand = [{ uid: 301, id: "oathdoubleoffering" }, { uid: 302, id: "zeus" }];
-    st.players[-1].monsters = [mon("pegasus"), null, null];
-    st.players[cId].st = [{ id: "voidscaledecree", setTurn: 3 }, null, null];
-  });
-  r = await C("pvp/state?matchId=" + bmid, "GET");
-  ck("bot decline: prompt Counter muncul dulu",
-    bstate().pending?.stage === "oathcounter" && r.data.view.pending?.mine === true);
-  r = await C("pvp/action", "POST", { matchId: bmid, version: brow().version,
-    action: { type: "trapResponse", activate: false, zone: null } });
-  r = await C("pvp/state?matchId=" + bmid, "GET");
-  const bst3 = bstate();
-  ck("bot decline: Oath resolve, Zeus ter-summon, prompt bersih",
-    !bst3.pending &&
-    bst3.players[-1].monsters.some((m) => m && m.id === "zeus") &&
-    bst3.events.some((e) => /Oath of the Double Offering resolves/.test(e.msg)),
-    JSON.stringify(bst3.events.map((e) => e.msg)));
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

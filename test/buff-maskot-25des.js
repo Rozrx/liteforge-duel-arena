@@ -58,7 +58,7 @@ async function main() {
       .run(JSON.stringify(st),st.turnUser,st.deadline,mid); }
 
   ck("teks Beacon Sovereign/Rite", /silverchainbeacon:\{[^}]*Silverchain Sovereign/.test(app) && /silverchainbeacon:\{[^}]*Rite of the Silverchain/.test(app));
-  ck("teks Relay tanpa larangan menyerang", /neocontactrelay:\{[^}]*from your Deck\. Limit 2/.test(app));
+  ck("teks Relay tanpa larangan menyerang", /neocontactrelay:\{[^}]*it can attack this turn\)[^}]*Limit 2\./.test(app));
   ck("Sprout ATK 1600 client+server", /pocketsproutkeeper:\{[^}]*atk:1600/.test(app) && route.includes('pocketsproutkeeper:["monster",3,1600,1200'));
 
   seed(st => { st.players[aId].hand=[{uid:101,id:"silverchainbeacon"}];
