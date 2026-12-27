@@ -15839,6 +15839,17 @@ async function pvpRoute(db, request, route, method) {
        memvalidasi legalitas penuh dari state server, jadi ini
        bukan bypass aturan. Aksi biasa tetap wajib versi persis. */
     const _act = body.action || {};
+    /* lf-beacon-version-27des (Bos 27 Des: Beacon dari tangan
+       ditolak "version changed" 2x sesudah summon Portal Guardian
+       sampai timeout): Spell dari tangan di giliran sendiri tanpa
+       pending juga respons terhadap state berjalan — versi naik di
+       belakang layar oleh ack popup baca/replay lawan sesudah
+       summon. Terima terhadap state tersegar; pvpApplyAction tetap
+       memvalidasi kartu di tangan, fase, dan legalitas penuh. */
+    const _handSpell = _act.type === "spell" &&
+      Number.isInteger(_act.handUid) &&
+      !Number.isInteger(_act.setZone) && !state.pending &&
+      state.turnUser === user.id;
     const _responseAction =
       (_act.type === "trapResponse" && state.pending &&
         state.pending.responderId === user.id) ||
@@ -15846,7 +15857,8 @@ async function pvpRoute(db, request, route, method) {
         (!state.pending || (state.pending.stage === "quickplay" &&
           state.pending.responderId === user.id))) ||
       (_act.type === "fieldCounter" && Number.isInteger(_act.setZone) &&
-        !state.pending);
+        !state.pending) ||
+      _handSpell;
     if (Number(body.version) !== match.version && !_responseAction) {
       await pvpLogRejected(db, match, user.id, body.action,
         "version changed", state);
@@ -15882,7 +15894,11 @@ async function pvpRoute(db, request, route, method) {
                 (freshState.pending.stage === "quickplay" &&
                   freshState.pending.responderId === user.id))) ||
             (_act.type === "fieldCounter" &&
-              Number.isInteger(_act.setZone) && !freshState.pending);
+              Number.isInteger(_act.setZone) && !freshState.pending) ||
+            (_act.type === "spell" &&
+              Number.isInteger(_act.handUid) &&
+              !Number.isInteger(_act.setZone) && !freshState.pending &&
+              freshState.turnUser === user.id);
           if (stillResponse &&
               !pvpApplyAction(freshState, user.id, clientAction) &&
               await pvpPersist(db, freshM, freshState)) {
