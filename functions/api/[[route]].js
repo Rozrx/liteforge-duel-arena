@@ -9783,6 +9783,79 @@ function pvpDisplayName(name, seed, isPersona) {
 }
 const PVP_BOT_OFFER_MS = 15000;
 const CASUAL_BOT_FALLBACK_MS = 10000; /* lf-casual-player-first: cari player asli dulu 10 dtk, baru bot */
+/* Tiket 2 (Bos 28 Des): Ranked queue dodge cooldown. Dodge hanya
+   keluar antrean Ranked secara eksplisit (leave / pindah ke Casual)
+   SEBELUM masa tunggu bot-offer selesai; menunggu penuh lalu
+   fallback bot, antrean yang sudah diklaim matchmaker, disconnect
+   tanpa leave, dan Casual/Private tidak dihukum. 3 dodge dalam
+   10 menit (waktu server) = cooldown Ranked 5 menit. Catatan di
+   tabel claims yang sudah ada (tanpa migrasi): satu baris per
+   kejadian dodge, baris cooldown menyimpan waktu berakhir di
+   created_at. Bucket per akun + per IP ter-hash (header Cloudflare
+   saja) supaya ganti akun dari koneksi yang sama tidak mereset;
+   IP tidak dikenal = bucket akun saja. */
+const RANKED_DODGE_WINDOW_MS = 10 * 60 * 1000;
+const RANKED_DODGE_MAX = 3;
+const RANKED_DODGE_COOLDOWN_MS = 5 * 60 * 1000;
+async function rankedDodgeBuckets(request, userId) {
+  const buckets = [{ userId, prefix: "ranked_dodge:",
+                     cooldownKey: "ranked_dodge_cooldown" }];
+  const ip = clientIp(request);
+  if (ip && ip !== "unknown") {
+    const hash = (await sha256("ranked-dodge-ip|" + ip)).slice(0, 32);
+    buckets.push({ userId: 0, prefix: "ranked_dodge_ip:" + hash + ":",
+                   cooldownKey: "ranked_dodge_cooldown_ip:" + hash });
+  }
+  return buckets;
+}
+async function rankedDodgeCooldownUntil(db, request, userId) {
+  const now = Date.now();
+  let until = 0;
+  for (const b of await rankedDodgeBuckets(request, userId)) {
+    const row = await db.prepare(
+      "SELECT created_at FROM claims WHERE user_id = ? AND claim_key = ?")
+      .bind(b.userId, b.cooldownKey).first().catch(() => null);
+    if (row && row.created_at > until) until = row.created_at;
+  }
+  return until > now ? until : 0;
+}
+/* Catat satu dodge Ranked. Pemanggil wajib sudah mengklaim baris
+   antrean secara atomik (DELETE changes=1) supaya request leave
+   berulang untuk kejadian yang sama tidak menggandakan catatan. */
+async function recordRankedDodge(db, request, userId, joinedAt) {
+  const now = Date.now();
+  if (!joinedAt || now - joinedAt >= PVP_BOT_OFFER_MS) return null;
+  let count = 0, cooldownUntil = 0;
+  for (const b of await rankedDodgeBuckets(request, userId)) {
+    await db.prepare(`DELETE FROM claims WHERE user_id = ?
+        AND substr(claim_key, 1, ?) = ? AND created_at <= ?`)
+      .bind(b.userId, b.prefix.length, b.prefix,
+            now - RANKED_DODGE_WINDOW_MS).run().catch(() => null);
+    await db.prepare(`INSERT OR IGNORE INTO claims
+        (user_id, claim_key, created_at) VALUES (?, ?, ?)`)
+      .bind(b.userId,
+            b.prefix + joinedAt + ":" + randomHex(6), now).run();
+    const row = await db.prepare(`SELECT COUNT(*) AS n FROM claims
+        WHERE user_id = ? AND substr(claim_key, 1, ?) = ?
+          AND created_at > ?`)
+      .bind(b.userId, b.prefix.length, b.prefix,
+            now - RANKED_DODGE_WINDOW_MS).first();
+    const n = row ? row.n : 0;
+    if (n > count) count = n;
+    if (n >= RANKED_DODGE_MAX) {
+      cooldownUntil = now + RANKED_DODGE_COOLDOWN_MS;
+      await db.prepare(`DELETE FROM claims WHERE user_id = ?
+          AND substr(claim_key, 1, ?) = ?`)
+        .bind(b.userId, b.prefix.length, b.prefix).run();
+      await db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT(user_id, claim_key)
+          DO UPDATE SET created_at = excluded.created_at`)
+        .bind(b.userId, b.cooldownKey, cooldownUntil).run();
+    }
+  }
+  return { count, cooldownUntil };
+}
 const PVP_BOT_DAILY_FULL = 5;
 const PVP_INVITE_TTL_MS = 30 * 60 * 1000;
 /* lf-bot-mascot-27des (Bos: bot Mascot dulu): deck bot seri LITVM
@@ -15828,6 +15901,29 @@ async function pvpRoute(db, request, route, method) {
     if (built.error) return json({ error: built.error }, 400);
     const queueMode = body.mode === "casual" ? "casual" : "ranked";
     const now = Date.now();
+    if (queueMode === "ranked") {
+      const cooldownUntil =
+        await rankedDodgeCooldownUntil(db, request, user.id);
+      if (cooldownUntil > now)
+        return json({ error: "Ranked queue dodge cooldown. " +
+            "Try Ranked again in a few minutes.",
+          cooldownUntil, retryAfterMs: cooldownUntil - now }, 429);
+    } else {
+      /* Pindah Ranked -> Casual = meninggalkan antrean Ranked;
+         dicatat dengan aturan dodge yang sama (menunggu penuh
+         tidak dihukum). Klaim baris lama dicek dari joined_at
+         yang sama supaya pindah mode ganda tidak dobel. */
+      const prev = await db.prepare(
+        "SELECT mode, joined_at FROM pvp_queue WHERE user_id = ?")
+        .bind(user.id).first();
+      if (prev && prev.mode === "ranked") {
+        const claim = await db.prepare(`DELETE FROM pvp_queue
+            WHERE user_id = ? AND mode = 'ranked' AND joined_at = ?`)
+          .bind(user.id, prev.joined_at).run();
+        if (claim.meta && claim.meta.changes === 1)
+          await recordRankedDodge(db, request, user.id, prev.joined_at);
+      }
+    }
     await db.prepare(`INSERT INTO pvp_queue (user_id, username, rp, deck, joined_at, last_seen, mode)
       VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET username = excluded.username, rp = excluded.rp,
@@ -15912,6 +16008,20 @@ async function pvpRoute(db, request, route, method) {
   if (route === "pvp/queue/leave" && method === "POST") {
     const match = await pvpActiveMatch(db, user.id);
     if (match) return json({ ok: true, status: "matched", view: pvpView(match, user.id) });
+    /* Klaim baris Ranked atomik: hanya leave yang benar-benar
+       menghapus antrean Ranked yang dicatat sebagai dodge, jadi
+       request berulang / antrean yang sudah diklaim matchmaker /
+       server error tidak menghasilkan penalti palsu. */
+    const claimed = await db.prepare(`DELETE FROM pvp_queue
+        WHERE user_id = ? AND mode = 'ranked' RETURNING joined_at`)
+      .bind(user.id).first();
+    if (claimed) {
+      const dodge = await recordRankedDodge(
+        db, request, user.id, claimed.joined_at);
+      return json({ ok: true, status: "idle",
+        ...(dodge ? { dodgeCount: dodge.count,
+                      cooldownUntil: dodge.cooldownUntil || null } : {}) });
+    }
     await db.prepare("DELETE FROM pvp_queue WHERE user_id = ?").bind(user.id).run();
     return json({ ok: true, status: "idle" });
   }
