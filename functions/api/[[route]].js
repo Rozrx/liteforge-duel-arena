@@ -14280,6 +14280,14 @@ const TOURNEY_KINDS = {
   zkltc: { entry: 100, field: "zkltc_micro", label: "zkLTC", size: 8 }, // biasa 8 orang, entry 0,0001
   king: { entry: 1000, field: "zkltc_micro", label: "King Duel", size: 8 }, // King Duel: 8 peserta double elimination daftar dulu, entry 0,001
 };
+/* C9: kind dari client wajib own-property TOURNEY_KINDS. Lookup
+   langsung menemukan inherited keys Object.prototype
+   ("constructor", "toString", "__proto__", dst) yang truthy,
+   sehingga lolos cek `if (!spec)` lalu 500 / claim 200 palsu. */
+function tourneySpec(kind) {
+  return Object.prototype.hasOwnProperty.call(TOURNEY_KINDS, kind)
+    ? TOURNEY_KINDS[kind] : null;
+}
 function tourneySize(t) {
   return (t && t.bracket_size) || TOURNEY_KINDS[t.kind].size || 8;
 }
@@ -15741,7 +15749,7 @@ async function pvpRoute(db, request, route, method) {
   }
   if (route === "pvp/tournament/claim" && method === "POST") {
     const kind = String(body.kind || "");
-    if (!TOURNEY_KINDS[kind])
+    if (!tourneySpec(kind))
       return json({ error: "Unknown tournament." }, 400);
     await tourneyAdvance(db);
     const now = Date.now(), token = randomHex(12);
@@ -15779,7 +15787,7 @@ async function pvpRoute(db, request, route, method) {
   }
   if (route === "pvp/tournament/enter" && method === "POST") {
     const kind = String(body.kind || "");
-    const spec = TOURNEY_KINDS[kind];
+    const spec = tourneySpec(kind);
     if (!spec) return json({ error: "Unknown tournament." }, 400);
     /* lf-tournament-sybil-23des (Bos 23 Des 07:29): SEMUA
        Tournament wajib akun >=24 jam + email terverifikasi,
