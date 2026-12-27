@@ -54,20 +54,20 @@ async function main(){
  sql.prepare("UPDATE aegis_pools SET issued_tenths=10000 WHERE pool='ecosystem'").run();
  const ecoBefore=pool("ecosystem");
  r=await A("econ/pack","POST",{pack:"myth",n:10,premium:true,requestId:"holder-pool-pack-1"});
- ck("premium box 18 AEGIS split 3.6/10.8/3.6",r.status===200&&r.data.aegisBurned===3.6&&
-  r.data.aegisTreasury===10.8&&r.data.aegisHolderPool===3.6,JSON.stringify(r.data).slice(0,200));
- ck("pool burned36 treasury108 holder36 ekosistem-108",
-  pool("burned")===36&&pool("treasury")===108&&pool("holder_season")===36&&
-  pool("ecosystem")===ecoBefore-108);
+ ck("premium box 30 AEGIS split 6/18/6",r.status===200&&r.data.aegisBurned===6&&
+  r.data.aegisTreasury===18&&r.data.aegisHolderPool===6,JSON.stringify(r.data).slice(0,200));
+ ck("pool burned60 treasury0 holder60 ekosistem-180",
+  pool("burned")===60&&pool("treasury")===0&&pool("holder_season")===60&&
+  pool("ecosystem")===ecoBefore-180);
  let contrib=sql.prepare("SELECT * FROM holder_fee_contributions").all();
- ck("kontribusi shop 1 baris fee180 split36/108/36 ref unik",
-  contrib.length===1&&contrib[0].source==="shop"&&contrib[0].fee_tenths===180&&
-  contrib[0].burned_tenths===36&&contrib[0].treasury_tenths===108&&
-  contrib[0].holder_tenths===36&&contrib[0].season===1);
+ ck("kontribusi shop 1 baris fee300 split60/180/60 ref unik",
+  contrib.length===1&&contrib[0].source==="shop"&&contrib[0].fee_tenths===300&&
+  contrib[0].burned_tenths===60&&contrib[0].treasury_tenths===180&&
+  contrib[0].holder_tenths===60&&contrib[0].season===1);
  r=await A("econ/pack","POST",{pack:"myth",n:10,premium:true,requestId:"holder-pool-pack-1"});
  contrib=sql.prepare("SELECT * FROM holder_fee_contributions").all();
  ck("replay request sama tidak dobel kontribusi/pool",
-  contrib.length===1&&pool("holder_season")===36);
+  contrib.length===1&&pool("holder_season")===60);
 
  /* Bobot: 2 ordinary + 1 Fusion = 6; 1 listed escrow tidak dihitung */
  const ins=sql.prepare(`INSERT INTO mint_vouchers
@@ -88,27 +88,27 @@ async function main(){
    '0x1111111111111111111111111111111111111111','aegis',1000,50,950,'open',?,?)`).run(uid,now,now);
  r=await A("holder-pool","GET");
  const h=r.data.holderPool;
- ck("endpoint pool 3.6 shop3.6 total fee18 burn3.6 treasury10.8",
-  h.poolAegis===3.6&&h.bySource.shop.holderPool===3.6&&h.totals.fee===18&&
-  h.totals.burned===3.6&&h.totals.treasury===10.8,JSON.stringify(h));
- ck("bobot saya 2 ordinary+1 Fusion=6, listed tidak dihitung, estimasi 3.6",
+ ck("endpoint pool 6 shop6 total fee30 burn6 treasury18",
+  h.poolAegis===6&&h.bySource.shop.holderPool===6&&h.totals.fee===30&&
+  h.totals.burned===6&&h.totals.treasury===18,JSON.stringify(h));
+ ck("bobot saya 2 ordinary+1 Fusion=6, listed tidak dihitung, estimasi 6",
   h.me&&h.me.ordinaryNfts===2&&h.me.fusionNfts===1&&h.me.weight===6&&
-  h.me.estimatedAegis===3.6&&h.totalWeightEstimate===6,JSON.stringify(h.me));
+  h.me.estimatedAegis===6&&h.totalWeightEstimate===6,JSON.stringify(h.me));
 
  r=await A("holder-pool/claim","POST",{requestId:"hp-claim-early"});
- ck("klaim season-end belum dibuka ditolak 409, pool utuh 36",
-  r.status===409&&pool("holder_season")===36);
+ ck("klaim season-end belum dibuka ditolak 409, pool utuh 60",
+  r.status===409&&pool("holder_season")===60);
  const balBefore=sql.prepare("SELECT token_tenths FROM economy WHERE user_id=?").get(uid).token_tenths;
  sql.prepare(`INSERT INTO holder_pool_snapshot
   (season,user_id,wallet,ordinary_nfts,fusion_nfts,weight,amount_tenths,created_at)
-  VALUES (1,?,'0x1111111111111111111111111111111111111111',2,1,6,36,?)`).run(uid,Date.now());
+  VALUES (1,?,'0x1111111111111111111111111111111111111111',2,1,6,60,?)`).run(uid,Date.now());
  sql.prepare("UPDATE holder_pool_seasons SET status='distributed',distributed_at=? WHERE season=1").run(Date.now());
  r=await A("holder-pool","GET");
- ck("sesudah distribusi claimable 3.6 tampil",r.data.holderPool.me.claimableAegis===3.6);
+ ck("sesudah distribusi claimable 6 tampil",r.data.holderPool.me.claimableAegis===6);
  r=await A("holder-pool/claim","POST",{requestId:"hp-claim-1"});
  const balAfter=sql.prepare("SELECT token_tenths FROM economy WHERE user_id=?").get(uid).token_tenths;
- ck("klaim season-end +3.6 AEGIS, pool holder 0",
-  r.status===200&&r.data.amount===3.6&&balAfter===balBefore+36&&pool("holder_season")===0,
+ ck("klaim season-end +6 AEGIS, pool holder 0",
+  r.status===200&&r.data.amount===6&&balAfter===balBefore+60&&pool("holder_season")===0,
   JSON.stringify(r.data).slice(0,200));
  r=await A("holder-pool/claim","POST",{requestId:"hp-claim-2"});
  const balAgain=sql.prepare("SELECT token_tenths FROM economy WHERE user_id=?").get(uid).token_tenths;

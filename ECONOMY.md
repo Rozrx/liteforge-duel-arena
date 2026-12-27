@@ -34,15 +34,19 @@ ignores every economy field.
 - Ordinary goods are **Coin-only**; premium goods cost **Coin + AEGIS
   together** (never a choice of either). Free and paying players use
   the same prices; AEGIS is earnable/exchangeable in-game (below).
-- Premium Pack **20 Coin + 3 AEGIS** (was 30 Coin). Premium Box
-  **250 Coin + 25 AEGIS** (was 400 Coin). Single Pack 17 Coin and
-  Booster Box 150 Coin unchanged, Coin-only.
-- Combine **50 Coin + 5 AEGIS, 35% odds** (was 75 Coin, 25%), required
-  copies still 10.
+- Premium Pack **25 Coin + 5 AEGIS**. Premium Box
+  **150 Coin + 30 AEGIS**. Single Pack 15 Coin and
+  Booster Box 100 Coin, Coin-only. Premium cap: 10 packs/day
+  equivalent (10 Premium Packs or 1 Premium Box, not both).
+  Premium zkLTC orders were removed 2026-12-27; unpaid legacy
+  Premium zkLTC orders cannot be paid or fulfilled.
+- Combine **50 Coin + 5 AEGIS, 50% base odds** with pity
+  (50% / 75% / 100%), required copies still 10.
 - Pack odds and UR pity unchanged. Ordinary Fusion cards are NOT in
   any Shop pack (owner decision 2026-12-20): they drop only from the
   NFT Gacha Box (0.10 zkLTC) at **10% per Box**, 1 random of the 4,
-  on top of the guaranteed NFT + 15 bonus cards. Fusion NFT still
+  on top of the guaranteed NFT + 15 bonus cards (1 random of 5
+  Fusion). Fusion NFT still
   unlocks the ordinary card; prior ownership is kept.
 - **Holder Pool — Season 1 (owner decision 2026-12-20 21:43 WIB; split revised 22:30 WIB):**
   AEGIS fees from **Prediction** (5% of profit), **NFT Marketplace**
@@ -79,8 +83,8 @@ ignores every economy field.
   (1,000/2,000/4,000) is its own limit, so Fusion can exchange 4,000
   Gems once even when duel/mission Coin is full. Not counted: one-time
   50 welcome Coin, selling $AEGIS (an asset), pari-mutuel prediction
-  payouts (player stakes), refunds. Sell AEGIS has no daily cap
-  (1 AEGIS = 5 Coin, max 100,000 AEGIS per sale).
+  payouts (player stakes), refunds. Sell AEGIS is capped by tier like buying
+  (free 50 / NFT 200 / Fusion 400 AEGIS/day; 1 AEGIS = 5 Coin).
 - **Coin → AEGIS: 50 Coin = 8 AEGIS** (issued from the ecosystem
   pool; any whole amount up to the tier cap, Coin cost rounded up,
   e.g. 50 AEGIS = 313 Coin).
@@ -95,7 +99,7 @@ ignores every economy field.
 - Normal duplicates: copies ABOVE 3 burn for **Gems only**
   (R +20 / SR +100 / UR/Fusion +500 per excess copy, Bos 22 Des), server-authoritative
   (`POST /api/econ/burn-duplicates`, guarded update can never drop a
-  card below 3, ledger kind `dupe_burn`). **Daily cap 1,000 Gems/day**
+  card below 3, ledger kind `dupe_burn`). **Daily cap 1,500 Gems/day**
   (Bos 22 Des): payout reserved atomically (CAS) before cards burn, so
   concurrent requests cannot pierce it; burn is partial — only copies
   that fit today's remaining cap burn (R -> SR -> UR order, UR Combine
@@ -103,23 +107,21 @@ ignores every economy field.
   now 1,000 AEGIS (Fusion 2,500).
 
 ## Combine -> NFT
-- 10 copies of the same UR card + **50 Coin + 5 AEGIS, 35% success
-  odds** (owner 2026-12-20; was 75 Coin / 25%).
+- 10 copies of the same UR card + **50 Coin + 5 AEGIS, 50% base
+  success odds** with pity 50% / 75% / 100%.
 - `COMBINE_REQUIRED` / `COMBINE_COST` / `COMBINE_AEGIS_COST` /
   `COMBINE_ODDS` are single server constants.
 
 ## Earn paths (all server-decided)
-- Packs: server RNG. Normal Coin-only (Single 17 Coin, Booster Box
-  150 Coin); premium Coin + AEGIS (Premium Pack 20 Coin + 3 AEGIS,
-  Premium Box 250 Coin + 25 AEGIS; owner 2026-12-20). Rates
-  (owner 2026-12-19): normal
-  UR 2% / SR 25% / R 73%; premium UR 15% / SR 45% / R 40%
-  (Premium Box last card UR guaranteed, normal Box SR+ guaranteed).
-- **UR pity (owner 2026-12-18):** per-account server counter of packs
-  opened without a UR (Single = 1, Box = 10; normal and premium both
-  count, unchanged 2026-12-20). At 30, the next pack/box guarantees
-  a UR; any UR resets the counter to 0.
-  NFT (zkLTC) gacha does not count and is unchanged.
+- Packs: server RNG. Normal Coin-only (Single 15 Coin, 3 cards;
+  Booster Box 100 Coin, 12-18 random cards, no SR/UR guarantee);
+  premium Coin + AEGIS (Premium Pack 25 Coin + 5 AEGIS, 3 cards;
+  Premium Box 150 Coin + 30 AEGIS, 15 cards, 1 UR guaranteed).
+  Rates: normal UR 5% / SR 30% / R 65%; premium
+  UR 10% / SR 45% / R 45%.
+- **UR pity:** per-account server counter of cards opened without
+  a UR. At 45, the next opening guarantees a UR; any UR resets
+  the counter to 0. NFT (zkLTC) gacha does not count.
 - Duel (cut by owner 2026-12-19, Gems/Coin were too easy): Casual/Story
   win +100 Gems/+3 Coin, lose +30/+1, no RP, 30s cooldown, 15 rewarded
   duels/day cap. Ranked PvP same Gems/Coin + RP win +40/lose -10,
@@ -210,8 +212,23 @@ migration, so forged local saves cannot farm new accounts.
   counters (Casual/Story rewarded duels /15, mission Gems claimed
   /300, Prediction holder bonus /1,000 or /2,000, free Coin /50-200
   by tier, Exchange Gems and Buy AEGIS used/cap, duplicate burn
-  /500), static PvP/BOT caps, sell-AEGIS no-daily-cap, welcome
+  /1,500), static PvP/BOT caps, sell-AEGIS tier cap, welcome
   1,000 Gems + 50 Coin once, first-NFT 500 AEGIS once, and Story
   first-clear 200/250/300/400/500/800. All daily caps reset
   **00:00 WIB** (`serverDay()`), and the panel reads the same claim
   counters that enforce the caps (`state.rewardsToday`).
+
+
+## Audit ekonomi 2026-12-27 (branch, belum deploy)
+- Fee split AEGIS: 20% burned + 20% Holder Pool dikunci, 60%
+  treasury kembali ke ecosystem (issued turun sebesar bagian
+  treasury; tidak dihitung dobel di pool treasury).
+- Holder Pool claim: holder_season turun, saldo user naik,
+  ecosystem issued naik sebesar klaim.
+- Tournament AEGIS: subsidi hadiah di atas pool entry manusia
+  dan extra AEGIS King dicatat sebagai ecosystem issued.
+- Cap harian Exchange/Premium/dupe-burn/zkLTC shop naik di
+  batch final yang sama dengan debit/grant (tanpa reservasi
+  terpisah yang bisa bocor saat crash).
+- Prize zkLTC claim parsial maks 0,01 zkLTC per klaim; sisa
+  saldo tetap bisa diklaim berikutnya.

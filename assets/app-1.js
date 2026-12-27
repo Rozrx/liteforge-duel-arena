@@ -155,10 +155,10 @@ const CARDS={
 };
 const PACKS={
  litvm:{name:"LITVM Mascot",tag:"SERIES 05 · LITVM MASCOT",img:"litvm-vanguard-pack",chase:"silverchainsovereign",acc:"#2f7bff",desc:"Silverchain Sovereign, Void Circuit Phantom and Stormcoin Titan. 24 cards plus the Neo Silverchain Champion Fusion chase, with Ritual Summon, Neo Contact Relay, Counter Traps and a Hand Trap."},
- myth:{name:"Mythic Legends",tag:"SERIES 01 · MYTHOLOGY MONSTERS",img:"hydra",chase:"fenrir",acc:"#2ee6c8",desc:"Hydra, Fenrir, Medusa and the beasts of legend. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
- gods:{name:"Pantheon of Gods",tag:"SERIES 02 · GOD MONSTERS",img:"zeus-v2",chase:"zeus",acc:"#ffc94d",desc:"Zeus, Odin, Poseidon and the gods themselves. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
- dragon:{name:"Dragonforge Ascendant",tag:"SERIES 03 · DRAGON MONSTERS",img:"aurelion",chase:"aurelion",acc:"#ff7a2f",desc:"Aurelion, Vexalith, Voltragon and the dragons of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. New Dragon UR NFT mint as LFNFT v2."},
- mecha:{name:"Mecha Forge",tag:"SERIES 04 · MECHA MONSTERS",img:"aegisprime",chase:"aegisprime",acc:"#38c8ff",desc:"Aegis Prime, Voidreaper, Stormtitan and the engines of the forge. 23 cards: Ritual Summon, Counter Traps and trap-breaking spells. New Mecha UR NFT mint as LFNFT v2."},
+ myth:{name:"Mythic Legends",tag:"SERIES 01 · MYTHOLOGY MONSTERS",img:"hydra",chase:"fenrir",acc:"#2ee6c8",desc:"Hydra, Fenrir, Medusa and the beasts of legend. 24 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
+ gods:{name:"Pantheon of Gods",tag:"SERIES 02 · GOD MONSTERS",img:"zeus-v2",chase:"zeus",acc:"#ffc94d",desc:"Zeus, Odin, Poseidon and the gods themselves. 24 cards: Ritual Summon, Counter Traps and trap-breaking spells."},
+ dragon:{name:"Dragonforge Ascendant",tag:"SERIES 03 · DRAGON MONSTERS",img:"aurelion",chase:"aurelion",acc:"#ff7a2f",desc:"Aurelion, Vexalith, Voltragon and the dragons of the forge. 24 cards: Ritual Summon, Counter Traps and trap-breaking spells. New Dragon UR NFT mint as LFNFT v2."},
+ mecha:{name:"Mecha Forge",tag:"SERIES 04 · MECHA MONSTERS",img:"aegisprime",chase:"aegisprime",acc:"#38c8ff",desc:"Aegis Prime, Voidreaper, Stormtitan and the engines of the forge. 24 cards: Ritual Summon, Counter Traps and trap-breaking spells. New Mecha UR NFT mint as LFNFT v2."},
 };
 /* lf-pack-maskot-atas-25des (Bos: pack maskot barisan atas semua di
    Card, Builder Deck, Market, NFT, Shop): satu urutan seri bersama.
@@ -3193,7 +3193,7 @@ async function buyNftGacha(kind,series,cardId){
  if(!(await lfConfirm("NFT Gacha · "+what+"?\n\n"+
    "• Pay "+price+" zkLTC · LiteForge testnet\n"+
    "• NFT rate: "+odds+"%"+(odds<100?" · no refund on a miss":" · NFT guaranteed")+"\n"+
-   (kind==="box"?"• Bonus: 15 cards + 10% ordinary Fusion card (1 random of 4)\n":"")+
+   (kind==="box"?"• Bonus: 15 cards + 10% ordinary Fusion card (1 random of 5)\n":"")+
    "• Verified on-chain before issuing\n\n"+
    "MetaMask: treasury "+(String(treasury).startsWith("0x")?shortAddr(treasury):treasury)+"\n"+
    "Exact amount · plain transfer · never an approval.",
@@ -4432,10 +4432,18 @@ async function lfLpAdd(){
   if(balA<aegisAmt)throw new Error("Not enough AEGIS in wallet "+shortAddr(me)+": balance "+lfFmtUnits(balA,18,8)+", needed "+lfFmtUnits(aegisAmt,18,8)+".");
   const balZ=BigInt(await lfRpc("eth_getBalance",[me,"latest"]));
   if(balZ<zkAmt)throw new Error("Not enough zkLTC in wallet "+shortAddr(me)+": balance "+lfFmtUnits(balZ,18,8)+", needed "+lfFmtUnits(zkAmt,18,8)+" plus gas.");
+  const[rA0,rW0]=lfDexWords(await lfDexCall("0x0902f1ac"));
+  const[total0]=lfDexWords(await lfDexCall("0x3a98ef39"));
+  let minShares=1n;
+  if(total0>0n&&rA0>0n&&rW0>0n){
+   const expA=aegisAmt*total0/rA0,expW=zkAmt*total0/rW0;
+   const exp=expA<expW?expA:expW;
+   minShares=exp*995n/1000n;if(minShares<1n)minShares=1n;
+  }
   await lfEnsureAllowance(AEGIS_TOKEN_ADDRESS,me,LF_DEX,aegisAmt);
   const deadline=Math.floor(Date.now()/1000)+1200;
   // addLiquidity(uint256,uint256,uint256,uint256) value=zkLTC
-  const data="0xaebf3e41"+lfWord(aegisAmt)+lfWord(zkAmt)+lfWord(1)+lfWord(deadline);
+  const data="0xaebf3e41"+lfWord(aegisAmt)+lfWord(zkAmt)+lfWord(minShares)+lfWord(deadline);
   const tx=await lfDexSend(me,data,"0x"+zkAmt.toString(16));
   toast("Liquidity added ✓ LP shares in DEX");sfx("confirm");
   lfStatus(err,"ok","Liquidity added ✓ "+lfTxLink(tx));lfPoolListLoad();
@@ -4943,8 +4951,8 @@ function lfRewardsCapsHTML(){
  const cap=lfExchangeTierCaps(), r=S.rewardsToday||null;
  const fmt=(n)=>Number(n||0).toLocaleString("en-US");
  const used=(v,c)=>r?fmt(v)+"/"+fmt(c):"max "+fmt(c);
- const bonusCap=cap.tier==="fusion"?2000:cap.tier==="nft"?1000:0;
- const freeCoinCap=cap.tier==="fusion"?200:cap.tier==="nft"?100:50;
+ const bonusCap=r&&r.predBonusCap!=null?r.predBonusCap:(cap.tier==="fusion"?2000:cap.tier==="nft"?1000:0);
+ const freeCoinCap=r&&r.freeCoinCap!=null?r.freeCoinCap:(cap.tier==="fusion"?200:cap.tier==="nft"?100:50);
  const row=(label,value,note)=>`<div class="rc-row"><span>${label}</span><b>${value}</b><small>${note}</small></div>`;
  return `<div class="lf-rewardscaps" id="lf-rewardscaps">
   <h4>Rewards &amp; daily caps</h4>
@@ -13371,9 +13379,9 @@ async function renderTournament(){
       Hadiah belum-claim tetap tampil walau bracket ini sudah
       open/running lagi; hadiah lama tidak hilang dari layar. */
    const unclaimed=t.myUnclaimedPrize||{amount:0,count:0};
-   const claimRow=unclaimed.amount>0
+   const claimRow=(unclaimed.amount>0||unclaimed.bonusGems>0||unclaimed.bonusAegis>0)
     ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" data-tourney-claim="${kind}" data-prize="${unclaimed.amount}">🏆 CLAIM PRIZE · ${tourneyTotalText(kind,unclaimed.amount,unclaimed.bonusGems,unclaimed.bonusAegis)}</button><small>${unclaimed.count>1?unclaimed.count+" tournament prizes waiting · ":""}Prize already credited — tap to claim and confirm your balance.</small></div>`
-    :(t.status==="finished"&&myPrizeEligible
+     :(t.status==="finished"&&(myPrizeEligible||myBonusGems>0||myBonusAegis>0)
       ?`<div class="tourneyclaimrow"><button type="button" class="claimbtn tourneyclaimbtn" disabled>PRIZE CLAIMED ✓ · ${tourneyTotalText(kind,t.myEntry.prize,myBonusGems,myBonusAegis)}</button></div>`:"");
    /* lf-king-enter-selalu-24des (Bos: hidup seat 1 tapi tidak ada
       tombol ENTER duel berikutnya): tombol ENTER selalu tampil
@@ -13512,6 +13520,7 @@ async function tourneyEnter(kind){
     break;
    }catch(e){
     lastErr=e;
+    if(payTxHash&&/already used|reused|bracket full|already started|seat already/i.test(e.message||"")){try{localStorage.removeItem(pendingKey)}catch(_){}}
     if(!payTxHash||!/confirm|not mined|RPC/i.test(e.message||""))throw e;
     await new Promise(res=>setTimeout(res,2500));
    }
@@ -15355,9 +15364,9 @@ async function pvpShowResult(view){
       :view.mode==="bot"
       ?(view.instantSurrender?"Arena surrender — no reward."
         :view.rewardCapped?"Daily arena-duel reward cap reached (5/day) — no Gems/Coin for this duel."
-        :"Ranked duel — no ranked RP, max 5 rewarded arena duels/day.")
+        :"Arena duel — no ranked RP, max 5 rewarded arena duels/day.")
       :view.mode==="tournament"?"Tournament duel — prizes come from the entry pool at bracket end."
-      :view.rewardCapped?"Daily PvP reward cap reached — RP only.":"",
+      :view.rewardCapped?((r.rp||0)?"Daily PvP reward cap reached — RP only.":"Daily PvP reward cap reached — no Gems/Coin or RP for this duel."):"",
   acts:chap
    ?(win
      ?`${S.story<CHAPTERS.length?`<button class="actbtn" data-lf-onclick="h183" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(S.story)]))}">NEXT CHAPTER ›</button>`:`<button class="actbtn" data-lf-onclick="h184">STORY MAP</button>`}

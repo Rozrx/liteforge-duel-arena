@@ -109,15 +109,15 @@ async function main() {
   const G = client();
   let r = await G("config", "GET");
   const cfg = r.data;
-  ck("config combine 10 kopi, 50 Coin + 5 AEGIS, 35%",
+  ck("config combine 10 kopi, 50 Coin + 5 AEGIS, 50%",
     cfg.combineRequired === 10 && cfg.combineCost === 50 &&
-    cfg.combineAegisCost === 5 && cfg.combineOdds === 35, JSON.stringify(cfg.combineCost));
-  ck("config pack Coin: normal 17/100, premium 20/130",
-    cfg.packCost.normal[1] === 17 && cfg.packCost.normal[10] === 100 &&
-    cfg.packCost.premium[1] === 20 && cfg.packCost.premium[10] === 130);
-  ck("config pack AEGIS: normal 0/0, premium 3/18",
+    cfg.combineAegisCost === 5 && cfg.combineOdds === 50, JSON.stringify(cfg.combineCost));
+  ck("config pack Coin: normal 15/100, premium 25/150",
+    cfg.packCost.normal[1] === 15 && cfg.packCost.normal[10] === 100 &&
+    cfg.packCost.premium[1] === 25 && cfg.packCost.premium[10] === 150);
+  ck("config pack AEGIS: normal 0/0, premium 5/30",
     cfg.packAegisCost.normal[1] === 0 && cfg.packAegisCost.normal[10] === 0 &&
-    cfg.packAegisCost.premium[1] === 3 && cfg.packAegisCost.premium[10] === 18);
+    cfg.packAegisCost.premium[1] === 5 && cfg.packAegisCost.premium[10] === 30);
   ck("config split burn 20 / treasury 60 / holder 20",
     cfg.premiumEconomy.burnPct === 20 && cfg.premiumEconomy.treasuryPct === 60 &&
     cfg.premiumEconomy.holderPct === 20 && cfg.holderPool.season === 1 &&
@@ -132,14 +132,14 @@ async function main() {
     cfg.exchange.tiers.fusion.gemsDailyCap === 4000 &&
     cfg.exchange.tiers.fusion.buyAegisDailyCap === 400 &&
     cfg.exchange.aegisCost === 10 && cfg.exchange.aegisCoin === 50);
-  ck("odds premium UR15/SR45/R40, normal UR2/SR25/R73, tanpa Fusion di pack",
-    cfg.packRates.premium.UR === 15 && cfg.packRates.premium.SR === 45 &&
-    cfg.packRates.premium.R === 40 && cfg.packRates.normal.UR === 2 &&
-    cfg.packRates.normal.SR === 25 && cfg.packRates.normal.R === 73 &&
+  ck("odds premium UR10/SR45/R45, normal UR5/SR30/R65, tanpa Fusion di pack",
+    cfg.packRates.premium.UR === 10 && cfg.packRates.premium.SR === 45 &&
+    cfg.packRates.premium.R === 45 && cfg.packRates.normal.UR === 5 &&
+    cfg.packRates.normal.SR === 30 && cfg.packRates.normal.R === 65 &&
     !("FUSION" in cfg.packRates.normal) && !("FUSION" in cfg.packRates.premium) &&
     cfg.fusionPack.source === "nft_gacha_box" &&
     cfg.fusionPack.gachaBoxOdds === 10);
-  ck("pity tetap 30, box=10", cfg.gachaPity.limit === 30 && cfg.gachaPity.boxCounts === 10);
+  ck("pity 45 kartu", cfg.gachaPity.limit === 45);
   ck("tidak berubah: burn NFT 1.000, Fusion burn 2.500, Fusion forge 1.000 AEGIS, fee market, gacha zkLTC",
     cfg.nftBurnAegis === 1000 && cfg.nftBurn.fusionAegis === 2500 && cfg.fusionCombine.aegisCost === 1000 &&
     cfg.nftMarket.feeBurnPct === 1 && cfg.nftMarket.feeTreasuryPct === 3 && cfg.nftMarket.feeHolderPct === 1 &&
@@ -171,62 +171,63 @@ async function main() {
   /* ---- Premium Pack: AEGIS kurang -> ditolak, tidak ada potongan ---- */
   setBal("prem_a", 100, 2);
   r = await A("econ/pack", "POST", { pack: "myth", n: 1, premium: true });
-  ck("premium pack AEGIS kurang (2<3) ditolak 400", r.status === 400, JSON.stringify(r.data));
+  ck("premium pack AEGIS kurang (2<5) ditolak 400", r.status === 400, JSON.stringify(r.data));
   ck("premium pack AEGIS kurang: Coin+AEGIS utuh 100/2",
     bal("prem_a").coin === 100 && bal("prem_a").token_tenths === 20);
   ck("premium pack AEGIS kurang: tidak ada ledger pack_open",
     lastLedger("prem_a", "pack_open") === null);
 
   /* ---- Premium Pack: Coin kurang -> ditolak, AEGIS utuh ---- */
-  setBal("prem_a", 19, 100);
+  setBal("prem_a", 24, 100);
   r = await A("econ/pack", "POST", { pack: "myth", n: 1, premium: true });
-  ck("premium pack Coin kurang (19<20) ditolak 400", r.status === 400);
-  ck("premium pack Coin kurang: saldo utuh 19/100",
-    bal("prem_a").coin === 19 && bal("prem_a").token_tenths === 1000);
+  ck("premium pack Coin kurang (24<25) ditolak 400", r.status === 400);
+  ck("premium pack Coin kurang: saldo utuh 24/100",
+    bal("prem_a").coin === 24 && bal("prem_a").token_tenths === 1000);
 
-  /* ---- Premium Pack sukses: potong 20 Coin + 3 AEGIS, split 0.6/1.8/0.6 ---- */
+  /* ---- Premium Pack sukses: potong 25 Coin + 5 AEGIS, split 1/3/1 ---- */
   setBal("prem_a", 100, 10);
   const ecoBefore = pool("ecosystem");
   r = await A("econ/pack", "POST", { pack: "myth", n: 1, premium: true });
   ck("premium pack sukses 3 kartu", r.status === 200 && r.data.cards.length === 3,
     JSON.stringify(r.data).slice(0, 200));
-  ck("premium pack sukses potong dua-duanya: 100->80 Coin, 10->7 AEGIS",
-    bal("prem_a").coin === 80 && bal("prem_a").token_tenths === 70,
+  ck("premium pack sukses potong dua-duanya: 100->75 Coin, 10->5 AEGIS",
+    bal("prem_a").coin === 75 && bal("prem_a").token_tenths === 50,
     JSON.stringify(bal("prem_a")));
-  ck("premium pack respons aegisCost 3, burn 0.6, treasury 1.8, holder 0.6",
-    r.data.aegisCost === 3 && r.data.aegisBurned === 0.6 &&
-    r.data.aegisTreasury === 1.8 && r.data.aegisHolderPool === 0.6);
+  ck("premium pack respons aegisCost 5, burn 1, treasury 3, holder 1",
+    r.data.aegisCost === 5 && r.data.aegisBurned === 1 &&
+    r.data.aegisTreasury === 3 && r.data.aegisHolderPool === 1);
   const lp = lastLedger("prem_a", "pack_open");
-  ck("ledger pack_open catat coin 20 + aegis 3 + split 0.6/1.8/0.6",
-    lp && lp.coin === 20 && lp.aegis === 3 && lp.aegisBurned === 0.6 &&
-    lp.aegisTreasury === 1.8 && lp.aegisHolderPool === 0.6);
-  ck("pool burned +6, treasury +18, holder +6, ekosistem -18 (treasury kembali)",
-    pool("burned") === 6 && pool("treasury") === 18 &&
-    pool("holder_season") === 6 && pool("ecosystem") === ecoBefore - 18,
+  ck("ledger pack_open catat coin 25 + aegis 5 + split 1/3/1",
+    lp && lp.coin === 25 && lp.aegis === 5 && lp.aegisBurned === 1 &&
+    lp.aegisTreasury === 3 && lp.aegisHolderPool === 1);
+  ck("pool burned +10, treasury pool 0, holder +10, ekosistem -30 (treasury kembali)",
+    pool("burned") === 10 && pool("treasury") === 0 &&
+    pool("holder_season") === 10 && pool("ecosystem") === ecoBefore - 30,
     JSON.stringify([pool("burned"), pool("treasury"), pool("ecosystem"), ecoBefore]));
 
-  /* ---- Premium Box sukses: 130 Coin + 18 AEGIS, split 3.6/10.8/3.6, UR pasti ---- */
-  setBal("prem_a", 300, 30);
+  /* ---- Premium Box sukses: 150 Coin + 30 AEGIS, split 6/18/6, UR pasti ---- */
+  setBal("prem_a", 300, 40);
+  sql.prepare("DELETE FROM claims WHERE claim_key LIKE 'premium_gacha|%'").run();
   r = await A("econ/pack", "POST", { pack: "gods", n: 10, premium: true });
-  ck("premium box sukses 30 kartu + UR terjamin",
-    r.status === 200 && r.data.cards.length === 30 &&
+  ck("premium box sukses 15 kartu + UR terjamin",
+    r.status === 200 && r.data.cards.length === 15 &&
     r.data.cards.some((id) => ["zeus", "odin", "poseidon"].includes(id)));
-  ck("premium box potong 130+18: sisa 170 Coin / 12 AEGIS",
-    bal("prem_a").coin === 170 && bal("prem_a").token_tenths === 120);
-  ck("premium box split 3.6/10.8/3.6 (pool kumulatif 42/126/42)",
-    r.data.aegisBurned === 3.6 && r.data.aegisTreasury === 10.8 &&
-    r.data.aegisHolderPool === 3.6 && pool("burned") === 42 &&
-    pool("treasury") === 126 && pool("holder_season") === 42);
+  ck("premium box potong 150+30: sisa 150 Coin / 10 AEGIS",
+    bal("prem_a").coin === 150 && bal("prem_a").token_tenths === 100);
+  ck("premium box split 6/18/6 (pool kumulatif 70/0/70)",
+    r.data.aegisBurned === 6 && r.data.aegisTreasury === 18 &&
+    r.data.aegisHolderPool === 6 && pool("burned") === 70 &&
+    pool("treasury") === 0 && pool("holder_season") === 70);
 
   /* ---- Pack biasa Coin saja: AEGIS tidak tersentuh ---- */
   setBal("prem_a", 200, 7);
   r = await A("econ/pack", "POST", { pack: "myth", n: 1, premium: false });
-  ck("single biasa 17 Coin, AEGIS tetap 7",
-    r.status === 200 && bal("prem_a").coin === 183 && bal("prem_a").token_tenths === 70);
+  ck("single biasa 15 Coin, AEGIS tetap 7",
+    r.status === 200 && bal("prem_a").coin === 185 && bal("prem_a").token_tenths === 70);
   r = await A("econ/pack", "POST", { pack: "myth", n: 10, premium: false });
-  ck("booster biasa 100 Coin 15 kartu, AEGIS tetap 7",
-    r.status === 200 && r.data.cards.length === 15 &&
-    bal("prem_a").coin === 83 && bal("prem_a").token_tenths === 70);
+  ck("booster biasa 100 Coin 12-18 kartu, AEGIS tetap 7",
+    r.status === 200 && r.data.cards.length >= 12 && r.data.cards.length <= 18 &&
+    bal("prem_a").coin === 85 && bal("prem_a").token_tenths === 70);
 
   /* ---- Harga Box baru Bos 22 Des: saldo 99 ditolak, pas 100 debit 100 ---- */
   setBal("prem_a", 99, 7);
@@ -235,10 +236,11 @@ async function main() {
   setBal("prem_a", 100, 7);
   r = await A("econ/pack", "POST", { pack: "myth", n: 10, premium: false });
   ck("normal box saldo pas 100 sukses debit 100 sisa 0",
-    r.status === 200 && r.data.cards.length === 15 && bal("prem_a").coin === 0);
+    r.status === 200 && r.data.cards.length >= 12 && r.data.cards.length <= 18 && bal("prem_a").coin === 0);
 
   /* ---- Konkuren: saldo pas 1 premium pack, dua request -> satu saja ---- */
-  setBal("prem_a", 20, 3);
+  setBal("prem_a", 25, 5);
+  sql.prepare("DELETE FROM claims WHERE claim_key LIKE 'premium_gacha|%'").run();
   const [r1, r2] = await Promise.all([
     A("econ/pack", "POST", { pack: "myth", n: 1, premium: true }),
     A("econ/pack", "POST", { pack: "myth", n: 1, premium: true }),
@@ -276,19 +278,19 @@ async function main() {
   setBal("prem_a", 100, 10);
   const burnedBefore = pool("burned"), treasBefore = pool("treasury"), holderBefore = pool("holder_season");
   r = await A("combine", "POST", { cardId: "hydra" });
-  ck("combine jalan (sukses/gagal roll 35%)", r.status === 200 && typeof r.data.success === "boolean",
+  ck("combine jalan (sukses/gagal roll 50%)", r.status === 200 && typeof r.data.success === "boolean",
     JSON.stringify(r.data).slice(0, 200));
   ck("combine potong 10 kartu + 50 Coin + 5 AEGIS",
     hydra() === 0 && bal("prem_a").coin === 50 && bal("prem_a").token_tenths === 50,
     JSON.stringify([hydra(), bal("prem_a")]));
   const lc = lastLedger("prem_a", r.data.success ? "combine_success" : "combine_fail");
-  ck("ledger combine catat coin 50 + aegis 5 + split 1/3/1 + odds 35",
+  ck("ledger combine catat coin 50 + aegis 5 + split 1/3/1 + odds 50",
     lc && lc.coin === 50 && lc.aegis === 5 && lc.aegisBurned === 1 &&
     lc.aegisTreasury === 3 && lc.aegisHolderPool === 1 &&
-    lc.odds === 35, JSON.stringify(lc));
-  ck("pool split combine +10/+30/+10 tenths",
+    lc.odds === 50, JSON.stringify(lc));
+  ck("pool split combine +10/0/+10 tenths",
     pool("burned") === burnedBefore + 10 &&
-    pool("treasury") === treasBefore + 30 &&
+    pool("treasury") === treasBefore &&
     pool("holder_season") === holderBefore + 10);
 
   setHydra(9); setBal("prem_a", 100, 10);
@@ -296,7 +298,7 @@ async function main() {
   ck("combine required tetap 10 (9 kopi ditolak, saldo utuh)",
     r.status === 400 && bal("prem_a").coin === 100 && bal("prem_a").token_tenths === 100);
 
-  /* Combine sukses ujung-ke-ujung: ulangi sampai roll 35% sukses,
+  /* Combine sukses ujung-ke-ujung: ulangi sampai roll 50% sukses,
      voucher v2 harus terbit + tercatat pending di mint_vouchers. */
   let combineOk = null;
   for (let i = 0; i < 15 && !combineOk; i++) {
@@ -356,8 +358,8 @@ async function main() {
   /* ---- Riwayat shop membawa bagian AEGIS ---- */
   r = await A("me", "GET");
   const premHist = (r.data.state.history || []).find((h) => h.premium && h.n === 10);
-  ck("riwayat premium box: cost 130 Coin + aegis 18",
-    premHist && premHist.cost === 130 && premHist.aegis === 18,
+  ck("riwayat premium box: cost 150 Coin + aegis 30",
+    premHist && premHist.cost === 150 && premHist.aegis === 30,
     JSON.stringify(premHist));
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);

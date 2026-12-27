@@ -125,9 +125,9 @@ async function main() {
     r.data.state.holderTier === "nft" &&
     r.data.state.nftRentals.length === 1,
     JSON.stringify(r.data).slice(0, 240));
-  ck("debit 500 tenth, split burn100 treasury300 holder100",
+  ck("debit 500 tenth, split burn100 treasury-kembali-ecosystem300 holder100",
     bal(uid) === 1500 && pool("burned") === 100 &&
-    pool("treasury") === 300 && pool("holder_season") === 100 &&
+    pool("treasury") === 0 && pool("holder_season") === 100 &&
     pool("ecosystem") === 10000 - 300);
   let contrib = sql.prepare(
     "SELECT * FROM holder_fee_contributions WHERE source='marketplace'").all();

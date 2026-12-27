@@ -814,7 +814,7 @@ async function signVoucherV2(signerKey, to, cardId, nonce, expiry,
    max(voucherMinted on-chain, confirmed v2 di DB) - pending voucher
    (legacy pending ikut dihitung karena akan dikonversi ke v2).
    RPC gagal = fail closed (null), bukan menganggap cap tersedia. */
-async function nftV2VoucherRemaining(db, cardId, excludeNonce) {
+async function nftV2CapSnapshot(db, cardId, excludeNonce) {
   try {
     const contract = contractForCard(cardId);
     const bytes = enc.encode(cardId);
@@ -840,8 +840,22 @@ async function nftV2VoucherRemaining(db, cardId, excludeNonce) {
       if (r.status === "pending") pending = r.n;
       if (r.status === "confirmed") confirmed = r.n;
     }
-    return n(1) - Math.max(n(3), confirmed) - pending;
+    const used = Math.max(n(3), confirmed) + pending;
+    return { cap: n(1), used, pending, confirmed,
+      minted: n(3), remaining: n(1) - used };
   } catch (e) { return null; }
+}
+async function nftV2VoucherRemaining(db, cardId, excludeNonce) {
+  const snap = await nftV2CapSnapshot(db, cardId, excludeNonce);
+  return snap ? snap.remaining : null;
+}
+function nftCapCountSql(cardId, contract) {
+  const cid = String(cardId).replace(/'/g, "");
+  const ct = String(contract).replace(/'/g, "");
+  return `(SELECT COUNT(*) FROM mint_vouchers WHERE card_id = '${cid}'
+    AND signature != 'migration'
+    AND (status = 'pending'
+      OR (status = 'confirmed' AND contract_address = '${ct}')))`;
 }
 function voucherPublic(v, contractAddress) {
   return { id: v.id, contractAddress, chainId: CHAIN_ID, to: v.wallet,
@@ -1143,8 +1157,8 @@ function publicConfig() {
       splitPct: FEE_SPLIT_PCT, sources: ["prediction", "marketplace", "shop"],
       weight: HOLDER_POOL_WEIGHT, payout: "season_end",
       listedInEscrowCounts: false },
-    packRates: { normal: { UR: 2, SR: 25, R: 73 },
-      premium: { UR: 15, SR: 45, R: 40 } },
+    packRates: { normal: { UR: 5, SR: 30, R: 65 },
+      premium: { UR: 10, SR: 45, R: 45 } },
     fusionPack: { cards: FUSION_CARDS, series: FUSION_SERIES,
       bySeries: FUSION_BY_SERIES,
       source: "nft_gacha_box", gachaBoxOdds: FUSION_GACHA_BOX_ODDS,
@@ -1978,7 +1992,7 @@ function nftMarketPublic(r, userId) {
     priceTenths: r.price_tenths, priceWei: r.price_wei,
     status: r.status, seller: r.seller_name || null,
     sellerWallet: r.seller_wallet, mine: userId ? r.seller_id === userId : false,
-    buyerWallet: r.buyer_wallet, escrowTxHash: r.escrow_tx_hash,
+    buyerWallet: (userId && (r.seller_id === userId || r.buyer_id === userId)) ? r.buyer_wallet : null, escrowTxHash: r.escrow_tx_hash,
     payTxHash: r.pay_tx_hash,
     releaseTxHash: String(r.release_tx_hash || "").startsWith("claim:") ? null : r.release_tx_hash,
     payoutTxHash: String(r.payout_tx_hash || "").startsWith("claim:") ? null : r.payout_tx_hash,
@@ -2002,7 +2016,8 @@ async function expireStaleNftListings(db) {
     .bind(now, now - NFT_MARKET_LIST_TTL_MS).run();
   // Unpaid zkLTC reservation lapses back to open for the next buyer.
   await db.prepare(`UPDATE nft_market_listings SET status = 'open',
-    updated_at = ?
+    buyer_id = NULL, buyer_wallet = NULL, reserved_at = NULL,
+    reserve_expires_at = NULL, updated_at = ?
     WHERE status = 'reserved' AND pay_tx_hash IS NULL
       AND reserve_expires_at < ?`).bind(now, now).run();
 }
@@ -4119,7 +4134,15 @@ async function ensureSchemaOnce(db) {
   for (const r of rows.results || []) applied.add(r.version);
   for (const m of MIGRATIONS) {
     if (applied.has(m.version)) continue;
-    for (const sql of m.statements) await db.prepare(sql).run();
+    for (const sql of m.statements) {
+      try { await db.prepare(sql).run(); }
+      catch (e) {
+        const msg = String(e && e.message || e).toLowerCase();
+        // Crash sesudah DDL berhasil tetapi sebelum versi tercatat:
+        // jalankan ulang harus idempoten, bukan mematikan seluruh API.
+        if (!/duplicate column|already exists|duplicate.*index|duplicate.*table/.test(msg)) throw e;
+      }
+    }
     if (m.version === 42) {
       // Pemulihan bila migrasi 42 putus sesudah DROP sebelum RENAME:
       // tabel v42 sudah berisi salinan utuh, tinggal ganti nama.
@@ -5532,32 +5555,43 @@ async function ensureEconomy(db, user) {
   const coin = clampInt(st.coin, 0, 10000000);
   const tokenTenths = clampInt(Math.round((Number(st.token) || 0) * 10), 0, 1000000000);
   const now = Date.now();
-  const ins = await db.prepare(`INSERT OR IGNORE INTO economy
-    (user_id, gems, coin, token_tenths, wins, losses, rp, story, snapshot_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(user.id, gems, coin, tokenTenths, clampInt(st.wins, 0, 1000000),
-      clampInt(st.losses, 0, 1000000), clampInt(st.rp, 0, 10000000),
-      clampInt(st.story, 0, 100000), now, now).run();
-  if (ins.meta && ins.meta.changes === 1) {
-    const owned = {};
-    for (const [cardId, qty] of Object.entries(st.owned || {})) {
-      if (!CARD_INFO[cardId]) continue;
-      const q = clampInt(qty, 0, 9999);
-      if (q > 0) {
-        owned[cardId] = q;
-        await db.prepare("INSERT OR IGNORE INTO cards_owned (user_id, card_id, qty) VALUES (?, ?, ?)")
-          .bind(user.id, cardId, q).run();
-      }
-    }
-    if (tokenTenths > 0)
-      await db.prepare(
-        "UPDATE aegis_pools SET issued_tenths = issued_tenths + ? WHERE pool = 'ecosystem'")
-        .bind(tokenTenths).run();
-    await ledger(db, user.id, "economy_snapshot",
-      { gems, coin, token: tokenTenths / 10, owned, wins: clampInt(st.wins, 0, 1000000),
-        losses: clampInt(st.losses, 0, 1000000), rp: clampInt(st.rp, 0, 10000000),
-        story: clampInt(st.story, 0, 100000) });
+  const owned = {};
+  for (const [cardId, qty] of Object.entries(st.owned || {})) {
+    if (!CARD_INFO[cardId]) continue;
+    const q = clampInt(qty, 0, 9999);
+    if (q > 0) owned[cardId] = q;
   }
+  // Satu batch atomik ber-gate marker snapshot: crash tidak
+  // meninggalkan ekonomi tanpa kartu / pool tanpa ledger.
+  const gate = `EXISTS (SELECT 1 FROM claims WHERE user_id = ${Number(user.id)}
+    AND claim_key = 'economy_snapshot_v1' AND created_at = ${now})`;
+  const stmts = [
+    db.prepare(`INSERT OR IGNORE INTO claims (user_id, claim_key, created_at)
+      VALUES (?, 'economy_snapshot_v1', ?)`).bind(user.id, now),
+    db.prepare(`INSERT OR IGNORE INTO economy
+      (user_id, gems, coin, token_tenths, wins, losses, rp, story, snapshot_at, updated_at)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gate}`)
+      .bind(user.id, gems, coin, tokenTenths, clampInt(st.wins, 0, 1000000),
+        clampInt(st.losses, 0, 1000000), clampInt(st.rp, 0, 10000000),
+        clampInt(st.story, 0, 100000), now, now),
+  ];
+  for (const [cardId, q] of Object.entries(owned))
+    stmts.push(db.prepare(`INSERT OR IGNORE INTO cards_owned
+      (user_id, card_id, qty) SELECT ?, ?, ? WHERE ${gate}`)
+      .bind(user.id, cardId, q));
+  if (tokenTenths > 0)
+    stmts.push(db.prepare(`UPDATE aegis_pools
+      SET issued_tenths = issued_tenths + ?
+      WHERE pool = 'ecosystem' AND ${gate}`).bind(tokenTenths));
+  stmts.push(db.prepare(`INSERT INTO transactions
+    (user_id, kind, detail, created_at)
+    SELECT ?, 'economy_snapshot', ?, ? WHERE ${gate}`)
+    .bind(user.id, JSON.stringify({ gems, coin, token: tokenTenths / 10,
+      owned, wins: clampInt(st.wins, 0, 1000000),
+      losses: clampInt(st.losses, 0, 1000000),
+      rp: clampInt(st.rp, 0, 10000000),
+      story: clampInt(st.story, 0, 100000) }), now));
+  await db.batch(stmts);
   econ = await db.prepare("SELECT * FROM economy WHERE user_id = ?").bind(user.id).first();
   return econ;
 }
@@ -5623,8 +5657,6 @@ function feeSplitStmts(db, totalTenths, source, refKey, gateSql = "1=1") {
       .bind(AEGIS_SUPPLY_TENTHS, AEGIS_SUPPLY_TENTHS, AEGIS_SUPPLY_TENTHS),
     db.prepare(`UPDATE aegis_pools SET issued_tenths = issued_tenths + ?
       WHERE pool = 'burned' AND ${gateSql}`).bind(a.burnedTenths),
-    db.prepare(`UPDATE aegis_pools SET issued_tenths = issued_tenths + ?
-      WHERE pool = 'treasury' AND ${gateSql}`).bind(a.treasuryTenths),
     db.prepare(`UPDATE aegis_pools SET issued_tenths = issued_tenths + ?
       WHERE pool = 'holder_season' AND ${gateSql}`).bind(a.holderTenths),
     db.prepare(`UPDATE aegis_pools
@@ -6378,11 +6410,12 @@ async function syncMirror(db, user) {
     const day = serverDay();
     const rows = await db.prepare(
       `SELECT claim_key, created_at FROM claims
-       WHERE user_id = ? AND claim_key IN (?, ?, ?, ?, ?, ?, ?)`)
+       WHERE user_id = ? AND claim_key IN (?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(user.id, `exchange_gems|${day}`, `buy_aegis|${day}`,
         `sell_aegis|${day}`,
         `duel_count|${day}`, `pred_bonus_gems|${day}`,
-        `free_coin|${day}`, `dupe_burn_gems|${day}`).all();
+        `free_coin|${day}`, `dupe_burn_gems|${day}`,
+        `premium_gacha|${day}`).all();
     const used = {};
     for (const r of rows.results || []) used[r.claim_key] = Number(r.created_at) || 0;
     const caps = EXCHANGE_TIER_CAPS[state.holderTier] || EXCHANGE_TIER_CAPS.free;
@@ -6403,7 +6436,7 @@ async function syncMirror(db, user) {
       : state.nftRentals.length ? NFT_RENT_BONUS_DAILY_CAP
       : PRED_HOLDER_BONUS_DAILY_CAP;
     const missionClaimed = state.missions && state.missions.claimed || {};
-    const missionGemsClaimed = MISSIONS_DEF.reduce((a, d) =>
+    const missionGemsClaimed = MISSIONS_ALL_DEF.reduce((a, d) =>
       a + (missionClaimed[d.id] ? d.reward : 0), 0) +
       (state.missions && state.missions.bonus ? MISSION_BONUS_GEMS : 0);
     const usedOf = (k) => Math.max(0, used[`${k}|${day}`] || 0);
@@ -6426,7 +6459,11 @@ async function syncMirror(db, user) {
       buyAegisRemaining: state.exchangeToday.buyAegisRemaining,
       sellAegisUsed: sellUsedTenths / 10,
       sellAegisCap: caps.sellAegisTenths / 10,
-      sellAegisRemaining: state.exchangeToday.sellAegisRemaining };
+      sellAegisRemaining: state.exchangeToday.sellAegisRemaining,
+      premiumUsed: usedOf("premium_gacha"),
+      premiumCap: PREMIUM_DAILY_CAP_PACKS,
+      premiumRemaining: Math.max(0,
+        PREMIUM_DAILY_CAP_PACKS - usedOf("premium_gacha")) };
   } catch (e) { state.exchangeToday = null; state.rewardsToday = null; }
   state.accountCreatedAt = user.created_at || null;
   state.marketBuyAllowed = accountAgeMs(user) >= 86400000;
@@ -6795,6 +6832,19 @@ async function claimCounterUsed(db, userId, key) {
     "SELECT created_at FROM claims WHERE user_id = ? AND claim_key = ?")
     .bind(userId, key).first();
   return row ? Math.max(0, Number(row.created_at) || 0) : 0;
+}
+function capPrereqSql(userId, key, amount, cap) {
+  const k = String(key).replace(/'/g, "");
+  return `NOT EXISTS (SELECT 1 FROM claims WHERE user_id = ${Number(userId)}
+    AND claim_key = '${k}' AND created_at + ${Number(amount)} > ${Number(cap)})`;
+}
+function capIncrementStmt(db, userId, req, key, amount) {
+  const gate = econGate(userId, req).sql;
+  return db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
+    SELECT ?, ?, ? WHERE ${gate}
+    ON CONFLICT(user_id, claim_key)
+    DO UPDATE SET created_at = created_at + ?`)
+    .bind(userId, key, amount, amount);
 }
 // New positions: free = Gems, NFT holder = $AEGIS + Gems bonus 2x.
 // Currency/bonus_currency are recorded per position, so older Coin
@@ -8245,17 +8295,17 @@ async function holderPoolMyWeight(db, userId) {
       // UR and Fusion in one contract).
       const v2rows = await db.prepare(
         `SELECT card_id, token_id FROM mint_vouchers v
-         WHERE v.user_id = ? AND v.status = 'confirmed'
+         WHERE v.status = 'confirmed'
            AND lower(v.contract_address) = lower(?)
            AND NOT EXISTS (SELECT 1 FROM nft_burn_claims_v2 b
              WHERE lower(b.contract_address) = lower(?)
                AND b.token_id = v.token_id AND b.status = 'credited')
            AND NOT EXISTS (SELECT 1 FROM nft_market_listings l
              WHERE lower(l.contract_address) = lower(?)
-               AND l.token_id = v.token_id AND l.seller_id = v.user_id
+               AND l.token_id = v.token_id
                AND l.status IN ('awaiting_escrow','open','reserved',
                                 'sold_pending_release','returning'))`)
-        .bind(userId, NFT_V2_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS,
+        .bind(NFT_V2_CONTRACT_ADDRESS, NFT_V2_CONTRACT_ADDRESS,
           NFT_V2_CONTRACT_ADDRESS).all();
       for (const r of v2rows.results || []) {
         const owner = await nftOwnerOf(NFT_V2_CONTRACT_ADDRESS,
@@ -8378,7 +8428,8 @@ async function gachaVoucher(db, user, order) {
   const signerKey = await signerKeyValidated();
       const signerRow = signerKey ? { value: signerKey } : null;
   if (!signerRow) return null;
-  if (!((await nftV2VoucherRemaining(db, order.result_card_id)) > 0))
+  const capSnap = await nftV2CapSnapshot(db, order.result_card_id);
+  if (!capSnap || capSnap.remaining <= 0)
     return null; // cap penuh/RPC mati: order berbayar tetap aman
   const nonce = deterministicVoucherNonce("gacha", order.id);
   const expiry = Math.floor(Date.now() / 1000) + 7 * 86400; // paid: 7 days to mint
@@ -8388,9 +8439,10 @@ async function gachaVoucher(db, user, order) {
   if (!signature) return null;
   await db.prepare(`INSERT OR IGNORE INTO mint_vouchers
     (user_id, wallet, card_id, nonce, expiry, signature, status, created_at, contract_address)
-    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
+    SELECT ?, ?, ?, ?, ?, ?, 'pending', ?, ?
+    WHERE ${nftCapCountSql(order.result_card_id, contractAddress)} < ?`)
     .bind(user.id, order.wallet, order.result_card_id, nonce, expiry, signature,
-      Date.now(), contractAddress).run();
+      Date.now(), contractAddress, capSnap.cap).run();
   const vrow = await db.prepare("SELECT * FROM mint_vouchers WHERE nonce = ?")
     .bind(nonce).first();
   if (!vrow) return null;
@@ -8455,6 +8507,55 @@ function fusionOrderPublic(o, voucher) {
     completedTokenId: o.completed_token_id,
     createdAt: o.created_at, updatedAt: o.updated_at };
 }
+async function expireStaleForgeOrders(db) {
+  const cutoff = Date.now() - 7 * 86400000;
+  const rows = await db.prepare(`SELECT * FROM fusion_combine_orders
+    WHERE status = 'awaiting_burns' AND created_at < ?
+      AND mat1_burn_tx IS NULL
+      AND (mat2_burn_tx IS NULL OR mat2_burn_tx = 'lv4-burned')
+    ORDER BY created_at LIMIT 20`).bind(cutoff).all().catch(() => ({ results: [] }));
+  for (const o of rows.results || []) {
+    const now = Date.now();
+    const gate = `EXISTS (SELECT 1 FROM fusion_combine_orders
+      WHERE id = '${String(o.id).replace(/'/g, "")}'
+        AND status = 'cancelled' AND updated_at = ${now})`;
+    const stmts = [
+      db.prepare(`UPDATE fusion_combine_orders
+        SET status = 'cancelled', updated_at = ?
+        WHERE id = ? AND status = 'awaiting_burns' AND created_at < ?
+          AND mat1_burn_tx IS NULL
+          AND (mat2_burn_tx IS NULL OR mat2_burn_tx = 'lv4-burned')`)
+        .bind(now, o.id, cutoff),
+      db.prepare(`DELETE FROM fusion_material_reservations
+        WHERE order_id = ? AND ${gate}`).bind(o.id),
+    ];
+    if (o.fusion_card_id === "neosilverchainchampion") {
+      const lv4 = String(o.mat2_card_id || "").startsWith("lv4:")
+        ? String(o.mat2_card_id).slice(4).split("+")
+          .filter((c) => NEO_FORGE_LV4_CARDS.includes(c)) : [];
+      const counts = {};
+      for (const c of lv4) counts[c] = (counts[c] || 0) + 1;
+      for (const [c, n] of Object.entries(counts))
+        stmts.push(db.prepare(`INSERT INTO cards_owned (user_id, card_id, qty)
+          SELECT ?, ?, ? WHERE ${gate}
+          ON CONFLICT(user_id, card_id) DO UPDATE SET qty = qty + excluded.qty`)
+          .bind(o.user_id, c, n));
+    } else if (o.cost_currency === "aegis" && o.aegis_cost_tenths > 0) {
+      stmts.push(db.prepare(`UPDATE economy
+        SET token_tenths = token_tenths + ?, updated_at = ?
+        WHERE user_id = ? AND ${gate}`)
+        .bind(o.aegis_cost_tenths, now, o.user_id));
+    }
+    stmts.push(db.prepare(`INSERT INTO transactions
+      (user_id, kind, detail, created_at)
+      SELECT ?, 'fusion_combine_expired', ?, ? WHERE ${gate}`)
+      .bind(o.user_id, JSON.stringify({ orderId: o.id,
+        fusionCardId: o.fusion_card_id,
+        aegisRefunded: o.cost_currency === "aegis"
+          ? (o.aegis_cost_tenths || 0) / 10 : 0 }), now));
+    await db.batch(stmts).catch(() => null);
+  }
+}
 async function fusionVoucherFor(db, user, order) {
   const targetContract = contractForCard(order.fusion_card_id);
   // Neo -> LFLITVMF, Fusion lain -> LFNFT v2. Tanda tangan voucher
@@ -8498,7 +8599,8 @@ async function fusionVoucherFor(db, user, order) {
   const signerKey = await signerKeyValidated();
       const signerRow = signerKey ? { value: signerKey } : null;
   if (!signerRow) return null;
-  if (!((await nftV2VoucherRemaining(db, order.fusion_card_id)) > 0))
+  const capSnap = await nftV2CapSnapshot(db, order.fusion_card_id);
+  if (!capSnap || capSnap.remaining <= 0)
     return null; // cap penuh/RPC mati: jangan terbitkan voucher mati
   const nonce = deterministicVoucherNonce("fusion", order.id);
   const expiry = Math.floor(Date.now() / 1000) + 7 * 86400; // materials burned: 7 days
@@ -8507,9 +8609,10 @@ async function fusionVoucherFor(db, user, order) {
   if (!signature) return null;
   await db.prepare(`INSERT OR IGNORE INTO mint_vouchers
     (user_id, wallet, card_id, nonce, expiry, signature, status, created_at, contract_address)
-    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
+    SELECT ?, ?, ?, ?, ?, ?, 'pending', ?, ?
+    WHERE ${nftCapCountSql(order.fusion_card_id, targetContract)} < ?`)
     .bind(user.id, order.wallet, order.fusion_card_id, nonce, expiry,
-      signature, Date.now(), targetContract).run();
+      signature, Date.now(), targetContract, capSnap.cap).run();
   const vrow = await db.prepare("SELECT * FROM mint_vouchers WHERE nonce = ?")
     .bind(nonce).first();
   if (!vrow) return null;
@@ -8550,6 +8653,12 @@ async function verifyMaterialBurn(db, order, slot, txHash) {
     return { error: "RPC is on the wrong chain. Try again shortly.", status: 502 };
   if (!tx || !receipt)
     return { error: "Burn transaction not mined yet. Wait a few seconds and tap Verify again — do not burn again.", status: 409 };
+  try {
+    if (!(await txConfirmedEnough(receipt)))
+      return { error: "Burn is confirming on-chain (needs 2 confirmations). Wait a few seconds and tap Verify again — do not burn again.", status: 409, code: "confirming" };
+  } catch (e) {
+    return { error: "Could not reach the LiteForge RPC. Your burn is safe — tap Verify again, do not burn again.", status: 502 };
+  }
   if (receipt.status !== "0x1")
     return { error: "Burn transaction failed on-chain. The material NFT is still yours.", status: 400 };
   if ((tx.from || "").toLowerCase() !== walletAddr)
@@ -8642,6 +8751,23 @@ async function fulfillGachaOrder(db, user, order) {
     return { error: "Order is being fulfilled — retry in a few seconds.", status: 409 };
   }
   order = await db.prepare("SELECT * FROM nft_gacha_orders WHERE id = ?").bind(order.id).first();
+  if (order.roll !== null && order.roll !== undefined &&
+      order.roll < NFT_GACHA[order.kind].odds && !order.result_card_id) {
+    const pool = order.kind === "direct" ? [order.card_id]
+      : NFT_GACHA_SERIES[order.series];
+    const avail = [];
+    for (const cid of pool)
+      if ((await nftV2VoucherRemaining(db, cid)) > 0) avail.push(cid);
+    if (!avail.length) {
+      await db.prepare(`UPDATE nft_gacha_orders SET status = 'paid'
+        WHERE id = ? AND status = 'fulfilling'`).bind(order.id).run();
+      return { error: "NFT capped supply is full right now. Your paid order and winning roll are saved — retry later or contact support for a refund.", status: 409, code: "cap_full" };
+    }
+    order.result_card_id = avail[Math.floor(rand01() * avail.length)];
+    await db.prepare(`UPDATE nft_gacha_orders SET result_card_id = ?
+      WHERE id = ? AND result_card_id IS NULL`)
+      .bind(order.result_card_id, order.id).run();
+  }
   if (order.roll === null || order.roll === undefined) {
     const def = NFT_GACHA[order.kind];
     const roll = rand01() * 100;
@@ -8654,6 +8780,12 @@ async function fulfillGachaOrder(db, user, order) {
         if ((await nftV2VoucherRemaining(db, cid)) > 0) pool.push(cid);
       resultCardId = pool.length
         ? pool[Math.floor(rand01() * pool.length)] : null;
+    }
+    if (won && !resultCardId) {
+      await db.prepare(`UPDATE nft_gacha_orders
+        SET status = 'paid', roll = ? WHERE id = ? AND status = 'fulfilling'`)
+        .bind(roll, order.id).run();
+      return { error: "NFT capped supply is full right now. Your paid order and winning roll are saved — retry later or contact support for a refund.", status: 409, code: "cap_full" };
     }
     const cards = [];
     for (let i = 0; i < def.cards; i++) cards.push(rollCardServer(order.series, false, cards, false));
@@ -8707,8 +8839,11 @@ async function fulfillGachaOrder(db, user, order) {
         cards: JSON.parse(order.result_cards || "[]") });
   }
   const voucher = order.result_card_id ? await gachaVoucher(db, user, order) : null;
-  if (order.result_card_id && !voucher)
-    return { error: "Mint signer is not configured yet. Your paid order is safe — retry shortly.", status: 503 };
+  if (order.result_card_id && !voucher) {
+    await db.prepare(`UPDATE nft_gacha_orders SET status = 'paid'
+      WHERE id = ? AND status = 'fulfilling'`).bind(order.id).run();
+    return { error: "Mint voucher could not be issued yet (signer or capped supply). Your paid order is safe — retry shortly.", status: 503 };
+  }
   await db.prepare(`UPDATE nft_gacha_orders SET status = 'fulfilled', fulfilled_at = ?
     WHERE id = ?`).bind(Date.now(), order.id).run();
   order.status = "fulfilled";
@@ -8793,6 +8928,12 @@ async function claimPaymentTx(db, txHash, kind, refId, userId) {
     .bind(txHash).first();
   return !!(row && row.kind === kind && row.ref_id === refId &&
     row.user_id === userId);
+}
+async function releasePaymentTx(db, txHash, kind, refId, userId) {
+  if (!txHash) return;
+  await db.prepare(`DELETE FROM payment_tx_claims
+    WHERE tx_hash = ? AND kind = ? AND ref_id = ? AND user_id = ?`)
+    .bind(txHash, kind, refId, userId).run().catch(() => null);
 }
 /* lf-security-fix-21des-round2: reorg guard — pembayaran hanya
    dikredit/settle bila receipt block <= head-1 (>=2 konfirmasi).
@@ -8933,16 +9074,25 @@ async function ensureZkCap(db, user, order) {
   if (order.cap_reserved && order.cap_day === today) return true;
   if (order.cap_reserved && order.cap_day !== today)
     await releaseZkCap(db, order);
-  const reserved = await claimCounterReserve(db, user.id,
-    zkCapKey(order.product, today), def.capAmount, def.dailyCap);
-  if (reserved < 0) return false;
-  const upd = await db.prepare(`UPDATE zkltc_shop_orders
-    SET cap_day = ?, cap_reserved = 1, cap_amount = ?, updated_at = ?
-    WHERE id = ? AND cap_reserved = 0`)
-    .bind(today, def.capAmount, Date.now(), order.id).run();
-  if (!upd.meta || upd.meta.changes !== 1) {
-    await claimCounterRelease(db, user.id,
-      zkCapKey(order.product, today), def.capAmount);
+  const capKey = zkCapKey(order.product, today);
+  const now = Date.now();
+  const markerGate = `EXISTS (SELECT 1 FROM zkltc_shop_orders
+    WHERE id = '${String(order.id).replace(/'/g, "")}'
+      AND cap_reserved = 1 AND cap_day = '${today}'
+      AND updated_at = ${now})`;
+  const res = await db.batch([
+    db.prepare(`UPDATE zkltc_shop_orders
+      SET cap_day = ?, cap_reserved = 1, cap_amount = ?, updated_at = ?
+      WHERE id = ? AND cap_reserved = 0
+        AND ${capPrereqSql(user.id, capKey, def.capAmount, def.dailyCap)}`)
+      .bind(today, def.capAmount, now, order.id),
+    db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
+      SELECT ?, ?, ? WHERE ${markerGate}
+      ON CONFLICT(user_id, claim_key)
+      DO UPDATE SET created_at = created_at + ?`)
+      .bind(user.id, capKey, def.capAmount, def.capAmount),
+  ]);
+  if (!res[0].meta || res[0].meta.changes !== 1) {
     const fresh = await db.prepare(
       "SELECT * FROM zkltc_shop_orders WHERE id = ?").bind(order.id).first();
     return !!(fresh && fresh.cap_reserved && fresh.cap_day === today);
@@ -10497,7 +10647,9 @@ function pvpRewardStatements(db, match, state) {
           match.id, uid, token, def.goal, 1));
      }
     }
-    const counts = (state.missionCounts || {})[uid] || {};
+    const counts = (state.rewards &&
+      (state.rewards.instantSurrender || state.rewards.storyCompleteReplay))
+      ? {} : ((state.missionCounts || {})[uid] || {});
     for (const [counterId, n] of Object.entries(counts)) {
      for (const def of MISSIONS_ALL_DEF) {
       if ((def.counter || def.id) !== counterId || !activeIds.includes(def.id) || !(n > 0)) continue;
@@ -13874,7 +14026,8 @@ function tourneyPrizeTiers(kind, humans = 8) {
   const h = Math.max(0, Math.min(8, humans || 0));
   if (kind === "gems") {
     const semi = Math.floor(12.5 * h);
-    return [50 * h, 25 * h, semi, semi];
+    const dust = 100 * h - (75 * h + 2 * semi);
+    return [50 * h + dust, 25 * h, semi, semi];
   }
   if (kind === "king") return [10000, 5000, 2500, 2500];
   if (kind === "zkltc") return [1000, 500, 250, 250];
@@ -14150,6 +14303,7 @@ async function tourneyFinish(db, t, entries, matches) {
      Tournament, semua posisi manusia termasuk gugur.
      King juga +AEGIS; Tournament Gems +Gems saja tanpa
      AEGIS. Bot/persona tidak dibayar apa pun. */
+  let extraAegisTotal = 0;
   {
     const extraGems = tourneyExtraGems(t.kind, tourneySize(t));
     const extraAegis = tourneyExtraAegisTenths(t.kind, tourneySize(t));
@@ -14159,6 +14313,7 @@ async function tourneyFinish(db, t, entries, matches) {
       const gems = extraGems[i] || extraGems[extraGems.length - 1];
       const aegisTenths = extraAegis[i] ||
         extraAegis[extraAegis.length - 1] || 0;
+      extraAegisTotal += aegisTenths;
       stmts.push(db.prepare(`UPDATE economy
         SET gems = gems + ?, token_tenths = token_tenths + ?,
             updated_at = ?
@@ -14181,6 +14336,13 @@ async function tourneyFinish(db, t, entries, matches) {
     : t.kind === "zkltc" ? 80 * humansRanked.length
     : 40 * humansRanked.length;
   const subsidy = Math.max(0, prizeTotal - humanPrizePool);
+  const aegisIssuedDelta = (t.kind === "aegis" ? subsidy : 0) +
+    extraAegisTotal;
+  if (aegisIssuedDelta > 0)
+    stmts.push(db.prepare(`UPDATE aegis_pools
+      SET issued_tenths = issued_tenths + ?
+      WHERE pool = 'ecosystem' AND ${gate}`)
+      .bind(aegisIssuedDelta, t.id, token));
   if (subsidy > 0) {
     stmts.push(db.prepare(`INSERT INTO transactions
         (user_id, kind, detail, created_at)
@@ -15350,7 +15512,7 @@ async function pvpRoute(db, request, route, method) {
        diverifikasi on-chain, tx diklaim sekali pakai) bila saldo
        hadiah zkLTC tidak cukup. Saldo hadiah lama tetap dipakai
        lebih dulu, tidak hilang. */
-    let paidDirect = false;
+    let paidDirect = false, paidTxHash = null;
     if (kind === "zkltc" || kind === "king") {
       await ensureEconomy(db, user);
       const bal = await db.prepare(
@@ -15372,12 +15534,16 @@ async function pvpRoute(db, request, route, method) {
         if (!(await claimPaymentTx(db, payTxHash, "tournament_entry",
               t.id + ":" + user.id, user.id)))
           return json({ error: "That payment was already used for an entry." }, 409);
-        paidDirect = true;
+        paidDirect = true; paidTxHash = payTxHash;
       }
     }
     const req = await econRequestBegin(db, user.id, body.requestId,
       "tournament_enter", { kind, tournamentId: t.id });
-    if (req.error) return json({ error: req.error }, req.status);
+    if (req.error) {
+      if (paidDirect) await releasePaymentTx(db, paidTxHash,
+        "tournament_entry", t.id + ":" + user.id, user.id);
+      return json({ error: req.error }, req.status);
+    }
     if (req.replay) return json({ ok: true, duplicate: true,
       tournaments: await tourneyView(db, user) });
     const gate = econGate(user.id, req).sql;
@@ -15413,12 +15579,16 @@ async function pvpRoute(db, request, route, method) {
       ]);
     } catch (e) {
       await econRequestAbort(db, user.id, req);
-      return json({ error: "Entry failed — seat may have just filled. Try again." }, 409);
+      if (paidDirect) await releasePaymentTx(db, paidTxHash,
+        "tournament_entry", t.id + ":" + user.id, user.id);
+      return json({ error: "Entry failed — seat may have just filled. Your payment can be reused for the next bracket." }, 409);
     }
     if (!results[0].meta || results[0].meta.changes !== 1 ||
         !results[1].meta || results[1].meta.changes !== 1 ||
         !results[2].meta || results[2].meta.changes !== 1) {
       await econRequestAbort(db, user.id, req);
+      if (paidDirect) await releasePaymentTx(db, paidTxHash,
+        "tournament_entry", t.id + ":" + user.id, user.id);
       const bal = await db.prepare(`SELECT ${spec.field} AS v,
           gems_welcome_locked AS locked FROM economy
         WHERE user_id = ?`).bind(user.id).first();
@@ -16242,19 +16412,31 @@ export async function onRequest(context) {
           return json({ error: "That username or email cannot be used. Try a different username, or log in if this is your account." }, 409);
         throw e;
       }
-      // Slot register sudah diklaim atomik di atas (akun spam berhenti).
-      await db.prepare(`INSERT OR IGNORE INTO economy
-        (user_id, gems, gems_welcome_locked, coin, token_tenths, wins, losses, rp, story, snapshot_at, updated_at)
-        VALUES (?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)`)
-        .bind(info.meta.last_row_id, WELCOME_GEMS, WELCOME_GEMS, WELCOME_COIN, Date.now(), Date.now()).run();
-      for (const cardId of STARTER_DECK)
-        await adjustCards(db, info.meta.last_row_id, cardId, 1);
-      await db.prepare("INSERT OR IGNORE INTO claims (user_id, claim_key, created_at) VALUES (?, 'starter_grant', ?)")
-        .bind(info.meta.last_row_id, Date.now()).run();
-      await db.prepare("INSERT OR IGNORE INTO claims (user_id, claim_key, created_at) VALUES (?, 'field_spell_grant_v1', ?)")
-        .bind(info.meta.last_row_id, Date.now()).run();
-      await ledger(db, info.meta.last_row_id, "register",
-        { gems: WELCOME_GEMS, coin: WELCOME_COIN, starterCards: STARTER_DECK.length });
+      // Ekonomi + starter + ledger satu batch atomik: crash di
+      // tengah tidak membuka welcome-lock / starter setengah jadi.
+      {
+        const uid = info.meta.last_row_id, now2 = Date.now();
+        const starterCounts = {};
+        for (const c of STARTER_DECK) starterCounts[c] = (starterCounts[c] || 0) + 1;
+        const stmts = [
+          db.prepare(`INSERT OR IGNORE INTO economy
+            (user_id, gems, gems_welcome_locked, coin, token_tenths, wins, losses, rp, story, snapshot_at, updated_at)
+            VALUES (?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)`)
+            .bind(uid, WELCOME_GEMS, WELCOME_GEMS, WELCOME_COIN, now2, now2),
+          db.prepare("INSERT OR IGNORE INTO claims (user_id, claim_key, created_at) VALUES (?, 'starter_grant', ?)")
+            .bind(uid, now2),
+          db.prepare("INSERT OR IGNORE INTO claims (user_id, claim_key, created_at) VALUES (?, 'field_spell_grant_v1', ?)")
+            .bind(uid, now2),
+        ];
+        for (const [cardId, qty] of Object.entries(starterCounts))
+          stmts.push(db.prepare(`INSERT INTO cards_owned (user_id, card_id, qty)
+            VALUES (?, ?, ?) ON CONFLICT(user_id, card_id)
+            DO UPDATE SET qty = qty + ?`).bind(uid, cardId, qty, qty));
+        stmts.push(ledgerStmt(db, uid, "register",
+          { gems: WELCOME_GEMS, coin: WELCOME_COIN,
+            starterCards: STARTER_DECK.length }));
+        await db.batch(stmts);
+      }
       const cookie = await startSession(db, info.meta.last_row_id);
       let verifySent = false;
       if (emailProviderConfigured()) {
@@ -16945,6 +17127,9 @@ export async function onRequest(context) {
           SET issued_tenths = issued_tenths - ?
           WHERE pool = 'holder_season' AND issued_tenths >= ? AND ${gate}`)
           .bind(amount, amount),
+        db.prepare(`UPDATE aegis_pools
+          SET issued_tenths = issued_tenths + ?
+          WHERE pool = 'ecosystem' AND ${gate}`).bind(amount),
         gatedBalanceStmt(db, user.id, req, "token_tenths", amount),
         gatedLedgerStmt(db, user.id, req, "holder_pool_claim",
           { season: HOLDER_POOL_SEASON, amount: amount / 10 }),
@@ -17274,14 +17459,18 @@ export async function onRequest(context) {
         if (burned) return json({ error: "That NFT was already burned." }, 409);
         const id = "pr" + randomHex(10), now = Date.now();
         try {
-          await db.prepare(`INSERT INTO nft_player_rent_listings
+          const insRent = await db.prepare(`INSERT INTO nft_player_rent_listings
             (id, owner_id, owner_wallet, contract_address, token_id, card_id,
              fusion, price1_tenths, price7_tenths, price30_tenths, status,
              created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_escrow', ?, ?)`)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_escrow', ?, ?
+            WHERE (SELECT COUNT(*) FROM nft_player_rent_listings
+                   WHERE owner_id = ? AND status = 'awaiting_escrow') < ?`)
             .bind(id, user.id, eligibility.wallet, contract, tokenId, cardId,
               fusion ? 1 : 0, priceTenths[1], priceTenths[7], priceTenths[30],
-              now, now).run();
+              now, now, user.id, Math.max(0, eligibility.walletNfts - 1)).run();
+          if (!insRent.meta || insRent.meta.changes !== 1)
+            return json({ error: "All your spare NFTs are already listed. One NFT always stays with you as your holder NFT." }, 409);
         } catch (e) {
           return json({ error: "That NFT already has an active rent listing." }, 409);
         }
@@ -17825,10 +18014,11 @@ export async function onRequest(context) {
         "SELECT zkltc_micro FROM economy WHERE user_id = ?")
         .bind(user.id).first();
       const micro = active ? active.amount_micro
-        : ((econ && econ.zkltc_micro) || 0);
+        : Math.min((econ && econ.zkltc_micro) || 0, PRIZE_CLAIM_MAX_MICRO);
       if (!(micro > 0))
         return json({ error: "No prize zkLTC balance to claim.", prizeMicro: 0 }, 400);
-      const wallet = w.address.toLowerCase();
+      const wallet = active ? String(active.wallet).toLowerCase()
+        : w.address.toLowerCase();
       const nonce = randomHex(16);
       const expires = Date.now() + 10 * 60 * 1000;
       await db.prepare(`INSERT INTO prize_claim_nonces
@@ -17893,9 +18083,12 @@ export async function onRequest(context) {
          ORDER BY created_at DESC LIMIT 1`).bind(user.id).first();
       const econForSign = await econRow();
       const expectMicro = activeForSign ? activeForSign.amount_micro
-        : ((econForSign && econForSign.zkltc_micro) || 0);
+        : Math.min((econForSign && econForSign.zkltc_micro) || 0,
+            PRIZE_CLAIM_MAX_MICRO);
       if (!nonceRow || nonceRow.expires_at < Date.now() ||
-          nonceRow.wallet !== w.address.toLowerCase() ||
+          nonceRow.wallet !== (activeForSign
+            ? String(activeForSign.wallet).toLowerCase()
+            : w.address.toLowerCase()) ||
           nonceRow.amount_micro !== expectMicro ||
           (nonceRow.claim_id || null) !==
             (activeForSign ? activeForSign.id : null) ||
@@ -17932,14 +18125,11 @@ export async function onRequest(context) {
            ORDER BY created_at DESC LIMIT 1`).bind(user.id).first();
         if (!claim) {
           const econ = await econRow();
-          const micro = (econ && econ.zkltc_micro) || 0;
+          const balanceMicro = (econ && econ.zkltc_micro) || 0;
+          const micro = Math.min(balanceMicro, PRIZE_CLAIM_MAX_MICRO);
           if (!(micro > 0))
             return json({ error: "No prize zkLTC balance to claim.",
               prizeMicro: 0, claim: prizeClaimPublic(await latestClaim()) }, 400);
-          if (micro > PRIZE_CLAIM_MAX_MICRO)
-            return json({ error: "Prize balance is above the per-claim limit (" +
-              fmtScaled(BigInt(PRIZE_CLAIM_MAX_MICRO) * 1000000000000n, 18) +
-              " zkLTC). Your balance is safe — contact support." }, 400);
           const signer = await signerWallet();
           if (!signer)
             return json({ error: "Prize payout is not configured yet. Your prize balance is safe." }, 503);
@@ -17978,7 +18168,7 @@ export async function onRequest(context) {
           const res = await db.batch([
             db.prepare(`UPDATE economy
               SET zkltc_micro = zkltc_micro - ?, zkltc_claim_marker = ?
-              WHERE user_id = ? AND zkltc_micro = ?`)
+              WHERE user_id = ? AND zkltc_micro >= ?`)
               .bind(micro, claimId, user.id, micro),
             db.prepare(`INSERT INTO zkltc_prize_claims
               (id, user_id, wallet, amount_micro, amount_wei, status,
@@ -18237,7 +18427,8 @@ export async function onRequest(context) {
       const signerKey = await signerKeyValidated();
       if (!signerKey) return json({ error: "Mint signer is not configured yet." }, 503);
       await ensureEconomy(db, user);
-      const capLeft = await nftV2VoucherRemaining(db, cardId);
+      const capSnap = await nftV2CapSnapshot(db, cardId);
+      const capLeft = capSnap ? capSnap.remaining : null;
       if (capLeft === null)
         return json({ error: "Could not verify NFT v2 supply. Nothing was charged — try again shortly." }, 503);
       if (capLeft <= 0)
@@ -18331,7 +18522,9 @@ export async function onRequest(context) {
            AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
               AND coin >= ${COMBINE_COST}
               AND token_tenths >= ${COMBINE_AEGIS_COST_TENTHS})
-           AND ${pityBefore === 0
+           AND ${plan.success
+             ? `${nftCapCountSql(cardId, contractAddress)} < ${capSnap.cap} AND `
+             : ""}${pityBefore === 0
              ? `NOT EXISTS (SELECT 1 FROM combine_pity
                   WHERE user_id = ${user.id} AND card_id = '${cardId}'
                     AND fails > 0)`
@@ -18415,10 +18608,12 @@ export async function onRequest(context) {
        dibuat (atomik, mat2_burn_tx='lv4-burned'), tanpa AEGIS.
        Cancel sebelum UR dibakar mengembalikan 2 kartu Lv.4. */
     if (route === "fusion-combine/order" && method === "POST") {
+      await expireStaleForgeOrders(db).catch(() => {});
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
       const rateKey = `fusioncombine|${ip}|${user.id}`;
-      if (await rateLimited(db, rateKey))
+      if (await rateLimited(db, rateKey) ||
+          !(await claimRateSlot(db, rateKey + "|slot", 30, RATE_WINDOW_MS)))
         return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
       const fusionCardId = String(body.fusionCardId || "");
@@ -18562,7 +18757,10 @@ export async function onRequest(context) {
       const stmts = [
         econRequestDoneStmt(db, user.id, req, { ok: true, orderId: id },
           `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-            AND token_tenths >= ${costTenths})` +
+            AND token_tenths >= ${costTenths})
+           AND (SELECT COUNT(*) FROM fusion_combine_orders
+                WHERE fusion_card_id = '${fusionCardId}'
+                  AND status = 'awaiting_burns') < ${Math.max(0, fusionCapLeft)}` +
             (lv4Prereq ? ` AND ${lv4Prereq}` : "")),
         db.prepare(`INSERT INTO fusion_combine_orders
           (id, user_id, wallet, fusion_card_id,
@@ -19267,6 +19465,12 @@ export async function onRequest(context) {
         return json({ error: "RPC is on the wrong chain. Try again shortly." }, 502);
       if (!tx || !receipt)
         return json({ error: "Burn transaction not mined yet. Wait a few seconds and tap Verify again — do not burn again." }, 409);
+      try {
+        if (!(await txConfirmedEnough(receipt)))
+          return json({ error: "Burn is confirming on-chain (needs 2 confirmations). Wait a few seconds and tap Verify again — do not burn again.", code: "confirming" }, 409);
+      } catch (e) {
+        return json({ error: "Could not reach the LiteForge RPC. Your burn is safe — tap Verify again, do not burn again." }, 502);
+      }
       const reject = async (msg) => { await recordFail(db, rateKey); return json({ error: msg }, 400); };
       if (receipt.status !== "0x1") return reject("Burn transaction failed on-chain. No AEGIS was paid.");
       if ((tx.from || "").toLowerCase() !== walletAddr)
@@ -19461,6 +19665,8 @@ export async function onRequest(context) {
         "SELECT * FROM nft_gacha_orders WHERE id = ? AND user_id = ?")
         .bind(orderId, user.id).first();
       if (!order) return json({ error: "Order not found for this account." }, 404);
+      if (["expired", "cancelled"].includes(order.status))
+        return json({ error: "This NFT Gacha order expired or was cancelled. Create a new order; do not pay this one.", code: "order_expired" }, 410);
       if (order.status === "fulfilled" || order.status === "paid" || order.status === "fulfilling") {
         const done = await fulfillGachaOrder(db, user, order);
         if (done.error) return json({ error: done.error }, done.status || 409);
@@ -19516,13 +19722,15 @@ export async function onRequest(context) {
         return json({ error: "Could not read the payment block time. Tap Verify again." }, 502);
       if (blockTimeMs < order.created_at - 120000)
         return reject("That payment was made before this order was created.");
+      if (blockTimeMs > order.expires_at)
+        return reject("That payment was made after this order expired. Do not pay expired orders — contact support with the tx hash.");
       if (!(await claimPaymentTx(db, txHash, "nft_gacha", order.id, user.id)))
         return json({ error: "That payment transaction was already used elsewhere." }, 409);
       let claimed;
       try {
         claimed = await db.prepare(`UPDATE nft_gacha_orders
           SET status = 'paid', pay_tx_hash = ?, paid_at = ?
-          WHERE id = ? AND status IN ('awaiting_payment','expired')`)
+          WHERE id = ? AND status = 'awaiting_payment'`)
           .bind(txHash, Date.now(), order.id).run();
       } catch (e) {
         return json({ error: "That payment transaction was already used for another order." }, 409);
@@ -19673,7 +19881,7 @@ export async function onRequest(context) {
               custody: "treasury_onchain" }),
           db.prepare(`UPDATE aegis_deposits SET status = 'credited',
             pay_tx_hash = ?, credited_at = ?, updated_at = ?
-            WHERE id = ? AND status IN ('awaiting_payment','expired','cancelled')`)
+            WHERE id = ? AND status = 'awaiting_payment' AND expires_at > ?`)
             .bind(txHash, now, now, order.id),
         ]);
       } catch (e) {
@@ -19759,32 +19967,35 @@ export async function onRequest(context) {
           valueHex: "0x" + BigInt(open.price_wei).toString(16),
           chainId: CHAIN_ID } });
       const today = serverDay();
-      const reserved = await claimCounterReserve(db, user.id,
-        zkCapKey(product, today), def.capAmount, def.dailyCap);
-      if (reserved < 0) {
+      const id = "zk" + randomHex(12);
+      const now = Date.now();
+      const capKey = zkCapKey(product, today);
+      const orderGate = `EXISTS (SELECT 1 FROM zkltc_shop_orders
+        WHERE id = '${id}' AND cap_reserved = 1)`;
+      const batchRes = await db.batch([
+        db.prepare(`INSERT INTO zkltc_shop_orders
+          (id, user_id, wallet, product, series, price_wei, treasury,
+           aegis_tenths, cap_amount, cap_day, cap_reserved, status,
+           created_at, expires_at, updated_at)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'awaiting_payment', ?, ?, ?
+          WHERE ${capPrereqSql(user.id, capKey, def.capAmount, def.dailyCap)}`)
+          .bind(id, user.id, wallet.address.toLowerCase(), product,
+            product === "aegis" ? null : series, def.priceWei,
+            TREASURY_ADDRESS.toLowerCase(), def.aegisTenths || 0,
+            def.capAmount, today, now, now + ZK_SHOP_ORDER_TTL_MS, now),
+        db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
+          SELECT ?, ?, ? WHERE ${orderGate}
+          ON CONFLICT(user_id, claim_key)
+          DO UPDATE SET created_at = created_at + ?`)
+          .bind(user.id, capKey, def.capAmount, def.capAmount),
+      ]);
+      if (!batchRes[0].meta || batchRes[0].meta.changes !== 1) {
         const caps = await zkCapStatus(db, user.id);
         const label = product === "premium_pack" ? "Premium Pack"
           : product === "premium_box" ? "Premium Box"  : "AEGIS";
         return json({ error: `Daily zkLTC cap reached for ${label} ` +
           `(${def.dailyCap}${product === "aegis" ? " AEGIS" : ""}/day). ` +
           "Try again tomorrow.", code: "daily_cap", caps }, 429);
-      }
-      const id = "zk" + randomHex(12);
-      const now = Date.now();
-      try {
-        await db.prepare(`INSERT INTO zkltc_shop_orders
-          (id, user_id, wallet, product, series, price_wei, treasury,
-           aegis_tenths, cap_amount, cap_day, cap_reserved, status,
-           created_at, expires_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'awaiting_payment', ?, ?, ?)`)
-          .bind(id, user.id, wallet.address.toLowerCase(), product,
-            product === "aegis" ? null : series, def.priceWei,
-            TREASURY_ADDRESS.toLowerCase(), def.aegisTenths || 0,
-            def.capAmount, today, now, now + ZK_SHOP_ORDER_TTL_MS, now).run();
-      } catch (e) {
-        await claimCounterRelease(db, user.id,
-          zkCapKey(product, today), def.capAmount);
-        throw e;
       }
       await ledger(db, user.id, "zkltc_shop_order",
         { orderId: id, product, series: product === "aegis" ? null : series,
@@ -19814,6 +20025,12 @@ export async function onRequest(context) {
         "SELECT * FROM zkltc_shop_orders WHERE id = ? AND user_id = ?")
         .bind(orderId, user.id).first();
       if (!order) return json({ error: "Order not found for this account." }, 404);
+      if ((order.product === "premium_pack" || order.product === "premium_box") &&
+          !["paid", "fulfilling", "fulfilled", "paid_cap_pending"].includes(order.status))
+        return json({ error: "Premium packs are Coin + AEGIS only. Do not pay this old zkLTC order.", code: "premium_zkltc_removed", order: zkShopPublic(order) }, 410);
+      if (["cancelled", "expired"].includes(order.status) ||
+          (order.status === "awaiting_payment" && order.expires_at <= Date.now()))
+        return json({ error: "This zkLTC order expired or was cancelled. Create a new order; do not pay this one.", code: "order_expired", order: zkShopPublic(order) }, 410);
       if (["paid", "fulfilling", "fulfilled", "paid_cap_pending"]
           .includes(order.status)) {
         if (txHash && order.pay_tx_hash && txHash !== order.pay_tx_hash)
@@ -19856,8 +20073,8 @@ export async function onRequest(context) {
       try {
         claimed = await db.prepare(`UPDATE zkltc_shop_orders
           SET status = 'paid', pay_tx_hash = ?, paid_at = ?, updated_at = ?
-          WHERE id = ? AND status IN ('awaiting_payment','expired','cancelled')`)
-          .bind(txHash, Date.now(), Date.now(), order.id).run();
+          WHERE id = ? AND status = 'awaiting_payment' AND expires_at > ?`)
+          .bind(txHash, Date.now(), Date.now(), order.id, Date.now()).run();
       } catch (e) {
         return json({ error: "That transaction was already used for another payment.",
           code: "tx_used" }, 409);
@@ -20260,6 +20477,9 @@ export async function onRequest(context) {
          belum mulai). Sweep berkala menggerakkan bracket. */
       await tourneyAdvance(db).catch(() => {});
       await resolveExpiredMarkets(db);
+      await sweepTourneyDuelSettlements(db, null).catch(() => {});
+      await sweepChampionSettlements(db).catch(() => {});
+      await expireStaleForgeOrders(db).catch(() => {});
       await sweepArenaDuelSettlements(db, null).catch(() => {});
       /* Rantai market crypto tidak putus walau tidak ada pemain:
          jendela 5m/1h berikutnya dibuat penjadwal. */
@@ -20924,7 +21144,11 @@ export async function onRequest(context) {
         return json({ error: "That payment was already used for a prediction." }, 409);
       /* Recheck jendela sesudah verifikasi on-chain. */
       const ctx2 = await championBetContext(db, user, tournamentId, entryId, stakeMicro);
-      if (ctx2.error) return json({ error: ctx2.error }, ctx2.status);
+      if (ctx2.error) {
+        await releasePaymentTx(db, payTxHash, "pred_champion_stake",
+          tournamentId + ":" + user.id, user.id);
+        return json({ error: ctx2.error + " Your payment can be reused.", code: "payment_reusable" }, ctx2.status);
+      }
       const now = Date.now();
       const ins = await db.prepare(`INSERT OR IGNORE INTO pred_champion_bets
         (tournament_id, user_id, entry_id, stake_micro, wallet,
@@ -20937,8 +21161,11 @@ export async function onRequest(context) {
             WHERE tournament_id = ? AND user_id = ?)`)
         .bind(tournamentId, user.id, entryId, stakeMicro, wallet,
           payTxHash, now, tournamentId, now, tournamentId, user.id).run();
-      if (!ins.meta || ins.meta.changes !== 1)
-        return json({ error: "Champion prediction closed or already placed." }, 409);
+      if (!ins.meta || ins.meta.changes !== 1) {
+        await releasePaymentTx(db, payTxHash, "pred_champion_stake",
+          tournamentId + ":" + user.id, user.id);
+        return json({ error: "Champion prediction closed or already placed. Your payment can be reused.", code: "payment_reusable" }, 409);
+      }
       await db.prepare(`INSERT INTO transactions
         (user_id, kind, detail, created_at) VALUES (?, 'pred_champion_bet', ?, ?)`)
         .bind(user.id, JSON.stringify({ tournamentId, entryId,
@@ -21660,6 +21887,8 @@ export async function onRequest(context) {
           return json({ error: listing.status === "reserved"
             ? "Another buyer reserved this NFT — check back in a few minutes."
             : "That NFT was just sold." }, 409);
+        if (accountAgeMs(user) < 86400000)
+          return json({ error: "New accounts can buy NFTs after 24 hours." }, 403);
         const wallet = await linkedWallet(db, user.id);
         if (!wallet) return json({ error: "Connect and link your wallet first — the NFT is delivered there." }, 400);
         const buyerWallet = wallet.address.toLowerCase();
@@ -22104,11 +22333,9 @@ export async function onRequest(context) {
         const st = await playmatState(db, user.id);
         if (mat !== null && !st.owned.includes(mat))
           return json({ error: "Buy this arena theme in the Shop first." }, 403);
-        await db.prepare("UPDATE playmats_owned SET equipped = 0 WHERE user_id = ?")
-          .bind(user.id).run();
-        if (mat !== null)
-          await db.prepare("UPDATE playmats_owned SET equipped = 1 WHERE user_id = ? AND mat_id = ?")
-            .bind(user.id, mat).run();
+        await db.prepare(`UPDATE playmats_owned
+          SET equipped = CASE WHEN mat_id = ? THEN 1 ELSE 0 END
+          WHERE user_id = ?`).bind(mat, user.id).run();
         return json({ ok: true, equipped: mat, state: await syncMirror(db, user) });
       }
 
@@ -22172,12 +22399,10 @@ export async function onRequest(context) {
           return json({ error: "Buy this cosmetic in the Shop first." }, 403);
         const sameCat = Object.keys(COSMETICS)
           .filter((k) => COSMETICS[k].cat === cat);
-        await db.prepare(`UPDATE cosmetics_owned SET equipped = 0
+        await db.prepare(`UPDATE cosmetics_owned
+          SET equipped = CASE WHEN item_id = ? THEN 1 ELSE 0 END
           WHERE user_id = ? AND item_id IN (${sameCat.map(() => "?").join(",")})`)
-          .bind(user.id, ...sameCat).run();
-        if (item !== null)
-          await db.prepare(`UPDATE cosmetics_owned SET equipped = 1
-            WHERE user_id = ? AND item_id = ?`).bind(user.id, item).run();
+          .bind(item, user.id, ...sameCat).run();
         return json({ ok: true, equipped: item, cat,
           state: await syncMirror(db, user) });
       }
@@ -22220,9 +22445,9 @@ export async function onRequest(context) {
           let premiumCapDay = null;
           if (premium) {
             premiumCapDay = serverDay();
-            const reserved = await claimCounterReserve(db, user.id,
-              `premium_gacha|${premiumCapDay}`, n, PREMIUM_DAILY_CAP_PACKS);
-            if (reserved < 0) {
+            const used = await claimCounterUsed(db, user.id,
+              `premium_gacha|${premiumCapDay}`);
+            if (used + n > PREMIUM_DAILY_CAP_PACKS) {
               await econRequestAbort(db, user.id, req);
               return json({ error: "Daily Premium cap reached (10 Premium Packs or 1 Premium Box per day). Try again tomorrow.",
                 code: "daily_cap" }, 429);
@@ -22250,7 +22475,11 @@ export async function onRequest(context) {
         const stmts = [
           econRequestDoneStmt(db, user.id, req, result,
             `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-              AND coin >= ${cost} AND token_tenths >= ${aegisTenths})`),
+              AND coin >= ${cost} AND token_tenths >= ${aegisTenths})` +
+            (premium && plan.premiumCapDay
+              ? ` AND ${capPrereqSql(user.id,
+                  `premium_gacha|${plan.premiumCapDay}`, n,
+                  PREMIUM_DAILY_CAP_PACKS)}` : "")),
           db.prepare(`UPDATE economy SET coin = coin - ?,
               token_tenths = token_tenths - ?, updated_at = ?
             WHERE user_id = ? AND coin >= ? AND token_tenths >= ? AND ${gate}`)
@@ -22276,9 +22505,15 @@ export async function onRequest(context) {
         stmts.push(db.prepare(`INSERT OR IGNORE INTO gacha_pity
           (user_id, counter, updated_at) SELECT ?, ?, ? WHERE ${gate}`)
           .bind(user.id, plan.pityAfter, Date.now()));
-        stmts.push(db.prepare(`UPDATE gacha_pity SET counter = ?, updated_at = ?
+        stmts.push(db.prepare(`UPDATE gacha_pity
+          SET counter = CASE WHEN ? THEN 0
+            ELSE MIN(?, counter + ?) END, updated_at = ?
           WHERE user_id = ? AND ${gate}`)
-          .bind(plan.pityAfter, Date.now(), user.id));
+          .bind(plan.gotUR ? 1 : 0, PITY_LIMIT, plan.cards.length,
+            Date.now(), user.id));
+        if (premium && plan.premiumCapDay)
+          stmts.push(capIncrementStmt(db, user.id, req,
+            `premium_gacha|${plan.premiumCapDay}`, n));
         for (const pm of [{ id: "pack", goal: (MISSIONS_DEF.find((m) => m.id === "pack") || {}).goal || 999 },
                           { id: "pack3", goal: 3 }])
           stmts.push(db.prepare(`INSERT INTO mission_progress
@@ -22298,9 +22533,11 @@ export async function onRequest(context) {
             pityAfter: plan.pityAfter, pityTriggered: plan.pityTriggered }));
         const res = await db.batch(stmts);
         if (!res[0].meta || res[0].meta.changes !== 1) {
-          if (premium && plan.premiumCapDay)
-            await claimCounterRelease(db, user.id,
-              `premium_gacha|${plan.premiumCapDay}`, n);
+          if (plan.pityTriggered)
+            await db.prepare(`UPDATE gacha_pity SET counter = ?, updated_at = ?
+              WHERE user_id = ? AND counter < ?`)
+              .bind(PITY_LIMIT, Date.now(), user.id, PITY_LIMIT).run()
+              .catch(() => null);
           await econRequestAbort(db, user.id, req);
           return json({ error: aegisTenths > 0
             ? "Not enough Coin + AEGIS on the server." : "Not enough Coin." },
@@ -22381,9 +22618,8 @@ export async function onRequest(context) {
               dailyCap: DUPE_BURN_DAILY_CAP, burnedToday: usedToday,
               remainingToday: remaining }, 429);
           }
-          const reservedTotal = await claimCounterReserve(db, user.id,
-            capKey, payout, DUPE_BURN_DAILY_CAP);
-          if (reservedTotal < 0) {
+          const reservedTotal = usedToday + payout;
+          if (reservedTotal > DUPE_BURN_DAILY_CAP) {
             await econRequestAbort(db, user.id, req);
             return json({ error: "Daily duplicate burn cap reached. Burn again tomorrow.",
               dailyCap: DUPE_BURN_DAILY_CAP, remainingToday: 0 }, 429);
@@ -22403,7 +22639,12 @@ export async function onRequest(context) {
           : `EXISTS (SELECT 1 FROM cards_owned WHERE user_id = ${user.id}
               AND card_id = '${st.cardId}' AND qty - ${st.qty} >= ${st.keep})`)
           .join(" AND ");
-        const stmts = [econRequestDoneStmt(db, user.id, req, result, prereq)];
+        const stmts = [econRequestDoneStmt(db, user.id, req, result,
+          prereq + ` AND ${capPrereqSql(user.id,
+            `dupe_burn_gems|${plan.capDay || serverDay()}`, plan.payout,
+            DUPE_BURN_DAILY_CAP)}`),
+          capIncrementStmt(db, user.id, req,
+            `dupe_burn_gems|${plan.capDay || serverDay()}`, plan.payout)];
         for (const st of plan.steps)
           stmts.push(st.fusion
             ? db.prepare(`UPDATE fusion_cards_owned SET qty = qty - ?,
@@ -22420,8 +22661,6 @@ export async function onRequest(context) {
             dailyCap: DUPE_BURN_DAILY_CAP, burnedToday: plan.reservedTotal }));
         const res = await db.batch(stmts);
         if (!res[0].meta || res[0].meta.changes !== 1) {
-          await claimCounterRelease(db, user.id,
-            `dupe_burn_gems|${plan.capDay || serverDay()}`, plan.payout);
           await econRequestAbort(db, user.id, req);
           return json({ error: "Duplicate copies changed. Refresh and try again." }, 409);
         }
@@ -22492,18 +22731,16 @@ export async function onRequest(context) {
               const left = Math.max(0, tierCaps.gems - usedBefore);
               return json({ error: `Only ${left.toLocaleString("en-US")} Gems left to exchange today (${tierCaps.gems.toLocaleString("en-US")}/day, ${tierCaps.tier} tier).` }, 429);
             }
-            plan.usedToday = await claimCounterReserve(db, user.id,
-              `exchange_gems|${day}`, amt, tierCaps.gems);
-            if (plan.usedToday < 0) {
+            plan.usedToday = usedBefore + amt;
+            if (plan.usedToday > tierCaps.gems) {
               await econRequestAbort(db, user.id, req);
               return json({ error: `Daily exchange cap reached (${tierCaps.gems.toLocaleString("en-US")} Gems/day, ${tierCaps.tier} tier).` }, 429);
             }
             plan.coinAllowed = coinOut; plan.coinReserved = false;
           } else if (body.kind === "buy-aegis") {
-            plan.usedToday = await claimCounterReserve(db, user.id,
-              `buy_aegis|${day}`, aegisTenths,
-              tierCaps.buyAegisTenths);
-            if (plan.usedToday < 0) {
+            plan.usedToday = (await claimCounterUsed(db, user.id,
+              `buy_aegis|${day}`)) + aegisTenths;
+            if (plan.usedToday > tierCaps.buyAegisTenths) {
               await econRequestAbort(db, user.id, req);
               return json({ error: `Daily AEGIS buy cap reached (${tierCaps.buyAegisTenths / 10} $AEGIS/day, ${tierCaps.tier} tier).` }, 429);
             }
@@ -22518,30 +22755,22 @@ export async function onRequest(context) {
                 (tierCaps.sellAegisTenths - usedBefore) / 10);
               return json({ error: `Only ${left} $AEGIS left to sell today (${tierCaps.sellAegisTenths / 10}/day, ${tierCaps.tier} tier).` }, 429);
             }
-            plan.usedToday = await claimCounterReserve(db, user.id,
-              `sell_aegis|${day}`, aegisTenths,
-              tierCaps.sellAegisTenths);
-            if (plan.usedToday < 0) {
+            plan.usedToday = usedBefore + aegisTenths;
+            if (plan.usedToday > tierCaps.sellAegisTenths) {
               await econRequestAbort(db, user.id, req);
               return json({ error: `Daily AEGIS sell cap reached (${tierCaps.sellAegisTenths / 10} $AEGIS/day, ${tierCaps.tier} tier).` }, 429);
             }
           }
-          plan.reserved = true;
+          plan.reserved = false; // cap naik di batch final, tanpa reservasi bocor
           await econRequestPlan(db, user.id, req, plan);
         }
         const releasePlan = async () => {
-          const capDay = plan.capDay || day;
-          if (body.kind === "gems") {
-            if (plan.coinReserved !== false && plan.coinAllowed)
-              await freeCoinRelease(db, user.id, plan.coinAllowed, capDay);
-            await claimCounterRelease(db, user.id,
-              `exchange_gems|${capDay}`, amt);
-          } else if (body.kind === "buy-aegis")
-            await claimCounterRelease(db, user.id,
-              `buy_aegis|${capDay}`, aegisTenths);
-          else if (body.kind === "aegis")
-            await claimCounterRelease(db, user.id,
-              `sell_aegis|${capDay}`, aegisTenths);
+          // Cap counter hanya naik di batch final; batch gagal =
+          // tidak ada reservasi yang perlu dilepas.
+          if (body.kind === "gems" && plan.coinReserved &&
+              plan.coinAllowed)
+            await freeCoinRelease(db, user.id, plan.coinAllowed,
+              plan.capDay || day);
         };
         let result, prereq, stmts;
         if (body.kind === "gems") {
@@ -22550,8 +22779,11 @@ export async function onRequest(context) {
             usedToday: plan.usedToday,
             remainingToday: tierCaps.gems - plan.usedToday };
           prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-            AND gems >= ${amt})`;
+            AND gems >= ${amt}) AND ${capPrereqSql(user.id,
+              `exchange_gems|${plan.capDay || day}`, amt, tierCaps.gems)}`;
           stmts = [econRequestDoneStmt(db, user.id, req, result, prereq),
+            capIncrementStmt(db, user.id, req,
+              `exchange_gems|${plan.capDay || day}`, amt),
             gatedBalanceStmt(db, user.id, req, "gems", -amt),
             gatedBalanceStmt(db, user.id, req, "coin", coinOut),
             gatedLedgerStmt(db, user.id, req, "exchange", { from: "gems",
@@ -22565,8 +22797,12 @@ export async function onRequest(context) {
             usedToday: plan.usedToday / 10,
             remainingToday: (tierCaps.sellAegisTenths - plan.usedToday) / 10 };
           prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-            AND token_tenths >= ${aegisTenths})`;
+            AND token_tenths >= ${aegisTenths}) AND ${capPrereqSql(user.id,
+              `sell_aegis|${plan.capDay || day}`, aegisTenths,
+              tierCaps.sellAegisTenths)}`;
           stmts = [econRequestDoneStmt(db, user.id, req, result, prereq),
+            capIncrementStmt(db, user.id, req,
+              `sell_aegis|${plan.capDay || day}`, aegisTenths),
             gatedBalanceStmt(db, user.id, req, "token_tenths", -aegisTenths),
             gatedPoolReturnStmt(db, user.id, req, aegisTenths),
             gatedBalanceStmt(db, user.id, req, "coin", coinOut),
@@ -22584,8 +22820,12 @@ export async function onRequest(context) {
           prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
               AND coin >= ${coinCost})
             AND EXISTS (SELECT 1 FROM aegis_pools WHERE pool = 'ecosystem'
-              AND issued_tenths + ${aegisTenths} <= cap_tenths)`;
+              AND issued_tenths + ${aegisTenths} <= cap_tenths)
+            AND ${capPrereqSql(user.id, `buy_aegis|${plan.capDay || day}`,
+              aegisTenths, tierCaps.buyAegisTenths)}`;
           stmts = [econRequestDoneStmt(db, user.id, req, result, prereq),
+            capIncrementStmt(db, user.id, req,
+              `buy_aegis|${plan.capDay || day}`, aegisTenths),
             gatedBalanceStmt(db, user.id, req, "coin", -coinCost),
             gatedPoolIssueStmt(db, user.id, req, aegisTenths),
             gatedBalanceStmt(db, user.id, req, "token_tenths", aegisTenths),
@@ -23141,6 +23381,7 @@ export async function onRequest(context) {
           const pick = cands[Math.floor(Math.random() * cands.length)];
           const active = act.active.map((id) => id === fromId ? pick.id : id);
           plan = { from: fromId, to: pick.id, active, rerolls: act.rerolls + 1,
+            beforeActive: act.active, beforeRerolls: act.rerolls,
             cost: MISSION_REROLL_COST, day };
           await econRequestPlan(db, user.id, req, plan);
         }
@@ -23151,9 +23392,16 @@ export async function onRequest(context) {
         const res = await db.batch([
           econRequestDoneStmt(db, user.id, req, result,
             `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND gems >= ${plan.cost})
-             AND NOT EXISTS (SELECT 1 FROM mission_reroll_day
+             AND (NOT EXISTS (SELECT 1 FROM mission_reroll_day
+                    WHERE user_id = ${user.id} AND day = '${plan.day}')
+                  OR EXISTS (SELECT 1 FROM mission_reroll_day
+                    WHERE user_id = ${user.id} AND day = '${plan.day}'
+                      AND rerolls = ${Number(plan.beforeRerolls || 0)}
+                      AND active_json = '${JSON.stringify(plan.beforeActive || []).replace(/'/g, "''")}'))
+             AND NOT EXISTS (SELECT 1 FROM mission_progress
                WHERE user_id = ${user.id} AND day = '${plan.day}'
-                 AND rerolls >= ${MISSION_REROLL_DAILY_MAX})`),
+                 AND mission_id = '${plan.from}'
+                 AND (claimed = 1 OR prog >= ${(MISSIONS_ALL_DEF.find((d) => d.id === plan.from) || {}).goal || 999999}))`),
           gatedBalanceStmt(db, user.id, req, "gems", -plan.cost),
           db.prepare(`INSERT INTO mission_reroll_day (user_id, day, active_json, rerolls)
             SELECT ?, ?, ?, ? WHERE ${gate}
