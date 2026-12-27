@@ -11744,7 +11744,16 @@ async function attackFx(o){
  const stayInPlace=!!o.stay;
  const ghost=stayInPlace?null:
   lfHoloNode(lfGhostHoloImg(o.attId,o.attSide,o.attIdx),"atkfx-ghost",phone);
- if(ghost)ghost.style.cssText=`left:${ax-S/2}px;top:${ay-S/2}px;width:${S}px;height:${S}px`;
+ /* lf-serang-mascot-tidak-menyusut-27des (Bos 27 Des 23:00: seri
+    Mascot mengecil saat bergerak menyerang): hologram arena Mascot
+    diperbesar HOLO_FIT 1,19-1,55x, ghost serangan dulu polos
+    scale 1 di kotak yang sama -> badan menyusut sampai +-65%
+    (Guardian) begitu serangan mulai. Ghost sekarang membawa
+    translate+scale HOLO_FIT yang sama persis (origin 50% 100%
+    seperti .holo img), serangan hanya menambah skala di atasnya. */
+ const attFit=HOLO_FIT[att.img]||[1,0,0];
+ if(ghost){ghost.style.cssText=`left:${ax-S/2}px;top:${ay-S/2}px;width:${S}px;height:${S}px`;
+  ghost.style.transformOrigin="50% 100%"}
  let aura=null,trail=null;
  if(!phone&&!stayInPlace){aura=document.createElement("div");aura.className="atkfx-aura";
   aura.style.cssText=`left:${ax-S*0.64}px;top:${ay-S*0.64}px;width:${S*1.28}px;height:${S*1.28}px`;
@@ -11789,12 +11798,14 @@ async function attackFx(o){
    d.i===o.defIdx&&zel===tgtEl&&zel.classList.contains("defpos")&&!!hel;
   const dg=(isRevealDead||isDefTargetDead)?null:
    lfHoloNode(lfGhostHoloImg(d.id,d.side,d.i),"atkfx-ghost",phone);
-  if(dg)dg.style.cssText=`left:${hr.left}px;top:${hr.top}px;width:${hr.width}px;height:${hr.height}px;opacity:0`;
+  const dFit=HOLO_FIT[CARDS[d.id].img]||[1,0,0];
+  if(dg){dg.style.cssText=`left:${hr.left}px;top:${hr.top}px;width:${hr.width}px;height:${hr.height}px;opacity:0`;
+   dg.style.transformOrigin="50% 100%"}
   const shards=[];const n=phone?12:22;
   for(let k=0;k<n;k++){const sh=document.createElement("div");sh.className="atkfx-shard";
    sh.style.cssText=`left:${hr.left+hr.width*(0.22+Math.random()*0.56)}px;top:${hr.top+hr.height*(0.25+Math.random()*0.5)}px;opacity:0;background:${lfDestroyColor(d.id)};color:${lfDestroyColor(d.id)};${phone?"":"box-shadow:0 0 10px currentColor"}`;
    shards.push(sh)}
-  return{zel,hel,dg,shards,isDefTargetDead}});
+  return{zel,hel,dg,shards,isDefTargetDead,dFit}});
  /* satu kali insert: overlay + semua anak */
  if(trail)ov.appendChild(trail);
  if(aura)ov.appendChild(aura);
@@ -11874,7 +11885,7 @@ async function attackFx(o){
      dua-duanya hancur di tempat benturan. */
   if(attDestroyed)return 1;
   const u=(t-0.45)/0.55;return 1-(0.85*(u*u*u-2*u*u+u)+(-2*u*u*u+3*u*u))};
- const ghostKf=[];const STEPS=48;
+ const ghostKf=[],auraKf=[];const STEPS=48;
  for(let k=0;k<=STEPS;k++){const t=k/STEPS,r=reachAt(t);
   /* lf-kartu-sama-hancur-bersama-24des: penyerang yang hancur
      memudar sejak impact (0,45) selama 0,36 durasi — sama persis
@@ -11885,12 +11896,13 @@ async function attackFx(o){
      kartu Bos ikut gerak ke belakang): penyerang yang hancur
      memudar DI TITIK BENTURAN, tidak meluncur turun/mundur. */
   const drop=0;
-  ghostKf.push({transform:`translate(${dx*reach*r}px,${dy*reach*r+drop}px) scale(${1+(phone?0.07:0.16)*(o.stay?0.25:1)*r}) rotate(${rot*r}deg)`,
-   opacity:fade,offset:t})}
+  const atkScale=1+(phone?0.07:0.16)*(o.stay?0.25:1)*r;
+  ghostKf.push({transform:`translate(${dx*reach*r}px,${dy*reach*r+drop}px) translate(${attFit[1]}%,${attFit[2]}%) scale(${attFit[0]*atkScale}) rotate(${rot*r}deg)`,
+   opacity:fade,offset:t});
+  auraKf.push({transform:`translate(${dx*reach*r}px,${dy*reach*r+drop}px) scale(${atkScale}) rotate(${rot*r}deg)`,
+   opacity:0.75*fade,offset:t})}
  const ghostAnim=ghost?ghost.animate(ghostKf,{duration:dur,easing:"linear",fill:"both"}):null;
- if(aura)aura.animate(ghostKf.map(f=>({transform:f.transform,
-   opacity:0.75*f.opacity,offset:f.offset})),
-  {duration:dur,easing:"linear",fill:"both"});
+ if(aura)aura.animate(auraKf,{duration:dur,easing:"linear",fill:"both"});
  if(trail){const ang=Math.atan2(dy,dx);
   trail.animate([
    {transform:`rotate(${ang}rad) scaleX(0)`,opacity:0},
@@ -11946,7 +11958,7 @@ async function attackFx(o){
    [{opacity:+getComputedStyle(attHoloEl).opacity||1},{opacity:0}],
    {duration:Math.round(dur*0.36),delay:tImpact,
     easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"}))}
- deadNodes.forEach(({zel,hel,dg,shards,isDefTargetDead})=>{
+ deadNodes.forEach(({zel,hel,dg,shards,isDefTargetDead,dFit})=>{
   if(!(revealDef&&zel===tgtEl))_fadeDeadZone(zel);
   if(hel)lfTrackWaapi(hel,hel.animate(
    [{opacity:+getComputedStyle(hel).opacity||1},{opacity:0}],
@@ -11959,9 +11971,9 @@ async function attackFx(o){
      sehingga kartu target terasa ikut bergerak ke belakang saat
      diserang monster yang sama. Penyerang saja yang maju. */
   if(dg)dg.animate([
-    {transform:"translate(0,0) scale(1)",opacity:1},
-    {transform:"translate(0,0) scale(1)",opacity:.68,offset:.5},
-    {transform:"translate(0,0) scale(1)",opacity:0}],
+    {transform:`translate(${dFit[1]}%,${dFit[2]}%) scale(${dFit[0]})`,opacity:1},
+    {transform:`translate(${dFit[1]}%,${dFit[2]}%) scale(${dFit[0]})`,opacity:.68,offset:.5},
+    {transform:`translate(${dFit[1]}%,${dFit[2]}%) scale(${dFit[0]})`,opacity:0}],
    {duration:Math.round(dur*0.36),delay:tImpact,easing:"cubic-bezier(.22,1,.36,1)",fill:"forwards"});
   shards.forEach(sh=>{
    const dx=(Math.random()-0.5)*190,dy=-(34+Math.random()*72),rot=Math.round(Math.random()*420-210);
