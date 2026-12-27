@@ -225,6 +225,42 @@ async function main() {
   ck("DB pulih: cleanup berikutnya membersihkan keduanya",
     r.status === 200 && sess("sess-fail") === 0 && at("tok-fail") === 0);
 
+  // C8 final 1: pvp_active_claims yatim (match finished / hilang)
+  // disapu; claim match aktif — termasuk winner belum ter-persist
+  // (status masih active) — wajib utuh.
+  const match = (id, status) => ins(
+    `INSERT INTO pvp_matches (id,p1,p2,state,version,status,turn_user,
+       turn_deadline,created_at,updated_at) VALUES (?,?,?,'{}',1,?,1,?,?,?)`,
+    id, 11, 12, status, now + 60000, now, now);
+  match("m-active", "active");
+  match("m-finished", "finished");
+  ins("INSERT INTO pvp_active_claims VALUES (11,'m-active',?)", now);
+  ins("INSERT INTO pvp_active_claims VALUES (12,'m-finished',?)", now);
+  ins("INSERT INTO pvp_active_claims VALUES (13,'m-hilang',?)", now);
+  sql.prepare("DELETE FROM auth_attempts WHERE key LIKE 'cleanup|%'").run();
+  onRequest = await coldStart();
+  r = await call(onRequest, "config");
+  const claim = (u) =>
+    count("SELECT COUNT(*) n FROM pvp_active_claims WHERE user_id=?", u);
+  ck("pvp claim: match aktif utuh, finished/hilang disapu",
+    r.status === 200 && claim(11) === 1 && claim(12) === 0 && claim(13) === 0,
+    claim(11) + "/" + claim(12) + "/" + claim(13));
+
+  // C8 final 2: isolate hangat (tanpa cold start) tetap cleanup
+  // sesudah 1 jam; sebelum itu tidak memicu apa pun.
+  ins("INSERT INTO sessions VALUES (?,?,?)", "sess-warm", 1, now - 2 * DAY);
+  sql.prepare("DELETE FROM auth_attempts WHERE key LIKE 'cleanup|%'").run();
+  r = await call(onRequest, "config");
+  ck("isolate hangat <1 jam: belum cleanup",
+    r.status === 200 && sess("sess-warm") === 1, sess("sess-warm"));
+  const realNow = Date.now;
+  Date.now = () => realNow() + 61 * 60000;
+  try { r = await call(onRequest, "config"); }
+  finally { Date.now = realNow; }
+  ck("isolate hangat >1 jam: cleanup oportunistik berjalan",
+    r.status === 200 && sess("sess-warm") === 0 && sess("sess-active") === 1,
+    sess("sess-warm"));
+
   console.log(`\nC8 regression: ${pass} PASS, ${fail} FAIL`);
   process.exit(fail ? 1 : 0);
 }

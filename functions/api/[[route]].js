@@ -4295,6 +4295,13 @@ const MIGRATIONS = [
 ];
 
 let schemaReady = null;
+/* C8 final (27 Des): cleanup tidak boleh hanya menunggu cold
+   start — isolate hangat yang hidup >1 jam tidak pernah
+   menjalankan ensureSchemaOnce lagi. Cap waktu per-isolate ini
+   memicu cek oportunistik maks 1x/jam dari jalur request;
+   slot global di cleanupExpiredAuth tetap membatasi kerja
+   sebenarnya 1x/jam untuk semua isolate. */
+let lastCleanupCheck = Date.now();
 async function ensureSchema(db) {
   if (schemaReady) return schemaReady;
   schemaReady = ensureSchemaOnce(db).catch((e) => { schemaReady = null; throw e; });
@@ -4369,9 +4376,13 @@ async function cleanupExpiredAuth(db) {
     deck TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open',
     match_id TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)`).run();
   const now = Date.now(), DAY = 86400000, LIM = 500;
+  // ORDER BY rowid: backlog tertua dibuang dulu secara
+  // deterministik; tiap jalan mengurangi sisa tepat <=500
+  // sehingga tidak ada record yang kelaparan (starvation).
   const del = (table, cond, ...binds) => db.prepare(
     `DELETE FROM ${table} WHERE rowid IN
-       (SELECT rowid FROM ${table} WHERE ${cond} LIMIT ${LIM})`).bind(...binds);
+       (SELECT rowid FROM ${table} WHERE ${cond}
+        ORDER BY rowid LIMIT ${LIM})`).bind(...binds);
   const res = await db.batch([
     del("sessions", "expires_at <= ?", now - DAY),
     del("auth_tokens",
@@ -4387,6 +4398,14 @@ async function cleanupExpiredAuth(db) {
     del("server_leases", "expires_at <= ?", now - DAY),
     del("auth_attempts", "updated_at <= ? AND key != 'cleanup|auth-expired'",
       now - 100 * DAY),
+    // C8 final: klaim satu-match-aktif yatim. Claim hanya dibuat
+    // sesudah baris match 'active' ter-insert dan tidak pernah
+    // dibaca lagi; match selesai/hilang = claim mati (predikat
+    // sama persis dengan sapuan pra-klaim di pvpCreateMatch).
+    // Match aktif — termasuk yang winner-nya belum ter-persist
+    // finished — tidak pernah tersentuh.
+    del("pvp_active_claims",
+      "match_id NOT IN (SELECT id FROM pvp_matches WHERE status = 'active')"),
   ]);
   return res.reduce((n, r) => n + ((r.meta && r.meta.changes) || 0), 0);
 }
@@ -16612,6 +16631,15 @@ export async function onRequest(context) {
   if (!env.DB) return json({ error: "Account server is not configured yet (missing D1 binding DB)." }, 503);
   const db = env.DB;
   await ensureSchema(db);
+  // C8 final: isolate hangat >1 jam tetap memicu cleanup
+  // oportunistik (slot global 1x/jam di dalam cleanupExpiredAuth
+  // yang menentukan benar-benar jalan atau tidak). waitUntil
+  // supaya request pemicu tidak menanggung latensi batch.
+  if (Date.now() - lastCleanupCheck > 3600000) {
+    lastCleanupCheck = Date.now();
+    const p = cleanupExpiredAuth(db).catch(() => 0);
+    if (context.waitUntil) context.waitUntil(p); else await p;
+  }
   const route = (params.route || []).join("/");
   const method = request.method;
   const ip = clientIp(request);
