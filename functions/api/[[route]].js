@@ -23605,16 +23605,24 @@ export async function onRequest(context) {
         const result = { ok: true, name: plan.to, cost: plan.cost,
           free: plan.cost === 0 };
         /* Prasyarat atomik: nama belum diambil orang lain saat
-           batch jalan (dua rename bersamaan tidak dua-duanya lolos). */
+           batch jalan (dua rename bersamaan tidak dua-duanya lolos).
+           C7: CAS name_changes — plan dihitung dari snapshot, jadi
+           batch hanya boleh jalan bila hitungan ganti nama belum
+           mencapai plan.changes. Request paralel yang kalah race
+           (termasuk yang sama-sama mengklaim gratis pertama) gagal
+           di sini, bukan ikut sukses; pola sama deck-slot. */
         const nameFreeSql = `NOT EXISTS (SELECT 1 FROM users
           WHERE id != ${user.id} AND
             (lower(username) = '${to.toLowerCase()}' OR
              lower(json_extract(state, '$.name')) = '${to.toLowerCase()}'))`;
+        const casSql = `NOT EXISTS (SELECT 1 FROM gems_extras
+          WHERE user_id = ${user.id}
+            AND name_changes >= ${Number(plan.changes) || 0})`;
         const stmts = [
           econRequestDoneStmt(db, user.id, req, result,
             (plan.cost > 0
               ? `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id} AND gems >= ${plan.cost}) AND `
-              : "") + nameFreeSql),
+              : "") + nameFreeSql + " AND " + casSql),
         ];
         if (plan.cost > 0)
           stmts.push(gatedBalanceStmt(db, user.id, req, "gems", -plan.cost));
@@ -23635,6 +23643,9 @@ export async function onRequest(context) {
           await econRequestAbort(db, user.id, req);
           if (await nameTaken())
             return json({ error: "That display name is already taken." }, 409);
+          const ex2 = await gemsExtras(db, user.id);
+          if (ex2.nameChanges >= (Number(plan.changes) || 0))
+            return json({ error: "Your display name was just changed — max 1 per 7 days." }, 409);
           return json({ error: `Not enough Gems — a name change costs ${NAME_CHANGE_COST} Gems.` }, 400);
         }
         const fresh = await currentUser(db, request);
