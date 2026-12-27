@@ -5116,6 +5116,67 @@ async function claimStepUpSlot(db, userId) {
     ? key : null;
 }
 
+/* C6 (27 Des): endpoint publik mahal tanpa rate limit/cache.
+   pool/status = 6 RPC, nft-migrate/status = 22 RPC, leaderboard/
+   config/holder-pool/profile = query D1 berulang, respons no-store:
+   bot tanpa akun bisa membakar kuota RPC/Worker/D1 gratis.
+   Perlindungan terkecil yang aman, pola cache memori isolate yang
+   sama seperti chartCache/HOLDER_TIER_CACHE:
+   - cache singkat HANYA data publik identik untuk semua pemanggil
+     (holder-pool login dan profile 404 tidak pernah ter-cache);
+   - rate limit per-IP di memori isolate (tanpa tulis D1 per
+     request publik, yang justru menambah beban yang dilindungi);
+   - burst konkuren saat cache kosong digabung jadi satu load;
+   - error loader tidak ter-cache, request berikut mencoba lagi.
+   Batas longgar untuk NAT/polling UI normal: pool/status 60/menit
+   cache 15 dtk, nft-migrate/status 30/menit cache 30 dtk,
+   leaderboard/config/holder-pool/profile 120/menit, cache
+   leaderboard/config/holder-pool-anon 15 dtk, profile 30 dtk.
+   Catatan jujur: memori per-isolate, bukan global; rotasi IP tetap
+   dilayani cache isolate yang sama, isolate baru load sekali. */
+const PUBLIC_CACHE = new Map(); // key -> {at, value, pending}
+const PUBLIC_RATE = new Map();  // bucket|ip -> {start, count}
+function publicRateOk(bucket, ip, max, windowMs = 60000) {
+  const now = Date.now(), key = bucket + "|" + ip;
+  let row = PUBLIC_RATE.get(key);
+  if (!row || now - row.start >= windowMs) {
+    if (PUBLIC_RATE.size > 5000)
+      for (const [k, v] of PUBLIC_RATE)
+        if (now - v.start >= windowMs) PUBLIC_RATE.delete(k);
+    row = { start: now, count: 0 };
+    PUBLIC_RATE.set(key, row);
+  }
+  row.count++;
+  return row.count <= max;
+}
+function publicRate429() {
+  return json({ error: "Too many requests. Try again in a minute." },
+    429, { "retry-after": "60" });
+}
+async function cachedPublic(key, ttlMs, loader, cacheIf) {
+  const now = Date.now(), hit = PUBLIC_CACHE.get(key);
+  if (hit && hit.value !== undefined && now - hit.at < ttlMs)
+    return hit.value;
+  if (hit && hit.pending) return hit.pending;
+  const pending = (async () => {
+    const value = await loader();
+    if (!cacheIf || cacheIf(value))
+      PUBLIC_CACHE.set(key, { at: Date.now(), value });
+    else if (PUBLIC_CACHE.get(key) &&
+             PUBLIC_CACHE.get(key).pending === pending)
+      PUBLIC_CACHE.delete(key);
+    return value;
+  })();
+  PUBLIC_CACHE.set(key, { at: hit ? hit.at : 0,
+    value: hit ? hit.value : undefined, pending });
+  try { return await pending; }
+  catch (e) {
+    const cur = PUBLIC_CACHE.get(key);
+    if (cur && cur.pending === pending) PUBLIC_CACHE.delete(key);
+    throw e;
+  }
+}
+
 /* ---------- state validation ---------- */
 const NUM_FIELDS = {
   gems: 10000000, coin: 10000000, token: 100000000,
@@ -16555,7 +16616,8 @@ export async function onRequest(context) {
     if (pvpRes) return pvpRes;
 
     if (route === "pool/status" && method === "GET") {
-      return json(await poolStatus());
+      if (!publicRateOk("poolstatus", ip, 60)) return publicRate429();
+      return json(await cachedPublic("pool/status", 15000, poolStatus));
     }
 
     if (route === "register" && method === "POST") {
@@ -17235,6 +17297,8 @@ export async function onRequest(context) {
     }
 
     if (route === "config" && method === "GET") {
+      if (!publicRateOk("config", ip, 120)) return publicRate429();
+      return json(await cachedPublic("config", 15000, async () => {
       const cfg = publicConfig();
       cfg.predFeeds = predFeedStatus(); /* boolean saja, secret tidak pernah keluar */
       cfg.emailProviderConfigured = emailProviderConfigured();
@@ -17250,12 +17314,19 @@ export async function onRequest(context) {
       if (pool) cfg.aegisEcosystemPool = {
         cap: pool.cap_tenths / 10, issued: pool.issued_tenths / 10,
         remaining: (pool.cap_tenths - pool.issued_tenths) / 10 };
-      return json(cfg);
+      return cfg;
+      }));
     }
 
     if (route === "holder-pool" && method === "GET") {
+      if (!publicRateOk("holderpool", ip, 120)) return publicRate429();
       const user = await currentUser(db, request);
-      return json({ ok: true, holderPool: await holderPoolStatus(db, user) });
+      /* C6: hanya respons anon (me=null, identik untuk semua) yang
+         boleh ter-cache; respons login memuat data per-pengguna. */
+      const holderPool = user ? await holderPoolStatus(db, user)
+        : await cachedPublic("holder-pool", 15000,
+            () => holderPoolStatus(db, null));
+      return json({ ok: true, holderPool });
     }
 
     if (route === "holder-pool/claim" && method === "POST") {
@@ -19361,6 +19432,15 @@ export async function onRequest(context) {
        verifies the mined tx and swaps the collection record.
        Legacy mint issuance is frozen: every new voucher is v2. */
     if (route === "nft-migrate/status" && method === "GET") {
+      if (!publicRateOk("nftmigratestatus", ip, 30)) return publicRate429();
+      try {
+        return json(await cachedPublic("nft-migrate/status", 30000,
+          () => nftMigrateStatus()));
+      } catch (e) {
+        return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502);
+      }
+    }
+    async function nftMigrateStatus() {
       const cards = [...ALL_UR_CARDS, ...FUSION_CARDS];
       const encodeCard = (cardId) => {
         const bytes = enc.encode(cardId);
@@ -19387,13 +19467,13 @@ export async function onRequest(context) {
             migrationRemaining: Math.max(0, n(2) - n(4)) };
         });
       } catch (e) {
-        return json({ error: "Could not reach the LiteForge RPC. Try again." }, 502);
+        throw e; // C6: kegagalan RPC tidak boleh ter-cache sebagai 502
       }
-      return json({ ok: true, block, chainId: CHAIN_ID,
+      return { ok: true, block, chainId: CHAIN_ID,
         nftV2ContractAddress: NFT_V2_CONTRACT_ADDRESS,
         nftLitvmContractAddress: NFT_LITVM_CONTRACT_ADDRESS,
         safeAddress: NFT_V2_SAFE_ADDRESS, legacyMintFrozen: true,
-        legacyContracts: LEGACY_NFT_CONTRACTS, reserve });
+        legacyContracts: LEGACY_NFT_CONTRACTS, reserve };
     }
 
     if (route === "nft-migrate/confirm" && method === "POST") {
@@ -20556,6 +20636,8 @@ export async function onRequest(context) {
     }
 
     if (route === "leaderboard" && method === "GET") {
+      if (!publicRateOk("leaderboard", ip, 120)) return publicRate429();
+      return json(await cachedPublic("leaderboard", 15000, async () => {
       const rows = await db.prepare(
         `SELECT u.username AS username,
                 json_extract(u.state, '$.name') AS disp,
@@ -20567,7 +20649,7 @@ export async function onRequest(context) {
                 e.rp, e.wins, e.losses
          FROM economy e JOIN users u ON u.id = e.user_id
          ORDER BY e.rp DESC, e.wins DESC LIMIT 25`).all().catch(() => ({ results: [] }));
-      return json({ players: (rows.results || []).map((r) => {
+      return { players: (rows.results || []).map((r) => {
         const persona = lbPersona(r.username);
         return {
         name: persona ? persona.name
@@ -20579,18 +20661,25 @@ export async function onRequest(context) {
           : PROFILE_BORDER_IDS.includes(r.border) ? r.border : null,
         frame: COSMETICS[r.frame] && COSMETICS[r.frame].cat === "frame"
           ? r.frame : null,
-        rp: r.rp, wins: r.wins, losses: r.losses }; }) });
+        rp: r.rp, wins: r.wins, losses: r.losses }; }) };
+      }));
     }
 
     /* Profil publik pemain (Bos 20 Des): hanya statistik aman.
        TIDAK PERNAH email/password/saldo Coin-Gems-AEGIS/state mentah.
        Wallet hanya dipendekkan. Tamu boleh melihat. */
     if (route === "profile" && method === "GET") {
+      if (!publicRateOk("profile", ip, 120)) return publicRate429();
       const unameRaw = String(new URL(request.url).searchParams.get("u") || "");
       const uname = LEGACY_PERSONA_NAME[unameRaw] || unameRaw;
+      /* C6: profil publik identik untuk semua pemanggil (handler
+         tidak membaca sesi), jadi aman ter-cache per username;
+         404 tidak ter-cache supaya akun baru langsung terlihat. */
+      const profRes = await cachedPublic(
+        "profile|" + uname.toLowerCase(), 30000, async () => {
       if (PERSONA_NAMES.includes(uname) || PERSONA_EXTRA_HANDLES.includes(uname)) {
         const prof = personaProfile(uname, 300 + (lbHash(uname) % 700));
-        return json({ profile: { username: uname, avatar: prof.avatar,
+        return { status: 200, body: { profile: { username: uname, avatar: prof.avatar,
           border: prof.border, frame: null,
           profileBackground: prof.profileBackground, level: prof.level,
           xpInLevel: lbHash(uname + "#xp") % 1000, rp: prof.rp,
@@ -20600,16 +20689,16 @@ export async function onRequest(context) {
           collectionTotal: prof.collectionKinds * 2,
           fusionOwned: prof.fusionOwned, nftCount: prof.nftCount,
           showcase: prof.showcase, wallet: null,
-          joinedAt: Date.now() - (30 + lbHash(uname) % 120) * 86400000 } });
+          joinedAt: Date.now() - (30 + lbHash(uname) % 120) * 86400000 } } };
       }
       if (!/^[A-Za-z0-9_]{3,16}$/.test(uname))
-        return json({ error: "Player not found." }, 404);
+        return { status: 404, body: { error: "Player not found." } };
       const row = await db.prepare(
         `SELECT u.id, u.username, u.state, u.created_at,
                 e.rp, e.wins, e.losses, e.story
          FROM users u LEFT JOIN economy e ON e.user_id = u.id
          WHERE u.username = ? COLLATE NOCASE`).bind(uname).first();
-      if (!row) return json({ error: "Player not found." }, 404);
+      if (!row) return { status: 404, body: { error: "Player not found." } };
       let st = {};
       try { st = JSON.parse(row.state || "{}"); } catch (e) { st = {}; }
       const avatar = publicAvatarValue(st.avatar) || "assets/hero.webp";
@@ -20664,7 +20753,7 @@ export async function onRequest(context) {
       const profileBackground = equippedCos.profilebg || null;
       const frame = equippedCos.frame || null;
       const persona = lbPersona(row.username);
-      return json({ profile: {
+      return { status: 200, body: { profile: {
         username: persona ? persona.name : row.username,
         avatar: persona ? persona.avatar : avatar,
         border: persona ? persona.border : border, frame,
@@ -20688,7 +20777,9 @@ export async function onRequest(context) {
         wallet: persona ? null
           : addr ? addr.slice(0, 6) + "…" + addr.slice(-4) : null,
         joinedAt: row.created_at,
-      } });
+      } } };
+      }, (v) => v && v.status === 200);
+      return json(profRes.body, profRes.status);
     }
 
     /* ---------- LIVE PREDICTION MARKETS ---------- */
