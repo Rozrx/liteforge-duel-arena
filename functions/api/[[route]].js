@@ -9942,7 +9942,7 @@ const PVP_CARDS = {
   silverchaindecree:["trap",0,0,0,"counter",0,"Silverchain Decree"],
   arenacollapse:["trap",0,0,0,"fieldcounter",0,"Arena Collapse"],
   silverchainveil:["trap",0,0,0,"handtrap",0,"Silverchain Veil"],
-  skylinechainrunner:["monster",6,2350,1900,null,0,"LITVM Mascot, Skyline Chain Runner"],
+  skylinechainrunner:["monster",6,2350,1900,null,0,"Silverchain Skyline Runner"],
   anchorchainhauler:["monster",4,1900,1500,null,0,"LITVM Mascot, Anchorchain Hauler"],
   embercircuitrunner:["monster",4,1800,1400,"burn",0,"LITVM Mascot, Ember Circuit Runner"],
   pocketsproutkeeper:["monster",3,1600,1200,"heal",0,"LITVM Mascot, Pocket Sprout Keeper"],

@@ -95,7 +95,7 @@ try {
     preview.after.w > preview.before.w * 1.14 && preview.after.h > preview.before.h * 1.14 &&
     Math.abs(preview.after.bottom - preview.before.bottom) < 7 &&
     JSON.stringify(preview.fit) === JSON.stringify([0.9, 0, 4.49]) &&
-    runner.name === "Skyline Chain Runner" && !preview.overflow,
+    runner.name === "Silverchain Skyline Runner" && !preview.overflow,
     JSON.stringify(preview));
   shot = await cdp("Page.captureScreenshot", { format: "png" });
   writeFileSync("shots-hologram-besar-satu-satu-25des/preview-04-runner-besar-meja-hp390.png",

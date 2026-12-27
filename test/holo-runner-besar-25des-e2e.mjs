@@ -70,7 +70,7 @@ try {
     Math.abs(m[0] - 1.05) < 0.001 && Math.abs(m[3] - 1.05) < 0.001,
     runner.transform);
   ck("Runner nameplate benar, tanpa overflow",
-    runner.name === "Skyline Chain Runner" && !runner.overflow, JSON.stringify(runner));
+    runner.name === "Silverchain Skyline Runner" && !runner.overflow, JSON.stringify(runner));
   let shot = await cdp("Page.captureScreenshot", { format: "png" });
   writeFileSync("shots-hologram-besar-satu-satu-25des/runner-besar-terpasang-hp390.png",
     Buffer.from(shot.result.data, "base64"));
