@@ -4599,8 +4599,7 @@ async function buyAegisCoin(){lfMarkBusy();
 let lfZkShopBusy=false;
 function lfZkCfg(product){
  const z=(LF_CFG&&LF_CFG.zkltcShop)||{};
- if(product==="premium_pack")return{price:"0.0001",dailyCap:10,cards:3,...(z.premiumPack||{})};
- if(product==="premium_box")return{price:"0.001",dailyCap:1,cards:30,...(z.premiumBox||{})};
+ /* Premium zkLTC dihapus (Bos 27 Des): zkLTC shop hanya AEGIS. */
  return{price:"0.001",dailyCap:200,amount:100,...(z.aegis||{})};
 }
 async function lfEnsureLinkedWallet(what){
@@ -4646,14 +4645,10 @@ function lfShowZkPackReveal(d,series,n){
 async function buyZkltcShop(product,series){
  if(lfZkShopBusy){toast("Purchase in progress — please wait");return}
  const cfg=lfZkCfg(product);
- const isPack=product!=="aegis";
- const n=product==="premium_box"?10:1;
- const what=product==="premium_pack"
-   ?"Premium Pack (3 cards) — "+PACKS[series].name
-   :product==="premium_box"
-   ?"Premium Box (30 cards) — "+PACKS[series].name
-   :"100 $AEGIS";
- if(!(await lfEnsureLinkedWallet(isPack?"buy premium packs with zkLTC":"buy AEGIS with zkLTC")))return;
+ const isPack=false;
+ const n=1;
+ const what="100 $AEGIS";
+ if(!(await lfEnsureLinkedWallet("buy AEGIS with zkLTC")))return;
  await loadLfConfig();
  const treasury=(LF_CFG.zkltcShop&&LF_CFG.zkltcShop.treasury)||"the game treasury";
  const capTxt=product==="aegis"?"max 200 $AEGIS/day"
@@ -5078,7 +5073,7 @@ function renderShop(){
  }else if(S.shopTab==="item"){
   body=cosmeticsShopHTML();
  }else if(S.shopTab==="special"){
-  body=`<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg></span><div><div class="secname">Special</div><div class="secsub">Ultra Rare chase cards · UR 2% · SR 25% · R 73%</div></div></div>
+  body=`<div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 17.5 1.6-9 4.4 3.8L12 5l2.5 7.3 4.4-3.8 1.6 9Z"/><path d="M4.5 20.5h15"/><path d="m12 11 .8 1.7 1.9.3-1.4 1.3.35 1.9L12 15.3l-1.65.9.35-1.9L9.3 13l1.9-.3Z" fill="currentColor" stroke="none"/></svg></span><div><div class="secname">Special</div><div class="secsub">Ultra Rare chase cards · UR 5% · SR 30% · R 65%</div></div></div>
    <div class="shopcards">${mascotFirstIds(Object.keys(CARDS).filter(id=>CARDS[id].rar==="UR")).map(id=>`
      <div class="cell ${S.owned[id]?"":"unowned"}" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(id)]))}">${S.owned[id]?`<span class="ownbadge">×${S.owned[id]}</span>`:""}${cardHTML(id,{small:true})}</div>`).join("")}</div>
    <div class="panel premium"><h3>◈ Ultra Rare — The Only NFT Tier</h3><p>UR NFT are 3 per series pack, and 4 in LITVM Mascot including Silverchain Vanguard, full-art action artwork, animated foil and effects, numbered token. Booster Box (${NFT_BOX_PRICE} zkLTC) is 100% NFT, Single Pack only ${NFT_PACK_ODDS}%, direct buy ${NFT_DIRECT_PRICE} zkLTC (50% of box) at ${NFT_DIRECT_ODDS}% rate.</p>
@@ -5086,38 +5081,36 @@ function renderShop(){
  }else{
   const bp=PACKS[S.banner];
   const boxProd=([k,pk])=>`<div class="product boxprod" data-lf-style="--acc:${pk.acc}">
-       <div class="stage"><div class="boosterbox" data-lf-onclick="h100" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" role="button" aria-label="Open ${pk.name} booster box">${boxFace(pk,"15 CARDS","IN EVERY BOX","TRADING CARD GAME")}</div></div>
+       <div class="stage"><div class="boosterbox" data-lf-onclick="h100" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" role="button" aria-label="Open ${pk.name} booster box">${boxFace(pk,"12–18 CARDS","RANDOM BOX","TRADING CARD GAME")}</div></div>
        <div class="nameplate2">${pk.name}<small>Booster Box</small></div>
-       <div class="metachips oneline"><span>15 Cards · SR+ guaranteed</span></div>
+       <div class="metachips oneline"><span>12–18 Cards · random · UR 5%</span></div>
        <button class="pricebtn gold" data-lf-onclick="h100" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}"><span class="coinic">C</span> 100 Coin</button>
        ${S.coin<100?`<div class="needmore">Need ${100-S.coin} more Coin — win duels or exchange Gems!</div>`:""}
      </div>`;
   const packProd=([k,pk])=>`<div class="product packprod" data-lf-style="--acc:${pk.acc}">
        <div class="stage"><div class="foilpack" data-lf-onclick="h101" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" role="button" aria-label="Open ${pk.name} single pack">${packFace(pk,"TRADING CARD GAME")}</div></div>
        <div class="nameplate2">${pk.name}<small>Single Pack</small></div>
-       <div class="metachips oneline"><span>3 Cards · UR 2% · SR 25%</span></div>
+       <div class="metachips oneline"><span>3 Cards · UR 5% · SR 30%</span></div>
        <div class="packqty"><span>Qty packs</span><input id="packqty-${k}" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" aria-label="Quantity of ${pk.name} single packs" data-lf-oninput="h102" data-lf-args-input="${encodeURIComponent(JSON.stringify([String(k)]))}"><span>1–10</span></div>
-       <button class="pricebtn gold" id="pricebtn-pack-${k}" data-lf-onclick="h101" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}"><span class="coinic">C</span> 17 Coin</button>
-       ${S.coin<17?`<div class="needmore">Need ${17-S.coin} more Coin — win duels or exchange Gems!</div>`:""}
+       <button class="pricebtn gold" id="pricebtn-pack-${k}" data-lf-onclick="h101" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}"><span class="coinic">C</span> 15 Coin</button>
+       ${S.coin<15?`<div class="needmore">Need ${15-S.coin} more Coin — win duels or exchange Gems!</div>`:""}
      </div>`;
   const premPackProd=([k,pk])=>`
    <div class="product packprod" data-lf-style="--acc:#f0b93e">
     <div class="stage"><div class="foilpack" data-lf-onclick="h103" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" role="button" aria-label="Open ${pk.name} premium pack">${packFace(pk,"PREMIUM PACK")}</div></div>
     <div class="nameplate2">${pk.name}<small>Premium Pack · Coin + AEGIS</small></div>
-    <div class="metachips oneline"><span>3 Cards · UR 15% · SR 45%</span></div>
+    <div class="metachips oneline"><span>3 Cards · UR 10% · SR 45%</span></div>
     <div class="packqty"><span>Qty packs</span><input id="prempackqty-${k}" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" aria-label="Quantity of ${pk.name} premium packs" data-lf-oninput="h104" data-lf-args-input="${encodeURIComponent(JSON.stringify([String(k)]))}"><span>1–10</span></div>
-    <button class="pricebtn gold premprice" id="pricebtn-prempack-${k}" data-lf-onclick="h103" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Pack for 20 Coin plus 3 AEGIS"><span class="premline"><span class="coinic">C</span> 20 Coin +</span><span class="premline">${AEGIS_IC} 3 AEGIS</span></button>
-    <button class="pricebtn violet zkpricebtn" data-lf-onclick="h105" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Pack for 0.0001 zkLTC, max 10 per day">0.0001 zkLTC</button>
-    ${S.coin<20?`<div class="needmore">Need ${20-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<3?`<div class="needmore">Need ${fmtLedgerAegis(3-S.token)} more AEGIS — exchange Coin in Exchange!</div>`:""}
+    <button class="pricebtn gold premprice" id="pricebtn-prempack-${k}" data-lf-onclick="h103" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Pack for 25 Coin plus 5 AEGIS"><span class="premline"><span class="coinic">C</span> 25 Coin +</span><span class="premline">${AEGIS_IC} 5 AEGIS</span></button>
+    ${S.coin<25?`<div class="needmore">Need ${25-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<5?`<div class="needmore">Need ${fmtLedgerAegis(5-S.token)} more AEGIS — exchange Coin in Exchange!</div>`:""}
    </div>`;
   const premBoxProd=([k,pk])=>`
    <div class="product boxprod" data-lf-style="--acc:#f0b93e">
-    <div class="stage"><div class="boosterbox" data-lf-onclick="h106" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" role="button" aria-label="Open ${pk.name} premium box">${boxFace(pk,"30 CARDS","PREMIUM BOX","1 UR GUARANTEED")}</div></div>
+    <div class="stage"><div class="boosterbox" data-lf-onclick="h106" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" role="button" aria-label="Open ${pk.name} premium box">${boxFace(pk,"15 CARDS","PREMIUM BOX","1 UR GUARANTEED")}</div></div>
     <div class="nameplate2">${pk.name}<small>Premium Box · Coin + AEGIS</small></div>
-    <div class="metachips oneline"><span>30 Cards · 1 UR guaranteed</span></div>
-    <button class="pricebtn gold premprice" data-lf-onclick="h106" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Box for 130 Coin plus 18 AEGIS"><span class="premline"><span class="coinic">C</span> 130 Coin +</span><span class="premline">${AEGIS_IC} 18 AEGIS</span></button>
-    <button class="pricebtn violet zkpricebtn" data-lf-onclick="h107" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Box for 0.001 zkLTC, max 1 per day">0.001 zkLTC</button>
-    ${S.coin<130?`<div class="needmore">Need ${130-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<18?`<div class="needmore">Need ${fmtLedgerAegis(18-S.token)} more AEGIS — exchange Coin in Exchange!</div>`:""}
+    <div class="metachips oneline"><span>15 Cards · 1 UR guaranteed</span></div>
+    <button class="pricebtn gold premprice" data-lf-onclick="h106" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="Buy ${pk.name} Premium Box for 150 Coin plus 30 AEGIS"><span class="premline"><span class="coinic">C</span> 150 Coin +</span><span class="premline">${AEGIS_IC} 30 AEGIS</span></button>
+    ${S.coin<150?`<div class="needmore">Need ${150-S.coin} more Coin — win duels or exchange Gems!</div>`:S.token<30?`<div class="needmore">Need ${fmtLedgerAegis(30-S.token)} more AEGIS — exchange Coin in Exchange!</div>`:""}
    </div>`;
   body=`
   <div class="herobanner" data-lf-style="--acc:${bp.acc}">
@@ -5126,33 +5119,33 @@ function renderShop(){
       <div class="hb-pack">${bp.tag}</div>
       <div class="hb-title">Get Rare<br>Cards!</div>
       <div class="hb-sub">${bp.name} — power up your deck!</div>
-      <div class="hb-chips"><span>UR 2%</span><span>SR 25%</span><span>R 73%</span><span>★ ${cardShortName(CARDS[bp.chase])}</span></div>
+      <div class="hb-chips"><span>UR 5%</span><span>SR 30%</span><span>R 65%</span><span>★ ${cardShortName(CARDS[bp.chase])}</span></div>
       <button class="hb-btn" data-lf-onclick="h108">Shop Now »</button>
     </div>
     <div class="hb-cards" data-lf-onclick="h93" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(bp.chase)]))}">${cardHTML(bp.chase,{small:true})}</div>
     <div class="hb-dots">${Object.keys(PACKS).map(k=>`<button class="${S.banner===k?"on":""}" data-lf-onclick="h109" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-label="${PACKS[k].name}"></button>`).join("")}</div>
   </div>
-  ${(()=>{const pt=S.gachaPity||{counter:0,limit:30,remaining:30,due:false};
-    const c=Math.min(pt.limit||30,Math.max(0,pt.counter||0)),lim=pt.limit||30;
+  ${(()=>{const pt=S.gachaPity||{counter:0,limit:45,remaining:45,due:false};
+    const c=Math.min(pt.limit||45,Math.max(0,pt.counter||0)),lim=pt.limit||45;
     return `<div class="pitypanel${pt.due?" due":""}" role="status" aria-label="UR pity ${c} of ${lim}">
-     <div class="pitytop"><b>★ UR Pity</b><span>${c} / ${lim} packs</span></div>
+     <div class="pitytop"><b>★ UR Pity</b><span>${c} / ${lim} cards</span></div>
      <div class="pitybar"><i data-lf-style="width:${Math.round(c/lim*100)}%"></i></div>
-     <div class="pitysub">${pt.due?"<b>Next pack/box: UR GUARANTEED!</b>":`${lim-c} more packs without a UR, then the next one guarantees a UR.`} Box counts as 10 · any UR resets · NFT Gacha not included.</div>
+     <div class="pitysub">${pt.due?"<b>Next pack/box: UR GUARANTEED!</b>":`${lim-c} more cards without a UR, then the next opening guarantees a UR.`} Counted per card · any UR resets · NFT Gacha not included.</div>
     </div>`})()}
   <div class="shopsec2" id="boxsec"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 7v10l-8 4-8-4V7Z"/><path d="M4 7l8 4 8-4M12 11v10"/><path d="m12 6.2.7 1.5 1.6.2-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.2Z" fill="currentColor" stroke="none"/></svg></span>
-    <div><div class="secname">Booster Box</div><div class="secsub">15 cards · SR+ guaranteed · Qty 10 packs = this Box price</div></div>
-    <span class="ribbon">SR+ GUARANTEED</span></div>
+    <div><div class="secname">Booster Box</div><div class="secsub">12–18 random cards · UR 5% · Qty 10 packs = this Box</div></div>
+    <span class="ribbon">RANDOM 12–18</span></div>
   <div class="products">${Object.entries(PACKS).map(boxProd).join("")}</div>
   <div class="shopsec2"><span class="secic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 7.5h12M9.5 17.5h5"/><path d="m12 9.2.9 1.9 2.1.3-1.5 1.5.35 2.1L12 14l-1.85 1 .35-2.1L9 11.4l2.1-.3Z" fill="currentColor" stroke="none"/></svg></span>
-    <div><div class="secname">Single Pack</div><div class="secsub">3 cards · UR 2% · SR 25% · Qty 10 = Box (100 Coin, 15 cards)</div></div>
+    <div><div class="secname">Single Pack</div><div class="secsub">3 cards · UR 5% · SR 30% · Qty 10 = Box (100 Coin, 12–18 cards)</div></div>
     <span class="urchance">★ UR CARD<br>CHANCE!</span></div>
   <div class="products">${Object.entries(PACKS).map(packProd).join("")}</div>
   <div class="shopsec2 premsec"><span class="secic"><img class="cursecic" src="assets/coin-logo.webp" alt="Coin"></span>
-    <div><div class="secname">Premium Gacha — Coin + AEGIS or zkLTC</div><div class="secsub">UR 15% · SR 45% · Box: 1 UR guaranteed · AEGIS spent: 20% burned, 60% treasury, 20% Holder Pool · zkLTC caps apply</div></div>
-    <span class="urchance">★ UR 15%<br>PREMIUM!</span></div>
-  <div class="shopsec premsec"><span>Premium Box — all series</span><small>130 Coin + 18 AEGIS or 0.001 zkLTC (max 1/day) · 30 cards · 1 UR guaranteed</small></div>
+    <div><div class="secname">Premium Gacha — Coin + AEGIS</div><div class="secsub">UR 10% · SR 45% · Box: 15 cards, 1 UR guaranteed · max 10 Packs or 1 Box/day · AEGIS spent: 20% burned, 60% treasury, 20% Holder Pool</div></div>
+    <span class="urchance">★ UR 10%<br>PREMIUM!</span></div>
+  <div class="shopsec premsec"><span>Premium Box — all series</span><small>150 Coin + 30 AEGIS · 15 cards · 1 UR guaranteed · counts as full daily Premium cap</small></div>
   <div class="products">${Object.entries(PACKS).map(premBoxProd).join("")}</div>
-  <div class="shopsec premsec"><span>Premium Pack — all series</span><small>20 Coin + 3 AEGIS or 0.0001 zkLTC (max 10/day) · 3 cards · UR 15% · SR 45%</small></div>
+  <div class="shopsec premsec"><span>Premium Pack — all series</span><small>25 Coin + 5 AEGIS · 3 cards · UR 10% · SR 45% · max 10/day</small></div>
   <div class="products">${Object.entries(PACKS).map(premPackProd).join("")}</div>
   <button class="nftlink" data-lf-onclick="h110"><span>◈ NFT Gacha — Box 100% NFT · Fusion 10%</span><span>›</span></button>
   ${(()=>{const o=fusionOddsText();return `<div class="panel premium shopfusion"><h3>◈ Ordinary Fusion Cards — Extra Deck</h3>
@@ -5189,7 +5182,7 @@ function rollCard(pack,guaranteeSR,queue,premium){
  /* Display-only legacy helper; real Coin pack results are rolled
     by the server. Shop packs never contain Fusion (Bos 20 Des). */
  const pool=BASE_CARD_IDS.filter(id=>CARDS[id].pack===pack);
- let r=Math.random()*100,rar=premium?(r<15?"UR":r<60?"SR":"R"):(r<2?"UR":r<27?"SR":"R");
+ let r=Math.random()*100,rar=premium?(r<10?"UR":r<55?"SR":"R"):(r<5?"UR":r<35?"SR":"R");
  if(guaranteeSR==="UR")rar="UR";
  else if(guaranteeSR&&rar==="R")rar="SR";
  let opts=pool.filter(id=>CARDS[id].rar===rar);
@@ -5222,8 +5215,8 @@ let buyPackBusy=false;
 function packQtyLabel(k,premium){const inp=document.getElementById((premium?"prempackqty-":"packqty-")+k);
  const btn=document.getElementById((premium?"pricebtn-prempack-":"pricebtn-pack-")+k);if(!inp||!btn)return;
  let q=Math.floor(Number(inp.value));if(!(q>=1))q=1;if(q>10)q=10;
- const cost=q===10?(premium?130:100):(premium?20:17)*q;
- const aeg=q===10?(premium?18:0):(premium?3:0)*q;
+ const cost=q===10?(premium?150:100):(premium?25:15)*q;
+ const aeg=q===10?(premium?30:0):(premium?5:0)*q;
  btn.innerHTML=premium?'<span class="premline"><span class="coinic">C</span> '+cost+' Coin +</span><span class="premline">'+AEGIS_IC+' '+aeg+' AEGIS</span>':'<span class="coinic">C</span> '+cost+' Coin'}
 async function buyPack(pack,n,premium){
  if(n===1){const inp=document.getElementById((premium?"prempackqty-":"packqty-")+pack);
@@ -5234,8 +5227,8 @@ async function buyPack(pack,n,premium){
  if(buyPackBusy){toast("Purchase in progress — please wait");return}
  /* lf-premium-coin-aegis (Bos 20 Des): premium = Coin + AEGIS sekaligus,
     biasa Coin saja. Server yang memutuskan; ini hanya label/cek awal. */
- const cost=n===10?(premium?130:100):(premium?20:17)*n;
- const aegisCost=n===10?(premium?18:0):(premium?3:0)*n;
+ const cost=n===10?(premium?150:100):(premium?25:15)*n;
+ const aegisCost=n===10?(premium?30:0):(premium?5:0)*n;
  const priceTxt=cost+" Coin"+(aegisCost?" + "+aegisCost+" AEGIS":"");
  if(S.coin<cost){
   toast("Not enough Coin: "+(premium?(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; ":"")+"need "+cost+" Coin, you have "+S.coin+". Win Casual/Ranked duels (+3 Coin; Arena +2), claim the daily mission chest, or exchange Gems in Exchange.",6000);
@@ -5244,7 +5237,7 @@ async function buyPack(pack,n,premium){
   toast("Not enough AEGIS: "+(n===10?"Premium Box":"Premium Pack")+" costs "+priceTxt+"; you have "+fmtLedgerAegis(S.token)+" AEGIS. Exchange Coin for AEGIS in Exchange (50 Coin = 8 AEGIS, max "+lfExchangeTierCaps().buyAegis+"/day).",6000);
   sfx("error");return}
  const pityDue=S.gachaPity&&S.gachaPity.due;
- if(!(await lfConfirm("Buy "+(premium?"Premium ":"")+(n===10?"Booster Box ("+(premium?"30":"15")+" cards)":n+" Single Pack"+(n>1?"s":"")+" ("+(3*n)+" cards)")+" — "+PACKS[pack].name+" — for "+priceTxt+"?\nBalance after: "+(S.coin-cost)+" Coin"+(aegisCost?" · "+fmtLedgerAegis(S.token-aegisCost)+" AEGIS":"")+"."+(aegisCost?"\nAEGIS spent: 20% burned, 60% treasury, 20% Holder Pool.":"")+(pityDue?"\n★ UR PITY: this opening guarantees a UR!":""),"BUY · "+priceTxt.toUpperCase())))return;
+ if(!(await lfConfirm("Buy "+(premium?"Premium ":"")+(n===10?"Booster Box ("+(premium?"15":"12–18 random")+" cards)":n+" Single Pack"+(n>1?"s":"")+" ("+(3*n)+" cards)")+" — "+PACKS[pack].name+" — for "+priceTxt+"?\nBalance after: "+(S.coin-cost)+" Coin"+(aegisCost?" · "+fmtLedgerAegis(S.token-aegisCost)+" AEGIS":"")+"."+(aegisCost?"\nAEGIS spent: 20% burned, 60% treasury, 20% Holder Pool.":"")+(pityDue?"\n★ UR PITY: this opening guarantees a UR!":""),"BUY · "+priceTxt.toUpperCase())))return;
  buyPackBusy=true;lfMarkBusy();toast("Processing purchase…");
  let d;try{d=await lfEcon("/api/econ/pack",{pack,n,premium:!!premium})}
  catch(e){buyPackBusy=false;toast("Purchase failed: "+e.message,6000);sfx("error");renderShop();return}
@@ -5263,7 +5256,7 @@ function showPackReveal(pack,n,premium,cards){
  packIdx=0;
  const p=PACKS[pack];
  $("#packstage").innerHTML=n===10
-  ?revealBoxHTML(p,premium?"30 CARDS":"15 CARDS",premium?"PREMIUM BOX":"IN EVERY BOX",premium?"1 UR GUARANTEED":"SR+ GUARANTEED",premium?"#f0b93e":p.acc,false)
+  ?revealBoxHTML(p,(cards||[]).length+" CARDS",premium?"PREMIUM BOX":"RANDOM BOX",premium?"1 UR GUARANTEED":"UR 5% · SR 30%",premium?"#f0b93e":p.acc,false)
   :revealPackHTML(p,premium?"PREMIUM PACK":"TRADING CARD GAME",premium?"#f0b93e":p.acc,false);
  $("#packstage").classList.remove("fanmode","finalmode");
  $("#packacts").innerHTML="";
@@ -13456,7 +13449,7 @@ async function renderTournament(){
      const kind=btn.dataset.tourneyClaim,prize=btn.dataset.prize;
      const claimed=await pvpApi("/api/pvp/tournament/claim","POST",{kind});
      if(typeof lfSave==="function")await lfSave(true);
-     const bal=(kind==="zkltc"||kind==="king")?" Prize zkLTC balance: "+(S.zkltcBalance||0)+" zkLTC — usable for Tournament entry + Premium Pack/Box."
+     const bal=(kind==="zkltc"||kind==="king")?" Prize zkLTC balance: "+(S.zkltcBalance||0)+" zkLTC — usable for Tournament entry, NFT Gacha and AEGIS."
       :kind==="aegis"?" AEGIS balance: "+fmtLedgerAegis(S.token)+" AEGIS."
       :" Gems balance: "+(S.gems||0).toLocaleString("en-US")+" Gems.";
      btn.textContent="PRIZE CLAIMED ✓";

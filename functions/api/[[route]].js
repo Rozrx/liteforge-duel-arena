@@ -1023,14 +1023,7 @@ function publicConfig() {
       payout: "in-game AEGIS ledger balance (testnet), spendable in game" },
     aegisTokenAddress: AEGIS_TOKEN_ADDRESS,
     zkltcShop: { treasury: TREASURY_ADDRESS,
-      premiumPack: { price: ZK_SHOP.premium_pack.price,
-        priceWei: ZK_SHOP.premium_pack.priceWei,
-        dailyCap: ZK_SHOP.premium_pack.dailyCap,
-        cards: ZK_SHOP.premium_pack.cards },
-      premiumBox: { price: ZK_SHOP.premium_box.price,
-        priceWei: ZK_SHOP.premium_box.priceWei,
-        dailyCap: ZK_SHOP.premium_box.dailyCap,
-        cards: ZK_SHOP.premium_box.cards },
+      /* Premium zkLTC dihapus (Bos 27 Des): Premium hanya Coin+AEGIS. */
       aegis: { price: ZK_SHOP.aegis.price,
         priceWei: ZK_SHOP.aegis.priceWei,
         amount: ZK_SHOP.aegis.aegisTenths / 10,
@@ -1161,8 +1154,10 @@ function publicConfig() {
       fusionNftForgeCards: FUSION_FORGE_CARDS,
       summonRule: "1 named UR material + 2 Level 4 monsters face-up",
       summonMaterials: FUSION_SUMMON_MATS },
-    gachaPity: { limit: PITY_LIMIT, boxCounts: 10,
-      includes: "coin_and_zkltc_premium_packs", nftGachaIncluded: false },
+    gachaPity: { limit: PITY_LIMIT, countsPer: "card",
+      includes: "normal_and_premium_coin_packs", nftGachaIncluded: false },
+    premiumGacha: { dailyCapPacks: PREMIUM_DAILY_CAP_PACKS,
+      currency: "coin+aegis", zkltc: false },
     dupeBurn: { keep: DUPE_KEEP, rates: DUPE_BURN_RATES,
       dailyCap: DUPE_BURN_DAILY_CAP },
     exchange: { gemsCost: EXCHANGE_GEMS_COST, gemsCoin: EXCHANGE_GEMS_COIN,
@@ -4091,6 +4086,12 @@ const MIGRATIONS = [
                      AND lower(json_extract(u2.state, '$.name')) =
                          lower(json_extract(users.state, '$.name')))`,
   ]},
+  { version: 54, statements: [
+    // Premium Gacha seimbang (Bos 27 Des): pity dihitung per kartu,
+    // limit 45. Counter lama satuan pack (box=10) diskalakan x3
+    // (1 pack=3 kartu) dibatasi 45 supaya progres/due lama tidak hilang.
+    `UPDATE gacha_pity SET counter = MIN(45, counter * 3)`,
+  ]},
   { version: 52, statements: [
     // King Duel 8 peserta (Bos 24 Des 02:23): bracket King open
     // lama 10 yang isinya <=8 jadi 8; yang sudah 9-10 terdaftar
@@ -5337,9 +5338,14 @@ function repairRitualDeck(deck, owned) {
 /* Bos 22 Des 2026 poin 2 Pack vs Box no 2: Normal Box 150 -> 100 Coin,
    Premium Box 250 Coin + 25 AEGIS -> 130 Coin + 18 AEGIS. Pack tetap:
    Normal 17 Coin, Premium 20 Coin + 3 AEGIS. Isi/jaminan/pity/odds sama. */
-const PACK_COST = { normal: { 1: 17, 10: 100 }, premium: { 1: 20, 10: 130 } }; // Coin part
-const PACK_AEGIS_COST = { normal: { 1: 0, 10: 0 }, premium: { 1: 3, 10: 18 } }; // AEGIS part
-const PITY_LIMIT = 30; // Coin packs without UR -> next Coin pack/box guarantees UR (Bos 18 Des)
+/* Premium Gacha seimbang (Bos 27 Des): Normal 15 Coin (Box 100,
+   12-18 kartu acak tanpa jaminan), Premium 25 Coin+5 AEGIS (Box
+   150+30, 15 kartu 1 UR pasti), cap Premium setara 10 pack/hari,
+   pity 45 kartu tanpa UR. Premium zkLTC dihapus. */
+const PACK_COST = { normal: { 1: 15, 10: 100 }, premium: { 1: 25, 10: 150 } }; // Coin part
+const PACK_AEGIS_COST = { normal: { 1: 0, 10: 0 }, premium: { 1: 5, 10: 30 } }; // AEGIS part
+const PREMIUM_DAILY_CAP_PACKS = 10; // 10 Premium Pack ATAU 1 Premium Box per hari
+const PITY_LIMIT = 45; // kartu tanpa UR -> pembukaan berikutnya jamin UR (Bos 27 Des)
 /* Bos 19 Des: Gems/Coin terlalu gampang — misi total 300 Gems +
    10 Coin/hari (200 dari 6 misi + bonus 100 Gems/10 Coin). */
 const MISSIONS_DEF = [
@@ -6479,9 +6485,9 @@ function rollCardServer(pack, guarantee, queue, premium) {
      only drops from the NFT Gacha Box. CARD_POOL has no Fusion. */
   const pool = CARD_POOL.filter((c) => c[2] === pack);
   const r = rand01() * 100;
-  /* Bos 19 Des: UR normal 2% (SR 25%, R 73%), premium tetap UR 15%. */
-  let rar = premium ? (r < 15 ? "UR" : r < 60 ? "SR" : "R")
-                    : (r < 2 ? "UR" : r < 27 ? "SR" : "R");
+  /* Bos 27 Des: Normal UR 5% SR 30% R 65%; Premium UR 10% SR 45% R 45%. */
+  let rar = premium ? (r < 10 ? "UR" : r < 55 ? "SR" : "R")
+                    : (r < 5 ? "UR" : r < 35 ? "SR" : "R");
   if (guarantee === "UR") rar = "UR";
   else if (guarantee && rar === "R") rar = "SR";
   let opts = pool.filter((c) => c[1] === rar);
@@ -6527,25 +6533,26 @@ async function planPackOpening(db, user, pack, n, premium) {
     }
   }
   const cards = [];
-  const totalCards = n === 10 ? (premium ? 30 : 15) : 3 * n;
+  /* Normal Box isi acak 12-18 kartu tanpa jaminan; Premium Box 15. */
+  const totalCards = n === 10
+    ? (premium ? 15 : 12 + Math.floor(rand01() * 7)) : 3 * n;
   for (let i = 0; i < totalCards; i++) {
     const guarantee = i === totalCards - 1 &&
-        (pityTriggered || (n === 10 && premium)) ? "UR"
-      : n === 10 && i === totalCards - 1 ? true : false;
+        (pityTriggered || (n === 10 && premium)) ? "UR" : false;
     cards.push(rollCardServer(pack, guarantee, cards, premium));
   }
   const gotUR = cards.some((id) => CARD_INFO[id] && CARD_INFO[id].rar === "UR");
   const fusionCards = cards.filter((id) => FUSION_CARDS.includes(id));
-  return { cards, fusionCards, pityBefore, pityTriggered, gotUR };
+  return { cards, fusionCards, pityBefore, pityTriggered, gotUR, totalCards };
 }
-async function packPityAfter(db, user, n, gotUR) {
+async function packPityAfter(db, user, cardCount, gotUR) {
   if (gotUR) {
     await db.prepare(`UPDATE gacha_pity SET counter = 0, updated_at = ?
       WHERE user_id = ?`).bind(Date.now(), user.id).run();
   } else {
     await db.prepare(`UPDATE gacha_pity
       SET counter = MIN(?, counter + ?), updated_at = ?
-      WHERE user_id = ?`).bind(PITY_LIMIT, n, Date.now(), user.id).run();
+      WHERE user_id = ?`).bind(PITY_LIMIT, cardCount, Date.now(), user.id).run();
   }
   const row = await db.prepare(
     "SELECT counter FROM gacha_pity WHERE user_id = ?").bind(user.id).first();
@@ -6553,7 +6560,7 @@ async function packPityAfter(db, user, n, gotUR) {
 }
 async function grantPackOpening(db, user, { pack, n, premium, ledgerDetail }) {
   const plan = await planPackOpening(db, user, pack, n, premium);
-  const pityAfter = await packPityAfter(db, user, n, plan.gotUR);
+  const pityAfter = await packPityAfter(db, user, plan.cards.length, plan.gotUR);
   for (const cardId of plan.cards) {
     if (FUSION_CARDS.includes(cardId))
       await adjustFusionCards(db, user.id, cardId, 1);
@@ -9051,7 +9058,7 @@ async function fulfillZkShopOrder(db, user, order) {
     const plan = await planPackOpening(db, user, order.series, def.n, true);
     cards = plan.cards;
     const pityAfter = plan.gotUR ? 0
-      : Math.min(PITY_LIMIT, (plan.pityTriggered ? 0 : plan.pityBefore) + def.n);
+      : Math.min(PITY_LIMIT, (plan.pityTriggered ? 0 : plan.pityBefore) + cards.length);
     result = { fusionCards: plan.fusionCards, gotUR: plan.gotUR,
       pity: { counter: pityAfter, limit: PITY_LIMIT,
         remaining: Math.max(0, PITY_LIMIT - pityAfter),
@@ -9091,7 +9098,7 @@ async function fulfillZkShopOrder(db, user, order) {
   } else {
     stmts.push(db.prepare(`UPDATE gacha_pity
       SET counter = MIN(?, counter + ?), updated_at = ? WHERE user_id = ?`)
-      .bind(PITY_LIMIT, def.n, now, user.id));
+      .bind(PITY_LIMIT, cards.length, now, user.id));
   }
   const packGoal = (MISSIONS_DEF.find((m) => m.id === "pack") || {}).goal || 2;
   for (const pm of [{ id: "pack", goal: packGoal }, { id: "pack3", goal: 3 }])
@@ -19725,6 +19732,8 @@ export async function onRequest(context) {
       const body = await request.json().catch(() => ({}));
       const product = String(body.product || "");
       const series = body.series ? String(body.series) : null;
+      if (product === "premium_pack" || product === "premium_box")
+        return json({ error: "Premium packs are Coin + AEGIS only." }, 410);
       if (!Object.hasOwn(ZK_SHOP, product))
         return json({ error: "Invalid zkLTC shop product." }, 400);
       if (product !== "aegis" &&
@@ -19881,9 +19890,9 @@ export async function onRequest(context) {
       const body = await request.json().catch(() => ({}));
       const product = String(body.product || "");
       const series = body.series ? String(body.series) : null;
-      if (!["premium_pack", "premium_box"].includes(product) ||
-          !["myth", "gods", "dragon", "mecha", "litvm"].includes(series))
-        return json({ error: "Invalid product or series." }, 400);
+      /* Premium zkLTC dihapus (Bos 27 Des): saldo zkLTC tidak lagi
+         bisa membeli Premium Pack/Box. */
+      return json({ error: "Premium packs are Coin + AEGIS only." }, 410);
       const wallet = await linkedWallet(db, user.id);
       if (!wallet) return json({ error: "Connect and link your wallet first." }, 400);
       await ensureEconomy(db, user);
@@ -22205,9 +22214,24 @@ export async function onRequest(context) {
             return json({ error: aegisTenths > 0
               ? "Not enough Coin + AEGIS on the server." : "Not enough Coin." }, 400);
           }
+          /* Cap Premium setara 10 pack/hari (Bos 27 Des): Box n=10
+             menghabiskan cap penuh. Reservasi atomik, disimpan di
+             plan supaya retry requestId sama tidak dobel. */
+          let premiumCapDay = null;
+          if (premium) {
+            premiumCapDay = serverDay();
+            const reserved = await claimCounterReserve(db, user.id,
+              `premium_gacha|${premiumCapDay}`, n, PREMIUM_DAILY_CAP_PACKS);
+            if (reserved < 0) {
+              await econRequestAbort(db, user.id, req);
+              return json({ error: "Daily Premium cap reached (10 Premium Packs or 1 Premium Box per day). Try again tomorrow.",
+                code: "daily_cap" }, 429);
+            }
+          }
           plan = await planPackOpening(db, user, pack, n, premium);
+          plan.premiumCapDay = premiumCapDay;
           plan.pityAfter = plan.gotUR ? 0
-            : Math.min(PITY_LIMIT, plan.pityBefore + n);
+            : Math.min(PITY_LIMIT, plan.pityBefore + plan.cards.length);
           await econRequestPlan(db, user.id, req, plan);
         }
         const gate = econGate(user.id, req).sql;
@@ -22274,6 +22298,9 @@ export async function onRequest(context) {
             pityAfter: plan.pityAfter, pityTriggered: plan.pityTriggered }));
         const res = await db.batch(stmts);
         if (!res[0].meta || res[0].meta.changes !== 1) {
+          if (premium && plan.premiumCapDay)
+            await claimCounterRelease(db, user.id,
+              `premium_gacha|${plan.premiumCapDay}`, n);
           await econRequestAbort(db, user.id, req);
           return json({ error: aegisTenths > 0
             ? "Not enough Coin + AEGIS on the server." : "Not enough Coin." },
