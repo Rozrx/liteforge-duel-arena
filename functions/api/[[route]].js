@@ -6496,10 +6496,9 @@ async function syncMirror(db, user) {
   state.missions = await missionsMirror(db, user.id);
   // Mat pad: Home menampilkan cap reward duel hari ini.
   try {
-    const used = await claimCounterUsed(db, user.id,
-      `duel_count|${serverDay()}`);
+    const used = await duelRewardUsedToday(db, user.id);
     state.duelRewardToday = {
-      used: Math.min(DUEL_REWARD_DAILY_CAP, used),
+      used,
       cap: DUEL_REWARD_DAILY_CAP };
   } catch (e) {
     state.duelRewardToday = { used: 0, cap: DUEL_REWARD_DAILY_CAP };
@@ -6754,7 +6753,7 @@ async function syncMirror(db, user) {
       (state.missions && state.missions.bonus ? MISSION_BONUS_GEMS : 0);
     const usedOf = (k) => Math.max(0, used[`${k}|${day}`] || 0);
     state.rewardsToday = { day, tier: state.holderTier, reset: "00:00 WIB",
-      duelUsed: Math.min(DUEL_REWARD_DAILY_CAP, usedOf("duel_count")),
+      duelUsed: await duelRewardUsedToday(db, user.id),
       duelCap: DUEL_REWARD_DAILY_CAP,
       missionGemsClaimed, missionGemsCap: 300,
       missionCoinCap: MISSION_BONUS_COIN,
@@ -7159,6 +7158,39 @@ async function claimCounterUsed(db, userId, key) {
     "SELECT created_at FROM claims WHERE user_id = ? AND claim_key = ?")
     .bind(userId, key).first();
   return row ? Math.max(0, Number(row.created_at) || 0) : 0;
+}
+/* Tiket 3 Bos 28 Des: Counter Reward hari ini = duel_count
+   (Casual-vs-BOT/Story) + duel manusia ber-reward hari ini
+   (Ranked/Private/Casual manusia, sumber yang sama dengan dailyOf
+   di pvpComputeRewards). Dulu counter hanya membaca duel_count,
+   jadi reward Ranked/Private/Casual manusia tidak pernah bergerak
+   di tampilan walau dibayar. Capped/gagal/reward 0 tidak dihitung;
+   Tournament/BOT/Story tidak masuk hitungan manusia (BOT/Story
+   sudah tercatat di duel_count, casual-vs-bot dikecualikan supaya
+   tidak dobel). Ranked lawan persona bot tetap terhitung seperti
+   dailyOf. Hanya tampilan counter; cap/reward tidak berubah. */
+async function duelRewardUsedToday(db, userId) {
+  const local = await claimCounterUsed(db, userId,
+    `duel_count|${serverDay()}`);
+  const dayStart = Date.parse(serverDay() + "T00:00:00+07:00");
+  const rows = (await db.prepare(`SELECT state FROM pvp_matches
+    WHERE status = 'finished' AND finished_at >= ? AND (p1 = ? OR p2 = ?)`)
+    .bind(dayStart, userId, userId).all()).results || [];
+  let human = 0;
+  for (const r of rows) {
+    try {
+      const st = JSON.parse(r.state || "{}");
+      if (st.mode !== "ranked" && st.mode !== "private" &&
+          st.mode !== "casual") continue;
+      if ((st.order || []).includes(PVP_BOT_ID) && st.mode !== "ranked")
+        continue;
+      if (!st.rewards || st.rewards.capped) continue;
+      const mine = st.rewards[userId];
+      if (!mine || !((mine.gems || 0) + (mine.coin || 0) > 0)) continue;
+      human++;
+    } catch (e) {}
+  }
+  return Math.min(DUEL_REWARD_DAILY_CAP, local + human);
 }
 function capPrereqSql(userId, key, amount, cap) {
   const k = String(key).replace(/'/g, "");
