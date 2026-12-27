@@ -1680,11 +1680,76 @@ async function prizeClaimRefillPool(db, amountWei) {
   // yang ternyata sudah mined dibuang dan diganti raw/nonce baru,
   // TIDAK disiarkan ulang. Raw yang belum mined tetap di-resume
   // persis sama (broadcast ambigu tidak membuat tx kedua).
+  // Receipt lag: "nonce too low" BUKAN bukti refill lama gagal — tx
+  // itu bisa sudah mined tetapi receipt/byHash belum terlihat RPC.
+  // Sebelum raw baru dibuat, periksa receipt hash lama + nonce
+  // treasury; status belum pasti = record dipertahankan dan berhenti
+  // confirming, tidak pernah membuat refill pengganti.
   const clearRec = async (value) => {
     if (!value) return;
     await db.prepare(`DELETE FROM secrets
       WHERE key = 'prize_claim_refill_state' AND value = ?`)
       .bind(value).run().catch(() => null);
+  };
+  const confirming = () => new Error(
+    "Claim pool refill is confirming — retry in a few seconds.");
+  // Nonce adalah field RLP pertama raw legacy (boleh kosong = 0).
+  const rawNonce = (raw) => {
+    const b = hexToBytes(String(raw || ""));
+    if (!b || b.length < 2) return null;
+    let i = 0;
+    if (b[i] >= 0xf8) i += 1 + (b[i] - 0xf7);
+    else if (b[i] > 0xc0) i += 1;
+    else return null;
+    if (i >= b.length) return null;
+    const fh = b[i];
+    if (fh === 0x80) return 0n;
+    if (fh < 0x80) return BigInt(fh);
+    let len = 0, off = i + 1;
+    if (fh < 0xb8) len = fh - 0x80;
+    else if (fh < 0xc0) {
+      const ll = fh - 0xb7;
+      if (ll > 4 || i + 1 + ll > b.length) return null;
+      for (let j = 0; j < ll; j++) len = len * 256 + b[i + 1 + j];
+      off = i + 1 + ll;
+    } else return null;
+    if (len > 8 || off + len > b.length) return null;
+    let v = 0n;
+    for (let j = 0; j < len; j++) v = v * 256n + BigInt(b[off + j]);
+    return v;
+  };
+  const recNonce = (rec) => {
+    // Raw adalah sumber kebenaran; nonce tersimpan hanya cadangan.
+    const fromRaw = rec ? rawNonce(rec.raw) : null;
+    if (fromRaw !== null) return fromRaw;
+    if (rec && rec.nonce !== undefined && rec.nonce !== null &&
+        /^\d+$/.test(String(rec.nonce))) return BigInt(rec.nonce);
+    return null;
+  };
+  // Nonce raw lama sudah terpakai (atau broadcast ditolak nonce too
+  // low). Hanya receipt revert yang membuktikan refill lama gagal dan
+  // membolehkan pengganti. Receipt sukses: pakai pool yang ada, atau
+  // confirming bila pool terbaca masih kurang (saldo bisa ikut lag;
+  // retry berikutnya menilai kekurangan dengan receipt sudah pasti).
+  // Tanpa receipt: belum pasti — hash dicek, record dipertahankan.
+  // Mengembalikan state pool bila claim boleh lanjut, null bila
+  // record revert sudah dibersihkan dan putaran boleh membuat raw
+  // baru; melempar confirming pada semua keadaan belum pasti.
+  const resolveConsumedRec = async (rec, recValue) => {
+    const receipt = await rpcCall("eth_getTransactionReceipt",
+      [rec.txHash]).catch(() => null);
+    if (receipt && receipt.status === "0x1") {
+      const after = await prizeClaimContractState();
+      if (after.poolWei >= amountWei) {
+        await clearRec(recValue);
+        return after;
+      }
+      throw confirming();
+    }
+    if (receipt) { await clearRec(recValue); return null; }
+    await rpcCall("eth_getTransactionByHash", [rec.txHash])
+      .catch(() => null);
+    throw confirming();
   };
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -1697,9 +1762,31 @@ async function prizeClaimRefillPool(db, amountWei) {
       const fresh = await prizeClaimContractState();
       if (fresh.poolWei >= amountWei) return fresh;
       if (rec) {
+        // Hash record wajib hash raw itu sendiri; record rusak/tidak
+        // cocok tidak boleh dinilai dari receipt tx lain.
+        const rawBytes = hexToBytes(String(rec.raw || ""));
+        if (!rawBytes || "0x" + bytesToHex(keccak256(rawBytes)) !==
+            String(rec.txHash).toLowerCase()) throw confirming();
         const mined = await rpcCall("eth_getTransactionReceipt",
           [rec.txHash]).catch(() => null);
         if (mined) { await clearRec(recValue); rec = null; recValue = null; }
+      }
+      if (rec) {
+        // Receipt belum terlihat. Bila nonce treasury "latest" sudah
+        // melewati nonce raw lama, nonce itu terpakai — oleh refill
+        // ini (receipt lag) atau tx treasury lain. Jangan siarkan
+        // ulang dan jangan buat pengganti sebelum status hash lama
+        // pasti. Nonce belum terpakai = raw masih boleh di-resume.
+        const rn = recNonce(rec);
+        const latest = await rpcCall("eth_getTransactionCount",
+          [treasury.address, "latest"]).then((v) => BigInt(v))
+          .catch(() => null);
+        if (rn !== null && latest !== null && latest > rn) {
+          const resolved = await resolveConsumedRec(rec, recValue);
+          if (resolved) return resolved;
+          continue; // receipt revert terbukti: raw baru sah
+        }
+        if (rn === null && latest !== null) throw confirming();
       }
       if (!rec) {
         const need = PRIZE_CLAIM_POOL_TARGET_WEI > fresh.poolWei
@@ -1725,7 +1812,8 @@ async function prizeClaimRefillPool(db, amountWei) {
         const raw = wdSignLegacyTx(treasury.key, { nonce, gasPrice, gasLimit,
           to: PRIZE_CLAIM_CONTRACT, value: need, data: "0x" });
         const txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
-        rec = { raw, txHash, amountWei: need.toString(), createdAt: Date.now() };
+        rec = { raw, txHash, amountWei: need.toString(), nonce,
+          createdAt: Date.now() };
         recValue = JSON.stringify(rec);
         await db.prepare(`INSERT INTO secrets (key, value, created_at)
           VALUES ('prize_claim_refill_state', ?, ?)
@@ -1740,11 +1828,13 @@ async function prizeClaimRefillPool(db, amountWei) {
         throw e;
       });
       if (nonceTooLow) {
-        // Nonce sudah terpakai: raw ini tidak akan pernah mine lagi.
-        // Bila hash-nya mined, buang record dan buat refill baru;
-        // bila tidak ditemukan, nonce dipakai tx treasury lain dan
-        // raw ini mati — buang juga agar retry tidak replay.
-        await clearRec(recValue);
+        // Nonce sudah terpakai menurut node broadcast, tetapi itu
+        // bukan bukti refill ini gagal: tx bisa sudah mined dengan
+        // receipt lag, atau nonce dipakai tx treasury lain. Periksa
+        // receipt hash ini dulu; hanya revert terbukti yang boleh
+        // diganti, sisanya confirming dengan record dipertahankan.
+        const resolved = await resolveConsumedRec(rec, recValue);
+        if (resolved) return resolved;
         continue;
       }
       const receipt = await waitReceipt(rec.txHash, 30);

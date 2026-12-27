@@ -46,6 +46,12 @@ const rpc = {
   broadcasts: [],      // setiap eth_sendRawTransaction {raw, hash, from, nonce, to, value}
   failNextRefill: false,
   signerAddr: null,
+  treasuryAddr: null,
+  receiptLag: new Map(), // hash -> sisa respons receipt null walau mined
+  byHashLag: new Set(),  // hash yang belum terlihat via getTransactionByHash
+  poolVisibleWei: null,  // override saldo pool yang terlihat RPC (lag)
+  latestNonceOverride: null, // nonce treasury "latest" basi
+  nonceTooLowNextRefill: false, // tx treasury lain memakai nonce duluan
 };
 const balOf = (a) => rpc.balances.get(a.toLowerCase()) ?? 0n;
 const nonceOf = (a) => rpc.nonces.get(a.toLowerCase()) ?? 0;
@@ -74,10 +80,16 @@ globalThis.fetch = async (url, opts = {}) => {
       }
       case "eth_getBalance": {
         const a = String(params[0]).toLowerCase();
-        return ok("0x" + (a === CLAIM_CONTRACT ? rpc.poolWei : balOf(a)).toString(16));
+        const pool = rpc.poolVisibleWei !== null ? rpc.poolVisibleWei : rpc.poolWei;
+        return ok("0x" + (a === CLAIM_CONTRACT ? pool : balOf(a)).toString(16));
       }
-      case "eth_getTransactionCount":
-        return ok("0x" + nonceOf(String(params[0])).toString(16));
+      case "eth_getTransactionCount": {
+        const a = String(params[0]).toLowerCase();
+        if (params[1] === "latest" && a === rpc.treasuryAddr &&
+            rpc.latestNonceOverride !== null)
+          return ok("0x" + rpc.latestNonceOverride.toString(16));
+        return ok("0x" + nonceOf(a).toString(16));
+      }
       case "eth_gasPrice": return ok("0x3b9aca00");
       case "eth_estimateGas": return ok("0x53b6");
       case "eth_sendRawTransaction": {
@@ -88,6 +100,12 @@ globalThis.fetch = async (url, opts = {}) => {
         const hash = keccak256(raw);
         rpc.broadcasts.push({ raw, hash, from, nonce: tx.nonce, to,
           value: tx.value });
+        const isRefillTx = to === CLAIM_CONTRACT && tx.value > 0n;
+        if (isRefillTx && rpc.nonceTooLowNextRefill) {
+          rpc.nonceTooLowNextRefill = false;
+          rpc.nonces.set(from, tx.nonce + 1); // nonce dipakai tx lain
+          return err("nonce too low");
+        }
         if (rpc.mined.has(hash) || tx.nonce < nonceOf(from))
           return err("nonce too low");
         if (tx.nonce > nonceOf(from)) return err("nonce too high");
@@ -99,6 +117,7 @@ globalThis.fetch = async (url, opts = {}) => {
           status = "0x0"; // nonce terpakai, pool tidak bertambah
         } else if (isRefill) {
           rpc.poolWei += tx.value;
+          rpc.poolVisibleWei = null; // node menyusul sesudah refill baru
           rpc.balances.set(from, balOf(from) - tx.value);
         } else if (to === CLAIM_CONTRACT &&
                    String(tx.data).startsWith("0x79f77736")) {
@@ -115,9 +134,15 @@ globalThis.fetch = async (url, opts = {}) => {
           nonce: tx.nonce, to, value: tx.value });
         return ok(hash);
       }
-      case "eth_getTransactionByHash":
-        return ok(rpc.mined.has(params[0]) ? { hash: params[0] } : null);
+      case "eth_getTransactionByHash": {
+        if (rpc.byHashLag.has(params[0])) return ok(null);
+        const m = rpc.mined.get(params[0]);
+        return ok(m ? { hash: params[0], from: m.from,
+          nonce: "0x" + m.nonce.toString(16), blockNumber: "0x1" } : null);
+      }
       case "eth_getTransactionReceipt": {
+        const lag = rpc.receiptLag.get(params[0]) || 0;
+        if (lag > 0) { rpc.receiptLag.set(params[0], lag - 1); return ok(null); }
         const m = rpc.mined.get(params[0]);
         if (!m) return ok(null);
         return ok({ status: m.status, transactionHash: params[0],
@@ -134,6 +159,7 @@ async function main() {
   const signer = Wallet.createRandom();
   const treasury = Wallet.createRandom();
   rpc.signerAddr = signer.address.toLowerCase();
+  rpc.treasuryAddr = treasury.address.toLowerCase();
   rpc.balances.set(signer.address.toLowerCase(), 10n ** 18n);
   rpc.balances.set(treasury.address.toLowerCase(), 10n ** 18n);
 
@@ -150,13 +176,13 @@ async function main() {
   const env = { DB: db, VOUCHER_SIGNER_KEY: signer.privateKey,
     TREASURY_KEY: treasury.privateKey };
 
-  function client() {
+  function client(ip = "1.2.3.4") {
     let cookie = "";
     return async (route, method, body) => {
       const req = new Request("https://game.test/api/" + route, {
         method,
         headers: { "content-type": "application/json",
-          ...(cookie ? { cookie } : {}), "cf-connecting-ip": "1.2.3.4" },
+          ...(cookie ? { cookie } : {}), "cf-connecting-ip": ip },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const res = await onRequest({ request: req, env,
@@ -171,7 +197,7 @@ async function main() {
   async function freshPlayer(micro) {
     seq++;
     const wallet = Wallet.createRandom();
-    const A = client();
+    const A = client("1.2.3." + (10 + seq));
     const name = "c4_user_" + seq;
     let r = await A("register", "POST",
       { username: name, email: name + "@test.local", password: "testpass123" });
@@ -303,6 +329,151 @@ async function main() {
   ck("tidak ada hash refill disiarkan dua kali",
     new Set(hashes).size === hashes.length);
   ck("state raw refill bersih di akhir", refillState() === null);
+
+  // 6) RPC receipt lag: refill SUDAH mined tetapi receipt/byHash dan
+  //    saldo pool belum terlihat. "nonce too low" bukan bukti refill
+  //    lama gagal — tidak boleh ada refill pengganti.
+  const TARGET = 50000000000000000n;
+  const insertRec = (raw, hash, value) => sql.prepare(
+    `INSERT INTO secrets (key, value, created_at)
+     VALUES ('prize_claim_refill_state', ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+    .run(JSON.stringify({ raw, txHash: hash,
+      amountWei: value.toString(), createdAt: Date.now() }), Date.now());
+  async function signedRefill(value) {
+    const nonce = nonceOf(treasury.address);
+    const raw = await treasury.signTransaction({ type: 0, chainId: 4441,
+      to: CLAIM_CONTRACT, value, nonce, gasPrice: 1000000000n,
+      gasLimit: 80000 });
+    return { raw, hash: keccak256(raw), nonce, value };
+  }
+  async function minedRefillRec(status, poolDelta) {
+    const t = await signedRefill(TARGET);
+    rpc.nonces.set(treasury.address.toLowerCase(), t.nonce + 1);
+    rpc.mined.set(t.hash, { status, logs: [], raw: t.raw,
+      from: treasury.address.toLowerCase(), nonce: t.nonce,
+      to: CLAIM_CONTRACT, value: t.value });
+    rpc.poolWei += poolDelta;
+    insertRec(t.raw, t.hash, t.value);
+    return t;
+  }
+  const resetLag = () => { rpc.receiptLag.clear(); rpc.byHashLag.clear();
+    rpc.poolVisibleWei = null; rpc.latestNonceOverride = null;
+    rpc.nonceTooLowNextRefill = false; };
+
+  // 6a) Receipt + byHash lag, saldo pool terlihat 0 padahal refill
+  //     mined sudah mengisi pool: berhenti confirming, nol broadcast.
+  resetLag(); rpc.poolWei = 0n;
+  const lagA = await minedRefillRec("0x1", TARGET);
+  rpc.receiptLag.set(lagA.hash, 999); rpc.byHashLag.add(lagA.hash);
+  rpc.poolVisibleWei = 0n;
+  const pLagA = await freshPlayer(100);
+  let attBefore = refillBroadcasts().length;
+  let ledBefore = refillLedger().length;
+  r = await pLagA.claim();
+  ck("receipt lag mined: claim confirming/refund, tanpa refill baru",
+    r.status === 409 && pLagA.micro() === 100 &&
+    refillBroadcasts().length === attBefore &&
+    refillLedger().length === ledBefore && refillState() !== null,
+    r.status + " att=" + (refillBroadcasts().length - attBefore) +
+    " micro=" + pLagA.micro());
+  resetLag();
+  r = await pLagA.claim();
+  ck("lag selesai: retry confirmed dari pool refill lama, tetap tanpa refill baru",
+    r.status === 200 && r.data.claim.status === "confirmed" &&
+    refillBroadcasts().length === attBefore,
+    r.status + " att=" + (refillBroadcasts().length - attBefore));
+
+  // 6b) Nonce "latest" ikut basi sehingga raw lama disiarkan dan
+  //     ditolak nonce too low: handler tidak boleh membuat pengganti.
+  resetLag(); rpc.poolWei = 0n;
+  const lagB = await minedRefillRec("0x1", TARGET);
+  rpc.receiptLag.set(lagB.hash, 999); rpc.byHashLag.add(lagB.hash);
+  rpc.poolVisibleWei = 0n; rpc.latestNonceOverride = lagB.nonce;
+  const pLagB = await freshPlayer(100);
+  attBefore = refillBroadcasts().length; ledBefore = refillLedger().length;
+  r = await pLagB.claim();
+  ck("nonce too low + receipt lag: hanya replay tertolak, tanpa refill pengganti",
+    r.status === 409 && pLagB.micro() === 100 &&
+    refillBroadcasts().length === attBefore + 1 &&
+    refillLedger().length === ledBefore && refillState() !== null,
+    r.status + " att=" + (refillBroadcasts().length - attBefore));
+  resetLag();
+  r = await pLagB.claim();
+  ck("nonce too low lag selesai: retry confirmed tanpa refill baru",
+    r.status === 200 && refillBroadcasts().length === attBefore + 1,
+    r.status + " att=" + (refillBroadcasts().length - attBefore));
+
+  // 6c) Nonce dipakai tx treasury LAIN, raw refill tidak pernah mined
+  //     dan hash tidak ditemukan: status belum pasti -> record
+  //     dipertahankan, tidak ada pengganti (bukan dianggap gagal).
+  resetLag(); rpc.poolWei = 0n;
+  const deadC = await signedRefill(TARGET);
+  insertRec(deadC.raw, deadC.hash, deadC.value);
+  rpc.nonces.set(treasury.address.toLowerCase(), deadC.nonce + 1);
+  const pLagC = await freshPlayer(100);
+  attBefore = refillBroadcasts().length; ledBefore = refillLedger().length;
+  r = await pLagC.claim();
+  const rC2 = await pLagC.claim();
+  ck("nonce dipakai tx lain + hash tak ditemukan: confirming, record utuh, tanpa pengganti",
+    r.status === 409 && rC2.status === 409 && pLagC.micro() === 100 &&
+    refillBroadcasts().length === attBefore &&
+    refillLedger().length === ledBefore && refillState() !== null,
+    r.status + "/" + rC2.status +
+    " att=" + (refillBroadcasts().length - attBefore));
+  sql.prepare("DELETE FROM secrets WHERE key='prize_claim_refill_state'").run();
+
+  // 6d) Receipt sukses baru terlihat pada pemeriksaan kedua, pool
+  //     masih kurang: jangan ganti pada invocation yang sama; retry
+  //     berikutnya (receipt sudah pasti) boleh refill untuk kekurangan.
+  resetLag(); rpc.poolWei = 0n;
+  const lagD = await minedRefillRec("0x1", 0n); // pool terkuras lagi
+  rpc.receiptLag.set(lagD.hash, 1);
+  const pLagD = await freshPlayer(100);
+  attBefore = refillBroadcasts().length;
+  r = await pLagD.claim();
+  ck("receipt sukses terlambat + pool kurang: confirming dulu, tanpa pengganti seketika",
+    r.status === 409 && pLagD.micro() === 100 &&
+    refillBroadcasts().length === attBefore && refillState() !== null,
+    r.status + " att=" + (refillBroadcasts().length - attBefore));
+  r = await pLagD.claim();
+  ck("retry sesudah receipt pasti: refill kekurangan sah, confirmed",
+    r.status === 200 && r.data.claim.status === "confirmed" &&
+    refillBroadcasts().length === attBefore + 1 && refillState() === null,
+    r.status + " att=" + (refillBroadcasts().length - attBefore));
+
+  // 6e) Receipt revert baru terlihat pada pemeriksaan kedua: bukti
+  //     pasti refill lama gagal -> pengganti sah pada invocation sama.
+  resetLag(); rpc.poolWei = 0n;
+  const lagE = await minedRefillRec("0x0", 0n);
+  rpc.receiptLag.set(lagE.hash, 1);
+  const pLagE = await freshPlayer(100);
+  attBefore = refillBroadcasts().length; ledBefore = refillLedger().length;
+  r = await pLagE.claim();
+  ck("receipt revert terlambat: pengganti sah tepat satu, confirmed",
+    r.status === 200 && r.data.claim.status === "confirmed" &&
+    refillBroadcasts().length === attBefore + 1 &&
+    refillLedger().length === ledBefore + 1 && refillState() === null,
+    r.status + " att=" + (refillBroadcasts().length - attBefore));
+
+  // 6f) Refill BARU ditolak nonce too low (nonce dipakai tx lain
+  //     sebelum broadcast): record dipertahankan, tanpa refill kedua.
+  resetLag(); rpc.poolWei = 0n;
+  rpc.nonceTooLowNextRefill = true;
+  const pLagF = await freshPlayer(100);
+  attBefore = refillBroadcasts().length; ledBefore = refillLedger().length;
+  r = await pLagF.claim();
+  const rF2 = await pLagF.claim();
+  ck("refill baru nonce too low: confirming, record utuh, tanpa refill kedua",
+    r.status === 409 && rF2.status === 409 && pLagF.micro() === 100 &&
+    refillBroadcasts().length === attBefore + 1 &&
+    refillLedger().length === ledBefore && refillState() !== null,
+    r.status + "/" + rF2.status +
+    " att=" + (refillBroadcasts().length - attBefore));
+  sql.prepare("DELETE FROM secrets WHERE key='prize_claim_refill_state'").run();
+  resetLag();
+  ck("state bersih sesudah skenario receipt lag dibersihkan manual",
+    refillState() === null);
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);
