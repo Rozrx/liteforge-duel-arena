@@ -8007,10 +8007,10 @@ function lfPreloadHolo(img,decodeNow,small){
     transparan (holo-sm <-> holo); dua-duanya gagal = transparan
     + cache dibuang supaya percobaan berikut memuat ulang. */
  im.onerror=()=>{if(!im._lfHoloRetry){im._lfHoloRetry=true;
-   im.src=A+(small?"holo/":"holo-sm/")+img+".webp";return}
+   im.src=A+(small?"holo/":"holo-sm/")+img+".webp?v=holohd-28des";return}
   im.onerror=null;im._lfFailed=true;LF_HOLO_CACHE.delete(key);
   im.src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"};
- im.src=A+(small?"holo-sm/":"holo/")+img+".webp"; /* HP: 320px, decode/raster jauh lebih ringan dari 512px */
+ im.src=A+(small?"holo-sm/":"holo/")+img+".webp?v=holohd-28des"; /* lf-holo-hd-bersih-28des (Bos 28 Des "Ok pakek"): HP/pad hologram bersih 512px umum, 640px UR/Fusion/Mascot dari sumber terbaik, alpha fringe dibersihkan; nama berkas sama, cache-bust versi ini. */
  if(decodeNow&&im.decode){im._lfDecoded=true;im.decode().catch(()=>{})}
  LF_HOLO_CACHE.set(key,im);
  if(LF_HOLO_CACHE.size>40)LF_HOLO_CACHE.delete(LF_HOLO_CACHE.keys().next().value);
@@ -8358,7 +8358,7 @@ function zoneHTML(side,i){
  const _jsHere=(D.justSummoned&&D.justSummoned.side===side&&D.justSummoned.i===i)||(Array.isArray(D.justSummonedZones)&&D.justSummonedZones.some(z=>z.side===side&&z.i===i));
  return `<div class="zone occupied${_lfLandingZones.has(lfLandingKey(side,i))?" lf-card-landing":""} ${c.rar==="UR"?"urzone":""} ${side==="ai"?"opp":""} ${m.pos==="def"?"defpos":""} ${pendingTarget?"spelltgt":targetable?"targetable":""} ${side==="me"&&D.attacker===i?"attacker":""} ${_jsHere?"justsummoned":""} ${m.atkMod>0?"boosted":""}${pickCls}" data-zone="${side}-${i}" data-lf-onclick="h155" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(side),String(i)]))}">
   <div class="mini">${cardHTML(m.id,{small:true,eager:true})}</div>
-  <div class="holo${m.id==="emberwhelp"?" holo-emberwhelp":m.id==="embertoken"?" holo-embertoken":m.id==="allfather"?" holo-allfather":m.id==="typhon"?" holo-typhon":m.id==="aurorawing"?" holo-aurorawing":m.id==="prismara"?" holo-prismara":m.id==="athena"?" holo-athena":m.id==="zeus"?" holo-zeus":m.id==="fenrir"?" holo-fenrir":["emberbot","flipwoodtrickster","gravelanternwisp","mirrorbackgolem"].includes(m.id)?" holo-small":""}"><i class="beam"></i><img src="${A}${LF_BATTLE_LIGHT()?"holo-sm/":"holo/"}${holoImgOf(side,i,m,c)}.webp" alt="" loading="eager" fetchpriority="high" decoding="async" data-lf-onerror="h156" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(holoImgOf(side,i,m,c))]))}"${holoFit(c.img)}><i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><i class="spark s4"></i></div>
+  <div class="holo${m.id==="emberwhelp"?" holo-emberwhelp":m.id==="embertoken"?" holo-embertoken":m.id==="allfather"?" holo-allfather":m.id==="typhon"?" holo-typhon":m.id==="aurorawing"?" holo-aurorawing":m.id==="prismara"?" holo-prismara":m.id==="athena"?" holo-athena":m.id==="zeus"?" holo-zeus":m.id==="fenrir"?" holo-fenrir":["emberbot","flipwoodtrickster","gravelanternwisp","mirrorbackgolem"].includes(m.id)?" holo-small":""}"><i class="beam"></i><img src="${A}${LF_BATTLE_LIGHT()?"holo-sm/":"holo/"}${holoImgOf(side,i,m,c)}.webp?v=holohd-28des" alt="" loading="eager" fetchpriority="high" decoding="async" data-lf-onerror="h156" data-lf-args-error="${encodeURIComponent(JSON.stringify([String(holoImgOf(side,i,m,c))]))}"${holoFit(c.img)}><i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><i class="spark s4"></i></div>
   ${m.pos==="def"?`<div class="posbadge defbadge">${side==="me"&&canSwitchPos(m)?"DEF · ⇪ TO ATK":"DEF"}</div>`:""}
   ${equipAtkOf(m)?`<div class="posbadge" data-lf-style="left:auto;right:2px;background:rgba(120,52,0,.88);border-color:#ffb340;color:#ffe1a8">⚔ +${equipAtkOf(m)} PIERCE</div>`:""}
   ${bannerAtkOf(m)?`<div class="posbadge" data-lf-style="left:2px;right:auto;top:auto;bottom:24px;background:rgba(20,70,35,.9);border-color:#7ee2a0;color:#dcffe6">⚑ +${bannerAtkOf(m)} ATK</div>`:""}
