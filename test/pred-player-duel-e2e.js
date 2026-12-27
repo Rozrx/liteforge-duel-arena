@@ -80,6 +80,10 @@ async function main() {
     let r = await call("register", "POST", { username: name, email: name + "@test.local", password: "testpass123" });
     ck(`register ${name}`, r.status === 201);
     ck(`${name} starts with 1000 Gems`, gemsOf(name) === 1000);
+    // Fixture earned: Welcome Gems terkunci tidak boleh jadi stake
+    // Prediction (gate 27 Des), bettor test memakai Gems earned.
+    sq.prepare(`UPDATE economy SET gems_welcome_locked = 0
+      WHERE user_id = (SELECT id FROM users WHERE username = ?)`).run(name);
   }
   await duelist(A, "pd_alice"); await duelist(B, "pd_bob");
   await bettor(C, "pd_carol"); await bettor(D, "pd_dave"); await bettor(E, "pd_erin");

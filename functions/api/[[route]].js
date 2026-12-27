@@ -6979,6 +6979,20 @@ function predBonusRaw(stake, mult, profitAegis, createdAt) {
     return Math.min(stake * mult, Math.floor(Math.max(0, profitAegis || 0)) * mult);
   return stake * mult;
 }
+/* lf-pred-welcome-gate-27des: Welcome Gems terkunci tidak boleh
+   jadi stake Prediction — payout-nya Gems bebas, jadi dua akun
+   bet berlawanan bisa me-wash welcome jadi earned (mengalahkan
+   gate C3 Card Market). Hanya earned (gems - locked) yang boleh
+   membayar stake Gems; gerbang atomiknya prereq batch tiap jalur
+   bet, cek ini hanya pesan penolakan yang jelas (pola C3). */
+async function predWelcomeBlocked(db, userId, stake) {
+  const gb = await db.prepare(
+    "SELECT gems, gems_welcome_locked AS locked FROM economy WHERE user_id = ?")
+    .bind(userId).first().catch(() => null);
+  return !!(gb && gb.gems >= stake && gb.gems - (gb.locked || 0) < stake);
+}
+const PRED_WELCOME_ERROR =
+  "Welcome Gems cannot be staked on Prediction — earn Gems from playing first.";
 /* Snapshot tier bonus saat bet: rental hanya dihitung bila masih
    aktif sampai close/settle market; bila kedaluwarsa sebelum itu
    turun ke tier owned (atau none). Posisi lama (kolom NULL)
@@ -21133,6 +21147,8 @@ export async function onRequest(context) {
       if (aegisStake && (await predOpenAegisStake(db, user.id)) + stake >
           PRED_OPEN_AEGIS_CAP)
         return json({ error: `Total open $AEGIS prediction stake is capped at ${PRED_OPEN_AEGIS_CAP}. Settle or wait for an open position first.` }, 409);
+      if (!aegisStake && await predWelcomeBlocked(db, user.id, stake))
+        return json({ error: PRED_WELCOME_ERROR }, 403);
       const req = await econRequestBegin(db, user.id, body.requestId,
         "pred-live-bet", { marketId, pick, stake, currency });
       if (req.error) return json({ error: req.error }, req.status);
@@ -21153,7 +21169,7 @@ export async function onRequest(context) {
         AND NOT EXISTS (SELECT 1 FROM pred_positions
           WHERE user_id = ${user.id} AND market_id = '${marketId.replace(/'/g, "")}')
         AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems >= ${stake}`})
+          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems - gems_welcome_locked >= ${stake}`})
         ${aegisStake ? "AND " + PRED_OPEN_AEGIS_SQL(user.id, stake) : ""}`;
       const stmts = [econRequestDoneStmt(db, user.id, req, result, prereq)];
       if (aegisStake) {
@@ -21288,6 +21304,8 @@ export async function onRequest(context) {
           return json({ error: "You already have a position on this duel." }, 409);
         const holderInfo = await isNftHolderOnChain(db, user.id);
         const snap = predBonusSnapshot(holderInfo, spec.closeAt);
+        if (await predWelcomeBlocked(db, user.id, stake))
+          return json({ error: PRED_WELCOME_ERROR }, 403);
         const req = await econRequestBegin(db, user.id, body.requestId,
           "pred-arena-bet", { matchId, pickSide, stake, currency: "gems" });
         if (req.error) return json({ error: req.error }, req.status);
@@ -21305,7 +21323,7 @@ export async function onRequest(context) {
           AND NOT EXISTS (SELECT 1 FROM pred_positions
             WHERE user_id = ${user.id} AND market_id = '${market.id}')
           AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-            AND gems >= ${stake})
+            AND gems - gems_welcome_locked >= ${stake})
           AND (SELECT COALESCE(SUM(p.stake),0) FROM pred_positions p
             JOIN pred_markets m ON m.id = p.market_id
             WHERE p.user_id = ${user.id} AND m.kind = 'arena_duel'
@@ -21393,6 +21411,8 @@ export async function onRequest(context) {
       if (aegisStake && (await predOpenAegisStake(db, user.id)) + stake >
           PRED_OPEN_AEGIS_CAP)
         return json({ error: `Total open $AEGIS prediction stake is capped at ${PRED_OPEN_AEGIS_CAP}. Settle or wait for an open position first.` }, 409);
+      if (await predWelcomeBlocked(db, user.id, stake))
+        return json({ error: PRED_WELCOME_ERROR }, 403);
       const req = await econRequestBegin(db, user.id, body.requestId,
         "pred-pvp-bet", { matchId: match.id, pickSide, stake,
           currency });
@@ -21418,7 +21438,7 @@ export async function onRequest(context) {
           WHERE user_id = ${user.id}
             AND market_id = '${String(market.id).replace(/'/g, "")}')
         AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems >= ${stake}`})
+          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems - gems_welcome_locked >= ${stake}`})
         ${aegisStake ? "AND " + PRED_OPEN_AEGIS_SQL(user.id, stake) : ""}`;
       const stmts = [econRequestDoneStmt(db, user.id, req, result, prereq)];
       if (aegisStake) {
@@ -21662,6 +21682,8 @@ export async function onRequest(context) {
       if (aegisStake && (await predOpenAegisStake(db, user.id)) + stake >
           PRED_OPEN_AEGIS_CAP)
         return json({ error: `Total open $AEGIS prediction stake is capped at ${PRED_OPEN_AEGIS_CAP}. Settle or wait for an open position first.` }, 409);
+      if (!aegisStake && await predWelcomeBlocked(db, user.id, stake))
+        return json({ error: PRED_WELCOME_ERROR }, 403);
       const req = await econRequestBegin(db, user.id, body.requestId,
         "pred-tourney-bet", { duelId: tmId, pickSide, stake, currency });
       if (req.error) return json({ error: req.error }, req.status);
@@ -21709,7 +21731,7 @@ export async function onRequest(context) {
           WHERE user_id = ${user.id}
             AND market_id = '${String(market.id).replace(/'/g, "")}')
         AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems >= ${stake}`})
+          AND ${aegisStake ? `token_tenths >= ${stake * 10}` : `gems - gems_welcome_locked >= ${stake}`})
         ${aegisStake ? "AND " + PRED_OPEN_AEGIS_SQL(user.id, stake) : ""}`;
       const stmts = [econRequestDoneStmt(db, user.id, req, result, prereq)];
       if (aegisStake) {
@@ -23927,6 +23949,8 @@ export async function onRequest(context) {
         const stakeCap = aegisStake ? PRED_AI_AEGIS_STAKE_MAX : PRED_AI_GEMS_STAKE_MAX;
         if ((openSum ? openSum.s : 0) + stake > stakeCap)
           return json({ error: `Total open Featured Duel stake is capped at ${stakeCap}.` }, 409);
+        if (!aegisStake && await predWelcomeBlocked(db, user.id, stake))
+          return json({ error: PRED_WELCOME_ERROR }, 403);
         const req = await econRequestBegin(db, user.id, body.requestId,
           "pred-bet", { kind, eventIdx, pick, stake,
             currency });
@@ -23970,7 +23994,7 @@ export async function onRequest(context) {
                   AND status = 'open' AND currency = 'aegis') + ${stake} <= ${stakeCap}
              AND ${PRED_OPEN_AEGIS_SQL(user.id, stake)}`
           : `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-                AND gems >= ${stake})
+                AND gems - gems_welcome_locked >= ${stake})
              AND NOT EXISTS (SELECT 1 FROM pred_bets WHERE user_id = ${user.id}
                 AND kind = '${kind}' AND event_idx = ${eventIdx} AND status = 'open')
              AND (SELECT COALESCE(SUM(stake),0) FROM pred_bets

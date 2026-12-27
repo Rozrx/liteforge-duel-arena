@@ -107,6 +107,9 @@ async function main() {
   await A("register", "POST", { username: "pred_a", email: "pred_a@test.local", password: "testpass123" });
   await B("register", "POST", { username: "pred_b", email: "pred_b@test.local", password: "testpass123" });
   await H("register", "POST", { username: "pred_h", email: "pred_h@test.local", password: "testpass123" });
+  // Fixture earned: Welcome Gems terkunci tidak boleh jadi stake
+  // Prediction (gate 27 Des); saldo test ini Gems earned.
+  db._sqlite.prepare("UPDATE economy SET gems_welcome_locked = 0").run();
 
   let r = await A("pred/markets", "GET");
   const btc5 = r.data.markets.find((m) => m.asset === "BTC" && m.meta.label === "5 min");
