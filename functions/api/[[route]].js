@@ -4961,6 +4961,18 @@ async function releaseRateSlot(db, key) {
     SET fails = MAX(0, fails - 1), updated_at = ? WHERE key = ?`)
     .bind(Date.now(), key).run().catch(() => null);
 }
+/* C1 (27 Des): step-up password dibatasi PER AKUN, satu bucket
+   bersama semua endpoint step-up, diklaim atomik SEBELUM PBKDF2.
+   Pola lama rateLimited()+recordFail() per IP+akun ditembus burst
+   paralel (semua membaca counter lama) dan rotasi IP / ganti
+   endpoint memberi jatah baru. Slot yang gagal tetap terhitung;
+   password benar hanya melepas slotnya sendiri, tidak mereset
+   kegagalan request lain yang sedang berjalan. */
+async function claimStepUpSlot(db, userId) {
+  const key = `stepup|${userId}`;
+  return (await claimRateSlot(db, key, RATE_MAX_FAILS, RATE_WINDOW_MS))
+    ? key : null;
+}
 
 /* ---------- state validation ---------- */
 const NUM_FIELDS = {
@@ -16593,17 +16605,16 @@ export async function onRequest(context) {
     if (route === "account/change-password" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
-      const rateKey = `chpass|${ip}|${user.id}`;
-      if (await rateLimited(db, rateKey))
-        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
       if (!validNewPassword(body.newPassword,
             { username: user.username, email: user.email }))
         return json({ error: "New password must be 10-128 characters and not a common password." }, 400);
-      if (!(await verifyAccountPassword(db, user.id, body.currentPassword))) {
-        await recordFail(db, rateKey);
+      const stepUpKey = await claimStepUpSlot(db, user.id);
+      if (!stepUpKey)
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      if (!(await verifyAccountPassword(db, user.id, body.currentPassword)))
         return json({ error: "Current password is wrong." }, 401);
-      }
+      await releaseRateSlot(db, stepUpKey);
       const salt = randomHex(16);
       await db.prepare(`UPDATE users SET salt = ?, pass_hash = ?, pass_iter = ?
         WHERE id = ?`).bind(salt,
@@ -16616,7 +16627,6 @@ export async function onRequest(context) {
       const del = await db.prepare(
         "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
         .bind(user.id, keep).run();
-      await clearFails(db, rateKey);
       await ledger(db, user.id, "password_change",
         { revokedSessions: del.meta ? del.meta.changes : 0 });
       return json({ ok: true,
@@ -16626,21 +16636,19 @@ export async function onRequest(context) {
     if (route === "account/revoke-sessions" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
-      const rateKey = `revoke|${ip}|${user.id}`;
-      if (await rateLimited(db, rateKey))
-        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
-      if (!(await verifyAccountPassword(db, user.id, body.password))) {
-        await recordFail(db, rateKey);
+      const stepUpKey = await claimStepUpSlot(db, user.id);
+      if (!stepUpKey)
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      if (!(await verifyAccountPassword(db, user.id, body.password)))
         return json({ error: "Password is wrong." }, 401);
-      }
+      await releaseRateSlot(db, stepUpKey);
       const cookie = request.headers.get("cookie") || "";
       const m = cookie.match(/(?:^|;\s*)lf_session=([0-9a-f]{64})/);
       const keep = !body.all && m ? await sha256(m[1]) : "";
       const del = await db.prepare(
         "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
         .bind(user.id, keep).run();
-      await clearFails(db, rateKey);
       const out = { ok: true, revokedSessions: del.meta ? del.meta.changes : 0,
         loggedOut: !!body.all };
       return body.all
@@ -16801,20 +16809,17 @@ export async function onRequest(context) {
     if (route === "account/email" && method === "POST") {
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
-      const rateKey = `email|${ip}|${user.id}`;
-      if (await rateLimited(db, rateKey))
-        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       const body = await request.json().catch(() => ({}));
       const email = normalizeEmail(body.email);
-      if (!email) {
-        await recordFail(db, rateKey);
+      if (!email)
         return json({ error: "Enter a valid email address." }, 400);
-      }
       /* Step-up password: pasang/ganti email tidak cukup sesi saja. */
-      if (!(await verifyAccountPassword(db, user.id, body.password))) {
-        await recordFail(db, rateKey);
+      const stepUpKey = await claimStepUpSlot(db, user.id);
+      if (!stepUpKey)
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      if (!(await verifyAccountPassword(db, user.id, body.password)))
         return json({ error: "Enter your account password to save or change your email." }, 401);
-      }
+      await releaseRateSlot(db, stepUpKey);
       if (user.email && String(user.email).toLowerCase() === email)
         return json({ ok: true, account: accountPrivate(user) });
       try {
@@ -16825,7 +16830,6 @@ export async function onRequest(context) {
            WHERE id = ?`).bind(email, now, now, user.id).run();
         if (!upd.meta || upd.meta.changes !== 1)
           return json({ error: "Email could not be saved. Try again." }, 409);
-        await clearFails(db, rateKey);
         const fresh = { ...user, email, email_verified_at: null,
           last_active_at: now };
         let verifySent = false;
@@ -16977,9 +16981,6 @@ export async function onRequest(context) {
       /* lf-audit-23des: step-up password WAJIB rate limit seperti
          rute sensitif lain — dulu tanpa batas = oracle tebak
          password bila sesi dicuri. */
-      const legacyRateKey = `claimlegacy|${ip}|${user.id}`;
-      if (await rateLimited(db, legacyRateKey))
-        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       if (user.legacy_claimed_at)
         return json({ error: "Legacy data was already claimed for this account." }, 409);
       // Only accounts that existed before the server-economy migration
@@ -16993,11 +16994,12 @@ export async function onRequest(context) {
       /* Step-up password + batas keras (round2): save lokal bisa
          dipalsukan, jadi AEGIS/RP tidak pernah diimpor dan
          gems/coin/kartu dibatasi jauh di bawah cap lama. */
-      if (!body || !(await verifyAccountPassword(db, user.id, body.password))) {
-        await recordFail(db, legacyRateKey);
+      const stepUpKey = await claimStepUpSlot(db, user.id);
+      if (!stepUpKey)
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      if (!body || !(await verifyAccountPassword(db, user.id, body.password)))
         return json({ error: "Enter your account password to import legacy data." }, 401);
-      }
-      await clearFails(db, legacyRateKey);
+      await releaseRateSlot(db, stepUpKey);
       if (!body || typeof body.state !== "object" || body.state === null)
         return json({ error: "Missing state." }, 400);
       const invalid = validateState(body.state);
