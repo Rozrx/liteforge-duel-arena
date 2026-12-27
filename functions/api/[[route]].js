@@ -11115,6 +11115,22 @@ async function pvpComputeRewards(db, match, state) {
         st.rewards && !st.rewards.capped;
     } catch (e) { return false; }
   }).length;
+  /* Tiket 1 Bos 28 Des: pair cap dipisah per kelompok mode.
+     Ranked hanya menghitung Ranked; Private/Casual hanya menghitung
+     Private/Casual. Daily cap di dailyOf tetap bersama semua mode. */
+  const pairCapGroup = (mode) => mode === "ranked" ? "ranked" :
+    mode === "private" || mode === "casual" ? "private-casual" : null;
+  const rewardedPair = (rows, currentMode) => {
+    const group = pairCapGroup(currentMode);
+    if (!group) return rewardedHuman(rows);
+    return (rows || []).filter((r) => {
+      try { const st = JSON.parse(r.state || "{}");
+        return pairCapGroup(st.mode) === group &&
+          (!(st.order || []).includes(PVP_BOT_ID) || st.mode === "ranked") &&
+          st.rewards && !st.rewards.capped;
+      } catch (e) { return false; }
+    }).length;
+  };
   const pairRows = await db.prepare(`SELECT state FROM pvp_matches
     WHERE status = 'finished' AND id != ? AND finished_at >= ?
       AND ((p1 = ? AND p2 = ?) OR (p1 = ? AND p2 = ?))`)
@@ -11125,7 +11141,7 @@ async function pvpComputeRewards(db, match, state) {
       .bind(match.id, dayStart, uid, uid).all();
     return rewardedHuman(r.results);
   };
-  let pairToday = rewardedHuman(pairRows.results);
+  let pairToday = rewardedPair(pairRows.results, state.mode || "ranked");
   if ((state.mode || "ranked") === "ranked" && state.order.includes(PVP_BOT_ID)) {
     const rows = (await db.prepare(`SELECT state FROM pvp_matches
       WHERE status = 'finished' AND id != ? AND finished_at >= ?
