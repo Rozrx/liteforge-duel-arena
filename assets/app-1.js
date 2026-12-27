@@ -6665,7 +6665,7 @@ async function loadMarketHistoryInner(){
    if(h.status==="sold"&&!seen.includes(h.id)){
     seen.push(h.id);changed=true;
     try{localStorage.setItem("lf_mkt_seen",JSON.stringify(seen.slice(-80)))}catch(e){}
-    toast("★ Listing SOLD: "+(CARDS[h.card]?CARDS[h.card].name:h.card)+" — +◆ "+Number(h.sellerNet??mktNet(h.price)).toLocaleString("en-US")+" Gems credited (price ◆ "+Number(h.price).toLocaleString("en-US")+", fee ◆ "+Number(h.fee??mktFee(h.price))+" burned)"+(h.buyer?" (buyer "+h.buyer+")":""),8000);
+    toast("★ Listing SOLD: "+(CARDS[h.card]?CARDS[h.card].name:h.card)+" — +◆ "+Number(h.sellerNet??mktNet(h.price)).toLocaleString("en-US")+" Gems credited (price ◆ "+Number(h.price).toLocaleString("en-US")+", fee ◆ "+Number(h.fee??mktFee(h.price))+" burned)"+(h.buyer?" (buyer "+h.buyer+")":""),4000);
     refreshServerState("market");
    }
   }
