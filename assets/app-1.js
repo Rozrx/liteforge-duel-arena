@@ -7988,7 +7988,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "litvm-sovereign":"litvm-sovereign-001b" /* lf-holo-001-bersih-27des (Bos 27 Des pasang): hologram/summon 001 bersih tanpa aura/garis biru, rantai diagonal tidak bulat, badan112 fit sama */,
  "litvm-tesseract":"litvm-tesseract-004c" /* lf-004-dimension-knight-27des (Bos 27 Des pasang): hologram/summon 004 biru corak putih kawan portal, badan112 */,
  "litvm-guardian":"litvm-guardian-005f" /* lf-005-holo-aksi-27des (Bos 27 Des pasang): hologram/summon 005 pose aksi rantai+portal pilihan Bos, badan112 bbox sama hologram lama */,
- "litvm-runner":"litvm-runner-revamp1",
+ "litvm-runner":"litvm-runner-014b" /* lf-014-holo-skyline-27des (Bos 27 Des pasang): hologram/summon 014 gambar Bos pose lari rantai skyline mulut tipis, badan112 fit sama */,
  "litvm-knight":"litvm-knight-revamp1",
  "litvm-anchor":"litvm-anchor-revamp1",
  "litvm-sprout":"litvm-sprout-revamp1"};
