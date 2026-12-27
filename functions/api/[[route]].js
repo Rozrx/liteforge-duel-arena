@@ -1675,59 +1675,94 @@ async function prizeClaimRefillPool(db, amountWei) {
   if (!treasury) throw new Error("Treasury signer is not configured yet.");
   const lease = await wdLock(db);
   if (!lease) throw new Error("Treasury is busy — retry in a few seconds.");
+  // C4: satu raw refill hanya boleh dipakai sampai mined. Record
+  // dibersihkan sesudah receipt (sukses maupun revert); record lama
+  // yang ternyata sudah mined dibuang dan diganti raw/nonce baru,
+  // TIDAK disiarkan ulang. Raw yang belum mined tetap di-resume
+  // persis sama (broadcast ambigu tidak membuat tx kedua).
+  const clearRec = async (value) => {
+    if (!value) return;
+    await db.prepare(`DELETE FROM secrets
+      WHERE key = 'prize_claim_refill_state' AND value = ?`)
+      .bind(value).run().catch(() => null);
+  };
   try {
-    let rec = null;
-    const row = await db.prepare(
-      "SELECT value FROM secrets WHERE key = 'prize_claim_refill_state'").first();
-    try { rec = row ? JSON.parse(row.value) : null; } catch (e) { rec = null; }
-    const fresh = await prizeClaimContractState();
-    if (fresh.poolWei >= amountWei) return fresh;
-    if (!rec || !rec.raw || !rec.txHash ||
-        BigInt(rec.amountWei || 0) < amountWei - fresh.poolWei) {
-      const need = PRIZE_CLAIM_POOL_TARGET_WEI > fresh.poolWei
-        ? PRIZE_CLAIM_POOL_TARGET_WEI - fresh.poolWei
-        : amountWei - fresh.poolWei;
-      await rpcCall("eth_call", [{ from: treasury.address,
-        to: PRIZE_CLAIM_CONTRACT, value: "0x" + need.toString(16) }, "latest"]);
-      let gasLimit = 80000;
-      try {
-        const est = Number(BigInt(await rpcCall("eth_estimateGas",
-          [{ from: treasury.address, to: PRIZE_CLAIM_CONTRACT,
-             value: "0x" + need.toString(16) }])));
-        if (est > 0) gasLimit = Math.max(50000, Math.ceil(est * 1.3));
-      } catch (e) {}
-      let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
-      if (gasPrice < 1000000n) gasPrice = 1000000n;
-      if (gasPrice > 100000000000n) gasPrice = 100000000000n;
-      const bal = BigInt(await rpcCall("eth_getBalance", [treasury.address, "latest"]));
-      if (bal < need + gasPrice * BigInt(gasLimit))
-        throw new Error("Treasury cannot cover claim pool refill + gas yet.");
-      const nonce = Number(BigInt(await rpcCall(
-        "eth_getTransactionCount", [treasury.address, "pending"])));
-      const raw = wdSignLegacyTx(treasury.key, { nonce, gasPrice, gasLimit,
-        to: PRIZE_CLAIM_CONTRACT, value: need, data: "0x" });
-      const txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
-      rec = { raw, txHash, amountWei: need.toString(), createdAt: Date.now() };
-      await db.prepare(`INSERT INTO secrets (key, value, created_at)
-        VALUES ('prize_claim_refill_state', ?, ?)
-        ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
-        .bind(JSON.stringify(rec), Date.now()).run();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let rec = null, recValue = null;
+      const row = await db.prepare(
+        "SELECT value FROM secrets WHERE key = 'prize_claim_refill_state'").first();
+      try { rec = row ? JSON.parse(row.value) : null; } catch (e) { rec = null; }
+      if (rec && rec.raw && rec.txHash) recValue = row.value;
+      else rec = null;
+      const fresh = await prizeClaimContractState();
+      if (fresh.poolWei >= amountWei) return fresh;
+      if (rec) {
+        const mined = await rpcCall("eth_getTransactionReceipt",
+          [rec.txHash]).catch(() => null);
+        if (mined) { await clearRec(recValue); rec = null; recValue = null; }
+      }
+      if (!rec) {
+        const need = PRIZE_CLAIM_POOL_TARGET_WEI > fresh.poolWei
+          ? PRIZE_CLAIM_POOL_TARGET_WEI - fresh.poolWei
+          : amountWei - fresh.poolWei;
+        await rpcCall("eth_call", [{ from: treasury.address,
+          to: PRIZE_CLAIM_CONTRACT, value: "0x" + need.toString(16) }, "latest"]);
+        let gasLimit = 80000;
+        try {
+          const est = Number(BigInt(await rpcCall("eth_estimateGas",
+            [{ from: treasury.address, to: PRIZE_CLAIM_CONTRACT,
+               value: "0x" + need.toString(16) }])));
+          if (est > 0) gasLimit = Math.max(50000, Math.ceil(est * 1.3));
+        } catch (e) {}
+        let gasPrice = BigInt(await rpcCall("eth_gasPrice", [])) * 2n;
+        if (gasPrice < 1000000n) gasPrice = 1000000n;
+        if (gasPrice > 100000000000n) gasPrice = 100000000000n;
+        const bal = BigInt(await rpcCall("eth_getBalance", [treasury.address, "latest"]));
+        if (bal < need + gasPrice * BigInt(gasLimit))
+          throw new Error("Treasury cannot cover claim pool refill + gas yet.");
+        const nonce = Number(BigInt(await rpcCall(
+          "eth_getTransactionCount", [treasury.address, "pending"])));
+        const raw = wdSignLegacyTx(treasury.key, { nonce, gasPrice, gasLimit,
+          to: PRIZE_CLAIM_CONTRACT, value: need, data: "0x" });
+        const txHash = "0x" + bytesToHex(keccak256(hexToBytes(raw)));
+        rec = { raw, txHash, amountWei: need.toString(), createdAt: Date.now() };
+        recValue = JSON.stringify(rec);
+        await db.prepare(`INSERT INTO secrets (key, value, created_at)
+          VALUES ('prize_claim_refill_state', ?, ?)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+          .bind(recValue, Date.now()).run();
+      }
+      let nonceTooLow = false;
+      await rpcCall("eth_sendRawTransaction", [rec.raw]).catch((e) => {
+        const msg = String(e.rpcMessage || e.message || "");
+        if (/already known|already imported/i.test(msg)) return;
+        if (/nonce too low/i.test(msg)) { nonceTooLow = true; return; }
+        throw e;
+      });
+      if (nonceTooLow) {
+        // Nonce sudah terpakai: raw ini tidak akan pernah mine lagi.
+        // Bila hash-nya mined, buang record dan buat refill baru;
+        // bila tidak ditemukan, nonce dipakai tx treasury lain dan
+        // raw ini mati — buang juga agar retry tidak replay.
+        await clearRec(recValue);
+        continue;
+      }
+      const receipt = await waitReceipt(rec.txHash, 30);
+      if (!receipt) throw new Error("Claim pool refill is confirming — retry in a few seconds.");
+      if (receipt.status !== "0x1") {
+        await clearRec(recValue);
+        throw new Error("Claim pool refill failed on-chain: " + rec.txHash);
+      }
+      await ledger(db, 0, "prize_claim_pool_refill", {
+        contract: PRIZE_CLAIM_CONTRACT, amountWei: rec.amountWei,
+        txHash: rec.txHash });
+      await clearRec(recValue);
+      const after = await prizeClaimContractState();
+      if (after.poolWei >= amountWei) return after;
+      // Refill sah tetapi pool masih kurang (mis. record lama kecil):
+      // putaran berikutnya membuat raw baru, bukan replay yang ini.
     }
-    await rpcCall("eth_sendRawTransaction", [rec.raw]).catch((e) => {
-      if (!/already known|already imported/i.test(
-        String(e.rpcMessage || e.message || ""))) throw e;
-    });
-    const receipt = await waitReceipt(rec.txHash, 30);
-    if (!receipt) throw new Error("Claim pool refill is confirming — retry in a few seconds.");
-    if (receipt.status !== "0x1")
-      throw new Error("Claim pool refill failed on-chain: " + rec.txHash);
-    await ledger(db, 0, "prize_claim_pool_refill", {
-      contract: PRIZE_CLAIM_CONTRACT, amountWei: rec.amountWei,
-      txHash: rec.txHash });
-    const after = await prizeClaimContractState();
-    if (after.poolWei < amountWei)
-      throw new Error("Claim pool is still below the prize amount.");
-    return after;
+    throw new Error("Claim pool is still below the prize amount.");
   } finally {
     await wdUnlock(db, lease);
   }
@@ -17942,7 +17977,7 @@ export async function onRequest(context) {
         prevNonceWallet.address.toLowerCase() === address;
       if (!sameAddress && !user.email_verified_at &&
           emailProviderConfigured())
-        return json({ error: "Verify your email in Profile \u2192 Settings first \u2014 linking or changing your wallet needs a verified email. No password needed after that." }, 403);
+        return json({ error: "Verify your email in Profile \u2192 Settings first — linking or changing your wallet needs a verified email. No password needed after that." }, 403);
       const takenNonce = await db.prepare(
         "SELECT user_id FROM wallets WHERE address = ? AND user_id != ?")
         .bind(address, user.id).first();
@@ -17986,7 +18021,7 @@ export async function onRequest(context) {
       if (!sameLinkAddress && !user.email_verified_at &&
           emailProviderConfigured()) {
         await recordFail(db, rateKey);
-        return json({ error: "Verify your email in Profile \u2192 Settings first \u2014 linking or changing your wallet needs a verified email. No password needed after that." }, 403);
+        return json({ error: "Verify your email in Profile \u2192 Settings first — linking or changing your wallet needs a verified email. No password needed after that." }, 403);
       }
       const message = `LiteForge Duel Arena: link this wallet to my game account.\n` +
         `Account: ${user.username}\nWallet: ${address}\nChain: ${CHAIN_ID}\nNonce: ${row.nonce}`;
