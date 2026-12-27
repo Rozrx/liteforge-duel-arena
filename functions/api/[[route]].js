@@ -4342,6 +4342,53 @@ async function ensureSchemaOnce(db) {
   // cold start. Gagal sweep tidak boleh mematikan seluruh API;
   // route market menyapu lagi dan gagal tertutup di sana.
   await sweepUrCardListings(db).catch(() => 0);
+  // C8: cleanup record auth/session/token kedaluwarsa. Gagal
+  // cleanup tidak boleh mematikan API; cold start berikutnya
+  // mencoba lagi sesudah slot throttle lewat.
+  await cleanupExpiredAuth(db).catch(() => 0);
+}
+
+/* C8 (27 Des): tabel auth/session/token/nonce sekali pakai tidak
+   punya FK dan record kedaluwarsa tidak pernah dibaca lagi sebagai
+   kredensial sah (semua jalur cek expires_at > now / used_at),
+   tetapi barisnya menumpuk selamanya. Cleanup oportunistik saat
+   cold start, digerbang slot global 1x/jam di auth_attempts supaya
+   banyak isolate tidak membebani D1. Satu db.batch atomik: gagal
+   di tengah = tidak ada penghapusan parsial. Maks 500 baris per
+   tabel per jalan. Retensi sesudah kedaluwarsa: sesi/nonce/lease
+   1 hari, token auth/duel/invite 7 hari, auth_attempts 100 hari
+   (jendela terpanjang loginok 90 hari + margin). Ledger, order,
+   voucher, econ_requests, dan data ekonomi TIDAK disentuh. */
+async function cleanupExpiredAuth(db) {
+  const slot = await claimRateSlot(db, "cleanup|auth-expired", 1, 3600000);
+  if (!slot) return 0;
+  // pvp_invites dibuat aditif saat pertama dipakai; pastikan ada
+  // supaya DELETE-nya tidak menggagalkan seluruh batch.
+  await db.prepare(`CREATE TABLE IF NOT EXISTS pvp_invites (
+    code TEXT PRIMARY KEY, host_id INTEGER NOT NULL, host_name TEXT NOT NULL,
+    deck TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open',
+    match_id TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)`).run();
+  const now = Date.now(), DAY = 86400000, LIM = 500;
+  const del = (table, cond, ...binds) => db.prepare(
+    `DELETE FROM ${table} WHERE rowid IN
+       (SELECT rowid FROM ${table} WHERE ${cond} LIMIT ${LIM})`).bind(...binds);
+  const res = await db.batch([
+    del("sessions", "expires_at <= ?", now - DAY),
+    del("auth_tokens",
+      "expires_at <= ? OR (used_at IS NOT NULL AND used_at <= ?)",
+      now - 7 * DAY, now - 7 * DAY),
+    del("wallet_nonces", "expires_at <= ?", now - DAY),
+    del("prize_claim_nonces", "expires_at <= ?", now - DAY),
+    del("pred_champion_nonces", "expires_at <= ?", now - DAY),
+    del("duel_tokens",
+      "expires_at <= ? OR (used_at IS NOT NULL AND used_at <= ?)",
+      now - 7 * DAY, now - 7 * DAY),
+    del("pvp_invites", "expires_at <= ?", now - 7 * DAY),
+    del("server_leases", "expires_at <= ?", now - DAY),
+    del("auth_attempts", "updated_at <= ? AND key != 'cleanup|auth-expired'",
+      now - 100 * DAY),
+  ]);
+  return res.reduce((n, r) => n + ((r.meta && r.meta.changes) || 0), 0);
 }
 
 
