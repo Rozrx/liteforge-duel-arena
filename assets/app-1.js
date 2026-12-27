@@ -7987,7 +7987,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  /* lf-holo-sovereign-kembali-25des (Bos 25 Des 21:50 "Kembalikan"): hologram Sovereign kembali semula revamp1 sesudah kartu 001 dikembalikan, transparan 512/320; ukuran tetap HOLO_FIT 1,20x. */
  "litvm-sovereign":"litvm-sovereign-001b" /* lf-holo-001-bersih-27des (Bos 27 Des pasang): hologram/summon 001 bersih tanpa aura/garis biru, rantai diagonal tidak bulat, badan112 fit sama */,
  "litvm-tesseract":"litvm-tesseract-004c" /* lf-004-dimension-knight-27des (Bos 27 Des pasang): hologram/summon 004 biru corak putih kawan portal, badan112 */,
- "litvm-guardian":"litvm-guardian-005e" /* lf-005-holo-tegak-27des (Bos 27 Des pasang): hologram/summon 005 tegak kecil serasi kartu, badan112 batas sama monster lain */,
+ "litvm-guardian":"litvm-guardian-005f" /* lf-005-holo-aksi-27des (Bos 27 Des pasang): hologram/summon 005 pose aksi rantai+portal pilihan Bos, badan112 bbox sama hologram lama */,
  "litvm-runner":"litvm-runner-revamp1",
  "litvm-knight":"litvm-knight-revamp1",
  "litvm-anchor":"litvm-anchor-revamp1",
