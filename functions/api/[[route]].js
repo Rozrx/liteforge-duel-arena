@@ -19895,41 +19895,45 @@ export async function onRequest(context) {
            saldo + ledger + status. Gagal satu = rollback semua,
            retry tidak pernah kredit dobel. Deposit TIDAK di-issue
            dari aegis_pools: AEGIS-nya nyata di treasury on-chain. */
-        /* Semua statement digerbang order yang masih awaiting_payment
-           dan belum kedaluwarsa: bila order kedaluwarsa/berubah di
-           antara baca dan batch, tidak ada klaim tx, saldo, atau
-           ledger yang terlanjur masuk tanpa status credited. */
+        /* Rantai changes()=1 dalam satu batch D1: kredit saldo adalah
+           statement pertama dan hanya berhasil tepat satu baris bila
+           order masih awaiting_payment, belum kedaluwarsa, dan baris
+           economy ada. Guard, klaim tx, ledger, dan status credited
+           masing-masing hanya jalan bila statement sebelumnya tepat
+           satu baris. Bila kredit saldo changes=0, seluruh rantai 0
+           dan tidak ada klaim/ledger/status yang commit. Bila guard
+           atau klaim tx konflik, batch throw dan kredit saldo ikut
+           rollback. */
         const gate = `EXISTS (SELECT 1 FROM aegis_deposits
           WHERE id = ? AND status = 'awaiting_payment' AND expires_at > ?)`;
         const results = await db.batch([
-          db.prepare(`INSERT INTO payment_tx_claims
-            (tx_hash, kind, ref_id, user_id, created_at)
-            SELECT ?, ?, ?, ?, ? WHERE ${gate}`)
-            .bind(txHash, "aegis_deposit", order.id, user.id, now,
-              order.id, now),
-          db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
-            SELECT ?, ?, ? WHERE ${gate}`)
-            .bind(user.id, "aegis_deposit_credit_" + order.id, now,
-              order.id, now),
           db.prepare(`UPDATE economy SET token_tenths = token_tenths + ?,
             updated_at = ? WHERE user_id = ? AND ${gate}`)
             .bind(order.amount_tenths, now, user.id, order.id, now),
+          db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
+            SELECT ?, ?, ? WHERE changes() = 1`)
+            .bind(user.id, "aegis_deposit_credit_" + order.id, now),
+          db.prepare(`INSERT INTO payment_tx_claims
+            (tx_hash, kind, ref_id, user_id, created_at)
+            SELECT ?, ?, ?, ?, ? WHERE changes() = 1`)
+            .bind(txHash, "aegis_deposit", order.id, user.id, now),
           db.prepare(`INSERT INTO transactions
             (user_id, kind, detail, created_at)
-            SELECT ?, ?, ?, ? WHERE ${gate}`)
+            SELECT ?, ?, ?, ? WHERE changes() = 1`)
             .bind(user.id, "aegis_deposit_credited", JSON.stringify(
               { orderId: order.id, aegis: order.amount_tenths / 10,
                 amountWei: order.amount_wei, wallet: order.wallet,
                 treasury: order.treasury, tokenAddress: order.token_address,
                 payTxHash: txHash, blockTimeMs: got.blockTimeMs,
-                custody: "treasury_onchain" }), now, order.id, now),
+                custody: "treasury_onchain" }), now),
           db.prepare(`UPDATE aegis_deposits SET status = 'credited',
             pay_tx_hash = ?, credited_at = ?, updated_at = ?
-            WHERE id = ? AND status = 'awaiting_payment' AND expires_at > ?`)
+            WHERE changes() = 1 AND id = ? AND
+              status = 'awaiting_payment' AND expires_at > ?`)
             .bind(txHash, now, now, order.id, now),
         ]);
-        const finalised = results && results[4] && results[4].meta &&
-          results[4].meta.changes === 1;
+        const finalised = Array.isArray(results) && results.length === 5 &&
+          results.every((x) => x && x.meta && x.meta.changes === 1);
         if (!finalised) {
           const fresh = await db.prepare(
             "SELECT * FROM aegis_deposits WHERE id = ?").bind(order.id).first();
@@ -19938,6 +19942,11 @@ export async function onRequest(context) {
             return json({ ok: true, already: true,
               order: aegisDepositPublic(fresh),
               state: await syncMirror(db, user) });
+          if (fresh && fresh.status === "awaiting_payment" &&
+              fresh.expires_at > now)
+            return json({ error: "Could not credit the deposit yet. Your " +
+              "AEGIS is safe in the treasury — tap Verify again, do not " +
+              "send again.", code: "fulfill" }, 503);
           return json({ error: "This deposit order has expired. Do not send " +
             "AEGIS again — create a new deposit order first.",
             code: "expired" }, 410);
