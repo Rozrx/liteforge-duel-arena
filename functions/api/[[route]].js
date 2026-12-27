@@ -19900,19 +19900,29 @@ export async function onRequest(context) {
            order masih awaiting_payment, belum kedaluwarsa, dan baris
            economy ada. Guard, klaim tx, ledger, dan status credited
            masing-masing hanya jalan bila statement sebelumnya tepat
-           satu baris. Bila kredit saldo changes=0, seluruh rantai 0
-           dan tidak ada klaim/ledger/status yang commit. Bila guard
-           atau klaim tx konflik, batch throw dan kredit saldo ikut
-           rollback. */
+           satu baris. Tidak ada INSERT OR IGNORE / ON CONFLICT DO
+           NOTHING: konflik PK/UNIQUE throw dan D1 me-rollback batch.
+
+           changes()=0 saja TIDAK me-rollback batch, jadi tiga statement
+           assertion terakhir wajib ada. Bila order belum credited,
+           assertion mencoba memasukkan dua baris PK yang sama (atau
+           menabrak guard/klaim yang sudah masuk) sehingga SQLite/D1
+           throw di dalam transaksi batch dan kredit saldo pertama ikut
+           rollback. Bila order credited, assertion no-op changes=0.
+           Tiga tabel assertion membuat satu statement tengah yang
+           changes=0 (mis. trigger RAISE(IGNORE)) tetap gagal batch. */
         const gate = `EXISTS (SELECT 1 FROM aegis_deposits
           WHERE id = ? AND status = 'awaiting_payment' AND expires_at > ?)`;
+        const credited = `EXISTS (SELECT 1 FROM aegis_deposits
+          WHERE id = ? AND status = 'credited' AND pay_tx_hash = ?)`;
+        const guardKey = "aegis_deposit_credit_" + order.id;
         const results = await db.batch([
           db.prepare(`UPDATE economy SET token_tenths = token_tenths + ?,
             updated_at = ? WHERE user_id = ? AND ${gate}`)
             .bind(order.amount_tenths, now, user.id, order.id, now),
           db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
             SELECT ?, ?, ? WHERE changes() = 1`)
-            .bind(user.id, "aegis_deposit_credit_" + order.id, now),
+            .bind(user.id, guardKey, now),
           db.prepare(`INSERT INTO payment_tx_claims
             (tx_hash, kind, ref_id, user_id, created_at)
             SELECT ?, ?, ?, ?, ? WHERE changes() = 1`)
@@ -19931,9 +19941,31 @@ export async function onRequest(context) {
             WHERE changes() = 1 AND id = ? AND
               status = 'awaiting_payment' AND expires_at > ?`)
             .bind(txHash, now, now, order.id, now),
+          db.prepare(`INSERT INTO claims (user_id, claim_key, created_at)
+            SELECT ?, ?, ? WHERE NOT ${credited}
+            UNION ALL
+            SELECT ?, ?, ? WHERE NOT ${credited}`)
+            .bind(user.id, guardKey, now, order.id, txHash,
+              user.id, guardKey, now, order.id, txHash),
+          db.prepare(`INSERT INTO payment_tx_claims
+            (tx_hash, kind, ref_id, user_id, created_at)
+            SELECT ?, ?, ?, ?, ? WHERE NOT ${credited}
+            UNION ALL
+            SELECT ?, ?, ?, ?, ? WHERE NOT ${credited}`)
+            .bind(txHash, "aegis_deposit", order.id, user.id, now,
+              order.id, txHash, txHash, "aegis_deposit", order.id,
+              user.id, now, order.id, txHash),
+          db.prepare(`INSERT INTO economy
+            (user_id, snapshot_at, updated_at)
+            SELECT ?, ?, ? WHERE NOT ${credited}
+            UNION ALL
+            SELECT ?, ?, ? WHERE NOT ${credited}`)
+            .bind(user.id, now, now, order.id, txHash,
+              user.id, now, now, order.id, txHash),
         ]);
-        const finalised = Array.isArray(results) && results.length === 5 &&
-          results.every((x) => x && x.meta && x.meta.changes === 1);
+        const finalised = Array.isArray(results) && results.length === 8 &&
+          results.slice(0, 5).every((x) => x && x.meta && x.meta.changes === 1) &&
+          results.slice(5).every((x) => x && x.meta && x.meta.changes === 0);
         if (!finalised) {
           const fresh = await db.prepare(
             "SELECT * FROM aegis_deposits WHERE id = ?").bind(order.id).first();
@@ -19962,6 +19994,11 @@ export async function onRequest(context) {
         if (await paymentTxAlreadyUsed(db, txHash, "aegis_deposit", order.id))
           return json({ error: "That transaction was already used for another payment.",
             code: "tx_used" }, 409);
+        if (!fresh || fresh.status !== "awaiting_payment" ||
+            fresh.expires_at <= now)
+          return json({ error: "This deposit order has expired. Do not send " +
+            "AEGIS again — create a new deposit order first.",
+            code: "expired" }, 410);
         return json({ error: "Could not credit the deposit yet. Your AEGIS is " +
           "safe in the treasury — tap Verify again, do not send again.",
           code: "fulfill" }, 503);

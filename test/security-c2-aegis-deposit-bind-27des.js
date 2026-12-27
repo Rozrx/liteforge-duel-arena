@@ -227,6 +227,74 @@ async function main() {
     count("SELECT COUNT(*) n FROM transactions WHERE kind='aegis_deposit_credited' AND user_id=?", uid) === 6 &&
     sql.prepare("SELECT status FROM aegis_deposits WHERE id=?").get(order8).status === "credited");
 
+  // Statement tengah changes=0 (trigger RAISE IGNORE) TIDAK boleh
+  // commit parsial: assertion akhir harus throw di dalam batch dan
+  // me-rollback saldo/guard/payment claim/ledger/status. Retry sesudah
+  // trigger dibuang hanya mengkredit satu kali.
+  let expectedBal = 2805, expectedLedger = 6;
+  const ignoreCases = [
+    ["claims guard", "90", 900,
+      `CREATE TRIGGER c2_ignore_claims BEFORE INSERT ON claims
+       WHEN NEW.claim_key LIKE 'aegis_deposit_credit_%'
+       BEGIN SELECT RAISE(IGNORE); END`, "c2_ignore_claims"],
+    ["payment claim", "100", 1000,
+      `CREATE TRIGGER c2_ignore_payment BEFORE INSERT ON payment_tx_claims
+       BEGIN SELECT RAISE(IGNORE); END`, "c2_ignore_payment"],
+    ["ledger", "110", 1100,
+      `CREATE TRIGGER c2_ignore_ledger BEFORE INSERT ON transactions
+       WHEN NEW.kind='aegis_deposit_credited'
+       BEGIN SELECT RAISE(IGNORE); END`, "c2_ignore_ledger"],
+    ["status order", "120", 1200,
+      `CREATE TRIGGER c2_ignore_status BEFORE UPDATE OF status ON aegis_deposits
+       BEGIN SELECT RAISE(IGNORE); END`, "c2_ignore_status"],
+  ];
+  for (const [label, amount, tenths, triggerSql, triggerName] of ignoreCases) {
+    r = await A("exchange/aegis-deposit/order", "POST", { amount });
+    const oid = r.data.order.id, hash = depositTx(WA, tenths);
+    sql.exec(triggerSql);
+    r = await A("exchange/aegis-deposit/verify", "POST", { orderId: oid, txHash: hash });
+    ck(`${label} changes=0: batch rollback total`,
+      r.status === 503 && bal() === expectedBal &&
+      count("SELECT COUNT(*) n FROM claims WHERE user_id=? AND claim_key=?", uid, "aegis_deposit_credit_" + oid) === 0 &&
+      count("SELECT COUNT(*) n FROM payment_tx_claims WHERE tx_hash=?", hash) === 0 &&
+      count("SELECT COUNT(*) n FROM transactions WHERE kind='aegis_deposit_credited' AND user_id=?", uid) === expectedLedger &&
+      sql.prepare("SELECT status FROM aegis_deposits WHERE id=?").get(oid).status === "awaiting_payment",
+      r.status + " bal " + bal() + " expected " + expectedBal);
+    sql.exec(`DROP TRIGGER ${triggerName}`);
+    r = await A("exchange/aegis-deposit/verify", "POST", { orderId: oid, txHash: hash });
+    expectedBal += tenths; expectedLedger += 1;
+    ck(`${label} retry sesudah rollback kredit sekali`,
+      r.status === 200 && bal() === expectedBal &&
+      count("SELECT COUNT(*) n FROM claims WHERE user_id=? AND claim_key=?", uid, "aegis_deposit_credit_" + oid) === 1 &&
+      count("SELECT COUNT(*) n FROM payment_tx_claims WHERE tx_hash=?", hash) === 1 &&
+      count("SELECT COUNT(*) n FROM transactions WHERE kind='aegis_deposit_credited' AND user_id=?", uid) === expectedLedger &&
+      sql.prepare("SELECT status FROM aegis_deposits WHERE id=?").get(oid).status === "credited",
+      r.status + " bal " + bal() + " expected " + expectedBal);
+  }
+
+  // Payment claim konflik yang muncul tepat sebelum batch: statement
+  // payment throw, kredit saldo + guard ikut rollback.
+  r = await A("exchange/aegis-deposit/order", "POST", { amount: "130" });
+  const order9 = r.data.order.id, hash9 = depositTx(WA, 1300);
+  db._beforeBatch = () => sql.prepare(
+    "INSERT INTO payment_tx_claims (tx_hash,kind,ref_id,user_id,created_at) VALUES (?,?,?,?,?)")
+    .run(hash9, "other", "other-ref", uid, Date.now());
+  r = await A("exchange/aegis-deposit/verify", "POST", { orderId: order9, txHash: hash9 });
+  ck("payment claim konflik: saldo/guard/ledger/status rollback",
+    r.status === 409 && bal() === expectedBal &&
+    count("SELECT COUNT(*) n FROM claims WHERE user_id=? AND claim_key=?", uid, "aegis_deposit_credit_" + order9) === 0 &&
+    count("SELECT COUNT(*) n FROM transactions WHERE kind='aegis_deposit_credited' AND user_id=?", uid) === expectedLedger &&
+    sql.prepare("SELECT status FROM aegis_deposits WHERE id=?").get(order9).status === "awaiting_payment",
+    r.status + " bal " + bal());
+  sql.prepare("DELETE FROM payment_tx_claims WHERE tx_hash=?").run(hash9);
+  r = await A("exchange/aegis-deposit/verify", "POST", { orderId: order9, txHash: hash9 });
+  expectedBal += 1300; expectedLedger += 1;
+  ck("payment claim retry sesudah konflik kredit sekali",
+    r.status === 200 && bal() === expectedBal &&
+    count("SELECT COUNT(*) n FROM payment_tx_claims WHERE tx_hash=?", hash9) === 1 &&
+    count("SELECT COUNT(*) n FROM transactions WHERE kind='aegis_deposit_credited' AND user_id=?", uid) === expectedLedger);
+
+
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   process.exit(fail ? 1 : 0);
 }
