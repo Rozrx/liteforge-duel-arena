@@ -23943,6 +23943,20 @@ export async function onRequest(context) {
           await econRequestAbort(db, user.id, req);
           return json({ error: "You cannot buy your own listing." }, 400);
         }
+        /* lf-security-c3-27des (pilihan B Bos): Welcome Gems
+           (gems_welcome_locked) tidak boleh membayar pembelian
+           Card Market — itu transfer nilai antar-pemain, jalur
+           sybil akun alt. Hanya Gems hasil main (gems - locked)
+           yang boleh dipakai; gerbang atomiknya di prereq batch
+           di bawah, cek ini hanya pesan yang jelas. */
+        const gb = await db.prepare(
+          "SELECT gems, gems_welcome_locked AS locked FROM economy WHERE user_id = ?")
+          .bind(user.id).first();
+        if (gb && gb.gems >= listing.price &&
+            gb.gems - (gb.locked || 0) < listing.price) {
+          await econRequestAbort(db, user.id, req);
+          return json({ error: "Welcome Gems cannot buy cards from other players — earn Gems from playing first." }, 403);
+        }
         const gate = econGate(user.id, req).sql;
         const fee = cardMarketFee(listing.price);
         const sellerNet = listing.price - fee;
@@ -23954,7 +23968,7 @@ export async function onRequest(context) {
             `EXISTS (SELECT 1 FROM market_listings
                 WHERE id = '${listing.id.replace(/'/g, "")}' AND status = 'open')
              AND EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-                AND gems >= ${listing.price})`),
+                AND gems - gems_welcome_locked >= ${listing.price})`),
           db.prepare(`UPDATE market_listings SET status = 'sold',
               buyer_id = ?, sold_at = ?
             WHERE id = ? AND status = 'open' AND ${gate}`)
@@ -23986,6 +24000,12 @@ export async function onRequest(context) {
         ]);
         if (!res[0].meta || res[0].meta.changes !== 1) {
           await econRequestAbort(db, user.id, req);
+          const balNow = await db.prepare(
+            "SELECT gems, gems_welcome_locked AS locked FROM economy WHERE user_id = ?")
+            .bind(user.id).first();
+          if (balNow && balNow.gems >= listing.price &&
+              balNow.gems - (balNow.locked || 0) < listing.price)
+            return json({ error: "Welcome Gems cannot buy cards from other players — earn Gems from playing first." }, 403);
           return json({ error: "That card was just sold or Gems are insufficient." }, 409);
         }
         return json({ ...result, state: await syncMirror(db, user) });

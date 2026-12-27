@@ -160,6 +160,12 @@ async function main() {
   r = await B("market/buy", "POST", { listingId });
   ck("market buy akun baru <24 jam ditolak 403 poin3", r.status === 403, JSON.stringify(r.data));
   db._sqlite.prepare("UPDATE users SET created_at = 1 WHERE username='econ_b'").run();
+  // C3 (27 Des): Welcome Gems tidak boleh membayar Card Market.
+  r = await B("market/buy", "POST", { listingId });
+  ck("market buy pakai Welcome Gems ditolak 403 (C3)", r.status === 403, JSON.stringify(r.data));
+  // Simulasikan B sudah earn Gems dari main: welcome tidak terkunci lagi.
+  db._sqlite.prepare(`UPDATE economy SET gems_welcome_locked = 0
+    WHERE user_id = (SELECT id FROM users WHERE username='econ_b')`).run();
   r = await B("market/buy", "POST", { listingId });
   ck("market buy: pembeli -50 gems +1 pegasus",
     r.status === 200 && r.data.state.gems === 950 && r.data.state.owned.pegasus >= 1);
