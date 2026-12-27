@@ -15107,20 +15107,71 @@ async function championPublic(db, user) {
   };
 }
 async function settleChampionBets(db, tournamentId, championEntry) {
+  /* Snapshot payout plan persisten SEBELUM pembayaran pertama
+     (Bos 27 Des): pool TIDAK boleh dihitung ulang dari bet 'open'
+     saja — crash sesudah sebagian pemenang dibayar lalu replay
+     menghitung pool menyusut dan payout sisa membengkak melebihi
+     pool (300 -> 147 + 195 = 342). Plan dihitung sekali dari
+     SELURUH bet sah (termasuk yang sudah settled, jadi parsial
+     legacy tanpa plan pun sisa payout-nya benar), disimpan di
+     secrets, dan semua retry memakai plan yang sama persis.
+     Plan korup/tidak lengkap/tidak cocok = berhenti tanpa payout
+     baru, jangan menciptakan pembayaran dari data tidak pasti. */
   const bets = (await db.prepare(`SELECT * FROM pred_champion_bets
-    WHERE tournament_id = ? AND status = 'open'`)
+    WHERE tournament_id = ? ORDER BY id`)
     .bind(tournamentId).all()).results || [];
-  if (!bets.length) return;
-  const total = bets.reduce((a, b) => a + b.stake_micro, 0);
-  const winPool = bets.filter((b) => b.entry_id === championEntry)
-    .reduce((a, b) => a + b.stake_micro, 0);
-  const losePool = total - winPool;
+  if (!bets.length || !bets.some((b) => b.status === "open")) return;
+  const planKey = "pred_champion_settle_plan:" + tournamentId;
+  const readPlan = async () => {
+    const row = await db.prepare(
+      "SELECT value FROM secrets WHERE key = ?").bind(planKey).first();
+    if (!row) return null;
+    let plan;
+    try { plan = JSON.parse(row.value); } catch (e) { return false; }
+    const total = bets.reduce((a, b) => a + b.stake_micro, 0);
+    if (!plan || plan.v !== 1 ||
+        Number(plan.championEntry) !== Number(championEntry) ||
+        plan.total !== total || !plan.payouts ||
+        Object.keys(plan.payouts).length !== bets.length)
+      return false;
+    let sum = 0;
+    for (const b of bets) {
+      const p = plan.payouts[b.id];
+      if (!p || !Number.isInteger(p.payout) || p.payout < 0 ||
+          (p.status !== "settled" && p.status !== "refunded"))
+        return false;
+      sum += p.payout;
+    }
+    if (sum > plan.total) return false;
+    return plan;
+  };
+  let plan = await readPlan();
+  if (plan === false) return;
+  if (!plan) {
+    const total = bets.reduce((a, b) => a + b.stake_micro, 0);
+    const winPool = bets.filter((b) => b.entry_id === championEntry)
+      .reduce((a, b) => a + b.stake_micro, 0);
+    const losePool = total - winPool;
+    const payouts = {};
+    for (const b of bets) {
+      let payout = 0, status = "settled";
+      if (!winPool || !losePool) { payout = b.stake_micro; status = "refunded"; }
+      else if (b.entry_id === championEntry)
+        payout = b.stake_micro + Math.floor(
+          b.stake_micro / winPool * losePool * (100 - PRED_FEE_PCT) / 100);
+      payouts[b.id] = { payout, status };
+    }
+    await db.prepare(`INSERT INTO secrets (key, value, created_at)
+      VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING`)
+      .bind(planKey, JSON.stringify({ v: 1, championEntry, total,
+        winPool, losePool, feePct: PRED_FEE_PCT, payouts }),
+        Date.now()).run();
+    plan = await readPlan();
+    if (!plan) return;
+  }
   for (const b of bets) {
-    let payout = 0, status = "settled";
-    if (!winPool || !losePool) { payout = b.stake_micro; status = "refunded"; }
-    else if (b.entry_id === championEntry)
-      payout = b.stake_micro + Math.floor(
-        b.stake_micro / winPool * losePool * (100 - PRED_FEE_PCT) / 100);
+    if (b.status !== "open") continue;
+    const { payout, status } = plan.payouts[b.id];
     const now = Date.now();
     const stmts = [];
     if (payout > 0) stmts.push(db.prepare(
@@ -15132,12 +15183,15 @@ async function settleChampionBets(db, tournamentId, championEntry) {
       SET status = ?, payout_micro = ?, settled_at = ?
       WHERE id = ? AND status = 'open'`)
       .bind(status, payout, now, b.id));
+    /* changes() = statement status di atas: worker kalah race
+       (changes 0) tidak menulis ledger dobel walau settled_at
+       kebetulan sama milidetiknya. */
     stmts.push(db.prepare(`INSERT INTO transactions
       (user_id, kind, detail, created_at)
       SELECT ?, 'pred_champion_settle', ?, ?
-      WHERE EXISTS (SELECT 1 FROM pred_champion_bets
+      WHERE changes() = 1 AND EXISTS (SELECT 1 FROM pred_champion_bets
         WHERE id = ? AND settled_at = ?)`)
-      .bind(b.user_id, JSON.stringify({ tournamentId,
+      .bind(b.user_id, JSON.stringify({ tournamentId, betId: b.id,
         entryId: b.entry_id, championEntry,
         stakeMicro: b.stake_micro, payoutMicro: payout,
         status, feePct: PRED_FEE_PCT }), now, b.id, now));
