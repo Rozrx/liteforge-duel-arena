@@ -2360,6 +2360,10 @@ async function settleNftSale(db, listing) {
   if (listing.status === "sold" && listing.aegis_credited) return { ok: true, already: true, listing };
   if (listing.status !== "sold_pending_release")
     return { error: "This listing is not awaiting settlement.", status: 409 };
+  /* C5: tanpa buyer_id terbukti dari wallet on-chain, finalisasi
+     tidak boleh jalan — record/ledger tidak boleh ke akun tebakan. */
+  if (!listing.buyer_id)
+    return { error: "Buyer wallet is not linked to an account yet — link it, then verify the purchase.", status: 409 };
   if (listing.currency === "aegis" && !listing.aegis_debited)
     return { error: "Buyer AEGIS debit was not recorded — sale cannot release. Use refund.", status: 409 };
   const claim = await claimSalePath(db, listing, "settle");
@@ -3256,7 +3260,13 @@ async function keeperPlayerRent(db) {
 async function syncContractListing(db, listing) {
   if (!listing || (listing.escrow_kind || "eoa") !== "contract" ||
       !listing.onchain_id) return listing;
-  if (!["open", "reserved"].includes(listing.status)) return listing;
+  /* C5: sold_pending_release tanpa buyer_id = terjual zkLTC ke wallet
+     yang saat sync belum terhubung akun mana pun. Sync ulang boleh
+     mengikatnya sesudah wallet pembeli on-chain terhubung. */
+  const unboundSold = listing.status === "sold_pending_release" &&
+    !listing.buyer_id && listing.currency === "zkltc";
+  if (!["open", "reserved"].includes(listing.status) && !unboundSold)
+    return listing;
   let st;
   try { st = await mescListingState(listing.onchain_id); }
   catch (e) { return listing; }
@@ -3272,11 +3282,18 @@ async function syncContractListing(db, listing) {
       .bind(st.buyer).first().catch(() => null);
     const priceWei = BigInt(listing.price_wei);
     const feeWei = priceWei * BigInt(NFT_MARKET_FEE_PCT) / 100n;
+    /* C5: buyer_id HANYA akun pemilik wallet pembeli on-chain.
+       Wallet belum terhubung -> buyer_id NULL dan settlement ditahan
+       (record tetap seller); JANGAN jatuh ke buyer_id reservasi lama,
+       itu mengikat NFT ke akun yang tidak membayar. Pembeli sah
+       memfinalisasi lewat buy-verify sesudah link wallet, atau sync
+       ulang di atas. */
     await db.prepare(`UPDATE nft_market_listings
       SET status = 'sold_pending_release', buyer_id = ?, buyer_wallet = ?,
         fee_wei = ?, seller_net_wei = ?, updated_at = ?
-      WHERE id = ? AND status IN ('open','reserved')`)
-      .bind(buyerRow ? buyerRow.user_id : listing.buyer_id, st.buyer,
+      WHERE id = ? AND (status IN ('open','reserved')
+        OR (status = 'sold_pending_release' AND buyer_id IS NULL))`)
+      .bind(buyerRow ? buyerRow.user_id : null, st.buyer,
         feeWei.toString(), (priceWei - feeWei).toString(),
         Date.now(), listing.id).run();
     const fresh = await db.prepare(
@@ -21610,7 +21627,8 @@ export async function onRequest(context) {
         for (const r of rows.results || []) {
           if (synced >= 8) break;
           if ((r.escrow_kind || "eoa") === "contract" &&
-              ["open", "reserved"].includes(r.status)) {
+              (["open", "reserved"].includes(r.status) ||
+               (r.status === "sold_pending_release" && !r.buyer_id))) {
             synced++;
             await syncContractListing(db, r).catch(() => null);
           }
@@ -22302,13 +22320,21 @@ export async function onRequest(context) {
             return rejectV("Buyer does not hold this NFT on-chain right now.");
           if (!(await claimPaymentTx(db, txHash, "nft_market_buyzk", listing.id, user.id)))
             return json({ error: "That payment transaction was already used in another flow." }, 409);
+          /* C5: selain reserved/open, listing sold_pending_release
+             tanpa buyer_id (sync menemukan penjualan ke wallet yang
+             saat itu belum terhubung) boleh diklaim pembeli on-chain
+             yang sama persis sesudah link — tx.from, event BoughtZk,
+             dan ownerOf di atas sudah membuktikan wallet itu. */
           const claimC = await db.prepare(`UPDATE nft_market_listings
             SET status = 'sold_pending_release', buyer_id = ?, buyer_wallet = ?,
               pay_tx_hash = ?, release_tx_hash = ?, fee_wei = ?,
               seller_net_wei = ?, updated_at = ?
-            WHERE id = ? AND status IN ('reserved','open')`)
+            WHERE id = ? AND (status IN ('reserved','open')
+              OR (status = 'sold_pending_release' AND buyer_id IS NULL
+                  AND buyer_wallet = ?))`)
             .bind(user.id, buyerWalletC, txHash, txHash, feeWeiC.toString(),
-              (priceWeiC - feeWeiC).toString(), Date.now(), listing.id).run()
+              (priceWeiC - feeWeiC).toString(), Date.now(), listing.id,
+              buyerWalletC).run()
             .catch(() => null);
           if (!claimC || !claimC.meta || claimC.meta.changes !== 1) {
             const freshC = await db.prepare(
