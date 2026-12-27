@@ -9466,18 +9466,22 @@ async function lfFusionCardDescend(side,zoneNode,fx,host){
     turun 1550ms dengan easing per-segmen yang sambungannya
     tidak menyentak (dulu satu easing global 1300ms: diam,
     menyentak, lalu merayap). Jalur/posisi mendarat sama. */
- await new Promise(r=>requestAnimationFrame(r));
- const anim=fly.animate([
-  {transform:"translate3d(0,0,0) rotate(0deg) scale(1)",opacity:.92,offset:0,
-   easing:"cubic-bezier(.37,0,.63,1)"},
-  {transform:`translate3d(${cx}px,${cy}px,0) rotate(0deg) scale(${sField})`,
-   opacity:.92,offset:350/1550,easing:"cubic-bezier(.33,0,.18,1)"},
-  {transform:`translate3d(${cx+(dx-cx)*.55}px,${cy+(dy-cy)*.42}px,0) rotate(${rot*.55}deg) scale(${(sField+sEnd)/2})`,
-   opacity:.92,offset:350/1550+(1200/1550)*.55,
-   easing:"cubic-bezier(.33,0,.18,1)"},
-  {transform:`translate3d(${dx}px,${dy}px,0) rotate(${rot}deg) scale(${sEnd})`,
-   opacity:.62,offset:1}],
-  {duration:1550,easing:"linear",fill:"forwards"});
+ /* lf-fusion-turun-smooth-28des (Bos: "kartu turun juga belum
+    smooth"): satu kurva kontinu tersampel 41 keyframe — posisi
+    bezier kuadratik lewat tengah layar, skala interpolasi log,
+    easing smootherstep tunggal. Tidak ada sambungan segmen yang
+    kecepatannya menyentak, opacity tetap 1 (dulu .92 langsung
+    beda dari showcase = kedip di awal turun). */
+ fly.style.willChange="transform";
+ await Promise.all([...clone.querySelectorAll("img")].map(im=>im.decode?im.decode().catch(()=>{}):0));
+ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+ const _kf=[];for(let i=0;i<=40;i++){const t=i/40,
+  e=t*t*t*(t*(t*6-15)+10),u=1-e,
+  x=2*u*e*cx+e*e*dx,y=2*u*e*cy+e*e*dy,
+  sc=Math.exp(Math.log(sEnd)*e);
+  _kf.push({transform:`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotate(${(rot*e).toFixed(2)}deg) scale(${sc.toFixed(4)})`,
+   opacity:e<.85?1:1-(e-.85)/.15*.3,offset:t})}
+ const anim=fly.animate(_kf,{duration:1750,easing:"linear",fill:"forwards"});
  try{await anim.finished}catch(e){}
  window._lfDescendN=Math.max(0,(window._lfDescendN||1)-1);
  if(!window._lfDescendN)document.body.classList.remove("lf-descending");
@@ -9660,18 +9664,32 @@ async function lfBigFusionSummon(id,side,zone,fx,host){
  /* mengecil masuk zona tujuan. lf-summon-besar-allfather-fix:
     hologram + nameplate zona diungkap SEBELUM monster besar
     mengecil (crossfade), bukan sesudah overlay hilang. */
+ /* lf-fusion-turun-smooth-28des (Bos: "hologramnya kedip
+    ketika turun"): justsummoned TIDAK di-restart lagi —
+    restart itu memutar holoraise dari opacity 0 tepat saat
+    monster besar mengecil, itulah kedipnya. Token dibersihkan
+    dulu, hologram+nameplate zona crossfade WAAPI 0->1 di
+    paruh akhir mengecil, monster besar tetap opacity 1 sampai
+    72% lalu larut. Mengecil tersampel smootherstep kontinu. */
+ if(D&&D.justSummoned&&D.justSummoned.side===side&&D.justSummoned.i===z)
+  D.justSummoned=null;
+ if(D&&Array.isArray(D.justSummonedZones))
+  D.justSummonedZones=D.justSummonedZones.filter(q=>!(q.side===side&&q.i===z));
+ zLand.classList.remove("justsummoned");
  _lfLandingZones.delete(lfLandingKey(side,z));
  zLand.classList.remove("lf-card-landing");
  zLand.classList.add("lf-bs-landed");
- if(zLand.classList.contains("justsummoned")){
-  zLand.classList.remove("justsummoned");void zLand.offsetWidth;
-  zLand.classList.add("justsummoned")}
+ const _zoneFade=[...zLand.querySelectorAll(".holo,.nameplate")].map(el=>
+  el.animate([{opacity:0},{opacity:1}],
+   {duration:560,delay:520,easing:"cubic-bezier(.37,0,.63,1)",fill:"both"}));
+ const _mkf=[];for(let i=0;i<=36;i++){const t=i/36,
+  e=t*t*t*(t*(t*6-15)+10),sc=Math.exp(Math.log(sEnd)*e);
+  _mkf.push({opacity:t<.72?1:1-(t-.72)/.28,
+   transform:`translate3d(calc(-50% + ${(dx*e).toFixed(2)}px),calc(${(-50.2+.2*e).toFixed(2)}% + ${(dy*e).toFixed(2)}px),0) scale(${sc.toFixed(4)})`,
+   offset:t})}
  const outAnims=[
-  mon.animate([
-   {opacity:1,transform:"translate3d(-50%,-50.2%,0) scale(1)",
-    easing:"cubic-bezier(.33,0,.18,1)"},
-   {opacity:.25,transform:`translate3d(calc(-50% + ${dx}px),calc(-50% + ${dy}px),0) scale(${sEnd})`}],
-   {duration:1050,easing:"linear",fill:"forwards"}),
+  mon.animate(_mkf,{duration:1150,easing:"linear",fill:"forwards"}),
+  ..._zoneFade,
   ...[seal,sealFront].map(s=>s.animate([{opacity:1},{opacity:0}],
    {duration:950,easing:"cubic-bezier(.33,0,.18,1)",fill:"forwards"})),
   banner.animate([{opacity:1},
