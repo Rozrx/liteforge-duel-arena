@@ -174,34 +174,46 @@ async function main() {
   ck("football skor live 2-1 tengah laga tetap locked, belum resolved",
     !!eplLive && eplLive.status === "locked" && !eplLive.result &&
     eplLive.meta.score.home === 2 && eplLive.meta.score.away === 1);
-  /* lf-pred-football-score-monotonic (Bos 20 Des 20:34): feed mundur
-     2-1 -> 0-0, lalu skor null, lalu feed mati: skor tampil/cache
-     tetap tertinggi 2-1, tidak hilang. */
+  /* lf-pred-football-settlement-fix (27 Des): koreksi skor turun
+     provider menang; skor null/feed mati memakai cache terakhir;
+     FT pertama ditahan jendela stabilitas, observasi sama sesudah
+     jendela baru resolved. */
   const expireScoreCache = () => db._sqlite.prepare(
     "UPDATE price_cache SET fetched_at = 0 WHERE asset = 'EPL_SCORE_999'").run();
-  eplHome = 0; eplAway = 0; expireScoreCache();
+  eplHome = 1; eplAway = 1; expireScoreCache();
   r = await A("pred/markets", "GET");
   let eplScore = r.data.markets.find((m) => m.id === epl.id);
-  ck("football skor feed mundur 0-0 tetap tampil 2-1",
-    !!eplScore && eplScore.meta.score.home === 2 && eplScore.meta.score.away === 1);
+  ck("football koreksi skor turun 2-1 -> 1-1 tampil 1-1",
+    !!eplScore && eplScore.meta.score.home === 1 && eplScore.meta.score.away === 1);
   eplHome = null; eplAway = null; eplStatus = "Not Started"; eplProgress = null;
   expireScoreCache();
   r = await A("pred/markets", "GET");
   eplScore = r.data.markets.find((m) => m.id === epl.id);
-  ck("football skor feed null/status mundur tetap 2-1 live",
-    !!eplScore && eplScore.meta.score.home === 2 && eplScore.meta.score.away === 1 &&
+  ck("football skor feed null tetap cache koreksi 1-1 live",
+    !!eplScore && eplScore.meta.score.home === 1 && eplScore.meta.score.away === 1 &&
     eplScore.meta.score.status === "2nd Half");
   eplScoreFails = true; expireScoreCache();
   r = await A("pred/markets", "GET");
   eplScore = r.data.markets.find((m) => m.id === epl.id);
-  ck("football feed mati tetap skor cache tertinggi 2-1",
-    !!eplScore && eplScore.meta.score.home === 2 && eplScore.meta.score.away === 1);
+  ck("football feed mati tetap skor cache terakhir 1-1",
+    !!eplScore && eplScore.meta.score.home === 1 && eplScore.meta.score.away === 1);
   eplScoreFails = false; eplHome = 2; eplAway = 1;
   eplStatus = "Match Finished"; eplProgress = "FT"; expireScoreCache();
   await new Promise((res) => setTimeout(res, 3200));
   r = await A("pred/markets", "GET");
-  const eplFt = r.data.markets.find((m) => m.id === epl.id);
-  ck("football Match Finished 2-1 resolved yes",
+  let eplFt = r.data.markets.find((m) => m.id === epl.id);
+  ck("football FT pertama ditahan jendela stabilitas",
+    !!eplFt && eplFt.status === "locked" && !eplFt.result);
+  const cand = JSON.parse(db._sqlite.prepare(
+    "SELECT meta FROM price_cache WHERE asset = 'EPL_SCORE_999'").get().meta);
+  cand.candidateSince = Date.now() - 61000;
+  cand.candidateCount = Math.max(2, cand.candidateCount || 0);
+  db._sqlite.prepare("UPDATE price_cache SET meta = ? WHERE asset = 'EPL_SCORE_999'")
+    .run(JSON.stringify(cand));
+  await new Promise((res) => setTimeout(res, 3200));
+  r = await A("pred/markets", "GET");
+  eplFt = r.data.markets.find((m) => m.id === epl.id);
+  ck("football Match Finished stabil 2-1 resolved yes",
     !!eplFt && eplFt.status === "resolved" && eplFt.result === "yes");
 
   // Balances: free players stake Gems (owner 2026-12-17 23:27 WIB)

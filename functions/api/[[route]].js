@@ -7714,78 +7714,151 @@ async function ensureFootballMarkets(db) {
 
 /* lf-pred-v7 (Bos 20 Des): skor football live + hasil terakhir asli
    TheSportsDB, cache D1 supaya polling 5 dtk tetap hemat.
-   lf-pred-football-score-monotonic (Bos 20 Des 20:34): feed kadang
-   mundur (1-0 -> 0-0) atau skornya hilang/null. Skor per tim yang
-   sudah pernah terlihat tidak boleh turun/hilang: cache menyimpan
-   skor tertinggi, fetch gagal/null memakai cache lama, dan upsert
-   D1 menolak total skor yang lebih rendah dari cache (balapan antar
-   isolate tidak bisa menimpa skor tinggi dengan skor mundur). */
+   lf-pred-football-settlement-fix (27 Des): skor/status TIDAK lagi
+   monotonik. Provider bisa mengoreksi gol (skor turun), membatalkan
+   FT glitch menjadi abandoned/cancelled, atau menghidupkan lagi laga
+   yang sempat cancelled — observasi lengkap terbaru selalu menang
+   untuk tampilan/cache. Settlement lebih ketat: hasil akhir atau
+   status terminal hanya dipercaya sesudah observasi yang sama
+   stabil >=60 detik (kandidat di cache price_cache, tanpa migrasi),
+   jadi satu glitch FT/abandoned tidak langsung payout/void dan
+   koreksi sesudahnya mereset kandidat. Skor null/parsial tidak
+   menimpa cache dan tidak mengonfirmasi kandidat. Respons fetch
+   lama yang selesai belakangan ditolak urutan mulai-fetch (seq),
+   sehingga data lama tidak menimpa koreksi yang lebih baru. */
+const FOOTBALL_CONFIRM_MS = 60000;
+let footballFetchSeq = 0;
 function footballScoreNum(v) {
   if (v == null || v === "") return null;
   const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+  return Number.isFinite(n) && n >= 0 && n <= 30 ? Math.floor(n) : null;
 }
-function footballStatusRank(score) {
-  const t = String((score && score.status) || "") + " " +
-    String((score && score.progress) || "");
-  if (/finished|full.?time|^\s*ft\b|\bft\b|aet|pen/i.test(t)) return 3;
-  if (/1st|2nd|half|extra|live|in play|\d+\s*'/i.test(t)) return 2;
-  if (/postpon|cancel|abandon|suspend/i.test(t)) return 1;
-  return 0;
+/* Klasifikasi status provider. Urutan cek penting: "Match Finished"
+   dan "Abandoned" harus menang atas kata live/progress apa pun. */
+function footballStateClass(score) {
+  const t = (String((score && score.status) || "") + " " +
+    String((score && score.progress) || "")).toLowerCase();
+  if (/abandon|cancel|postpon|awarded|walkover|forfeit/.test(t)) return "dead";
+  if (/finished|full.?time|\bft\b|\baet\b|after extra|penalties|penalty shoot/.test(t))
+    return "finished";
+  if (/suspend|interrupt|delayed/.test(t)) return "suspended";
+  if (/1st|2nd|half|extra|live|in play|\d+\s*'/.test(t)) return "live";
+  if (/not started|scheduled|timed|upcoming/.test(t)) return "scheduled";
+  return "unknown";
 }
+function footballCandidateKey(score) {
+  const cls = footballStateClass(score);
+  if (cls !== "finished" && cls !== "dead") return null;
+  /* Status terminal boleh tanpa skor (cancelled sebelum kickoff);
+     hasil akhir wajib skor lengkap. */
+  if (cls === "finished" &&
+      (footballScoreNum(score.home) == null ||
+       footballScoreNum(score.away) == null)) return null;
+  return cls + "|" + footballScoreNum(score.home) + "|" +
+    footballScoreNum(score.away) + "|" +
+    String(score.status || "").toLowerCase().trim();
+}
+function footballScoreConfirmed(score, now = Date.now()) {
+  return !!score && !!score.candidateKey &&
+    footballCandidateKey(score) === score.candidateKey &&
+    Number(score.candidateCount) >= 2 &&
+    now - Number(score.candidateSince || now) >= FOOTBALL_CONFIRM_MS;
+}
+/* Gabung observasi provider terbaru ke cache. `fresh.complete`
+   berarti status eksplisit dan (untuk finished/live) skor lengkap;
+   observasi tidak lengkap hanya menandai cache belum terkonfirmasi
+   ulang, tidak mengubah skor/status/kandidat. */
 function mergeFootballScore(cached, fresh) {
-  if (!cached) return fresh;
   if (!fresh) return cached;
-  const maxSide = (a, b) => a == null ? b : b == null ? a : Math.max(a, b);
-  const keepCachedStatus = footballStatusRank(fresh) < footballStatusRank(cached);
-  return {
-    home: maxSide(footballScoreNum(cached.home), footballScoreNum(fresh.home)),
-    away: maxSide(footballScoreNum(cached.away), footballScoreNum(fresh.away)),
-    status: keepCachedStatus ? (cached.status || null) : (fresh.status || cached.status || null),
-    progress: keepCachedStatus ? (cached.progress || null) : (fresh.progress || cached.progress || null),
-    at: fresh.at || cached.at || Date.now(),
+  const now = fresh.at || Date.now();
+  if (!fresh.complete) {
+    if (!cached) return { ...fresh, confirmed: false };
+    return { ...cached, confirmed: footballScoreConfirmed(cached, now),
+      staleObservationAt: now };
+  }
+  const key = footballCandidateKey(fresh);
+  let candidateSince = now, candidateCount = key ? 1 : 0;
+  if (key && cached) {
+    const cachedKey = cached.candidateKey || footballCandidateKey(cached);
+    if (cachedKey === key) {
+      candidateSince = Number(cached.candidateSince || cached.at || now);
+      candidateCount = Math.max(1, Number(cached.candidateCount) || 1) + 1;
+    }
+  }
+  const score = {
+    home: footballScoreNum(fresh.home),
+    away: footballScoreNum(fresh.away),
+    status: fresh.status || null,
+    progress: fresh.progress || null,
+    at: now,
+    seq: fresh.seq || now,
+    candidateKey: key,
+    candidateSince: key ? candidateSince : null,
+    candidateCount,
+    candidateLastSeen: key ? now : null,
   };
+  score.confirmed = footballScoreConfirmed(score, now);
+  return score;
 }
 async function writeFootballScoreCache(db, key, score) {
   const meta = JSON.stringify(score);
+  /* Hanya observasi yang fetch-nya dimulai paling akhir yang boleh
+     menulis. Cache lama tanpa seq dianggap seq=at. */
   await db.prepare(`INSERT INTO price_cache (asset, price, source, fetched_at, meta)
     VALUES (?, 0, 'TheSportsDB', ?, ?)
     ON CONFLICT(asset) DO UPDATE SET fetched_at = excluded.fetched_at, meta = excluded.meta
-    WHERE COALESCE(json_extract(excluded.meta, '$.home'), -1) +
-          COALESCE(json_extract(excluded.meta, '$.away'), -1) >=
-          COALESCE(json_extract(price_cache.meta, '$.home'), -1) +
-          COALESCE(json_extract(price_cache.meta, '$.away'), -1)`)
-    .bind(key, Date.now(), meta).run();
+    WHERE COALESCE(json_extract(excluded.meta, '$.seq'), excluded.fetched_at) >=
+          COALESCE(json_extract(price_cache.meta, '$.seq'),
+                   json_extract(price_cache.meta, '$.at'), price_cache.fetched_at)`)
+    .bind(key, score.at || Date.now(), meta).run();
+}
+async function readFootballScoreCache(db, key) {
+  const cached = await db.prepare(
+    "SELECT meta, fetched_at FROM price_cache WHERE asset = ?").bind(key).first();
+  if (!cached) return { score: null, fetchedAt: 0 };
+  try {
+    const score = JSON.parse(cached.meta);
+    if (score && typeof score === "object")
+      score.confirmed = footballScoreConfirmed(score);
+    return { score, fetchedAt: cached.fetched_at };
+  } catch (e) { return { score: null, fetchedAt: cached.fetched_at }; }
 }
 async function footballScore(db, eventId, forceFresh) {
   if (!eventId) return null;
   const key = "EPL_SCORE_" + String(eventId).replace(/[^0-9]/g, "");
   let cachedScore = null;
   try {
-    const cached = await db.prepare(
-      "SELECT meta, fetched_at FROM price_cache WHERE asset = ?").bind(key).first();
-    if (cached) {
-      try { cachedScore = JSON.parse(cached.meta); } catch (e) { cachedScore = null; }
-      if (!forceFresh && cachedScore && Date.now() - cached.fetched_at < 60000)
-        return cachedScore;
-    }
+    const cached = await readFootballScoreCache(db, key);
+    cachedScore = cached.score;
+    if (!forceFresh && cachedScore && Date.now() - cached.fetchedAt < 60000)
+      return cachedScore;
+    const seq = Date.now() * 1000 + (++footballFetchSeq % 1000);
     const d = await fetchJson(
       `https://www.thesportsdb.com/api/v1/json/123/lookupevent.php?id=${encodeURIComponent(eventId)}`);
     const ev = d && d.events && d.events[0];
-    if (!ev) return cachedScore;
-    const fresh = {
-      home: footballScoreNum(ev.intHomeScore),
-      away: footballScoreNum(ev.intAwayScore),
-      status: ev.strStatus || null,
-      progress: ev.strProgress || null,
-      at: Date.now(),
-    };
+    /* Event lain dari provider tidak boleh jadi skor market ini. */
+    if (!ev || String(ev.idEvent || "") !== String(eventId))
+      return cachedScore;
+    const status = ev.strStatus || null;
+    const progress = ev.strProgress || null;
+    const cls = footballStateClass({ status, progress });
+    const home = footballScoreNum(ev.intHomeScore);
+    const away = footballScoreNum(ev.intAwayScore);
+    const cachedCls = cachedScore ? footballStateClass(cachedScore) : null;
+    const complete = !!String(status || "").trim() &&
+      (cls === "dead" || cls === "suspended" ||
+       (cls === "scheduled" &&
+         (!cachedCls || cachedCls === "scheduled" || cachedCls === "unknown")) ||
+       (home != null && away != null));
+    const fresh = { home, away, status, progress,
+      at: Date.now(), seq, complete };
     const score = mergeFootballScore(cachedScore, fresh);
-    /* Feed glitch total (skor null + status mundur): jangan refresh
-       cache, poll berikutnya coba lagi; skor lama tetap tampil. */
-    const glitch = fresh.home == null && fresh.away == null &&
-      footballStatusRank(fresh) < footballStatusRank(cachedScore);
-    if (!glitch) await writeFootballScoreCache(db, key, score);
+    await writeFootballScoreCache(db, key, score);
+    /* Bila tulisan kita kalah urutan dari observasi lebih baru,
+       kembalikan cache pemenang, bukan data lama kita. */
+    const winner = await readFootballScoreCache(db, key);
+    if (winner.score && Number(winner.score.seq || winner.score.at || 0) > seq)
+      return winner.score;
     return score;
   } catch (e) { return cachedScore; }
 }
@@ -7825,7 +7898,9 @@ async function footballDataConfirmation(db, market, meta) {
     const cached = await db.prepare(
       "SELECT meta, fetched_at FROM price_cache WHERE asset = ?")
       .bind(cacheKey).first();
-    if (cached && Date.now() - cached.fetched_at < 5 * 60 * 1000) {
+    /* Cache konfirmasi hanya 60 detik: status batal/selesai yang
+       dikoreksi provider tidak boleh basi 5 menit saat settlement. */
+    if (cached && Date.now() - cached.fetched_at < 60000) {
       try { return JSON.parse(cached.meta); } catch (e) { /* refetch */ }
     }
     const day = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -7849,9 +7924,10 @@ async function footballDataConfirmation(db, market, meta) {
       : { found: false, reason: "match-not-found", at: Date.now() };
     await db.prepare(`INSERT INTO price_cache (asset, price, source, fetched_at, meta)
       VALUES (?, 0, 'football-data.org', ?, ?)
-      ON CONFLICT(asset) DO UPDATE SET fetched_at = ?, meta = ?`)
-      .bind(cacheKey, Date.now(), JSON.stringify(result),
-        Date.now(), JSON.stringify(result)).run();
+      ON CONFLICT(asset) DO UPDATE SET fetched_at = excluded.fetched_at,
+        meta = excluded.meta
+      WHERE excluded.fetched_at >= price_cache.fetched_at`)
+      .bind(cacheKey, result.at, JSON.stringify(result)).run();
     return result;
   } catch (e) {
     return { found: false, reason: "feed-error", at: Date.now() };
@@ -8181,11 +8257,11 @@ let _resolveSweepAt = 0;
 /* Market harga yang feed-nya mati total >10 menit sesudah close:
    void + refund stake penuh, jangan "resolving" selamanya (Mat
    20 Des: pasar 5 menit resolving >14 menit). */
-async function voidPriceMarket(db, m) {
+async function voidPriceMarket(db, m, source) {
   const upd = await db.prepare(`UPDATE pred_markets SET status = 'resolved',
-    result = 'void', source = 'Feed unavailable — stakes refunded',
+    result = 'void', source = ?,
     resolved_at = ? WHERE id = ? AND status IN ('open','locked')`)
-    .bind(Date.now(), m.id).run();
+    .bind(source || "Feed unavailable — stakes refunded", Date.now(), m.id).run();
   if (!upd.meta || upd.meta.changes !== 1) return;
   await refundVoidPositions(db, m, "pred_live_void_refund");
 }
@@ -8268,44 +8344,59 @@ async function resolveExpiredMarkets(db) {
         await db.prepare("UPDATE pred_markets SET status = 'locked' WHERE id = ? AND status = 'open'")
           .bind(m.id).run();
         const meta = JSON.parse(m.meta || "{}");
-        /* lf-pred-football-score-monotonic: settle memakai skor
-           tertinggi yang pernah terlihat, bukan skor feed yang
-           mundur/hilang sesaat. */
         const sc = await footballScore(db, meta.eventId, true);
-        if (!sc || sc.home == null || sc.away == null) {
-          if (now - m.close_at > PRED_VOID_GRACE_MS.football) await voidFootballMarket(db, m);
+        const overdue = now - m.close_at > PRED_VOID_GRACE_MS.football;
+        if (!sc) {
+          if (overdue) await voidFootballMarket(db, m);
           return;
         }
-        const ev = { intHomeScore: sc.home, intAwayScore: sc.away,
-          strStatus: sc.status, strProgress: sc.progress };
-        /* lf-pred-football-ft (uji performa Bos 20 Des): skor live
-           tengah pertandingan BUKAN hasil akhir. Tanpa cek ini market
-           ter-resolve begitu kickoff lewat (0-0 = "no") dan payout
-           keluar sebelum laga selesai. Hanya status selesai yang
-           boleh settle; feed yang tidak pernah menandai selesai
-           tetap di-resolve dari skor sesudah 3 jam (laga pasti usai),
-           status batal/tunda di-void+refund sesudah 3 jam. */
-        const fStatus = String(ev.strStatus || "") + " " + String(ev.strProgress || "");
-        const fFinished = /finished|full.?time|^\s*ft\b|\bft\b|aet|pen/i.test(fStatus);
-        const fDead = /postpon|cancel|abandon|suspend/i.test(fStatus);
-        if (!fFinished) {
-          if (now - m.close_at > 3 * 60 * 60 * 1000 && fDead) {
-            await voidFootballMarket(db, m);
+        /* lf-pred-football-settlement-fix (27 Des): tidak ada lagi
+           settle normal dari skor parsial sesudah 3 jam. Hanya FT
+           terkonfirmasi stabil yang payout; abandoned/cancelled/
+           postponed terkonfirmasi stabil void+refund; live/
+           suspended/scheduled/unknown ditahan sampai hasil sah
+           atau grace 24 jam void+refund. Koreksi provider mereset
+           kandidat di footballScore, jadi hasil yang berubah tidak
+           pernah memakai kandidat lama. */
+        const cls = footballStateClass(sc);
+        const confirmed = footballScoreConfirmed(sc, now);
+        if (cls === "dead") {
+          if (!confirmed) {
+            if (overdue) await voidFootballMarket(db, m,
+              "Match abandoned/cancelled — stakes refunded");
             return;
           }
-          else if (!(now - m.close_at > 3 * 60 * 60 * 1000))
-            return; /* laga masih jalan: tetap locked, skor live saja */
+          if (predFeedStatus().footballData) {
+            const confirm = await footballDataConfirmation(db, m, meta);
+            const fdFinished = !!(confirm && confirm.found &&
+              ["FINISHED", "AWARDED"].includes(confirm.status));
+            if (fdFinished && !overdue) return; /* sengketa: tahan */
+          }
+          await voidFootballMarket(db, m,
+            "Match abandoned/cancelled — stakes refunded");
+          return;
         }
-        const home = Number(ev.intHomeScore), away = Number(ev.intAwayScore);
+        if (cls !== "finished" || !confirmed ||
+            sc.home == null || sc.away == null) {
+          if (overdue) await voidFootballMarket(db, m);
+          return;
+        }
+        const home = Number(sc.home), away = Number(sc.away);
         let settleSource = "TheSportsDB";
         if (predFeedStatus().footballData) {
           const confirm = await footballDataConfirmation(db, m, meta);
-          const confirmed = !!(confirm && confirm.found &&
+          const fdDead = !!(confirm && confirm.found &&
+            ["CANCELLED", "POSTPONED"].includes(confirm.status));
+          if (fdDead) {
+            await voidFootballMarket(db, m,
+              "Match abandoned/cancelled — stakes refunded");
+            return;
+          }
+          const verified = !!(confirm && confirm.found &&
             ["FINISHED", "AWARDED"].includes(confirm.status) &&
             confirm.home === home && confirm.away === away);
-          if (!confirmed) {
-            if (now - m.close_at > PRED_VOID_GRACE_MS.football)
-              await voidFootballMarket(db, m);
+          if (!verified) {
+            if (overdue) await voidFootballMarket(db, m);
             return; /* delayed/beda: tahan, jangan settle sengketa */
           }
           settleSource = "TheSportsDB + football-data.org verified";
@@ -21177,7 +21268,11 @@ export async function onRequest(context) {
       } else if (market.kind === "football") {
         const meta = (() => { try { return JSON.parse(market.meta || "{}"); } catch (e) { return {}; } })();
         const score = meta.eventId ? await footballScore(db, meta.eventId).catch(() => null) : null;
-        if (score && (score.home != null || /live|1st|2nd|half/i.test(String(score.status || score.progress || ""))))
+        if (score && footballStateClass(score) !== "scheduled" &&
+            footballStateClass(score) !== "unknown")
+          return json({ error: "Match is LIVE — betting is locked." }, 409);
+        if (score && score.home != null && score.away != null &&
+            footballStateClass(score) === "unknown")
           return json({ error: "Match is LIVE — betting is locked." }, 409);
       }
       const existing = await db.prepare(

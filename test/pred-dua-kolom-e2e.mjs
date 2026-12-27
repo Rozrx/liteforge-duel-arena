@@ -11,7 +11,7 @@ const html = (fs.readFileSync("index.html","utf8")+["assets/app.css","assets/lf-
 ck("marker lf-pred-dua-kolom ada", html.includes("lf-pred-dua-kolom"));
 ck("marker lf-pred-banner-stock-rwa ada", html.includes("lf-pred-banner-stock-rwa"));
 ck("marker lf-pred-banner-populer ada", html.includes("lf-pred-banner-populer"));
-ck("marker lf-pred-football-score-monotonic ada", html.includes("lf-pred-football-score-monotonic"));
+ck("marker lf-pred-football-settlement-fix ada", html.includes("lf-pred-football-settlement-fix"));
 ck("marker lf-pred-rwa-banyak ada", html.includes("lf-pred-rwa-banyak"));
 let server = null;
 try { await fetch("http://localhost:8791/"); }
@@ -80,11 +80,11 @@ try {
     let inp=sel.querySelector(".lm-stakerow input"),max=sel.querySelector(".lm-max");
     let btns=[...sel.querySelectorAll(".lm-trade button")];
     let pays=btns.map(b=>b.querySelector("small"));
-    /* lf-pred-football-score-monotonic: banner 2-1, poll berikutnya
-       feed mundur 0-0 lalu null -> banner tetap 2-1, tidak VS. */
+    /* lf-pred-football-settlement-fix: banner 2-1, koreksi provider
+       1-1 terbaru menang; poll null sesudahnya memakai cache 1-1. */
     const bannerScore0=document.querySelector(".lm-football-banner .lm-score").textContent;
     const fb1=PRED.live.markets.find(m=>m.id==="fb1");
-    fb1.meta.score={home:0,away:0,status:"Not Started",progress:null};
+    fb1.meta.score={home:1,away:1,status:"2nd Half",progress:"80'",at:Date.now()+1000};
     lmMergeFootballScores(PRED.live.markets);renderPredict();
     const bannerScoreDown=document.querySelector(".lm-football-banner .lm-score").textContent;
     fb1.meta.score=null;
@@ -156,9 +156,9 @@ try {
     ck(name + " daftar atas/bawah dua kolom + banner football besar di tengah", r &&
       r.upperCols === 2 && r.lowerCols === 2 && r.upperCards >= 4 && r.lowerCards >= 1 &&
       r.banner && r.bannerW > Math.min(w,900) * 0.8 && r.order && !r.overflow, JSON.stringify(r));
-    ck(name + " banner football skor tidak mundur/hilang (2-1 tetap)", r &&
-      r.bannerScore0.includes("2–1") && r.bannerScoreDown.includes("2–1") &&
-      r.bannerScoreNull.includes("2–1") && !r.bannerScoreNull.includes("VS") &&
+    ck(name + " banner football koreksi turun menang, null tidak hilang", r &&
+      r.bannerScore0.includes("2–1") && r.bannerScoreDown.includes("1–1") &&
+      r.bannerScoreNull.includes("1–1") && !r.bannerScoreNull.includes("VS") &&
       r.bannerScoreKickoffNull.includes("0–0"),
       JSON.stringify([r.bannerScore0,r.bannerScoreDown,r.bannerScoreNull,r.bannerScoreKickoffNull]));
     ck(name + " banner Stocks NVIDIA populer + RWA Gold besar, urutan populer dulu, tanpa chart", r &&

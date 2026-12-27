@@ -156,6 +156,20 @@ async function main() {
     .run(Date.now() - 2 * 3600e3, epl.id, laliga.id);
   await new Promise((res) => setTimeout(res, 3200));
   r = await call("pred/markets");
+  /* FT wajib stabil >=60 dtk sebelum settle (fix 27 Des): majukan
+     umur kandidat, lalu observasi kedua yang sama. */
+  for (const ev of ["999", "1001"]) {
+    const row = db._sqlite.prepare(
+      "SELECT meta FROM price_cache WHERE asset = ?").get("EPL_SCORE_" + ev);
+    if (!row) continue;
+    const cand = JSON.parse(row.meta);
+    cand.candidateSince = Date.now() - 61000;
+    cand.candidateCount = Math.max(2, cand.candidateCount || 0);
+    db._sqlite.prepare("UPDATE price_cache SET meta = ? WHERE asset = ?")
+      .run(JSON.stringify(cand), "EPL_SCORE_" + ev);
+  }
+  await new Promise((res) => setTimeout(res, 3200));
+  r = await call("pred/markets");
   const eplAfter = r.data.markets.find((m) => m.id === epl.id);
   const laAfter = r.data.markets.find((m) => m.id === laliga.id);
   ck("football dua sumber sepakat FT 2-1 -> resolved verified",

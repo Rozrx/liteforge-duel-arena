@@ -15895,15 +15895,12 @@ function predSelD(s){PRED.selD=s;sfx("click");renderPredict()}
    TheSportsDB. Pari-mutuel pools, 5% fee (AEGIS fee 20% burn + 60% treasury + 20% Holder Pool). */
 PRED.live={markets:[],sel:null,pick:"yes",holder:false,at:0,loading:false,err:"",cat:"Crypto",hist:{},footballLast:null,
  chart:{tf:"5m",points:{},at:{},source:{},stale:{},loading:false},footballScores:{}}; /* lf-pred-btc-chart-tf */
-/* lf-pred-football-score-monotonic (Bos 20 Des 20:34): skor live
-   tidak boleh mundur/hilang di layar (1-0 -> 0-0/VS). Klien menyimpan
-   skor tertinggi per laga (localStorage, tahan refresh) dan menggabung
-   tiap poll: per tim ambil maksimum, skor null memakai skor lama. */
+/* lf-pred-football-settlement-fix (27 Des): koreksi skor/status
+   provider terbaru menang di layar (gol bisa dianulir, FT bisa
+   dikoreksi abandoned). Cache lokal hanya fallback skor null/feed
+   mati dan menolak respons poll lama (at lebih tua) menimpa
+   koreksi yang lebih baru. */
 function lmFootballScoreKey(m){return String((m.meta&&m.meta.eventId)||m.id||"")}
-function lmFootballStatusRank(sc){const t=String((sc&&sc.status)||"")+" "+String((sc&&sc.progress)||"");
- if(/finished|full.?time|^\s*ft\b|\bft\b|aet|pen/i.test(t))return 3;
- if(/1st|2nd|half|extra|live|in play|\d+\s*'/i.test(t))return 2;
- return 0}
 function lmMergeFootballScores(markets){
  if(!PRED.live.footballScores||!Object.keys(PRED.live.footballScores).length){
   try{PRED.live.footballScores=JSON.parse(localStorage.getItem("lf_pred_fb_scores")||"{}")||{}}
@@ -15915,20 +15912,19 @@ function lmMergeFootballScores(markets){
   const key=lmFootballScoreKey(m);if(!key)continue;
   const prev=store[key]||null,inc=m.meta.score||null;
   const num=v=>v==null||v===""||!isFinite(Number(v))?null:Math.max(0,Math.floor(Number(v)));
-  const maxSide=(a,b)=>a==null?b:b==null?a:Math.max(a,b);
-  let merged=null;
-  if(prev||inc){
-   const keepPrev=lmFootballStatusRank(inc)<lmFootballStatusRank(prev);
-   merged={home:maxSide(num(prev&&prev.home),num(inc&&inc.home)),
-    away:maxSide(num(prev&&prev.away),num(inc&&inc.away)),
-    status:keepPrev?(prev.status||null):((inc&&inc.status)||(prev&&prev.status)||null),
-    progress:keepPrev?(prev.progress||null):((inc&&inc.progress)||(prev&&prev.progress)||null),
-    at:(inc&&inc.at)||(prev&&prev.at)||Date.now()};
+  let merged=prev;
+  if(inc&&String(inc.status||"").trim()&&
+     (!prev||Number(inc.at||0)>=Number(prev.at||0))){
+   const home=num(inc.home),away=num(inc.away);
+   const dead=/abandon|cancel|postpon/i.test(String(inc.status||""));
+   if(dead||(home!=null&&away!=null))
+    merged={home,away,status:inc.status||null,
+     progress:inc.progress||null,at:inc.at||Date.now()};
   }
-  if(m.status==="resolved"&&m.closePrice!=null)
+  if(m.status==="resolved"&&m.closePrice!=null&&m.result!=="void")
    merged={home:Math.floor(m.closePrice/100),away:m.closePrice%100,
     status:"FT",progress:"FT",at:(merged&&merged.at)||Date.now()};
-  if(merged&&(merged.home!=null||merged.away!=null)){
+  if(merged&&(merged.home!=null||merged.away!=null||merged.status)){
    if(JSON.stringify(store[key])!==JSON.stringify(merged)){store[key]=merged;changed=true}
    m.meta.score=merged;
   }else if(prev)m.meta.score=prev;
