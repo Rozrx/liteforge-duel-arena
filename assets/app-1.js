@@ -7989,7 +7989,7 @@ const LF_HOLO_OVERRIDE={"hydra":"hydra-solid1",
  "litvm-tesseract":"litvm-tesseract-004c" /* lf-004-dimension-knight-27des (Bos 27 Des pasang): hologram/summon 004 biru corak putih kawan portal, badan112 */,
  "litvm-guardian":"litvm-guardian-005f" /* lf-005-holo-aksi-27des (Bos 27 Des pasang): hologram/summon 005 pose aksi rantai+portal pilihan Bos, badan112 bbox sama hologram lama */,
  "litvm-runner":"litvm-runner-014b" /* lf-014-holo-skyline-27des (Bos 27 Des pasang): hologram/summon 014 gambar Bos pose lari rantai skyline mulut tipis, badan112 fit sama */,
- "litvm-knight":"litvm-knight-revamp1",
+ "litvm-knight":"litvm-knight-015b" /* lf-015-holo-guardian-28des (Bos 28 Des pasang): hologram/summon 015 Guardian Knight perisai+rantai, badan112 sama pembanding */,
  "litvm-anchor":"litvm-anchor-016b" /* lf-016-holo-anchor-28des (Bos 28 Des pasang): hologram/summon 016 gambar Bos pose diagonal rantai jangkar mulut tipis, badan112 fit 2,21 */,
  "litvm-sprout":"litvm-sprout-revamp1"};
 function lfHoloImg(img){return LF_HOLO_OVERRIDE[img]||img}
@@ -8315,7 +8315,7 @@ function defOf(m){const c=CARDS[m.id];return Math.max(0,c.def+fieldMod(m)[1])}
    Sovereign 1.20 -> 1.47 (80x142px HP390), Phantom sabit utuh
    1.08 -> 1.49 (tinggi tampil +-150px) dan diturunkan; geserY
    dikompensasi supaya alas kaki tetap rapat di atas nameplate. */
-const HOLO_FIT={"litvm-sovereign":[1.408,0,6.62],"litvm-tesseract":[1.431,0,8.48],"litvm-guardian":[1.545,0,18.4],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,-1.37],"litvm-anchor":[2.21,0,9.4],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.484,0,9.34],"litvm-vanguard":[1.1939,0,4.73],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.511,-10,10.35],"litvm-stormcoin":[1.448,0,2.76]};
+const HOLO_FIT={"litvm-sovereign":[1.408,0,6.62],"litvm-tesseract":[1.431,0,8.48],"litvm-guardian":[1.545,0,18.4],"litvm-runner":[1.05,0,1.5],"litvm-knight":[1.38,0,2.42],"litvm-anchor":[2.21,0,9.4],"litvm-sprout":[0.95,0,1.83],"litvm-neochampion":[1.484,0,9.34],"litvm-vanguard":[1.1939,0,4.73],"litvm-ember":[1.15,0,-3],"litvm-phantom":[1.511,-10,10.35],"litvm-stormcoin":[1.448,0,2.76]};
 /* lf-holo-audit-semua: zona kartu turun persisten antar-renderDuel;
    kelas DOM saja hilang saat baris zona digambar ulang, hologram+
    nameplate lalu muncul menimpa kartu besar yang masih turun. */
