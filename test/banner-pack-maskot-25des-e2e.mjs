@@ -33,20 +33,20 @@ try {
     S.shopTab="shop"; S.banner="litvm"; go("shop",true); renderShop();
     await new Promise(r=>setTimeout(r,1500));
     const imgs=[...document.querySelectorAll(".hb-bg,.boosterbox img,.foilpack img,.bb-tray img")]
-      .filter(e=>(e.getAttribute("src")||"").includes("litvm-sovereign"))
+      .filter(e=>(e.getAttribute("src")||"").includes("litvm-vanguard-pack"))
       .map(e=>({src:e.getAttribute("src"),complete:e.complete,natural:e.naturalWidth+"x"+e.naturalHeight}));
     const mini=[...document.querySelectorAll(".bb-minipacks i")]
-      .map(e=>e.style.backgroundImage).filter(s=>s.includes("litvm-sovereign"));
+      .map(e=>e.style.backgroundImage).filter(s=>s.includes("litvm-vanguard-pack"));
     return {packImg:PACKS.litvm.img,cardImg:CARDS.silverchainsovereign.img,chase:PACKS.litvm.chase,imgs,mini,
       hero:document.querySelector(".hb-pack")?.textContent,
       firstBox:document.querySelector("#shopwrap .products .nameplate2")?.textContent.trim()};
   })()`);
   console.log(JSON.stringify(audit, null, 2));
-  ok("PACKS.litvm.img artwork revamp", audit.packImg === "litvm-sovereign-revamp-pack", audit.packImg);
+  ok("PACKS.litvm.img artwork revamp", audit.packImg === "litvm-vanguard-pack", audit.packImg);
   ok("kartu Sovereign img tidak ikut berubah", audit.cardImg === "litvm-sovereign", audit.cardImg);
-  ok("banner+box+pack+tray semua revamp", audit.imgs.length >= 7 && audit.imgs.every(i => i.src.includes("litvm-sovereign-revamp-pack")), JSON.stringify(audit.imgs));
+  ok("banner+box+pack+tray semua revamp", audit.imgs.length >= 7 && audit.imgs.every(i => i.src.includes("litvm-vanguard-pack")), JSON.stringify(audit.imgs));
   ok("semua gambar termuat", audit.imgs.every(i => i.complete && !i.natural.startsWith("0x")), JSON.stringify(audit.imgs));
-  ok("mini-pack semua revamp", audit.mini.length >= 8 && audit.mini.every(s => s.includes("litvm-sovereign-revamp-pack")), String(audit.mini.length));
+  ok("mini-pack semua revamp", audit.mini.length >= 8 && audit.mini.every(s => s.includes("litvm-vanguard-pack")), String(audit.mini.length));
   ok("hero banner LITVM Mascot", (audit.hero || "").includes("LITVM MASCOT"), audit.hero);
   ok("box pertama LITVM Mascot", (audit.firstBox || "").includes("LITVM Mascot"), audit.firstBox);
   fs.mkdirSync("shots-banner-pack-maskot-25des", { recursive: true });
