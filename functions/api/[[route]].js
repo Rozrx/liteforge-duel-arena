@@ -2081,28 +2081,48 @@ function transferNftRecordStmts(db, listing) {
    hanya boleh masuk satu jalur. Klaim disimpan di finalize_claim
    ('settle:…'/'refund:…'); jalur yang sama boleh resume sesudah
    crash, jalur lawan ditolak. Finalize settle menimpa klaimnya. */
-/* Klaim settle-vs-refund atomik round2: token eksak
-   kind:timestamp:rand. Klaim segar (<120 dtk) milik jalur mana pun
-   memblokir semua klaim lain (termasuk jalur sama — dua settle
-   bersamaan tidak lagi saling menimpa token). Klaim basi boleh
-   diambil alih jalur yang sama (resume sesudah crash) tapi TIDAK
-   jalur lawan. Error definitif sebelum dana bergerak melepas
-   klaim (releaseSaleClaim) supaya jalur lawan tidak terkunci
-   selamanya. Finalize digerbang token eksak ini. */
+/* Klaim settle-vs-refund atomik: token eksak kind:timestamp:rand.
+   Jalur lawan selalu ditolak, termasuk sesudah klaim lama. Jalur
+   yang sama boleh resume SEGERA (ambiguous broadcast/crash/restart)
+   dengan CAS atas token lama yang persis; keamanan resume bukan
+   dari menunggu 120 detik, melainkan hash/raw deterministik per
+   langkah escrow + klaim field tx + finalize bergerbang token.
+   Dua proses jalur sama karena itu hanya bisa rebroadcast raw yang
+   sama atau menunggu klaim field, tidak membuat pembayaran kedua.
+   Error definitif sebelum dana bergerak melepas klaim
+   (releaseSaleClaim) supaya jalur lawan tidak terkunci selamanya. */
 async function claimSalePath(db, listing, kind) {
-  const token = kind + ":" + Date.now() + ":" + randomHex(8);
-  const staleBefore = Date.now() - 120000;
-  const res = await db.prepare(`UPDATE nft_market_listings
-    SET finalize_claim = ?, updated_at = ?
-    WHERE id = ? AND status = 'sold_pending_release'
-      AND (finalize_claim IS NULL OR finalize_claim = ''
-        OR (finalize_claim LIKE ? AND updated_at < ?))`)
-    .bind(token, Date.now(), listing.id, kind + ":%", staleBefore).run();
-  if (res.meta && res.meta.changes === 1) {
-    listing.finalize_claim = token;
-    return token;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const fresh = await db.prepare(
+      "SELECT status, finalize_claim FROM nft_market_listings WHERE id = ?")
+      .bind(listing.id).first();
+    if (!fresh || fresh.status !== "sold_pending_release")
+      return { token: null, blockedKind: "state" };
+    const existing = fresh.finalize_claim || "";
+    const existingKind = existing.startsWith("settle:") ? "settle"
+      : existing.startsWith("refund:") ? "refund" : existing ? "unknown" : "";
+    if (existingKind && existingKind !== kind)
+      return { token: null, blockedKind: existingKind };
+    const token = kind + ":" + Date.now() + ":" + randomHex(8);
+    const res = existing
+      ? await db.prepare(`UPDATE nft_market_listings
+          SET finalize_claim = ?, updated_at = ?
+          WHERE id = ? AND status = 'sold_pending_release'
+            AND finalize_claim = ?`)
+          .bind(token, Date.now(), listing.id, existing).run()
+      : await db.prepare(`UPDATE nft_market_listings
+          SET finalize_claim = ?, updated_at = ?
+          WHERE id = ? AND status = 'sold_pending_release'
+            AND (finalize_claim IS NULL OR finalize_claim = '')`)
+          .bind(token, Date.now(), listing.id).run();
+    if (res.meta && res.meta.changes === 1) {
+      listing.finalize_claim = token;
+      return { token, resumed: !!existing };
+    }
+    // CAS kalah balapan token: baca ulang dan klasifikasikan jalur
+    // pemenang pada putaran berikutnya, jangan menebak refund/settle.
   }
-  return null;
+  return { token: null, blockedKind: "race" };
 }
 async function releaseSaleClaim(db, listing, token) {
   if (!token) return;
@@ -2118,9 +2138,12 @@ async function refundNftSale(db, listing) {
   if (listing.status === "refunded") return { ok: true, already: true, listing };
   if (listing.status !== "sold_pending_release")
     return { error: "This sale is not awaiting settlement.", status: 409 };
-  const claimToken = await claimSalePath(db, listing, "refund");
+  const claim = await claimSalePath(db, listing, "refund");
+  const claimToken = claim.token;
   if (!claimToken)
-    return { error: "Settlement already started for this sale — refund is closed.", status: 409 };
+    return { error: claim.blockedKind === "settle"
+      ? "Settlement already started for this sale — refund is closed."
+      : "Refund is already in progress — tap again shortly.", status: 409 };
   if (listing.release_tx_hash && !String(listing.release_tx_hash).startsWith("claim:")) {
     const receipt = await waitReceipt(listing.release_tx_hash, 3);
     if (receipt && receipt.status === "0x1") {
@@ -2214,9 +2237,12 @@ async function settleNftSale(db, listing) {
     return { error: "This listing is not awaiting settlement.", status: 409 };
   if (listing.currency === "aegis" && !listing.aegis_debited)
     return { error: "Buyer AEGIS debit was not recorded — sale cannot release. Use refund.", status: 409 };
-  const claimToken = await claimSalePath(db, listing, "settle");
+  const claim = await claimSalePath(db, listing, "settle");
+  const claimToken = claim.token;
   if (!claimToken)
-    return { error: "Refund already started for this sale — settlement is closed.", status: 409 };
+    return { error: claim.blockedKind === "refund"
+      ? "Refund already started for this sale — settlement is closed."
+      : "Settlement is already in progress — tap again shortly.", status: 409 };
   const isContract = (listing.escrow_kind || "eoa") === "contract";
   try {
     if (isContract && listing.currency === "aegis") {
@@ -2261,8 +2287,9 @@ async function settleNftSale(db, listing) {
           const upd = await db.prepare(`UPDATE nft_market_listings
             SET voucher_nonce = ?, voucher_expiry = ?, voucher_sig = ?,
               release_tx_hash = NULL, release_raw = NULL, updated_at = ?
-            WHERE id = ? AND status = 'sold_pending_release'`)
-            .bind(nonce, expiry, sig, Date.now(), listing.id).run();
+            WHERE id = ? AND status = 'sold_pending_release'
+              AND finalize_claim = ?`)
+            .bind(nonce, expiry, sig, Date.now(), listing.id, claimToken).run();
           if (!upd.meta || upd.meta.changes !== 1)
             return { error: "Sale state changed. Refresh the marketplace.", status: 409 };
           listing.voucher_nonce = nonce; listing.voucher_expiry = expiry;
@@ -2319,9 +2346,10 @@ async function settleNftSale(db, listing) {
   } catch (e) {
     await db.prepare(`UPDATE nft_market_listings
       SET error = ?, settle_attempts = settle_attempts + 1, updated_at = ?
-      WHERE id = ? AND status = 'sold_pending_release'`)
+      WHERE id = ? AND status = 'sold_pending_release'
+        AND finalize_claim = ?`)
       .bind(String((e && (e.rpcMessage || e.message)) || e).slice(0, 200),
-        Date.now(), listing.id).run();
+        Date.now(), listing.id, claimToken).run();
     return { error: "Settlement could not reach the chain — tap again shortly. Payment is held in escrow, do not pay again.", status: 502 };
   }
   // Finalize in ONE batch: status + record + seller credit + fee
@@ -2356,9 +2384,9 @@ async function settleNftSale(db, listing) {
     db.prepare(`UPDATE nft_market_listings
       SET status = 'sold', sold_at = ?, error = NULL, aegis_credited = 1,
         finalize_claim = ?, updated_at = ?
-      WHERE id = ? AND status IN ('sold_pending_release','sold')
-        AND aegis_credited = 0`)
-      .bind(Date.now(), finToken, Date.now(), listing.id),
+      WHERE id = ? AND status = 'sold_pending_release'
+        AND aegis_credited = 0 AND finalize_claim = ?`)
+      .bind(Date.now(), finToken, Date.now(), listing.id, claimToken),
     db.prepare(`UPDATE mint_vouchers SET user_id = ?, wallet = ?
       WHERE token_id = ? AND status = 'confirmed'
         AND COALESCE(contract_address, ?) = ? AND user_id = ?
@@ -2404,6 +2432,10 @@ async function settleNftSale(db, listing) {
   if (!finRes[0].meta || finRes[0].meta.changes !== 1) {
     if (listing && listing.status === "sold" && listing.aegis_credited)
       return { ok: true, already: true, listing };
+    if (listing && listing.status === "sold_pending_release" &&
+        String(listing.finalize_claim || "").startsWith("settle:"))
+      return { pending: true, listing,
+        error: "Settlement is being resumed — tap again in a few seconds. Do not pay again." };
     return { error: "Sale state changed. Refresh the marketplace.", status: 409 };
   }
   return { ok: true, listing };
