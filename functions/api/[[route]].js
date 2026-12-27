@@ -5343,6 +5343,25 @@ function normalizeEmail(value) {
 function accountAgeMs(row) {
   return row && row.created_at ? Date.now() - row.created_at : Infinity;
 }
+/* Tiket 4 (Bos 28 Des 2026): Ranked wajib email terverifikasi +
+   umur akun >= 24 jam. Sumber tepercaya yang sudah ada:
+   users.email_verified_at (sistem verifikasi lama) dan
+   users.created_at (waktu registrasi server) vs Date.now()
+   server — jam perangkat/body klien tidak pernah dibaca.
+   Mengembalikan payload error 403 atau null bila eligible. */
+function rankedEligibilityError(user) {
+  if (!user || !user.email_verified_at)
+    return { error: "Verify your email first — Ranked needs a " +
+        "verified email (Profile → Settings).",
+      code: "ranked_email_unverified" };
+  const ageMs = accountAgeMs(user);
+  if (ageMs < 86400000)
+    return { error: "Ranked opens 24 hours after account creation.",
+      code: "ranked_account_too_young",
+      eligibleAt: user.created_at + 86400000,
+      retryAfterMs: 86400000 - ageMs };
+  return null;
+}
 function accountPrivate(row) {
   const email = row && row.email ? String(row.email) : null;
   return { email, emailSet: !!email,
@@ -15929,10 +15948,17 @@ async function pvpRoute(db, request, route, method) {
       if (match.status === "active")
         return json({ ok: true, status: "matched", view: pvpView(match, user.id) });
     }
-    const built = await pvpBuildDeck(db, user);
-    if (built.error) return json({ error: built.error }, 400);
     const queueMode = body.mode === "casual" ? "casual" : "ranked";
     const now = Date.now();
+    /* Tiket 4: gerbang eligibility Ranked di server sebelum
+       antre/matchmaking; Casual tidak terpengaruh. Match Ranked
+       yang sudah aktif di atas tetap bisa dilanjutkan. */
+    if (queueMode === "ranked") {
+      const eligErr = rankedEligibilityError(user);
+      if (eligErr) return json(eligErr, 403);
+    }
+    const built = await pvpBuildDeck(db, user);
+    if (built.error) return json({ error: built.error }, 400);
     if (queueMode === "ranked") {
       const cooldownUntil =
         await rankedDodgeCooldownUntil(db, request, user.id);
@@ -16753,6 +16779,13 @@ async function pvpRoute(db, request, route, method) {
             activeMode: view.mode, activeStoryIdx: view.storyIdx,
             opponent: view.foe && view.foe.name } : null });
       }
+    }
+    /* Tiket 4: duel bot mode ranked adalah Ranked juga — gerbang
+       eligibility yang sama, API langsung tidak bisa bypass.
+       Casual/Story tidak terpengaruh. */
+    if (wantMode === "ranked") {
+      const eligErr = rankedEligibilityError(user);
+      if (eligErr) return json(eligErr, 403);
     }
     const built = await pvpBuildDeck(db, user);
     if (built.error) return json({ error: built.error }, 400);

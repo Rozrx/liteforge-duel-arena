@@ -82,6 +82,9 @@ async function main() {
     });
     ck("register " + name, r.status === 201, "status " + r.status);
     const id = sq.prepare("SELECT id FROM users WHERE username=?").get(name).id;
+    /* Tiket 4: fixture Ranked harus eligible (verified + >=24 jam). */
+    sq.prepare("UPDATE users SET created_at = ?, email_verified_at = ? WHERE id = ?")
+      .run(Date.now() - 2 * 86400000, Date.now() - 1000, id);
     return { c, id };
   }
 

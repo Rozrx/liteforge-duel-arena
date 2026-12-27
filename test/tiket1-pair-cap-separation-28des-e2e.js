@@ -82,6 +82,9 @@ async function main() {
   ck("register B", r.status === 201, "status " + r.status);
   const aId = sq.prepare("SELECT id FROM users WHERE username='paircap_a'").get().id;
   const bId = sq.prepare("SELECT id FROM users WHERE username='paircap_b'").get().id;
+  /* Tiket 4: fixture Ranked harus eligible (verified + >=24 jam). */
+  sq.prepare("UPDATE users SET created_at = ?, email_verified_at = ?")
+    .run(Date.now() - 2 * 86400000, Date.now() - 1000);
 
   let seedSeq = 0;
   function seedFinished(mode, p1 = aId, p2 = bId, opts = {}) {
