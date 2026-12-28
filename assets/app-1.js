@@ -10105,10 +10105,19 @@ function lfSpellDescendTarget(id,opts){
   if(z>=0)zone=z;else return null}
  if(side&&zone!==null)return{side,zone,stay,fromSet};
  /* Zona yang sudah berisi kartu ini face-up (Equip/Continuous
-    PvP, Continuous Set yang dibuka): turun ke zonanya sendiri. */
- for(const sd of["me","ai"]){
+    PvP, Continuous Set yang dibuka): turun ke zonanya sendiri.
+    Sisi pengaktif yang sudah diketahui tidak boleh dikalahkan
+    kartu sama di meja lawan. */
+ for(const sd of(side?[side]:["me","ai"])){
   const z=D[sd].st.findIndex(x=>x&&x.id===id&&(x.continuous||x.equip));
   if(z>=0)return{side:sd,zone:z,stay:true,fromSet:fromSet||!!c.continuous}}
+ /* lf-beacon-musuh-turun-28des (Bos): Spell dari tangan tidak
+    membawa zona, tetapi sisi pengaktifnya diketahui (PvP/bot).
+    Sisi itu WAJIB menang — jangan menebak pemilik dari tangan,
+    karena Bos bisa memegang kartu yang sama (mis. Beacon lawan
+    Beacon) dan kartu musuh turun ke meja Bos. */
+ if(side&&!fromSet)
+  return{side,zone:emptySlot(side),stay,fromSet:false};
  /* Kartu masih di tangan pemiliknya = aktivasi terbuka. */
  if(!fromSet){
   if(D.me.hand.some(h=>h&&h.id===id))
@@ -12623,7 +12632,7 @@ async function aiCoreSpells(phase){
   if(await allfatherNegateCheck("ai",h.id)){
    D.ai.hand.splice(si,1);sendToGrave(D.ai,h.id);renderDuel();await sleep(900);return null}
   const sp=D.ai.hand.splice(si,1)[0];if(!keepOnField)sendToGrave(D.ai,sp.id);
-  renderDuel();await spellCastFx(sp.id);return sp};
+  renderDuel();await spellCastFx(sp.id,null,{side:"ai"});return sp};
  if(phase==="main"){
   /* Oath AI: hanya bila membuka/menghemat Tribute Summon Lv.7+
      yang nyata (1 monster di field, atau 2 dengan satu kuat yang
@@ -12639,7 +12648,7 @@ async function aiCoreSpells(phase){
      CARDS[_bigOath.id].atk>Math.min(..._ownOath.map(atkOf))+200){
    const _oh=D.ai.hand[si],_genOathAi=_duelGen;
    D.log=foeName()+" activates "+CARDS[_oh.id].name+"!";renderDuel();
-   const _closedAi=await spellCastFx(_oh.id);
+   const _closedAi=await spellCastFx(_oh.id,null,{side:"ai"});
    if(!_closedAi||_genOathAi!==_duelGen||!D||D.over)return;
    const _negAi=await trapNegateCheck("ai",_oh.id);
    if(_genOathAi!==_duelGen||!D||D.over)return;
@@ -12854,7 +12863,7 @@ async function aiTurnInner(){
  if(si>=0&&strong!==undefined&&atkOf(D.me.monsters[strong])>=1900&&await allfatherNegateCheck("ai",D.ai.hand[si].id,CARDS[D.me.monsters[strong].id].name)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(900)}
  else if(si>=0&&strong!==undefined&&atkOf(D.me.monsters[strong])>=1900){
-  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai"});
   await divineFx(zoneEl("me",strong));
   await destroyMonster("me",strong,`${foeName()}'s ${CARDS[sp.id].name} destroys your monster!`);renderDuel();if(checkEnd())return;await sleep(1100)}
  si=D.ai.hand.findIndex(h=>CARDS[h.id].fx==="banish");
@@ -12862,7 +12871,7 @@ async function aiTurnInner(){
  if(si>=0&&bStrong!==undefined&&atkOf(D.me.monsters[bStrong])>=1700&&await allfatherNegateCheck("ai",D.ai.hand[si].id,CARDS[D.me.monsters[bStrong].id].name)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(900)}
  else if(si>=0&&bStrong!==undefined&&atkOf(D.me.monsters[bStrong])>=1700){
-  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai"});
   await banishFx("me",bStrong,`${foeName()}'s ${CARDS[sp.id].name} banishes your monster!`);renderDuel();if(checkEnd())return;await sleep(1100)}
  _go(5);renderDuel()}
  /* trap-breaker spell on player's Set card */
@@ -12872,7 +12881,7 @@ async function aiTurnInner(){
  if(si>=0&&fieldOf("me")&&await allfatherNegateCheck("ai",D.ai.hand[si].id,CARDS[fieldOf("me").id].name)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(900)}
  else if(si>=0&&fieldOf("me")){
-  const sp=D.ai.hand.splice(si,1)[0],dead=fieldOf("me");sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0],dead=fieldOf("me");sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai"});
   const el=document.querySelector(`[data-field="me"]`);
   if(el){el.classList.add("dying");fxDestroyParticles(el,dead.id)}
   fxShake(false);sfx("destroy");D.log=`${foeName()}'s ${CARDS[sp.id].name} destroys your Field Spell ${CARDS[dead.id].name}!`;
@@ -12880,7 +12889,7 @@ async function aiTurnInner(){
  else if(si>=0&&setIdx>=0&&await allfatherNegateCheck("ai",D.ai.hand[si].id,"your Set card")){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(900)}
  else if(si>=0&&setIdx>=0){
-  const sp=D.ai.hand.splice(si,1)[0],dead=D.me.st[setIdx];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0],dead=D.me.st[setIdx];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai"});
   const el=document.querySelector(`[data-st="me-${setIdx}"]`);
   if(el){el.classList.add("dying");fxDestroyParticles(el,dead&&dead.id);const d=document.createElement("div");d.className="dmgpop";d.textContent="TRAP DESTROYED";el.appendChild(d)}
   fxShake(false);sfx("destroy");D.log=`${foeName()}'s ${CARDS[sp.id].name} destroys your Set card!`;
@@ -12898,7 +12907,7 @@ async function aiTurnInner(){
   !D.ai.hand.some(h=>CARDS[h.id].kind==="monster"&&CARDS[h.id].lv<=4)||!!_nWant);
  if(_nUse&&await allfatherNegateCheck("ai",D.ai.hand[si].id)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(900)}
- else if(_nUse){const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+ else if(_nUse){const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai"});
   const got=D.ai.deck.splice(_nIdx,1)[0];D.ai.hand.push({uid:uidC++,id:got});D.ai.lp+=700;
   D.log=`${foeName()}'s ${CARDS[sp.id].name} searches ${CARDS[got].name}, then +700 LP.`;renderDuel();await petalFx("ai");hudPop("ai","+700 LP",true);await sleep(900)}
  _go(7);renderDuel()}
@@ -12913,7 +12922,7 @@ async function aiTurnInner(){
  const _oUse=si>=0&&_oIdx>=0&&(!!_oWant||!D.ai.monsters.some(Boolean)||!D.ai.hand.some(h=>CARDS[h.id].kind==="monster"&&CARDS[h.id].lv<=4));
  if(_oUse&&await allfatherNegateCheck("ai",D.ai.hand[si].id)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(900)}
- else if(_oUse){const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+ else if(_oUse){const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai"});
   const got=D.ai.deck.splice(_oIdx,1)[0];D.ai.hand.push({uid:uidC++,id:got});
   D.log=`${foeName()}'s ${CARDS[sp.id].name} searches ${CARDS[got].name}.`;renderDuel();await sleep(1000)}
  _go(7);renderDuel()}
@@ -12930,7 +12939,7 @@ async function aiTurnInner(){
    :D.ai.deck.findIndex(id=>CARDS[id].ritual&&CARDS[id].kind==="monster");
   if(idx>=0&&await allfatherNegateCheck("ai",D.ai.hand[si].id)){
    {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(900)}
-  else if(idx>=0){const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  else if(idx>=0){const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai"});
    const got=D.ai.deck.splice(idx,1)[0];D.ai.hand.push({uid:uidC++,id:got});
    D.log=`${foeName()}'s ${CARDS[sp.id].name} searches a Ritual ${CARDS[got].kind==="monster"?"Monster":"Spell"}.`;renderDuel();await sleep(1000)}}
  _go(8);renderDuel()}
@@ -12943,7 +12952,7 @@ async function aiTurnInner(){
  if(si>=0&&_bIdx){
   if(await allfatherNegateCheck("ai",D.ai.hand[si].id)){
    {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(900)}
-  else{const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  else{const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai"});
    const got=D.ai.deck.splice(D.ai.deck.indexOf(_bIdx.id),1)[0];D.ai.hand.push({uid:uidC++,id:got});
    D.log=`${foeName()}'s ${CARDS[sp.id].name} searches ${CARDS[got].name}.`;renderDuel();await sleep(1000)}}
  _go(8);renderDuel()}
@@ -13073,7 +13082,7 @@ async function aiTurnInner(){
  if(si>=0&&myBest!==undefined&&await allfatherNegateCheck("ai",D.ai.hand[si].id,CARDS[D.ai.monsters[myBest].id].name)){
   {const _gid=D.ai.hand[si].id;D.ai.hand.splice(si,1);sendToGrave(D.ai,_gid)}renderDuel();await sleep(900)}
  else if(si>=0&&myBest!==undefined&&(D.me.monsters.some(Boolean)||!D.me.monsters.some(Boolean))){
-  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id);
+  const sp=D.ai.hand.splice(si,1)[0];sendToGrave(D.ai,sp.id);renderDuel();await spellCastFx(sp.id,null,{side:"ai"});
   await shieldFx(zoneEl("ai",myBest));
   D.ai.monsters[myBest].atkMod+=500;
   D.log=`${CARDS[sp.id].name}: ${CARDS[D.ai.monsters[myBest].id].name} +500 ATK (not LP)!`;renderDuel();dmgPop("ai","+500 ATK");await sleep(1100)}
