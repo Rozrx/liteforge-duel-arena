@@ -16108,7 +16108,7 @@ async function pvpRoute(db, request, route, method) {
       if (eligErr) return json(eligErr, 403);
     }
     const built = await pvpBuildDeck(db, user);
-    if (built.error) return json({ error: built.error }, 400);
+    if (built.error) return failEntry(built.error, 400);
     if (queueMode === "ranked") {
       const cooldownUntil =
         await rankedDodgeCooldownUntil(db, request, user.id);
@@ -16289,67 +16289,65 @@ async function pvpRoute(db, request, route, method) {
       return json({ error: spec.label + " Tournament opens 24 hours after account creation." }, 403);
     if (!user.email_verified_at)
       return json({ error: "Verify your email first — Tournament entry needs a verified email (Profile → Settings)." }, 403);
+    /* Idempotensi dibaca sebelum cek mingguan/kursi: retry
+       requestId yang sama sesudah entry sukses adalah replay
+       duplicate, bukan penolakan jatah mingguan. Payload hanya
+       {kind} supaya replay tetap cocok walau bracket berganti. */
+    const req = await econRequestBegin(db, user.id, body.requestId,
+      "tournament_enter", { kind });
+    if (req.error) return json({ error: req.error }, req.status);
+    if (req.replay) return json({ ok: true, duplicate: true,
+      tournaments: await tourneyView(db, user) });
+    let paidDirect = false, paidTxHash = null, claimedRef = null;
+    const failEntry = async (error, status, extra = {}) => {
+      await econRequestAbort(db, user.id, req);
+      if (paidDirect && claimedRef) await releasePaymentTx(db, paidTxHash,
+        "tournament_entry", claimedRef, user.id);
+      return json({ error, ...extra }, status);
+    };
     if (kind === "gems") {
       const gb = await db.prepare(
         "SELECT gems, gems_welcome_locked AS locked FROM economy WHERE user_id = ?")
         .bind(user.id).first();
       if (gb && gb.gems >= spec.entry && gb.gems - (gb.locked || 0) < spec.entry)
-        return json({ error: "Welcome Gems cannot pay Tournament entry — earn 100 Gems from playing first." }, 403);
+        return failEntry("Welcome Gems cannot pay Tournament entry — earn 100 Gems from playing first.", 403);
     }
-    const season = tourneySeason();
+    let season = tourneySeason();
     const weekly = await db.prepare(
       `SELECT tournament_id FROM tournament_weekly_entries
        WHERE season_start = ? AND kind = ? AND user_id = ?`)
       .bind(season.startsAt, kind, user.id).first();
-    if (weekly) return json({ error: "Weekly " + spec.label +
+    if (weekly) return failEntry("Weekly " + spec.label +
       " Tournament entry already used — entries reset Monday 00:00 UTC.",
-      code: "tournament_weekly_entry_used", resetsAt: season.resetsAt }, 409);
+      409, { code: "tournament_weekly_entry_used",
+        resetsAt: season.resetsAt });
     await tourneyAdvance(db);
     const mine = await db.prepare(`SELECT e.id FROM tournament_entries e
       JOIN tournaments t ON t.id = e.tournament_id
       WHERE e.user_id = ? AND t.status IN ('open','running') LIMIT 1`)
       .bind(user.id).first();
-    if (mine) return json({ error: "You already have a seat in a tournament." }, 409);
+    if (mine) return failEntry("You already have a seat in a tournament.", 409);
     const active = await pvpActiveMatch(db, user.id);
     if (active && active.status === "active")
-      return json({ error: "Finish your active duel before entering a tournament." }, 409);
+      return failEntry("Finish your active duel before entering a tournament.", 409);
     const built = await pvpBuildDeck(db, user);
     if (built.error) return json({ error: built.error }, 400);
-    /* Start per akun (Bos 30 Des): bracket running milik pemain
-       lain bukan penolakan global. Pemain yang jatah mingguannya
-       masih ada masuk bracket berikutnya yang open (dibuat bila
-       belum ada; indeks unik satu-open-per-musim menjaga dua
-       pembuat bersamaan tetap satu bracket). */
-    let t = await db.prepare(`SELECT * FROM tournaments
-      WHERE kind = ? AND season_start = ? AND status = 'open'
-      ORDER BY created_at DESC LIMIT 1`).bind(kind, season.startsAt).first();
-    if (!t) {
-      const id = "tourney_" + kind + "_" + randomHex(8);
-      try {
-        await db.prepare(`INSERT INTO tournaments
-          (id, kind, status, created_at, bracket_size, season_start)
-          VALUES (?, ?, 'open', ?, ?, ?)`)
-          .bind(id, kind, Date.now(), spec.size, season.startsAt).run();
-        t = await db.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
-      } catch (e) {
-        // Dua pemain pertama bersamaan: satu bracket open musim
-        // ini saja (unique index), yang kalah memakai bracket itu.
-        t = await db.prepare(`SELECT * FROM tournaments
-          WHERE kind = ? AND season_start = ? AND status = 'open'
-          ORDER BY created_at DESC LIMIT 1`).bind(kind, season.startsAt).first();
-        if (!t) throw e;
-      }
-    }
-    const entries = await tourneyEntries(db, t.id);
-    if (entries.length >= tourneySize(t))
-      return json({ error: "This bracket is full." }, 409);
-    const seat = entries.length + 1;
+    /* Race kursi sempurna (Bos 30 Des): kursi TIDAK lagi dihitung
+       entries.length+1 sebelum batch (dua pemain bersamaan bisa
+       menghitung kursi yang sama, yang kalah kena UNIQUE). Kursi
+       kosong terkecil dipilih atomik di dalam INSERT batch yang
+       sama dengan debit+jatah mingguan, dan bila bracket keburu
+       penuh/running di tengah jalan server menghitung ulang
+       bracket berikutnya sendiri (maks 16 percobaan) — pemain
+       tidak perlu menekan ENTER lagi. Batch yang gagal tidak
+       mendebit dan tidak memakai jatah (atomik). */
     /* lf-exchange-menu-22des: entry zkLTC bayar langsung wallet
        (plain transfer 0.0001 ke treasury dari wallet terhubung,
        diverifikasi on-chain, tx diklaim sekali pakai) bila saldo
        hadiah zkLTC tidak cukup. Saldo hadiah lama tetap dipakai
-       lebih dulu, tidak hilang. */
-    let paidDirect = false, paidTxHash = null;
+       lebih dulu, tidak hilang. Klaim tx diikat ke bracket di
+       dalam loop; bila retry pindah bracket, ikatan dipindah
+       (release lama -> claim baru, tx yang sama). */
     if (kind === "zkltc" || kind === "king") {
       await ensureEconomy(db, user);
       const bal = await db.prepare(
@@ -16359,105 +16357,194 @@ async function pvpRoute(db, request, route, method) {
         const payTxHash = typeof body.payTxHash === "string"
           ? body.payTxHash.trim().toLowerCase() : "";
         if (!/^0x[0-9a-f]{64}$/.test(payTxHash))
-          return json({ error: "Pay the " + (spec.entry / 1000000) + " zkLTC entry from your linked wallet first." }, 400);
+          return failEntry("Pay the " + (spec.entry / 1000000) +
+            " zkLTC entry from your linked wallet first.", 400);
         const linked = await linkedWallet(db, user.id);
         if (!linked)
-          return json({ error: "Connect and link your wallet first." }, 400);
+          return failEntry("Connect and link your wallet first.", 400);
         const v = await verifyPlainZkPayment({
           wallet: linked.address, treasury: TREASURY_ADDRESS,
           price_wei: (BigInt(spec.entry) * 1000000000000n).toString(),
           created_at: Date.now() - 30 * 60 * 1000 }, payTxHash);
-        if (v.error) return json({ error: v.error, code: v.code }, v.status || 400);
-        if (!(await claimPaymentTx(db, payTxHash, "tournament_entry",
-              t.id + ":" + user.id, user.id)))
-          return json({ error: "That payment was already used for an entry." }, 409);
+        if (v.error) return failEntry(v.error, v.status || 400,
+          v.code ? { code: v.code } : {});
         paidDirect = true; paidTxHash = payTxHash;
       }
     }
-    const req = await econRequestBegin(db, user.id, body.requestId,
-      "tournament_enter", { kind, tournamentId: t.id });
-    if (req.error) {
-      if (paidDirect) await releasePaymentTx(db, paidTxHash,
-        "tournament_entry", t.id + ":" + user.id, user.id);
-      return json({ error: req.error }, req.status);
-    }
-    if (req.replay) return json({ ok: true, duplicate: true,
-      tournaments: await tourneyView(db, user) });
+    /* Start per akun (Bos 30 Des): bracket running milik pemain
+       lain bukan penolakan global. Pemain yang jatah mingguannya
+       masih ada masuk bracket berikutnya yang open (dibuat bila
+       belum ada; indeks unik satu-open-per-musim menjaga dua
+       pembuat bersamaan tetap satu bracket). */
+    const pickOpenBracket = async () => {
+      let t = await db.prepare(`SELECT * FROM tournaments
+        WHERE kind = ? AND season_start = ? AND status = 'open'
+        ORDER BY created_at DESC LIMIT 1`).bind(kind, season.startsAt).first();
+      if (t) return t;
+      const id = "tourney_" + kind + "_" + randomHex(8);
+      try {
+        await db.prepare(`INSERT INTO tournaments
+          (id, kind, status, created_at, bracket_size, season_start)
+          VALUES (?, ?, 'open', ?, ?, ?)`)
+          .bind(id, kind, Date.now(), spec.size, season.startsAt).run();
+        return db.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
+      } catch (e) {
+        // Dua pemain pertama bersamaan: satu bracket open musim
+        // ini saja (unique index), yang kalah memakai bracket itu.
+        // Bila bracket pemenang sudah running/penuh, null -> loop
+        // menghitung ulang, bukan throw ke pemain.
+        return db.prepare(`SELECT * FROM tournaments
+          WHERE kind = ? AND season_start = ? AND status = 'open'
+          ORDER BY created_at DESC LIMIT 1`).bind(kind, season.startsAt).first();
+      }
+    };
     const gate = econGate(user.id, req).sql;
-    const now = Date.now();
-    const prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
-        AND ${kind === "gems"
-          ? `gems - gems_welcome_locked >= ${spec.entry}`
-          : `${spec.field} >= ${paidDirect ? 0 : spec.entry}`})
-      AND EXISTS (SELECT 1 FROM tournaments WHERE id = '${t.id}'
-        AND status = 'open')
-      AND (SELECT COUNT(*) FROM tournament_entries
-        WHERE tournament_id = '${t.id}') < ${tourneySize(t)}
-      AND NOT EXISTS (SELECT 1 FROM tournament_entries e
-        JOIN tournaments tt ON tt.id = e.tournament_id
-        WHERE e.user_id = ${user.id}
-          AND tt.status IN ('open','running'))
-      AND NOT EXISTS (SELECT 1 FROM tournament_weekly_entries
-        WHERE season_start = ${season.startsAt} AND kind = '${kind}'
-          AND user_id = ${user.id})`;
-    let results;
-    try {
-      results = await db.batch([
-        econRequestDoneStmt(db, user.id, req,
-          { ok: true, kind, tournamentId: t.id, seat }, prereq),
-        gatedBalanceStmt(db, user.id, req, spec.field, paidDirect ? 0 : -spec.entry),
-        db.prepare(`INSERT INTO tournament_entries
-          (tournament_id, user_id, name, seat, is_bot, deck, status,
-           created_at, last_seen)
-          SELECT ?, ?, ?, ?, 0, ?, 'waiting', ?, ? WHERE ${gate}`)
-          .bind(t.id, user.id, user.username, seat,
-            JSON.stringify({ deck: built.deck, extra: built.extra || [] }),
-            now, now),
-        db.prepare(`INSERT INTO tournament_weekly_entries
-          (season_start, kind, user_id, tournament_id, created_at)
-          SELECT ?, ?, ?, ?, ? WHERE ${gate}`)
-          .bind(season.startsAt, kind, user.id, t.id, now),
-        gatedLedgerStmt(db, user.id, req, "tournament_entry",
-          { tournamentId: t.id, kind,
-            amount: kind === "aegis" ? 5 : (kind === "zkltc" || kind === "king") ? spec.entry / 1000000 : 100, currency: kind, seat }),
-      ]);
-    } catch (e) {
-      await econRequestAbort(db, user.id, req);
-      if (paidDirect) await releasePaymentTx(db, paidTxHash,
-        "tournament_entry", t.id + ":" + user.id, user.id);
-      return json({ error: "Entry failed — seat may have just filled. Your payment can be reused for the next bracket." }, 409);
-    }
-    if (!results[0].meta || results[0].meta.changes !== 1 ||
-        !results[1].meta || results[1].meta.changes !== 1 ||
-        !results[2].meta || results[2].meta.changes !== 1 ||
-        !results[3].meta || results[3].meta.changes !== 1) {
-      await econRequestAbort(db, user.id, req);
-      if (paidDirect) await releasePaymentTx(db, paidTxHash,
-        "tournament_entry", t.id + ":" + user.id, user.id);
-      const bal = await db.prepare(`SELECT ${spec.field} AS v,
-          gems_welcome_locked AS locked FROM economy
-        WHERE user_id = ?`).bind(user.id).first();
+    for (let attempt = 0; attempt < 16; attempt++) {
+      season = tourneySeason();
+      if (attempt > 0) await tourneyAdvance(db);
+      const weeklyNow0 = await db.prepare(
+        `SELECT tournament_id FROM tournament_weekly_entries
+         WHERE season_start = ? AND kind = ? AND user_id = ?`)
+        .bind(season.startsAt, kind, user.id).first();
+      if (weeklyNow0) return failEntry("Weekly " + spec.label +
+        " Tournament entry already used — entries reset Monday 00:00 UTC.",
+        409, { code: "tournament_weekly_entry_used",
+          resetsAt: season.resetsAt });
+      const t = await pickOpenBracket();
+      if (!t) continue;
+      const entries = await tourneyEntries(db, t.id);
+      if (entries.length >= tourneySize(t)) {
+        /* King fase prediksi: bracket open penuh tetap tertutup
+           (aturan lama). Jenis lain: bracket penuh 8 manusia
+           dimulai advance, lalu loop membuat bracket berikutnya. */
+        if (kind === "king")
+          return failEntry("This bracket is full.", 409);
+        await tourneyAdvance(db);
+        continue;
+      }
+      if (paidDirect) {
+        const ref = t.id + ":" + user.id;
+        if (claimedRef !== ref) {
+          if (claimedRef) await releasePaymentTx(db, paidTxHash,
+            "tournament_entry", claimedRef, user.id);
+          claimedRef = null;
+          if (!(await claimPaymentTx(db, paidTxHash,
+                "tournament_entry", ref, user.id)))
+            return failEntry(
+              "That payment was already used for an entry.", 409);
+          claimedRef = ref;
+        }
+      }
+      const now = Date.now();
+      const size = tourneySize(t);
+      const seatList = Array.from({ length: size },
+        (_, i) => `SELECT ${i + 1} AS n`).join(" UNION ALL ");
+      const prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
+          AND ${kind === "gems"
+            ? `gems - gems_welcome_locked >= ${spec.entry}`
+            : `${spec.field} >= ${paidDirect ? 0 : spec.entry}`})
+        AND EXISTS (SELECT 1 FROM tournaments WHERE id = '${t.id}'
+          AND status = 'open')
+        AND (SELECT COUNT(*) FROM tournament_entries
+          WHERE tournament_id = '${t.id}') < ${size}
+        AND NOT EXISTS (SELECT 1 FROM tournament_entries e
+          JOIN tournaments tt ON tt.id = e.tournament_id
+          WHERE e.user_id = ${user.id}
+            AND tt.status IN ('open','running'))
+        AND NOT EXISTS (SELECT 1 FROM tournament_weekly_entries
+          WHERE season_start = ${season.startsAt} AND kind = '${kind}'
+            AND user_id = ${user.id})`;
+      let results = null;
+      try {
+        results = await db.batch([
+          econRequestDoneStmt(db, user.id, req,
+            { ok: true, kind, tournamentId: t.id }, prereq),
+          gatedBalanceStmt(db, user.id, req, spec.field,
+            paidDirect ? 0 : -spec.entry),
+          db.prepare(`INSERT INTO tournament_entries
+            (tournament_id, user_id, name, seat, is_bot, deck, status,
+             created_at, last_seen)
+            SELECT ?, ?, ?,
+              (SELECT MIN(n) FROM (${seatList})
+                WHERE n NOT IN (SELECT seat FROM tournament_entries
+                  WHERE tournament_id = ?)),
+              0, ?, 'waiting', ?, ? WHERE ${gate}`)
+            .bind(t.id, user.id, user.username, t.id,
+              JSON.stringify({ deck: built.deck, extra: built.extra || [] }),
+              now, now),
+          db.prepare(`INSERT INTO tournament_weekly_entries
+            (season_start, kind, user_id, tournament_id, created_at)
+            SELECT ?, ?, ?, ?, ? WHERE ${gate}`)
+            .bind(season.startsAt, kind, user.id, t.id, now),
+          db.prepare(`INSERT INTO transactions
+            (user_id, kind, detail, created_at)
+            SELECT ?, 'tournament_entry',
+              json_object('tournamentId', ?, 'kind', ?, 'amount', ?,
+                'currency', ?, 'seat',
+                (SELECT seat FROM tournament_entries
+                  WHERE tournament_id = ? AND user_id = ?)),
+              ? WHERE ${gate}`)
+            .bind(user.id, t.id, kind,
+              kind === "aegis" ? 5
+                : (kind === "zkltc" || kind === "king")
+                ? spec.entry / 1000000 : 100,
+              kind, t.id, user.id, now),
+        ]);
+      } catch (e) { results = null; }
+      if (results && results[0].meta?.changes === 1 &&
+          results[1].meta?.changes === 1 &&
+          results[2].meta?.changes === 1 &&
+          results[3].meta?.changes === 1) {
+        const mineEntry = await db.prepare(
+          `SELECT seat FROM tournament_entries
+           WHERE tournament_id = ? AND user_id = ?`)
+          .bind(t.id, user.id).first();
+        const seat = mineEntry ? mineEntry.seat : null;
+        await db.prepare(`UPDATE econ_requests SET result_json = ?
+          WHERE user_id = ? AND request_id = ? AND status = 'done'
+            AND claim_token = ?`)
+          .bind(JSON.stringify({ ok: true, kind, tournamentId: t.id, seat }),
+            user.id, req.id, req.token).run().catch(() => null);
+        await tourneyAdvance(db);
+        return json({ ok: true, seat,
+          tournaments: await tourneyView(db, user) });
+      }
+      /* Batch gagal utuh (prereq tidak lolos / rollback unik):
+         tidak ada debit, jatah belum terpakai, req masih pending.
+         Bedakan sebab final vs race bracket: sebab final dibalas
+         akurat, race dihitung ulang di percobaan berikutnya. */
       const weeklyNow = await db.prepare(
         `SELECT tournament_id FROM tournament_weekly_entries
          WHERE season_start = ? AND kind = ? AND user_id = ?`)
         .bind(season.startsAt, kind, user.id).first();
-      if (weeklyNow)
-        return json({ error: "Weekly " + spec.label +
-          " Tournament entry already used — entries reset Monday 00:00 UTC.",
-          code: "tournament_weekly_entry_used", resetsAt: season.resetsAt }, 409);
-      if (kind === "gems" && bal && bal.v >= spec.entry &&
-          bal.v - (bal.locked || 0) < spec.entry)
-        return json({ error: "Welcome Gems cannot pay Tournament entry — earn 100 Gems from playing first." }, 403);
-      if (!bal || bal.v < spec.entry)
-        return json({ error: kind === "aegis"
-          ? "Not enough AEGIS — entry is 5 AEGIS."
-          : (kind === "zkltc" || kind === "king")
-          ? "Not enough prize zkLTC balance — pay the " + (spec.entry / 1000000) + " zkLTC entry from your wallet."
-          : "Not enough Gems — entry is 100 Gems." }, 400);
-      return json({ error: "Entry rejected — bracket full or seat already taken." }, 409);
+      if (weeklyNow) return failEntry("Weekly " + spec.label +
+        " Tournament entry already used — entries reset Monday 00:00 UTC.",
+        409, { code: "tournament_weekly_entry_used",
+          resetsAt: season.resetsAt });
+      const mineNow = await db.prepare(`SELECT e.id FROM tournament_entries e
+        JOIN tournaments tt ON tt.id = e.tournament_id
+        WHERE e.user_id = ? AND tt.status IN ('open','running') LIMIT 1`)
+        .bind(user.id).first();
+      if (mineNow)
+        return failEntry("You already have a seat in a tournament.", 409);
+      if (!paidDirect) {
+        const bal = await db.prepare(`SELECT ${spec.field} AS v,
+            gems_welcome_locked AS locked FROM economy
+          WHERE user_id = ?`).bind(user.id).first();
+        if (kind === "gems" && bal && bal.v >= spec.entry &&
+            bal.v - (bal.locked || 0) < spec.entry)
+          return failEntry("Welcome Gems cannot pay Tournament entry — earn 100 Gems from playing first.", 403);
+        if (!bal || bal.v < spec.entry)
+          return failEntry(kind === "aegis"
+            ? "Not enough AEGIS — entry is 5 AEGIS."
+            : (kind === "zkltc" || kind === "king")
+            ? "Not enough prize zkLTC balance — pay the " + (spec.entry / 1000000) + " zkLTC entry from your wallet."
+            : "Not enough Gems — entry is 100 Gems.", 400);
+      }
     }
-    await tourneyAdvance(db);
-    return json({ ok: true, seat, tournaments: await tourneyView(db, user) });
+    return failEntry(
+      "Entry failed — the bracket kept filling. You were not charged; please try again.",
+      409);
   }
   if (route === "pvp/active" && method === "GET") {
     /* ENTER TOURNAMENT DUEL membawa matchId bracketnya: ambil match
