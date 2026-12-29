@@ -80,7 +80,7 @@ async function main() {
   let r = await A("register", "POST", { username: "exch_a", email: "exch_a@test.local", password: "testpass123" });
   ck("register", r.status === 201, "status " + r.status);
   await A("me", "GET");
-  const setGems=(g)=>sql.prepare("UPDATE economy SET gems=? WHERE user_id=(SELECT id FROM users WHERE username='exch_a')").run(g);
+  const setGems=(g)=>sql.prepare("UPDATE economy SET gems=?, rp=700 WHERE user_id=(SELECT id FROM users WHERE username='exch_a')").run(g); // Gold: cap Gems 500/hari (Bos 29 Des)
 
   /* Gems custom 500 -> 25 Coin, fee 50 */
   setBal("exch_a", 0, 0); setGems(2000);
@@ -93,16 +93,14 @@ async function main() {
   r = await A("econ/exchange", "POST", { kind: "gems", amount: 500, requestId: "exch-custom-g1" });
   ck("replay requestId sama duplicate, saldo tetap", r.data.duplicate === true && bal("exch_a").coin === 25);
   /* amount invalid */
-  for (const bad of [30, 0, 1020, 100.5, -20]) {
+  for (const bad of [30, 0, 520, 100.5, -20]) {
     r = await A("econ/exchange", "POST", { kind: "gems", amount: bad, requestId: "exch-bad-g" + bad });
     ck("gems amount invalid " + bad + " ditolak 400", r.status === 400, "status " + r.status);
   }
   ck("invalid tidak potong saldo", bal("exch_a").gems === 1500 && bal("exch_a").coin === 25);
-  /* cap harian: sudah 500, tambah 600 > 1000 ditolak; 500 lagi lolos (free coin cap 50 pas) */
-  r = await A("econ/exchange", "POST", { kind: "gems", amount: 600, requestId: "exch-custom-g2" });
-  ck("gems 600 tembus cap 1000/hari ditolak 429", r.status === 429, JSON.stringify(r.data));
-  r = await A("econ/exchange", "POST", { kind: "gems", amount: 500, requestId: "exch-custom-g3" });
-  ck("gems 500 kedua lolos cap pas, coin 50", r.status === 200 && bal("exch_a").coin === 50, JSON.stringify(r.data));
+  /* cap rank Gold: 500 sudah penuh, tambah 20 ditolak */
+  r = await A("econ/exchange", "POST", { kind: "gems", amount: 20, requestId: "exch-custom-g2" });
+  ck("gems berikutnya tembus cap Gold 500/hari ditolak 429", r.status === 429, JSON.stringify(r.data));
 
   /* Buy AEGIS custom 24 -> 150 Coin, cap gratis 50 (tier fair) */
   setBal("exch_a", 1000, 0);
@@ -136,7 +134,7 @@ async function main() {
   const B = client();
   r = await B("register", "POST", { username: "exch_b", email: "exch_b@test.local", password: "testpass123" });
   await B("me", "GET");
-  sql.prepare("UPDATE economy SET gems=500, coin=100, token_tenths=200 WHERE user_id=(SELECT id FROM users WHERE username='exch_b')").run();
+  sql.prepare("UPDATE economy SET gems=500, coin=100, token_tenths=200, rp=300 WHERE user_id=(SELECT id FROM users WHERE username='exch_b')").run(); // Silver cap 100
   r = await B("econ/exchange", "POST", { kind: "gems", requestId: "exch-old-g1" });
   ck("tanpa amount gems paket lama 100->5", r.status === 200 && r.data.amount === 100 && r.data.coin === 5, JSON.stringify(r.data));
   r = await B("econ/exchange", "POST", { kind: "buy-aegis", requestId: "exch-old-b1" });
@@ -144,7 +142,7 @@ async function main() {
   r = await B("econ/exchange", "POST", { kind: "aegis", requestId: "exch-old-s1" });
   ck("tanpa amount sell paket lama 10 AEGIS 50 Coin", r.status === 200 && r.data.amount === 10 && r.data.coin === 50, JSON.stringify(r.data));
 
-  /* ---- Tier fair: NFT biasa 2000/200, Fusion 4000/400 ---- */
+  /* ---- Holder tier Coin<->AEGIS 200/400; Gems per rank ---- */
   const uid = (u) => sql.prepare("SELECT id FROM users WHERE username = ?").get(u).id;
   const cols = sql.prepare("PRAGMA table_info(mint_vouchers)").all().map((c) => c.name);
   const insVoucher = (userId, cardId, tokenId) => {
@@ -161,15 +159,15 @@ async function main() {
     await C("register", "POST", { username: name, email: name + "@test.local", password: "testpass123" });
     await C("me", "GET");
     if (cardId) insVoucher(uid(name), cardId, tokenId);
-    sql.prepare("UPDATE economy SET gems=10000, coin=100000, token_tenths=0 WHERE user_id=?").run(uid(name));
+    sql.prepare("UPDATE economy SET gems=10000, coin=100000, token_tenths=0, rp=? WHERE user_id=?").run(name === "exch_fusion" ? 3200 : 300, uid(name));
     return C;
   };
-  // NFT biasa (zeus UR): exchange 2000 Gems -> 100 Coin, buy 200 AEGIS
+  // NFT biasa (zeus UR) rank Silver: cap Gems 100, buy 200 AEGIS
   const N = await tierUser("exch_nft", "zeus", 9101);
-  r = await N("econ/exchange", "POST", { kind: "gems", amount: 2020, requestId: "tier-nft-g0" });
-  ck("NFT gems 2020 di atas cap 2000 ditolak 400", r.status === 400, JSON.stringify(r.data));
-  r = await N("econ/exchange", "POST", { kind: "gems", amount: 2000, requestId: "tier-nft-g1" });
-  ck("NFT exchange 2000 Gems -> 100 Coin tier nft", r.status === 200 && r.data.coin === 100 && r.data.tier === "nft" && r.data.dailyCap === 2000 && r.data.remainingToday === 0, JSON.stringify(r.data));
+  r = await N("econ/exchange", "POST", { kind: "gems", amount: 120, requestId: "tier-nft-g0" });
+  ck("NFT Silver gems 120 di atas cap rank 100 ditolak 400", r.status === 400, JSON.stringify(r.data));
+  r = await N("econ/exchange", "POST", { kind: "gems", amount: 100, requestId: "tier-nft-g1" });
+  ck("NFT Silver exchange 100 Gems -> 5 Coin tier nft rank Silver", r.status === 200 && r.data.coin === 5 && r.data.tier === "nft" && r.data.rank === "Silver" && r.data.dailyCap === 100 && r.data.remainingToday === 0, JSON.stringify(r.data));
   r = await N("econ/exchange", "POST", { kind: "gems", amount: 20, requestId: "tier-nft-g2" });
   ck("NFT exchange lagi tembus cap ditolak 429", r.status === 429, JSON.stringify(r.data));
   r = await N("econ/exchange", "POST", { kind: "buy-aegis", amount: 201, requestId: "tier-nft-b0" });
@@ -178,7 +176,7 @@ async function main() {
   ck("NFT buy 200 AEGIS cost 1250 sisa 0", r.status === 200 && r.data.coin === 1250 && r.data.remainingToday === 0 && bal("exch_nft").token_tenths === 2000, JSON.stringify(r.data));
   r = await N("econ/exchange", "POST", { kind: "buy-aegis", amount: 1, requestId: "tier-nft-b2" });
   ck("NFT buy lagi tembus cap ditolak 429", r.status === 429, JSON.stringify(r.data));
-  // Fusion (eclipsedragon): exchange 4000 Gems -> 200 Coin, buy 400 AEGIS
+  // Fusion (eclipsedragon) rank Mythic: exchange 4000 Gems -> 200 Coin, buy 400 AEGIS
   const F = await tierUser("exch_fusion", "eclipsedragon", 9102);
   // lf-exchange-4000-sekali: cap Coin gratis duel/misi Fusion sudah
   // penuh 200 hari ini -> Exchange 4.000 sekali jalan tetap harus lolos
@@ -189,7 +187,7 @@ async function main() {
   r = await F("econ/exchange", "POST", { kind: "gems", amount: 4020, requestId: "tier-fus-g0" });
   ck("Fusion gems 4020 di atas cap 4000 ditolak 400", r.status === 400, JSON.stringify(r.data));
   r = await F("econ/exchange", "POST", { kind: "gems", amount: 4000, requestId: "tier-fus-g1" });
-  ck("Fusion exchange 4000 Gems -> 200 Coin tier fusion", r.status === 200 && r.data.coin === 200 && r.data.tier === "fusion" && r.data.dailyCap === 4000 && r.data.remainingToday === 0, JSON.stringify(r.data));
+  ck("Fusion Mythic exchange 4000 Gems -> 200 Coin tier fusion", r.status === 200 && r.data.coin === 200 && r.data.tier === "fusion" && r.data.rank === "Mythic" && r.data.dailyCap === 4000 && r.data.remainingToday === 0, JSON.stringify(r.data));
   ck("state exchangeToday Fusion sisa 0 sesudah 4000", r.data.state && r.data.state.exchangeToday && r.data.state.exchangeToday.tier === "fusion" && r.data.state.exchangeToday.gemsUsed === 4000 && r.data.state.exchangeToday.gemsRemaining === 0, JSON.stringify(r.data.state && r.data.state.exchangeToday));
   r = await F("econ/exchange", "POST", { kind: "gems", amount: 20, requestId: "tier-fus-g2" });
   ck("Fusion exchange lagi sisa 0 ditolak 429 pesan jelas", r.status === 429 && /Only 0 Gems left/.test(r.data.error || ""), JSON.stringify(r.data));
