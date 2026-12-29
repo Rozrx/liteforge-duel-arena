@@ -1,7 +1,25 @@
-name = "liteforge-pred-settle-cron"
+name = "liteforge-cloud-automation"
 main = "index.js"
-compatibility_date = "2026-12-23"
+compatibility_date = "2026-12-30"
 workers_dev = true
 
+# Production: JANGAN deploy/aktifkan sebelum persetujuan Bos.
+# SWEEP_URL production diisi saat deployment production
+# disetujui; kosong = worker diam (fail closed).
 [triggers]
-crons = ["* * * * *"]
+crons = ["*/5 * * * *"]
+
+[vars]
+SWEEP_URL = ""
+
+# Preview: cron 5 menit ke URL Pages Preview + D1 preview.
+# Isi SWEEP_URL branch preview sebelum deploy preview, mis.
+# "https://<branch-preview>.liteforge-duel-arena.pages.dev/api/pred/settle-sweep"
+[env.preview]
+name = "liteforge-cloud-automation-preview"
+
+[env.preview.triggers]
+crons = ["*/5 * * * *"]
+
+[env.preview.vars]
+SWEEP_URL = ""

@@ -4347,6 +4347,29 @@ const MIGRATIONS = [
              OR (newer.created_at = tournaments.created_at
                AND newer.id > tournaments.id)))`,
   ]},
+  { version: 56, statements: [
+    // lf-cloud-automation-persona-30des (Bos 30 Des, preview):
+    // lease otomasi cloud (satu pemilik, kedaluwarsa sendiri
+    // supaya cron berikut bisa retry sesudah crash) + penanda
+    // persona bot aktif. Indeks unik parsial menjamin dua
+    // bracket paralel tidak memakai nama persona sama; baris
+    // lama duplikat hanya yang pertama ditandai aktif supaya
+    // migrasi tidak gagal di data production.
+    `CREATE TABLE IF NOT EXISTS automation_leases (
+      name TEXT PRIMARY KEY, owner TEXT NOT NULL,
+      expires_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
+    `ALTER TABLE tournament_entries
+     ADD COLUMN persona_active INTEGER NOT NULL DEFAULT 0`,
+    `UPDATE tournament_entries SET persona_active = 1
+     WHERE is_bot = 1 AND id IN (
+       SELECT MIN(e2.id) FROM tournament_entries e2
+       JOIN tournaments t2 ON t2.id = e2.tournament_id
+       WHERE e2.is_bot = 1 AND t2.status IN ('open','running')
+       GROUP BY lower(e2.name))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_tourney_bot_persona_active
+     ON tournament_entries (lower(name))
+     WHERE is_bot = 1 AND persona_active = 1`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -10224,11 +10247,11 @@ function tourneyHardDeck(seed) {
   return [...TOURNEY_HARD_DECKS[lbHash(String(seed || "hard")) %
     TOURNEY_HARD_DECKS.length]];
 }
-function tourneyPersona(kind, seat, tid) {
+function tourneyPersona(kind, seat, tid, excludeNames) {
   if (!tourneyHardKind(kind))
-    return personaForRp(250 + seat * 90, tid + "|" + seat);
+    return personaForRp(250 + seat * 90, tid + "|" + seat, excludeNames);
   const persona = personaForRp(kind === "king" ? 1200 + seat * 40
-    : 1000 + seat * 40, tid + "|" + seat);
+    : 1000 + seat * 40, tid + "|" + seat, excludeNames);
   persona.deck = tourneyHardDeck(tid + "|" + seat);
   if (persona.deck.includes("neocontactrelay")) {
     persona.style = "Silverchain Contact"; persona.img = "litvm-vanguard";
@@ -10282,15 +10305,106 @@ function personaProfile(name, rp) {
     collectionKinds: 28 + (h2 % 58), nftCount,
     fusionOwned: 0, showcase: null };
 }
-function personaForRp(rp, seed) {
+/* lf-bot-persona-diversity-30des (Bos 30 Des, preview):
+   identitas persona bot tetap dan beragam. Roster dibuat
+   deterministik dari kombinasi akar gamer/fantasi/modern/
+   futuristik/pendek (bukan daftar tetap contoh, bukan beda
+   angka saja): nama yang sama selalu profil/avatar sama di
+   semua turnamen dan sesudah Worker restart. Alokasi
+   turnamen menghindari nama bot aktif lain + username/nama
+   tampil pemain asli; indeks unik parsial v56 menjaga race
+   antar-bracket paralel. Persona tetap is_bot=1 internal,
+   tanpa label BOT/AI ke client, tidak pernah dibayar. */
+const BOT_PERSONA_FIRST = ["Vex","Night","Aether","Kuro","Drav","Lunar",
+  "Zero","Vel","Shadow","Arken","Frost","Nyx","Ember","Storm","Velvet",
+  "Obsidian","Silver","Crystal","Phantom","Rogue","Astral","Crimson",
+  "Azure","Solar","Echo","Neon","Quantum","Void","Blade","Raven",
+  "Wolf","Dragon","Star","Moon","Iron","Glass"];
+const BOT_PERSONA_SECOND = ["or","Raven","ion","Zen","ik","Fang","Nox",
+  "trix","Vale","Soul","Byte","ora","fall","forge","chain","shard",
+  "wing","heart","drift","spire","moon","crest","veil","thorn"];
+const BOT_PERSONA_SHORT = ["Vexor","Nyxora","Dravik","KuroZen","Aetherion",
+  "LunarFang","ZeroNox","Veltrix","ShadowVale","ArkenSoul","FrostByte",
+  "NightRaven","Emberlyn","Stormvex","Velora","Obsidra","Silvane",
+  "Crystara","Phantrel","Roguewyn","Astrion","Crimzora","Azuriel",
+  "Solenne","Echora","Neonix","Quantis","Voidara","Bladyn","Ravena"];
+const BOT_PERSONA_IDENTITY_STYLES = ["Labyrinth Control","Marble Defense",
+  "Olympus Ritual","War Rush","Dawn Ritual","Void Control",
+  "Forgeheart Ritual","Eclipse Control","Silverchain Contact",
+  "Crystal Tempo","Ember Aggro","Astral Combo"];
+const BOT_PERSONA_IDENTITIES = (() => {
+  const combos = [];
+  for (const a of BOT_PERSONA_FIRST)
+    for (const b of BOT_PERSONA_SECOND) combos.push(a + b);
+  combos.sort((x, y) => lbHash("persona-roster|" + x) -
+    lbHash("persona-roster|" + y));
+  const names = [], seen = new Set();
+  const push = (name) => {
+    const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (seen.has(key)) return;
+    seen.add(key); names.push(name);
+  };
+  BOT_PERSONA_SHORT.forEach(push);
+  for (const base of combos) {
+    if (names.length >= 240) break;
+    const h = lbHash("persona-format|" + base);
+    const mid = Math.max(3, Math.floor(base.length / 2));
+    push(h % 10 === 0 ? base.toLowerCase() + ".exe"
+      : h % 10 === 1 ? base.toLowerCase() + ".gg"
+      : h % 10 === 2 ? base.slice(0, mid).toLowerCase() + "." +
+          base.slice(mid).toLowerCase()
+      : h % 10 === 3 ? base.slice(0, mid).toLowerCase() + "_" +
+          base.slice(mid).toLowerCase()
+      : h % 10 === 4 ? base.toLowerCase()
+      : base);
+  }
+  return names.map((name, i) => ({ id: "persona-" + i, name,
+    identityStyle: BOT_PERSONA_IDENTITY_STYLES[
+      lbHash(name + "#style") % BOT_PERSONA_IDENTITY_STYLES.length] }));
+})();
+const BOT_PERSONA_BY_NAME = new Map(BOT_PERSONA_IDENTITIES.map(
+  (x) => [x.name.toLowerCase(), x]));
+function botPersonaProfile(name, rp, record) {
+  const prof = personaProfile(name, rp);
+  const wins = Math.max(0, (record && record.wins) || 0);
+  const losses = Math.max(0, (record && record.losses) || 0);
+  return { ...prof, wins, losses,
+    winRate: wins + losses ? Math.round(wins / (wins + losses) * 100) : 0 };
+}
+async function botPersonaRecord(db, name) {
+  try {
+    const row = await db.prepare(`SELECT
+      SUM(CASE WHEN m.winner_entry = e.id THEN 1 ELSE 0 END) AS wins,
+      SUM(CASE WHEN m.winner_entry IS NOT NULL
+        AND m.winner_entry != e.id THEN 1 ELSE 0 END) AS losses
+      FROM tournament_entries e
+      JOIN tournament_matches m ON m.tournament_id = e.tournament_id
+        AND m.status = 'done' AND (m.entry_a = e.id OR m.entry_b = e.id)
+      WHERE e.is_bot = 1 AND lower(e.name) = lower(?)`)
+      .bind(name).first();
+    return { wins: (row && row.wins) || 0,
+      losses: (row && row.losses) || 0 };
+  } catch (e) { return { wins: 0, losses: 0 }; }
+}
+function personaForRp(rp, seed, excludeNames) {
   const tier = rp >= 900 ? 4 : rp >= 600 ? 3 : rp >= 350 ? 2 : rp >= 150 ? 1 : 0;
-  const h = lbHash(String(seed || "persona") + "|" + Math.floor(Date.now() / 600000));
-  const name = PERSONA_NAMES[h % PERSONA_NAMES.length];
+  /* Identitas stabil: seed yang sama = persona sama, tanpa
+     ember waktu. Nama terlarang (bot aktif/pemain asli)
+     dilewati berurutan sampai ketemu alternatif unik. */
+  const h = lbHash(String(seed || "persona"));
+  const excluded = excludeNames instanceof Set ? excludeNames
+    : new Set([...(excludeNames || [])].map((x) =>
+        String(x).toLowerCase()));
+  let identity = null;
+  for (let i = 0; i < BOT_PERSONA_IDENTITIES.length; i++) {
+    const cand = BOT_PERSONA_IDENTITIES[
+      (h + i) % BOT_PERSONA_IDENTITIES.length];
+    if (!excluded.has(cand.name.toLowerCase())) { identity = cand; break; }
+  }
+  if (!identity) identity = BOT_PERSONA_IDENTITIES[h % BOT_PERSONA_IDENTITIES.length];
+  const name = identity.name;
   const base = CASUAL_BOTS[h % CASUAL_BOTS.length];
   const strong = STORY_BOTS[Math.min(STORY_BOTS.length - 1, 2 + tier)];
-  /* lf-bot-mascot-27des: Mascot muncul di semua tier persona —
-     Casual dari roster, tier 2-3 rotasi deck kuat, tier 4 rotasi
-     deck puncak. Style/img mengikuti deck supaya tidak mismatch. */
   const mascotDeck = tier >= 4 ? (h % 2 ? MASCOT_BOT_DECK_HARD : null)
     : tier >= 2 ? ((h >> 3) % 3 === 0 ? MASCOT_BOT_DECK_A : null) : null;
   const deck = mascotDeck ? [...mascotDeck]
@@ -10299,13 +10413,14 @@ function personaForRp(rp, seed) {
     : [...base.deck];
   const isMascot = deck.includes("neocontactrelay");
   const personaRp = Math.max(0, Math.round((rp || 0) + ((h >> 5) % 121) - 60));
-  return { name, tier, rp: personaRp, title: tier >= 3 ? "Ranked Duelist"
+  return { personaId: identity.id, name, tier, rp: personaRp,
+    title: tier >= 3 ? "Ranked Duelist"
       : tier >= 1 ? "Arena Duelist" : "Duelist",
-    style: isMascot ? "Silverchain Contact" : base.style,
+    style: isMascot ? "Silverchain Contact" : identity.identityStyle,
     img: isMascot ? "litvm-vanguard" : base.img,
     mat: isMascot ? "cosmic" : base.mat, deck,
     extra: tier >= 1 ? [...FUSION_IDS] : pvpBotExtra(deck),
-    profile: personaProfile(name, personaRp) };
+    profile: botPersonaProfile(name, personaRp) };
 }
 function personaFoe(persona) {
   return { userId: PVP_BOT_ID, username: persona.name,
@@ -14787,26 +14902,59 @@ async function tourneyFillAndStart(db, t) {
   if (t.kind !== "zkltc" && entries.length < size &&
       Date.now() - oldest < TOURNEY_FILL_MS) return;
   if (entries.length < size) {
-    const usedNames = new Set(entries.map((e) => personaGlobalName(e.name, !!e.is_bot)));
+    /* Nama terlarang: peserta bracket ini, persona bot aktif
+       di bracket paralel mana pun, username + nama tampil
+       semua pemain asli (termasuk alias arka.exe Mat). */
+    const reserved = new Set(entries.map((e) =>
+      personaGlobalName(e.name, !!e.is_bot).toLowerCase()));
+    try {
+      const active = await db.prepare(`SELECT e.name
+        FROM tournament_entries e
+        JOIN tournaments t2 ON t2.id = e.tournament_id
+        WHERE e.is_bot = 1 AND t2.status IN ('open','running')`).all();
+      for (const r of active.results || [])
+        reserved.add(personaGlobalName(r.name, true).toLowerCase());
+      const users = await db.prepare(
+        "SELECT username FROM users").all();
+      for (const r of users.results || []) {
+        reserved.add(String(r.username).toLowerCase());
+        const alias = lbPersona(r.username);
+        if (alias) reserved.add(alias.name.toLowerCase());
+      }
+    } catch (e) { /* indeks unik tetap menjaga race */ }
+    for (const n of Object.values(LB_ALIAS)) reserved.add(n.toLowerCase());
     let seat = entries.length;
     while (seat < size) {
-      const persona = tourneyPersona(t.kind, seat, t.id);
-      if (usedNames.has(persona.name)) {
-        persona.name = PERSONA_NAMES[(PERSONA_NAMES.indexOf(persona.name) + seat + 1) % PERSONA_NAMES.length];
-        persona.profile = { ...persona.profile, name: persona.name };
-      }
-      usedNames.add(persona.name);
       seat++;
-      await db.prepare(`INSERT OR IGNORE INTO tournament_entries
-        (tournament_id, user_id, name, seat, is_bot, deck, status,
-         created_at, last_seen)
-        VALUES (?, NULL, ?, ?, 1, ?, 'waiting', ?, ?)`)
-        .bind(t.id, persona.name, seat,
-          JSON.stringify({ deck: persona.deck, extra: persona.extra,
-            title: persona.title, img: persona.img, mat: persona.mat,
-            style: persona.style, rp: persona.rp, tier: persona.tier,
-            profile: persona.profile }),
-          Date.now(), Date.now()).run();
+      let inserted = false;
+      for (let attempt = 0;
+           attempt < BOT_PERSONA_IDENTITIES.length && !inserted;
+           attempt++) {
+        const persona = tourneyPersona(t.kind, seat - 1, t.id, reserved);
+        reserved.add(persona.name.toLowerCase());
+        persona.profile = botPersonaProfile(persona.name, persona.rp,
+          await botPersonaRecord(db, persona.name));
+        const ins = await db.prepare(`INSERT OR IGNORE INTO tournament_entries
+          (tournament_id, user_id, name, seat, is_bot, deck, status,
+           created_at, last_seen, persona_active)
+          VALUES (?, NULL, ?, ?, 1, ?, 'waiting', ?, ?, 1)`)
+          .bind(t.id, persona.name, seat,
+            JSON.stringify({ deck: persona.deck, extra: persona.extra,
+              personaId: persona.personaId,
+              title: persona.title, img: persona.img, mat: persona.mat,
+              style: persona.style, rp: persona.rp, tier: persona.tier,
+              profile: persona.profile }),
+            Date.now(), Date.now()).run();
+        inserted = !!(ins.meta && ins.meta.changes === 1);
+        if (!inserted) {
+          /* Kursi keburu diambil manusia = berhenti; nama
+             keburu dipakai bracket paralel = coba alternatif. */
+          const taken = await db.prepare(`SELECT id
+            FROM tournament_entries WHERE tournament_id = ? AND seat = ?`)
+            .bind(t.id, seat).first();
+          if (taken) { inserted = true; }
+        }
+      }
     }
     entries = await tourneyEntries(db, t.id);
   }
@@ -14983,7 +15131,10 @@ async function tourneyFinish(db, t, entries, matches) {
     SET status = 'finished', finished_at = ?, settle_token = ?,
         champion_entry = ?
     WHERE id = ? AND status = 'running'`)
-    .bind(now, token, final.winner_entry, t.id)];
+    .bind(now, token, final.winner_entry, t.id),
+    db.prepare(`UPDATE tournament_entries SET persona_active = 0
+      WHERE tournament_id = ? AND is_bot = 1 AND ${gate}`)
+      .bind(t.id, t.id, token)];
   const field = TOURNEY_KINDS[t.kind].field;
   for (const [entryId, amount] of prizes) {
     const e = byId[entryId];
@@ -15116,6 +15267,23 @@ async function tourneyAdvanceOne(db, t) {
       if (tm.match_id) {
         let match = await db.prepare("SELECT * FROM pvp_matches WHERE id = ?")
           .bind(tm.match_id).first();
+        /* Otomasi cloud: manusia tidak hadir (tidak poll
+           turnamen DAN match tidak bergerak) lewat batas
+           ready = kalah no-show, bracket tidak macet
+           menunggu pemain online. Pemain aktif aman:
+           match-nya bergerak/updated_at segar. */
+        if (match && match.status === "active" &&
+            Date.now() - (tm.ready_at || tm.created_at) > TOURNEY_READY_MS) {
+          const absent = (e) => !e.is_bot &&
+            Date.now() - e.last_seen > TOURNEY_READY_MS;
+          const aOut = absent(a), bOut = absent(b);
+          if (aOut || bOut) {
+            const w = aOut && !bOut ? b.id : bOut && !aOut ? a.id
+              : (a.seat < b.seat ? a.id : b.id);
+            if (await tourneyMarkWinner(db, tm, w, byId)) changed = true;
+            continue;
+          }
+        }
         if (match && match.status === "active") {
           /* Poll bracket 5 dtk jangan ikut menjalankan giliran bot:
              bersamaan klik ENTER pemain, dua request menjalankan bot
@@ -16044,9 +16212,9 @@ const ARENA_DUEL_WINDOW_MS = 12 * 60 * 1000;
 const ARENA_DUEL_HOUSE_SEED = 400;
 const ARENA_DUEL_DAILY_STAKE_CAP = 1000;
 function arenaDuelSpec(slot) {
-  const names = [...PERSONA_NAMES, ...PERSONA_EXTRA_HANDLES];
+  const names = BOT_PERSONA_IDENTITIES.map((x) => x.name);
   const h = lbHash("arena-duel|" + slot);
-  /* Rotasi stream 44 handle: 6 kartu tampil = 12 nama berbeda,
+  /* Rotasi stream 240 identitas: 6 kartu tampil = 12 nama berbeda,
      pasangan sama baru berulang sesudah 43 slot (~2,9 jam),
      bukan nama/pasangan yang sama terus (Bos 23 Des 20:26). */
   const streamName = (k) => {
@@ -16673,6 +16841,13 @@ async function pvpRoute(db, request, route, method) {
     return json({ ok: true, view: match.status === "active" ? pvpView(match, user.id) : null });
   }
   if (route === "pvp/state" && method === "GET") {
+    /* Kehadiran turnamen: pemain yang sedang duel tetap
+       dianggap hadir untuk no-show otomasi (maks 1 tulis
+       D1/menit per pemain). */
+    await db.prepare(`UPDATE tournament_entries SET last_seen = ?
+      WHERE user_id = ? AND last_seen < ? AND tournament_id IN
+        (SELECT id FROM tournaments WHERE status IN ('open','running'))`)
+      .bind(Date.now(), user.id, Date.now() - 60000).run().catch(() => null);
     // Long-poll with ?since=<version>&wait=<ms>: returns the moment
     // the opponent moves (checked every 500ms), so actions are seen
     // in well under a second instead of at the next poll tick.
@@ -17374,9 +17549,33 @@ const MAX_BODY_BYTES = 600000; // 600KB cap body API (audit)
    pemicu oportunistik cloud di onRequest (Bos 30 Des). Klaim
    global 1x/40 detik: pemicu mana pun yang menang yang bekerja,
    sisanya skipped tanpa membakar D1/feed. */
+/* Lease otomasi cloud: satu pemilik sweep pada satu waktu,
+   diklaim atomik satu statement. Pemilik crash = lease
+   kedaluwarsa sendiri (4 menit) dan cron 5 menit berikut
+   retry; dua cron bersamaan tidak dobel settlement/reward.
+   Settlement sendiri tetap CAS/batch-gate idempoten. */
+async function acquireAutomationLease(db, name, ttlMs) {
+  const owner = randomHex(12), now = Date.now();
+  const row = await db.prepare(`INSERT INTO automation_leases
+      (name, owner, expires_at, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(name) DO UPDATE SET owner = excluded.owner,
+      expires_at = excluded.expires_at, updated_at = excluded.updated_at
+    WHERE automation_leases.expires_at <= ?
+    RETURNING owner`)
+    .bind(name, owner, now + ttlMs, now, now).first().catch(() => null);
+  return row && row.owner === owner ? owner : null;
+}
+async function releaseAutomationLease(db, name, owner) {
+  await db.prepare(`UPDATE automation_leases SET expires_at = ?
+    WHERE name = ? AND owner = ?`)
+    .bind(Date.now(), name, owner).run().catch(() => null);
+}
 async function runSettleSweep(db) {
   const slot = await claimRateSlot(db, "pred-settle-sweep", 1, 40000);
   if (!slot) return { ok: true, skipped: "rate" };
+  const lease = await acquireAutomationLease(db, "cloud-automation", 240000);
+  if (!lease) return { ok: true, skipped: "lease" };
+  try {
   const t0 = Date.now();
   /* King Duel penuh -> jendela Prediction champion 2 menit ->
      bracket start tepat sesudahnya walau tidak ada pemain yang
@@ -17405,6 +17604,9 @@ async function runSettleSweep(db) {
   return { ok: true, ms: Date.now() - t0,
     ensured: made.filter((r) => r.status === "fulfilled").length,
     overdueOpen: open ? open.n : null };
+  } finally {
+    await releaseAutomationLease(db, "cloud-automation", lease);
+  }
 }
 export async function onRequest(context) {
   let { request } = context;
@@ -21547,8 +21749,12 @@ export async function onRequest(context) {
          404 tidak ter-cache supaya akun baru langsung terlihat. */
       const profRes = await cachedPublic(
         "profile|" + uname.toLowerCase(), 30000, async () => {
-      if (PERSONA_NAMES.includes(uname) || PERSONA_EXTRA_HANDLES.includes(uname)) {
-        const prof = personaProfile(uname, 300 + (lbHash(uname) % 700));
+      if (PERSONA_NAMES.includes(uname) || PERSONA_EXTRA_HANDLES.includes(uname) ||
+          BOT_PERSONA_BY_NAME.has(uname.toLowerCase())) {
+        const prof = BOT_PERSONA_BY_NAME.has(uname.toLowerCase())
+          ? botPersonaProfile(uname, 300 + (lbHash(uname) % 700),
+              await botPersonaRecord(db, uname))
+          : personaProfile(uname, 300 + (lbHash(uname) % 700));
         return { status: 200, body: { profile: { username: uname, avatar: prof.avatar,
           border: prof.border, frame: null,
           profileBackground: prof.profileBackground, level: prof.level,
@@ -21648,7 +21854,8 @@ export async function onRequest(context) {
           : addr ? addr.slice(0, 6) + "…" + addr.slice(-4) : null,
         joinedAt: row.created_at,
       } } };
-      }, (v) => v && v.status === 200);
+      }, (v) => v && v.status === 200 &&
+        !BOT_PERSONA_BY_NAME.has(uname.toLowerCase()));
       return json(profRes.body, profRes.status);
     }
 

@@ -7,6 +7,8 @@ const a=client(),b=client();
 let r=await a("register","POST",{username:"persona_a",email:"pa@test.local",password:"testpass123"});ck("register A",r.status===201,JSON.stringify(r.data).slice(0,200));
 r=await b("register","POST",{username:"persona_b",email:"pb@test.local",password:"testpass123"});ck("register B",r.status===201);
 sq.prepare("UPDATE economy SET rp=950 WHERE user_id=(SELECT id FROM users WHERE username='persona_a')").run();
+sq.prepare("UPDATE users SET created_at=?,email_verified_at=? WHERE username='persona_a'").run(Date.now()-90000000,Date.now()-90000000);
+sq.prepare("UPDATE economy SET gems_welcome_locked=0 WHERE user_id=(SELECT id FROM users WHERE username='persona_b')").run();
 r=await a("pvp/queue/join","POST",{mode:"ranked"});ck("join ranked antre",r.data.status==="waiting"||r.data.status==="matched",JSON.stringify(r.data).slice(0,200));
 sq.prepare("UPDATE pvp_queue SET joined_at=joined_at-20000,last_seen=?").run(Date.now());
 r=await a("pvp/queue","GET");ck("ranked ketemu persona mode ranked",r.data.status==="matched"&&r.data.view.mode==="ranked",JSON.stringify(r.data).slice(0,300));
@@ -34,7 +36,7 @@ r=await a("pvp/tournament/enter","POST",{kind:"gems",requestId:"persona-tourney-
 sq.prepare("UPDATE tournaments SET created_at=created_at-200000").run();sq.prepare("UPDATE tournament_entries SET created_at=created_at-200000").run();
 r=await a("pvp/tournament/state?kind=gems","GET");
 const tstr=JSON.stringify(r.data);
-ck("bracket persona natural tanpa isBot",!/isBot/.test(tstr)&&/arka\.exe|renjiro|noahkade|avafox|dims\.gg|yui\.moon|omarforge|layla_q|lukasw|diegopvp|seoyeon|mia\.hollow|yusufk|freyafrost|matteor|camila\.gg|kaito7|aikotan|minjunp|hanayoon|kai\.exe|camiller|eliasb|sofian|mateos|valecruz|jihok|lunamarsh|sora\.exe|amiras|junseol|clarav/.test(tstr),tstr.slice(0,400));
+ck("bracket persona natural tanpa isBot",!/isBot/.test(tstr)&&!/bot/i.test(tstr)&&tstr.length>400,tstr.slice(0,400));
 // UI tanpa kata bot/AI Duel/Instant
 const ui=fs.readFileSync(path.join(__dirname,"..","assets","app-1.js"),"utf8");
 ck("UI tanpa AI Duel/Instant/Server Duelist",!/AI Duel|AI Simulation|Instant|Server Duelist/.test(ui));
