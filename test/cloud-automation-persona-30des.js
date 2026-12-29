@@ -29,8 +29,13 @@ async function main() {
   ck("cron worker tiap 5 menit, bukan 1 menit",
     (wrangler.match(/\*\/5 \* \* \* \*/g) || []).length >= 2 &&
     !wrangler.includes('"* * * * *"'));
-  ck("env preview cron terpisah + SWEEP_URL fail-closed",
-    wrangler.includes("[env.preview]") && wrangler.includes('SWEEP_URL = ""'));
+  ck("worker production/preview terpisah + SWEEP_URL persis environment",
+    wrangler.includes('name = "liteforge-cloud-automation"') &&
+    wrangler.includes('name = "liteforge-cloud-automation-preview"') &&
+    wrangler.includes('ENVIRONMENT = "production"') &&
+    wrangler.includes('SWEEP_URL = "https://liteforge-duel-arena.pages.dev/api/pred/settle-sweep"') &&
+    wrangler.includes('ENVIRONMENT = "preview"') &&
+    wrangler.includes('SWEEP_URL = "https://preview-cloud-automation-per.liteforge-duel-arena.pages.dev/api/pred/settle-sweep"'));
   const workerSrc = fs.readFileSync(path.join(root, "workers/pred-settle-cron/index.js"), "utf8");
   const wtmp = path.join(os.tmpdir(), "lf-cloud-worker-test.mjs");
   fs.writeFileSync(wtmp, workerSrc);
@@ -42,11 +47,17 @@ async function main() {
   const noUrl = await worker.callSweep({});
   ck("worker tanpa SWEEP_URL diam (tidak sentuh production)",
     noUrl.skipped === "no-sweep-url" && fetchCalls === 0);
-  const withUrl = await worker.callSweep({ ENVIRONMENT: "preview", SWEEP_URL: "https://preview.test/api/pred/settle-sweep" });
+  const withUrl = await worker.callSweep({ ENVIRONMENT: "preview", SWEEP_URL: "https://preview-cloud-automation-per.liteforge-duel-arena.pages.dev/api/pred/settle-sweep" });
   ck("worker preview memanggil sweep sekali", withUrl.ok && fetchCalls === 1);
   const refused = await worker.callSweep({ ENVIRONMENT: "preview", SWEEP_URL: "https://liteforge-duel-arena.pages.dev/api/pred/settle-sweep" });
   ck("worker preview menolak host production",
     refused.skipped === "preview-refuses-production" && fetchCalls === 1);
+  const prodOk = await worker.callSweep({ ENVIRONMENT: "production", SWEEP_URL: "https://liteforge-duel-arena.pages.dev/api/pred/settle-sweep" });
+  ck("worker production memanggil host production persis",
+    prodOk.ok && fetchCalls === 2);
+  const prodRefused = await worker.callSweep({ ENVIRONMENT: "production", SWEEP_URL: "https://preview-cloud-automation-per.liteforge-duel-arena.pages.dev/api/pred/settle-sweep" });
+  ck("worker production menolak host preview",
+    prodRefused.skipped === "production-refuses-non-production" && fetchCalls === 2);
 
   const jsonRes = (o) => new Response(JSON.stringify(o),
     { status: 200, headers: { "content-type": "application/json" } });

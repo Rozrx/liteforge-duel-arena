@@ -1,29 +1,22 @@
 name = "liteforge-cloud-automation"
 main = "index.js"
-compatibility_date = "2026-12-30"
+compatibility_date = "2025-01-01"
 workers_dev = true
 
-# Production: JANGAN deploy/aktifkan sebelum persetujuan Bos.
-# SWEEP_URL production diisi saat deployment production
-# disetujui; kosong = worker diam (fail closed).
+# Production (disetujui Bos 30 Des 2026): worker terpisah dari
+# preview. Kode worker menolak semua host selain host production
+# persis, jadi worker ini tidak bisa memanggil endpoint Preview.
 [triggers]
 crons = ["*/5 * * * *"]
 
 [vars]
 ENVIRONMENT = "production"
-SWEEP_URL = ""
+SWEEP_URL = "https://liteforge-duel-arena.pages.dev/api/pred/settle-sweep"
 
-# Preview: cron 5 menit ke URL Pages Preview yang binding D1-nya
-# SUDAH menunjuk liteforge-duel-arena-db-preview
+# Preview: cron 5 menit ke Pages Preview yang binding D1-nya
+# menunjuk liteforge-duel-arena-db-preview
 # (58e6ecae-af64-4b01-8929-a31ad219e858), BUKAN production.
-# URUTAN WAJIB (lihat PREVIEW-SETUP.md):
-# 1. Bos ganti binding D1 Preview di dashboard Cloudflare.
-# 2. Push branch preview -> Pages Preview deployment terbuat.
-# 3. Isi SWEEP_URL di bawah dengan URL deployment preview itu:
-#    "https://<deployment>.liteforge-duel-arena.pages.dev/api/pred/settle-sweep"
-#    JANGAN isi host production liteforge-duel-arena.pages.dev;
-#    worker preview menolak host itu (fail closed).
-# 4. wrangler deploy --env preview (token Workers Scripts Edit).
+# Kode worker preview menolak host production (fail closed).
 [env.preview]
 name = "liteforge-cloud-automation-preview"
 
