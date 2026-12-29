@@ -1,4 +1,4 @@
-// Tab CASUAL/RANKED/TOURNAMENT premium v2 plakat potong-sudut (Bos 30 Des, v1 jelek): HP390 screenshot + audit gaya.
+// Tab CASUAL/RANKED/TOURNAMENT chevron presisi (Bos 30 Des 06:14: gaya lama, sisi presisi): HP390 screenshot + audit geometri.
 import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -10,7 +10,7 @@ const PORT = 8838, DBG = 9288;
 const server = spawn("node", ["test/local-server.mjs"], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });
 await sleep(1200);
 const chrome = spawn(process.env.HOME + "/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell",
-  ["--remote-debugging-port=" + DBG, "--no-sandbox", "--window-size=390,844", "--user-data-dir=/tmp/lf-tab-premium-profile", "about:blank"], { stdio: "ignore" });
+  ["--remote-debugging-port=" + DBG, "--no-sandbox", "--window-size=390,844", "--user-data-dir=/tmp/lf-tab-premium-profile-" + Date.now() + "", "about:blank"], { stdio: "ignore" });
 let fail = 0;
 const check = (name, ok, extra = "") => { console.log((ok ? "PASS" : "FAIL"), name, extra); if (!ok) fail++; };
 try {
@@ -48,21 +48,26 @@ try {
       activeBg:bs[0].backgroundImage, inactiveBg:bs[1].backgroundImage,
       screenBg:getComputedStyle(document.querySelector("#scr-home")).backgroundImage,
       navBg:getComputedStyle(document.querySelector(".hAnav")).backgroundColor,
+      rects:btns.map(b=>{const r=b.getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}),
       scrollW:document.documentElement.scrollWidth,innerW:innerWidth}})()`);
   console.log("home", home);
   check("home aktif", home.homeOn === true);
   check("tiga tab utuh", JSON.stringify(home.texts) === JSON.stringify(["CASUAL","RANKED","TOURNAMENT"]), JSON.stringify(home.texts));
   check("tanpa ikon, teks bersih", home.icons.every(i=>i===false));
   check("casual aktif awal", JSON.stringify(home.on) === JSON.stringify([true,false,false]));
-  check("tanpa bingkai kotak besar", home.modeClip === "none" && parseInt(home.modeRadius||"0") === 0, home.modeRadius);
-  check("plakat potong-sudut", home.btnClip.every(c=>/polygon/.test(c||"")), JSON.stringify(home.btnClip));
-  check("aktif kristal perak-biru", /159, 216, 255|244, 251, 255/.test(home.activeBg || ""), home.activeBg);
-  check("non-aktif kaca safir transparan", /16, 30, 74|7, 14, 42/.test(home.inactiveBg || ""), home.inactiveBg);
+  check("bar chevron bingkai emas", /polygon/.test(home.modeClip || ""), home.modeClip);
+  check("clip chevron tiga tab", home.btnClip.every(c=>/polygon/.test(c||"")), JSON.stringify(home.btnClip));
+  check("aktif emas lama", /255, 232, 154|244, 189, 69/.test(home.activeBg || ""), home.activeBg);
+  check("non-aktif navy lama", /22, 41, 77|10, 23, 48/.test(home.inactiveBg || ""), home.inactiveBg);
+  const R=home.rects;
+  check("lebar tiga tab sama", Math.max(...R.map(r=>r.width))-Math.min(...R.map(r=>r.width))<=1, JSON.stringify(R.map(r=>r.width)));
+  check("tinggi+atas sejajar", R.every(r=>Math.abs(r.top-R[0].top)<=0.5&&Math.abs(r.height-R[0].height)<=0.5), JSON.stringify(R));
+  check("tumpang sambungan tepat 5px", Math.abs((R[0].right-R[1].left)-5)<=0.5&&Math.abs((R[1].right-R[2].left)-5)<=0.5, JSON.stringify(R));
   check("background dimensi tetap", /home-menu-bg-dimensi-mascot\.webp/.test(home.screenBg || ""));
   check("menu bawah tetap transparan", home.navBg === "rgba(0, 0, 0, 0)");
   check("tidak overflow HP390", home.scrollW <= home.innerW, `${home.scrollW}/${home.innerW}`);
   await sleep(700);
-  await shot("tab-mode-premium-hp390.png");
+  await shot("tab-chevron-presisi-hp390.png");
   const ranked = await ev(`(()=>{document.querySelectorAll(".hAmodes button")[1].click();
     const btns=[...document.querySelectorAll(".hAmodes button")];
     return {on:btns.map(b=>b.classList.contains("on")),sub:document.getElementById("ea-sub1").textContent}})()`);
@@ -70,7 +75,7 @@ try {
   check("klik RANKED pindah aktif", JSON.stringify(ranked.on) === JSON.stringify([false,true,false]));
   check("subtitle DUEL ikut ranked", /RANKED/.test(ranked.sub || ""), ranked.sub);
   await sleep(400);
-  await shot("tab-mode-premium-ranked-hp390.png");
+  await shot("tab-chevron-presisi-ranked-hp390.png");
   const casual = await ev(`(()=>{document.querySelectorAll(".hAmodes button")[0].click();
     const btns=[...document.querySelectorAll(".hAmodes button")];
     return {on:btns.map(b=>b.classList.contains("on")),sub:document.getElementById("ea-sub1").textContent}})()`);

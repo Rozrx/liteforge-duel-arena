@@ -17294,3 +17294,46 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
  #scr-home .hAmodes button{font-size:10.5px;letter-spacing:.6px}
  #scr-home .hAmodes button:nth-child(3){font-size:9.5px;letter-spacing:.2px}}
 @media(max-height:740px){#scr-home .hAmodes{height:42px}}
+
+/* lf-tab-chevron-presisi-30des (Bos 30 Des 06:14: gaya chevron lama
+   saja, tapi sisi-sisinya presisi): satu bar chevron CASUAL/RANKED/
+   TOURNAMENT emas+navy seperti semula, geometri dihitung persis —
+   kedalaman chevron 12px di semua sambungan, tumpang-tindih 5px,
+   jadi garis emas pemisah seragam 7px dari atas sampai bawah di
+   kedua sambungan; ujung kiri/kanan 9px sejajar bingkai luar 12px
+   (padding 2px). Tiga tab lebar sama, tinggi sama, teks di tengah
+   segmen visualnya. UI saja; handler/aturan mode tidak berubah. */
+#scr-home .hAmodes{
+ display:flex;gap:0;height:44px;padding:2px;box-sizing:border-box;
+ background:linear-gradient(180deg,#c99b3a,#8a6420 45%,#4a3208);
+ border:none;box-shadow:0 6px 16px rgba(2,6,28,.5);border-radius:0;
+ clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%,0 50%)}
+#scr-home .hAmodes button{
+ position:relative;flex:1 1 0!important;width:auto!important;min-width:0;box-sizing:border-box;
+ margin:0!important;padding:0!important;
+ display:flex;align-items:center;justify-content:center;
+ border:none;border-radius:0;filter:none;
+ font-family:inherit;font-weight:800;font-size:13px;letter-spacing:.6px;text-indent:.6px;
+ color:#dbe6f7;text-shadow:0 1px 4px rgba(2,6,28,.8);
+ background:linear-gradient(180deg,#16294d,#0a1730);
+ transition:filter .16s ease,color .16s ease}
+#scr-home .hAmodes button:nth-child(1){
+ padding-left:12px!important;padding-right:17px!important;
+ clip-path:polygon(9px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,9px 100%,0 50%)!important}
+#scr-home .hAmodes button:nth-child(2){
+ margin-left:-5px!important;padding-left:17px!important;padding-right:12px!important;
+ clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%,12px 50%)!important}
+#scr-home .hAmodes button:nth-child(3){
+ margin-left:-5px!important;padding-left:17px!important;padding-right:12px!important;
+ font-size:12px;letter-spacing:.4px;text-indent:.4px;
+ clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%,12px 50%)!important}
+#scr-home .hAmodes button::before,#scr-home .hAmodes button::after{content:none}
+#scr-home .hAmodes button:active{transform:none;filter:brightness(1.12)}
+#scr-home .hAmodes button.on{
+ color:#2b1a02!important;text-shadow:0 1px 0 rgba(255,240,190,.7);
+ background:linear-gradient(180deg,#ffe89a,#f4bd45 55%,#d98f16)!important;filter:none}
+@media(max-width:380px){
+ #scr-home .hAmodes{height:42px}
+ #scr-home .hAmodes button{font-size:11.5px;letter-spacing:.3px}
+ #scr-home .hAmodes button:nth-child(3){font-size:10.5px;letter-spacing:.2px}}
+@media(max-height:740px){#scr-home .hAmodes{height:42px}}
