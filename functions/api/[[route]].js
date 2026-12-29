@@ -4370,6 +4370,59 @@ const MIGRATIONS = [
      ON tournament_entries (lower(name))
      WHERE is_bot = 1 AND persona_active = 1`,
   ]},
+  { version: 57, statements: [
+    // lf-weekly-slot-30des (Bos 30 Des, preview): slot entry
+    // mingguan resmi 4 per akun (1 Gems + 1 AEGIS + 1 zkLTC +
+    // 1 King), reset Senin 00:00 WIB (Asia/Jakarta). cycle_id =
+    // tanggal Senin WIB (YYYY-MM-DD) dari server, bukan jam
+    // perangkat. PK (cycle_id, kind, user_id) = unique
+    // constraint anti entry kedua; baris hanya lahir di batch
+    // atomik entry sukses, jadi error server tidak menghabiskan
+    // slot dan kalah/keluar tidak mengembalikannya. Riwayat
+    // tournament_weekly_entries lama tidak dihapus.
+    `CREATE TABLE IF NOT EXISTS tournament_weekly_slots (
+      cycle_id TEXT NOT NULL, kind TEXT NOT NULL,
+      user_id INTEGER NOT NULL, tournament_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (cycle_id, kind, user_id))`,
+    `CREATE INDEX IF NOT EXISTS idx_tourney_slots_user
+     ON tournament_weekly_slots (user_id, cycle_id)`,
+    // Bot persona tunduk batas sama: satu slot per kategori
+    // per siklus, identitas persona_key = nama persona tetap.
+    `CREATE TABLE IF NOT EXISTS tournament_bot_weekly_slots (
+      cycle_id TEXT NOT NULL, kind TEXT NOT NULL,
+      persona_key TEXT NOT NULL, tournament_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (cycle_id, kind, persona_key))`,
+    // Masa peralihan: entry yang sudah terjadi pada siklus WIB
+    // berjalan tetap menghabiskan slot siklus ini (tidak ada
+    // slot gratis tambahan di tengah minggu). Senin WIB =
+    // date('now','+7 hours') digeser ke Senin; epoch Senin
+    // 00:00 WIB = epoch Senin 00:00 UTC tanggal itu - 7 jam.
+    `INSERT OR IGNORE INTO tournament_weekly_slots
+       (cycle_id, kind, user_id, tournament_id, created_at)
+     SELECT date('now', '+7 hours',
+        '-' || ((CAST(strftime('%w', 'now', '+7 hours') AS INTEGER) + 6) % 7)
+        || ' days'), kind, user_id, tournament_id, MIN(created_at)
+     FROM tournament_weekly_entries
+     WHERE created_at >= CAST(strftime('%s', date('now', '+7 hours',
+        '-' || ((CAST(strftime('%w', 'now', '+7 hours') AS INTEGER) + 6) % 7)
+        || ' days') || ' 00:00:00') AS INTEGER) * 1000 - 25200000
+     GROUP BY kind, user_id`,
+    `INSERT OR IGNORE INTO tournament_bot_weekly_slots
+       (cycle_id, kind, persona_key, tournament_id, created_at)
+     SELECT date('now', '+7 hours',
+        '-' || ((CAST(strftime('%w', 'now', '+7 hours') AS INTEGER) + 6) % 7)
+        || ' days'), t.kind, lower(e.name), e.tournament_id,
+       MIN(e.created_at)
+     FROM tournament_entries e
+     JOIN tournaments t ON t.id = e.tournament_id
+     WHERE e.is_bot = 1
+       AND e.created_at >= CAST(strftime('%s', date('now', '+7 hours',
+        '-' || ((CAST(strftime('%w', 'now', '+7 hours') AS INTEGER) + 6) % 7)
+        || ' days') || ' 00:00:00') AS INTEGER) * 1000 - 25200000
+     GROUP BY t.kind, lower(e.name)`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -14755,18 +14808,28 @@ function tourneySize(t) {
   return (t && t.bracket_size) || TOURNEY_KINDS[t.kind].size || 8;
 }
 function tourneyFinalRound(t) { return Math.round(Math.log2(tourneySize(t))); }
-/* Musim mingguan: Senin 00:00 UTC sampai Senin berikut 00:00 UTC
-   (koreksi Bos 29 Des). Waktu server acuan.
-   season_start = epoch ms Senin 00:00 UTC. */
+/* Musim + slot mingguan (Bos 30 Des): Senin 00:00 WIB
+   (Asia/Jakarta, UTC+7 tetap tanpa DST) sampai Senin berikut
+   00:00 WIB. Waktu server acuan, bukan jam perangkat.
+   season_start = epoch ms Senin 00:00 WIB; cycle_id = tanggal
+   Senin WIB itu (YYYY-MM-DD), identitas siklus slot di DB.
+   Slot resmi 4/akun/minggu: 1 Gems + 1 AEGIS + 1 zkLTC +
+   1 King; tidak ada slot baru Selasa-Minggu. */
+const TOURNEY_WIB_MS = 7 * 3600000;
 function tourneySeasonStart(now = Date.now()) {
-  const d = new Date(now);
-  const diff = (d.getUTCDay() + 6) % 7; // Senin = 0
+  const d = new Date(now + TOURNEY_WIB_MS);
+  const diff = (d.getUTCDay() + 6) % 7; // Senin = 0 (kalender WIB)
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(),
-    d.getUTCDate() - diff);
+    d.getUTCDate() - diff) - TOURNEY_WIB_MS;
+}
+function tourneyCycleId(startsAt) {
+  return new Date(startsAt + TOURNEY_WIB_MS).toISOString().slice(0, 10);
 }
 function tourneySeason(now = Date.now()) {
   const startsAt = tourneySeasonStart(now);
-  return { startsAt, resetsAt: startsAt + 7 * 86400000 };
+  return { startsAt, resetsAt: startsAt + 7 * 86400000,
+    cycleId: tourneyCycleId(startsAt), timezone: "Asia/Jakarta",
+    resetLabel: "Monday 00:00 WIB" };
 }
 async function tourneyCurrent(db, kind, seasonStart = tourneySeasonStart()) {
   return db.prepare(`SELECT * FROM tournaments WHERE kind = ?
@@ -14921,6 +14984,16 @@ async function tourneyFillAndStart(db, t) {
         WHERE e.is_bot = 1 AND t2.status IN ('open','running')`).all();
       for (const r of active.results || [])
         reserved.add(personaGlobalName(r.name, true).toLowerCase());
+      /* Slot bot mingguan (Bos 30 Des): persona yang sudah
+         memakai slot kategori ini pada siklus WIB berjalan
+         tidak boleh entry lagi kategori sama minggu ini. */
+      const botCycle = tourneyCycleId(
+        t.season_start || tourneySeasonStart());
+      const usedSlots = await db.prepare(
+        `SELECT persona_key FROM tournament_bot_weekly_slots
+         WHERE cycle_id = ? AND kind = ?`).bind(botCycle, t.kind).all();
+      for (const r of usedSlots.results || [])
+        reserved.add(String(r.persona_key).toLowerCase());
       const users = await db.prepare(
         "SELECT username FROM users").all();
       for (const r of users.results || []) {
@@ -14953,6 +15026,20 @@ async function tourneyFillAndStart(db, t) {
               profile: persona.profile }),
             Date.now(), Date.now()).run();
         inserted = !!(ins.meta && ins.meta.changes === 1);
+        if (inserted) {
+          /* Catat slot bot siklus ini; PK menjaga tidak ada
+             entry berulang kategori sama. Gagal catat tidak
+             membatalkan bracket (persona_active tetap menjaga
+             nama aktif unik), tapi slot tercatat untuk fill
+             berikutnya selama DB sehat. */
+          await db.prepare(`INSERT OR IGNORE INTO
+            tournament_bot_weekly_slots
+            (cycle_id, kind, persona_key, tournament_id, created_at)
+            VALUES (?, ?, ?, ?, ?)`)
+            .bind(tourneyCycleId(t.season_start || tourneySeasonStart()),
+              t.kind, persona.name.toLowerCase(), t.id, Date.now())
+            .run().catch(() => null);
+        }
         if (!inserted) {
           /* Kursi keburu diambil manusia = berhenti; nama
              keburu dipakai bracket paralel = coba alternatif. */
@@ -15544,7 +15631,30 @@ async function tourneyView(db, user) {
     `SELECT kind FROM tournament_weekly_entries
      WHERE user_id = ? AND season_start = ?`)
     .bind(user.id, season.startsAt).all()).results || [];
-  const weeklyUsed = new Set(weeklyRows.map((r) => r.kind));
+  const slotRows = (await db.prepare(
+    `SELECT kind, tournament_id, created_at
+     FROM tournament_weekly_slots
+     WHERE user_id = ? AND cycle_id = ?`)
+    .bind(user.id, season.cycleId).all()).results || [];
+  const slotByKind = {};
+  for (const r of slotRows) slotByKind[r.kind] = r;
+  /* Terpakai bila slot siklus WIB ini ada ATAU catatan mingguan
+     musim ini ada (kompatibilitas riwayat lama). */
+  const weeklyUsed = new Set([...weeklyRows.map((r) => r.kind),
+    ...slotRows.map((r) => r.kind)]);
+  const slotFor = (kind) => {
+    const used = weeklyUsed.has(kind);
+    return { kind, limit: 1, used: used ? 1 : 0,
+      remaining: used ? 0 : 1,
+      status: used ? "USED" : "AVAILABLE",
+      nextStatus: used ? "NEXT WEEK" : null,
+      cycleId: season.cycleId, resetsAt: season.resetsAt,
+      timezone: season.timezone,
+      tournamentId: slotByKind[kind]
+        ? slotByKind[kind].tournament_id : null };
+  };
+  const weeklySlots = {};
+  for (const k of Object.keys(TOURNEY_KINDS)) weeklySlots[k] = slotFor(k);
   const out = {};
   for (const kind of Object.keys(TOURNEY_KINDS)) {
     let t = await tourneyDisplayCurrent(db, kind, user.id);
@@ -15553,6 +15663,7 @@ async function tourneyView(db, user) {
       public: true, brackets: global.brackets, revision: global.revision,
       serverTime: Date.now(),
       season, weeklyEntryUsed: weeklyUsed.has(kind),
+      slot: slotFor(kind), weeklySlots,
       canEnter: !weeklyUsed.has(kind),
       bracketSize: TOURNEY_KINDS[kind].size, predictionClosesAt: null,
       seatsTaken: 0, humans: 0, fillAt: null, champion: null, myMatchId: null,
@@ -15626,7 +15737,8 @@ async function tourneyView(db, user) {
       kind, id: t.id, status: t.status,
       public: true, brackets: global.brackets, revision: global.revision,
       serverTime: Date.now(),
-      season, weeklyEntryUsed: weeklyUsed.has(kind), canEnter,
+      season, weeklyEntryUsed: weeklyUsed.has(kind),
+      slot: slotFor(kind), weeklySlots, canEnter,
       bracketSize: tourneySize(t),
       predictionClosesAt: t.prediction_closes_at || null,
       entryFee: kind === "aegis" ? 5 : kind === "king" ? 0.001 : kind === "zkltc" ? 0.0001 : 100,
@@ -16610,11 +16722,16 @@ async function pvpRoute(db, request, route, method) {
     }
     let season = tourneySeason();
     const weekly = await db.prepare(
-      `SELECT tournament_id FROM tournament_weekly_entries
-       WHERE season_start = ? AND kind = ? AND user_id = ?`)
-      .bind(season.startsAt, kind, user.id).first();
+      `SELECT tournament_id FROM tournament_weekly_slots
+       WHERE cycle_id = ? AND kind = ? AND user_id = ?
+       UNION ALL
+       SELECT tournament_id FROM tournament_weekly_entries
+       WHERE season_start = ? AND kind = ? AND user_id = ?
+       LIMIT 1`)
+      .bind(season.cycleId, kind, user.id,
+        season.startsAt, kind, user.id).first();
     if (weekly) return failEntry("Weekly " + spec.label +
-      " Tournament entry already used — entries reset Monday 00:00 UTC.",
+      " Tournament entry already used — weekly slot resets Monday 00:00 WIB.",
       409, { code: "tournament_weekly_entry_used",
         resetsAt: season.resetsAt });
     await tourneyAdvance(db);
@@ -16699,11 +16816,16 @@ async function pvpRoute(db, request, route, method) {
       season = tourneySeason();
       if (attempt > 0) await tourneyAdvance(db);
       const weeklyNow0 = await db.prepare(
-        `SELECT tournament_id FROM tournament_weekly_entries
-         WHERE season_start = ? AND kind = ? AND user_id = ?`)
-        .bind(season.startsAt, kind, user.id).first();
+        `SELECT tournament_id FROM tournament_weekly_slots
+         WHERE cycle_id = ? AND kind = ? AND user_id = ?
+         UNION ALL
+         SELECT tournament_id FROM tournament_weekly_entries
+         WHERE season_start = ? AND kind = ? AND user_id = ?
+         LIMIT 1`)
+        .bind(season.cycleId, kind, user.id,
+          season.startsAt, kind, user.id).first();
       if (weeklyNow0) return failEntry("Weekly " + spec.label +
-        " Tournament entry already used — entries reset Monday 00:00 UTC.",
+        " Tournament entry already used — weekly slot resets Monday 00:00 WIB.",
         409, { code: "tournament_weekly_entry_used",
           resetsAt: season.resetsAt });
       const t = await pickOpenBracket();
@@ -16757,6 +16879,9 @@ async function pvpRoute(db, request, route, method) {
             AND tt.status IN ('open','running'))
         AND NOT EXISTS (SELECT 1 FROM tournament_weekly_entries
           WHERE season_start = ${season.startsAt} AND kind = '${kind}'
+            AND user_id = ${user.id})
+        AND NOT EXISTS (SELECT 1 FROM tournament_weekly_slots
+          WHERE cycle_id = '${season.cycleId}' AND kind = '${kind}'
             AND user_id = ${user.id})`;
       let results = null;
       try {
@@ -16778,6 +16903,10 @@ async function pvpRoute(db, request, route, method) {
             (season_start, kind, user_id, tournament_id, created_at)
             SELECT ?, ?, ?, ?, ? WHERE ${gate}`)
             .bind(season.startsAt, kind, user.id, t.id, now),
+          db.prepare(`INSERT INTO tournament_weekly_slots
+            (cycle_id, kind, user_id, tournament_id, created_at)
+            SELECT ?, ?, ?, ?, ? WHERE ${gate}`)
+            .bind(season.cycleId, kind, user.id, t.id, now),
           db.prepare(`INSERT INTO transactions
             (user_id, kind, detail, created_at)
             SELECT ?, 'tournament_entry',
@@ -16796,7 +16925,8 @@ async function pvpRoute(db, request, route, method) {
       if (results && results[0].meta?.changes === 1 &&
           results[1].meta?.changes === 1 &&
           results[2].meta?.changes === 1 &&
-          results[3].meta?.changes === 1) {
+          results[3].meta?.changes === 1 &&
+          results[4].meta?.changes === 1) {
         const mineEntry = await db.prepare(
           `SELECT seat FROM tournament_entries
            WHERE tournament_id = ? AND user_id = ?`)
@@ -16816,11 +16946,16 @@ async function pvpRoute(db, request, route, method) {
          Bedakan sebab final vs race bracket: sebab final dibalas
          akurat, race dihitung ulang di percobaan berikutnya. */
       const weeklyNow = await db.prepare(
-        `SELECT tournament_id FROM tournament_weekly_entries
-         WHERE season_start = ? AND kind = ? AND user_id = ?`)
-        .bind(season.startsAt, kind, user.id).first();
+        `SELECT tournament_id FROM tournament_weekly_slots
+         WHERE cycle_id = ? AND kind = ? AND user_id = ?
+         UNION ALL
+         SELECT tournament_id FROM tournament_weekly_entries
+         WHERE season_start = ? AND kind = ? AND user_id = ?
+         LIMIT 1`)
+        .bind(season.cycleId, kind, user.id,
+          season.startsAt, kind, user.id).first();
       if (weeklyNow) return failEntry("Weekly " + spec.label +
-        " Tournament entry already used — entries reset Monday 00:00 UTC.",
+        " Tournament entry already used — weekly slot resets Monday 00:00 WIB.",
         409, { code: "tournament_weekly_entry_used",
           resetsAt: season.resetsAt });
       const mineNow = await db.prepare(`SELECT e.id FROM tournament_entries e

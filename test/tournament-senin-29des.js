@@ -1,4 +1,4 @@
-/* Turnamen Senin mingguan (Bos 29 Des): musim Senin 00:00 UTC,
+/* Turnamen Senin mingguan (Bos 29 Des): musim Senin 00:00 WIB,
    bracket berulang, satu entry per jenis per minggu, kursi kosong
    terisi supaya bracket cepat jalan, deskripsi tanpa kata
    bot/human. Handler asli + D1 in-memory.
@@ -58,10 +58,10 @@ async function main() {
   let T = await state();
   const season = T.gems.season;
   ck("state membawa musim", !!season && season.resetsAt - season.startsAt === 7 * 86400000);
-  ck("musim mulai Senin 00:00 UTC",
-    new Date(season.startsAt).getUTCDay() === 1 &&
-    new Date(season.startsAt).getUTCHours() === 0 &&
-    new Date(season.startsAt).getUTCMinutes() === 0);
+  ck("musim mulai Senin 00:00 WIB",
+    new Date(season.startsAt + 7 * 3600000).getUTCDay() === 1 &&
+    new Date(season.startsAt + 7 * 3600000).getUTCHours() === 0 &&
+    season.timezone === "Asia/Jakarta" && !!season.cycleId);
   ck("semua jenis musim sama",
     ["gems", "aegis", "zkltc", "king"].every((k) =>
       T[k].season.startsAt === season.startsAt && T[k].weeklyEntryUsed === false));
@@ -116,6 +116,7 @@ async function main() {
 
   /* Senin berikutnya: musim lama digeser mundur seminggu. */
   sq.prepare("UPDATE tournament_weekly_entries SET season_start = season_start - 604800000").run();
+  sq.prepare("UPDATE tournament_weekly_slots SET cycle_id = '2000-01-03'").run();
   sq.prepare("UPDATE tournaments SET season_start = season_start - 604800000").run();
   r = await enter("gems");
   ck("sesudah reset Senin entry gems boleh lagi", r.status === 200,
@@ -128,11 +129,11 @@ async function main() {
   const app = fs.readFileSync(path.join(__dirname, "..", "assets", "app-1.js"), "utf8");
   const docs = fs.readFileSync(path.join(__dirname, "..", "docs.html"), "utf8");
   ck("UI jadwal Senin + satu entry mingguan",
-    app.includes("Weekly season · opens Monday 00:00 UTC") &&
+    app.includes("Weekly season · opens Monday 00:00 WIB") &&
     app.includes("one entry per tournament each week"));
   ck("UI turnamen tanpa human positions/paid human",
     !app.includes("human positions") && !app.includes("paid human"));
-  ck("docs jadwal mingguan", docs.includes("Weekly season: all tournaments open Monday 00:00 UTC"));
+  ck("docs jadwal mingguan", docs.includes("Weekly season: all tournaments open Monday 00:00 WIB"));
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   process.exit(fail ? 1 : 0);

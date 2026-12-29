@@ -16453,6 +16453,14 @@ body.fx-low #matchfx .matchbar i::after{animation-duration:2.8s}
 #scr-tournament .kingnote{margin:0 0 5px;font-size:12.5px;line-height:1.45;color:#eaf2ff;text-align:center}
 #scr-tournament .kingnote b{color:#ffe9b8}
 #scr-tournament .kingnote.dim{color:#aeb9d8;font-size:11.5px}
+#scr-tournament .tourneyslots{margin:0 0 8px}
+#scr-tournament .tourneyslotgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#scr-tournament .tourneyslot{background:rgba(20,16,48,.72);border:1px solid rgba(255,217,138,.35);border-radius:10px;padding:6px 2px;text-align:center;min-width:0}
+#scr-tournament .tourneyslot span{display:block;font-size:11px;color:#aeb9d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-tournament .tourneyslot b{display:block;font-size:11.5px;color:#8dffb0;white-space:nowrap}
+#scr-tournament .tourneyslot small{display:block;font-size:9px;letter-spacing:.4px;color:#8dffb0;white-space:nowrap}
+#scr-tournament .tourneyslot.used b,#scr-tournament .tourneyslot.used small{color:#ffb3b3}
+@media (max-width:360px){#scr-tournament .tourneyslotgrid{grid-template-columns:repeat(2,1fr)}}
 #scr-tournament .kingbtn{width:100%;border-radius:14px;background:linear-gradient(180deg,#ffe27a,#f5b81e);color:#231600;border:1px solid #ffe27a;font-weight:900;box-shadow:0 4px 16px rgba(245,184,30,.35)}
 @media(max-width:370px){
  #scr-tournament .kinglogo{width:88px;flex-basis:88px}

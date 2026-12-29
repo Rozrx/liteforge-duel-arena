@@ -138,6 +138,8 @@ async function main() {
   sq.prepare("UPDATE pvp_matches SET status='finished'").run();
   sq.prepare("UPDATE tournament_weekly_entries SET season_start=season_start-604800000 WHERE user_id=? AND kind='gems'")
     .run(uids.akunA);
+  sq.prepare("UPDATE tournament_weekly_slots SET cycle_id='2000-01-03' WHERE user_id=? AND kind='gems'")
+    .run(uids.akunA);
   sq.prepare("UPDATE tournaments SET season_start=season_start-604800000").run();
   const TA3 = await state("akunA");
   ck("minggu baru: A canEnter true lagi",
