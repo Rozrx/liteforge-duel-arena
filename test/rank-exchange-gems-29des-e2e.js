@@ -24,7 +24,8 @@ function makeDb() {
         changes: Number(info.changes) } };
     },
   });
-  const batch = async (stmts) => {
+  let batchGate = null, batchQueue = Promise.resolve();
+  const executeBatch = async (stmts) => {
     sqlite.exec("BEGIN");
     try {
       const out = [];
@@ -33,7 +34,20 @@ function makeDb() {
       return out;
     } catch (e) { sqlite.exec("ROLLBACK"); throw e; }
   };
-  return { prepare: (sql) => wrap(sql, []), batch, _sqlite: sqlite };
+  const batch = async (stmts) => {
+    if (!batchGate || stmts.length !== 5) return executeBatch(stmts);
+    /* Model D1: kedua request sampai batch final, lalu batch
+       dieksekusi serial/atomik satu per satu. */
+    const arrived = batchGate();
+    const result = batchQueue.then(async () => {
+      await arrived;
+      return executeBatch(stmts);
+    });
+    batchQueue = result.catch(() => {});
+    return result;
+  };
+  return { prepare: (sql) => wrap(sql, []), batch, _sqlite: sqlite,
+    _setBatchGate(fn) { batchGate = fn; } };
 }
 
 async function main() {
@@ -187,6 +201,65 @@ async function main() {
     r.status === 200 && r.data.tier === "nft" &&
     r.data.rank === "Silver" && r.data.dailyCap === 2100 &&
     r.data.baseCap === 2000 && r.data.rankBonus === 100,
+    JSON.stringify(r.data));
+
+  /* Concurrency: Gold Free cap 1.500, counter awal 500, dua
+     exchange 600 bersamaan. Barrier batch final memastikan
+     keduanya lolos pre-check sebelum commit pertama, seperti
+     temuan audit. Yang kalah wajib pesan batas harian (429),
+     bukan pesan saldo kurang. */
+  const concurrent = await makeUser("rank_concurrent", 700);
+  r = await concurrent("econ/exchange", "POST", { kind: "gems",
+    amount: 500, requestId: "rank-conc-seed" });
+  ck("Concurrency seed Gold exchange 500 lolos, sisa cap 1000",
+    r.status === 200 && r.data.usedToday === 500 &&
+    r.data.remainingToday === 1000, JSON.stringify(r.data));
+  let batchArrived = 0, releaseBatch;
+  const batchWait = new Promise((resolve) => { releaseBatch = resolve; });
+  db._setBatchGate(async () => {
+    batchArrived++;
+    if (batchArrived === 2) releaseBatch();
+    await batchWait;
+  });
+  const concResults = await Promise.all([
+    concurrent("econ/exchange", "POST", { kind: "gems",
+      amount: 600, requestId: "rank-conc-a" }),
+    concurrent("econ/exchange", "POST", { kind: "gems",
+      amount: 600, requestId: "rank-conc-b" }),
+  ]);
+  db._setBatchGate(null);
+  const concStatuses = concResults.map((x) => x.status).sort((a, b) => a - b);
+  const concLoser = concResults.find((x) => x.status !== 200);
+  ck("Concurrency dua exchange 600: tepat satu 200, satu ditolak",
+    JSON.stringify(concStatuses) === JSON.stringify([200, 429]),
+    JSON.stringify(concResults));
+  ck("Concurrency yang kalah pesan batas harian sisa 400, bukan saldo kurang",
+    !!concLoser && /Daily Gems exchange limit/.test(concLoser.data.error || "") &&
+    /Only 400 Gems left/.test(concLoser.data.error || "") &&
+    !/Need 600 Gems/.test(concLoser.data.error || ""),
+    JSON.stringify(concLoser && concLoser.data));
+  const concBal = bal("rank_concurrent");
+  const concCounter = sql.prepare(`SELECT created_at FROM claims
+    WHERE user_id = ? AND claim_key LIKE 'exchange_gems|%'`)
+    .get(uid("rank_concurrent"));
+  ck("Concurrency saldo hanya terpotong sekali, counter akhir 1100",
+    concBal.gems === 8900 && concBal.coin === 100055 &&
+    concCounter && concCounter.created_at === 1100,
+    JSON.stringify({ concBal, concCounter }));
+  r = await concurrent("econ/exchange", "POST", { kind: "gems",
+    amount: 400, requestId: "rank-conc-remainder" });
+  ck("Concurrency sisa kuota 400 tetap bisa dipakai sampai cap 1500",
+    r.status === 200 && r.data.usedToday === 1500 &&
+    r.data.remainingToday === 0, JSON.stringify(r.data));
+
+  /* Saldo benar-benar kurang tetap pesan saldo, bukan batas. */
+  const poor = await makeUser("rank_poor", 700);
+  sql.prepare("UPDATE economy SET gems = 100 WHERE user_id = ?")
+    .run(uid("rank_poor"));
+  r = await poor("econ/exchange", "POST", { kind: "gems",
+    amount: 600, requestId: "rank-poor-g1" });
+  ck("Saldo kurang tetap pesan Need Gems 400",
+    r.status === 400 && r.data.error === "Need 600 Gems to exchange.",
     JSON.stringify(r.data));
 
   /* UI + Docs menyebut rank, bukan holder tier, untuk Gems. */

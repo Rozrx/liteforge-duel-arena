@@ -23809,9 +23809,34 @@ export async function onRequest(context) {
         if (!res[0].meta || res[0].meta.changes !== 1) {
           await releasePlan();
           await econRequestAbort(db, user.id, req);
-          return json({ error: body.kind === "gems"
-            ? `Need ${amt} Gems to exchange.`
-            : body.kind === "aegis" ? `Need ${amt} $AEGIS to exchange.`
+          if (body.kind === "gems") {
+            /* lf-rank-exchange-concurrency-error-29des: prereq batch
+               final menggabungkan saldo + cap harian. Bila transaksi
+               bersamaan memakai kuota lebih dulu, bedakan dari saldo
+               kurang dengan membaca saldo/counter sesudah batch gagal
+               (batch gated: saldo dan counter tidak berubah). */
+            const [balRow, usedRow] = await Promise.all([
+              db.prepare("SELECT gems FROM economy WHERE user_id = ?")
+                .bind(user.id).first(),
+              db.prepare(
+                "SELECT created_at FROM claims WHERE user_id = ? AND claim_key = ?")
+                .bind(user.id,
+                  `exchange_gems|${plan.capDay || day}`).first(),
+            ]);
+            const usedNow = usedRow ? Number(usedRow.created_at) || 0 : 0;
+            if (usedNow + amt > gemsCapTotal) {
+              const left = Math.max(0, gemsCapTotal - usedNow);
+              return json({ error: left > 0
+                ? `Daily Gems exchange limit reached for this amount. Only ${left.toLocaleString("en-US")} Gems left to exchange today.`
+                : "Daily Gems exchange limit reached. Please try again tomorrow." }, 429);
+            }
+            if (!balRow || Number(balRow.gems) < amt)
+              return json({ error: `Need ${amt} Gems to exchange.` }, 400);
+            return json({ error:
+              "Exchange changed. Refresh and try again." }, 409);
+          }
+          return json({ error: body.kind === "aegis"
+            ? `Need ${amt} $AEGIS to exchange.`
             : `Need ${coinCost} Coin to buy ${amt} $AEGIS.` }, 400);
         }
         return json({ ...result, state: await syncMirror(db, user) });
