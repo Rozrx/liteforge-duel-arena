@@ -16838,10 +16838,10 @@ function tdBracketNo(d){/* nomor bracket dari daftar global server,
  const i=bs.findIndex(b=>String(b.id)===String(d.tournamentId));
  return i>=0?i+1:0}
 function tdCardHTML(d0){
- /* lf-pred-bracket-crypto-30des (Bos 30 Des 05:48): kartu match
-    gaya prediksi Crypto (lm-compact) — kepala logo+judul+timer,
-    pertanyaan, meta, pool bar, dua tombol nama+persen seperti
-    YES/NO, pool satu baris. Handler & aturan tidak berubah. */
+ /* lf-pred-ui-rapi-30des (Bos 30 Des 03:47): kartu rapi tidak
+    membingungkan — yang OPEN menonjol dengan tombol pilih pemenang,
+    yang LOCKED/FINISHED ringkas tanpa tombol taruhan mati, pemenang
+    ditandai, pool/posisi satu baris. Handler & aturan tidak berubah. */
  const d=pdCleanDuel(d0);
  const T=PRED.tourn,kind=tdKind(d.kind),meta=tdKindMeta(kind);
  const sel=T.sel[String(d.id)]||d.myPick||"p1",stake=T.stake,open=tdOpen(d),
@@ -16851,29 +16851,34 @@ function tdCardHTML(d0){
  const y=poolTot>0?Math.max(1,Math.min(99,Math.round(p1/poolTot*100))):50;
  const unitRaw=String(d.poolUnit||meta.label).toLowerCase();
  const unit=unitRaw==="aegis"?"AEGIS":unitRaw==="gems"?"Gems":esc(d.poolUnit||meta.label);
+ const bNo=tdBracketNo(d);
  const winSide=finished&&d.winnerName?(d.winnerName===d.p1Name?"p1":d.winnerName===d.p2Name?"p2":""):"";
- const timer=open?`<span class="lm-timer" ${d.closesAt?`data-countdown="${d.closesAt}" data-lockat="${d.closesAt}" data-cd-short="1"`:""}>${d.closesAt?fmtCountdown(Math.max(0,d.closesAt-predServerNow())):"OPEN"}</span>`
-  :finished?`<span class="lm-timer td-fin">FT</span>`
-  :`<span class="lm-timer td-lock">🔒</span>`;
- const ynBtn=(side,name,pct,cls)=>open&&!d.myPick&&!d.isParticipant
-  ?`<button type="button" class="${cls} ${sel===side?"sel":""}" data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id),side]))}"><b>${sel===side?"✓ ":""}${esc(name||"TBD")}</b><small>${pct}%</small></button>`
-  :`<span class="${cls} ${finished&&winSide===side?"win":finished?"lose":""}"><b>${esc(name||"TBD")}</b><small>${pct}%</small></span>`;
+ const player=(name,rp,right,avatar,side)=>`<div class="td-player ${right?"right":""} ${finished?(winSide===side?"win":"lose"):""}">${avatar?`<img class="pd-ava img sm" src="${esc(avatar)}" alt="">`:`<span class="pd-ava sm">${esc(pdInitials(name))}</span>`}
+   <span class="td-pinfo"><b>${finished&&winSide===side?"🏆 ":""}${esc(name||"TBD")}</b><small>${rp!=null?Number(rp).toLocaleString("en-US")+" RP":"Ranked"}${finished&&winSide===side?" · Winner":""}</small></span></div>`;
+ const statusPill=open?`<span class="td-pill open">● OPEN${d.closesAt?` · <span data-countdown="${d.closesAt}" data-lockat="${d.closesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,d.closesAt-predServerNow()))}</span>`:""}</span>`
+  :finished?`<span class="td-pill fin">FINISHED</span>`
+  :`<span class="td-pill lock">🔒 LOCKED</span>`;
+ const poolLine=poolTot>0
+  ?`<div class="td-pool"><span class="lm-poolbar2"><i data-lf-style="width:${y}%"></i></span>
+    <div class="td-poolrow"><span>${esc(d.p1Name||"P1")} ${y}%</span><span>Pool <b>${poolTot.toLocaleString("en-US")} ${unit}</b> · ${((d.pool||{}).bettors||0)} predictors</span><span>${esc(d.p2Name||"P2")} ${100-y}%</span></div></div>`
+  :`<div class="td-poolrow dim"><span>No predictions on this match yet</span></div>`;
  const myCur=d.myCurrency==="aegis"?"aegis":"gems";
- const foot=d.myPick?`<div class="lm-pos">● Your pick ${esc(d.myPick==="p1"?d.p1Name:d.p2Name)}${d.myStake?" · "+curAmt(myCur,d.myStake):""}${finished?(d.myPayout>0?" → "+curAmt(myCur,d.myPayout):d.myPayout===0?" → lost":" · settling…"):open?" · open":" · 🔒 locked"}</div>`
-  :d.isParticipant?`<div class="lm-pool2">Your match — cannot predict your own match.</div>`
+ const foot=d.myPick?`<div class="td-note ${finished?(d.myPayout>0?"win":d.myPayout===0?"lose":""):""}">Your pick <b>${esc(d.myPick==="p1"?d.p1Name:d.p2Name)}</b>${d.myStake?" · "+curAmt(myCur,d.myStake):""}${finished?(d.myPayout>0?" → payout "+curAmt(myCur,d.myPayout):d.myPayout===0?" → lost":" · settling…"):open?" · open":" · 🔒 locked"}</div>`
+  :d.isParticipant?`<div class="td-note">Your match — you cannot predict your own match.</div>`
   :open?`${tdStakeHTML(d)}
    <button class="pm-cta" data-pred-cta data-cta-amt="1" data-cta-label="Place prediction · ${esc(sel==="p1"?d.p1Name:d.p2Name)}" ${!predStakeValid(false,T.holder,stake)||(predCur(T.holder)==="aegis"?S.token:S.gems)<stake?"disabled":""} data-lf-onclick="h211" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id)]))}">${predStakeValid(false,T.holder,stake)?"Place prediction · "+esc(sel==="p1"?d.p1Name:d.p2Name)+" · "+curAmt(predCur(T.holder),stake):"Enter amount first"}</button>`
   :finished?""
-  :`<div class="lm-pool2">🔒 ${running?"Match underway — prediction locked.":"Prediction window closed."}</div>`;
- return `<div class="lm-card lm-compact td-card td-${ms} ${open?"":"closed"}">
-  <div class="lm-chead"><img class="td-logo" src="${meta.img}" alt="">
-   <div class="lm-ctitle"><b>${esc(tdRoundLabel(d).replace("Quarterfinal","QF").replace("Semifinal","SF"))}</b><small>${meta.label}</small></div>
-   ${timer}</div>
-  <div class="lm-q">${esc(d.p1Name||"TBD")} vs ${esc(d.p2Name||"TBD")}: who wins?</div>
-  <div class="lm-meta2"><span>RP <b>${d.p1Rp!=null?Number(d.p1Rp).toLocaleString("en-US"):"—"}</b> vs <b>${d.p2Rp!=null?Number(d.p2Rp).toLocaleString("en-US"):"—"}</b></span><span>${finished?"Finished":locked?"Locked":"● Open"}</span></div>
-  <span class="lm-poolbar2"><i data-lf-style="width:${y}%"></i></span>
-  <div class="lm-yn td-yn">${ynBtn("p1",d.p1Name,y,"y")}${ynBtn("p2",d.p2Name,100-y,"n")}</div>
-  <div class="lm-pool2">${poolTot>0?`Pool <b>${poolTot.toLocaleString("en-US")} ${unit}</b> · ${((d.pool||{}).bettors||0)} in`:"No predictions yet"}</div>
+  :`<div class="td-note">🔒 ${running?"Match underway — prediction locked.":"Prediction window closed."}</div>`;
+ return `<div class="pm-card td-card td-${ms}">
+  <div class="td-head"><span class="td-badge ${meta.cls}"><img src="${meta.img}" alt="">${meta.label}</span>
+   <b>${esc(tdRoundLabel(d))}</b>${statusPill}</div>
+  <div class="td-versus">${player(d.p1Name,d.p1Rp,false,d.p1Avatar,"p1")}<div class="pd-vs">VS</div>${player(d.p2Name,d.p2Rp,true,d.p2Avatar,"p2")}</div>
+  ${open&&!d.myPick&&!d.isParticipant?`<div class="td-picklbl">Pick the winner</div>
+  <div class="lm-yn">
+   <button type="button" class="y ${sel==="p1"?"sel":""}" data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id),"p1"]))}">${sel==="p1"?"✓ ":""}${esc(d.p1Name||"P1")} · ${y}%</button>
+   <button type="button" class="n ${sel==="p2"?"sel":""}" data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id),"p2"]))}">${sel==="p2"?"✓ ":""}${esc(d.p2Name||"P2")} · ${100-y}%</button>
+  </div>`:poolLine}
+  ${open&&!d.myPick&&!d.isParticipant&&poolTot>0?`<div class="td-poolrow"><span>Pool <b>${poolTot.toLocaleString("en-US")} ${unit}</b> · ${((d.pool||{}).bettors||0)} predictors</span></div>`:""}
   ${foot}
  </div>`;
 }
@@ -17046,9 +17051,10 @@ function tdMainHTML(){
  /* lf-pred-per-bracket-30des (Bos 30 Des 05:45): prediksi dipisah
     PER BRACKET — Gems Bracket 1 isinya semua match bracket 1,
     Bracket 2 isinya bracket 2, tidak dicampur per status.
-    Daftar match tiap bracket grid gaya Crypto (ke bawah, 2 kolom
-    HP, TANPA geser menyamping — koreksi Bos 05:48), di dalam
-    bracket urut open -> locked -> results. Panel LIVE
+    Daftar match tiap bracket KE BAWAH satu kolom penuh (Bos
+    30 Des 05:51: seperti preview pertama, tapi tidak geser
+    menyamping), di dalam bracket urut open -> locked -> results.
+    Panel LIVE
     TOURNAMENT terlipat dihapus: status/kursi/juara bracket kini
     di kepala seksi bracketnya. UI saja, handler/aturan sama. */
  const bIdx=new Map(brackets.map((b,i)=>[String(b.id),i]));
@@ -17065,7 +17071,7 @@ function tdMainHTML(){
   const body=ds.length?ds.map(tdCardHTML).join("")
    :`<div class="pm-card td-bracket-empty">⏳ Filling seats — matches appear here as soon as this bracket starts.</div>`;
   return `<div class="pred-sec td-bracket-sec"><b>${title}</b><span>${stat}${ds.length?" · "+ds.length+" match"+(ds.length===1?"":"es"):""}${oN?" · ● "+oN+" open":""}</span></div>`
-   +`<div class="lm-grid2 td-bracket-grid" data-bracket="${i+1}">${body}</div>`}).join("");
+   +`<div class="td-bracket-list" data-bracket="${i+1}">${body}</div>`}).join("");
  const champ=T.kind==="king"?champCardHTML():"";
  return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${champ}${bracket}${cards}</div>`;
 }

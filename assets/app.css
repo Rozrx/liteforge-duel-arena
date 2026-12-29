@@ -17221,39 +17221,10 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
 #scr-predict .td-live summary::after{content:"▾";color:#ffd84d;font-weight:900;flex:none}
 #scr-predict .td-live[open] summary::after{content:"▴"}
 
-/* lf-pred-bracket-crypto-30des (Bos 30 Des 05:48): per bracket
-   gaya prediksi Crypto — grid lm-grid2 ke bawah (2 kolom HP),
-   kartu lm-compact, TANPA geser menyamping. UI saja. */
-#scr-predict .td-bracket-sec{margin-top:14px}
-#scr-predict .td-bracket-grid{margin-bottom:4px}
-#scr-predict .td-bracket-grid>.td-card{margin-bottom:0;min-width:0}
-#scr-predict .td-bracket-empty{grid-column:1/-1;font-size:11.5px;font-weight:700;line-height:1.5;color:#cfe0ff}
-#scr-predict .td-card .td-logo{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}
-#scr-predict .td-card .lm-q{margin-top:9px;font-size:13.5px;overflow-wrap:anywhere}
-#scr-predict .td-card .lm-meta2{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:10.5px;color:#8fa3c8}
-#scr-predict .td-card .lm-meta2 span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#scr-predict .td-card .lm-meta2 b{color:#dbe7ff}
-#scr-predict .td-card .lm-poolbar2{display:block;margin-top:9px}
-#scr-predict .td-yn button,#scr-predict .td-yn span{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:10px;padding:7px 4px;font-weight:900}
-#scr-predict .td-yn b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-#scr-predict .td-yn small{font-size:11px;opacity:.9}
-#scr-predict .td-yn button{border:1px solid transparent;cursor:pointer;font-family:inherit}
-#scr-predict .td-yn button.y{background:rgba(47,191,113,.16);color:#3ddc84}
-#scr-predict .td-yn button.n{background:rgba(239,68,68,.14);color:#f87171}
-#scr-predict .td-yn button.sel{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
-#scr-predict .td-yn span.win{outline:1px solid rgba(255,216,77,.65)}
-#scr-predict .td-yn span.lose{opacity:.55}
-#scr-predict .td-card .lm-pool2{margin-top:8px;font-size:10.5px;color:#8fa3c8}
-#scr-predict .td-card .pm-custom{margin-top:9px;flex-wrap:wrap}
-#scr-predict .td-card .pm-cta{width:100%;margin-top:8px;white-space:normal;line-height:1.3}
-#scr-predict .td-card .lm-timer.td-fin{color:#ffd84d}
-#scr-predict .td-card .lm-timer.td-lock{color:#ffb3ba}
-@media(max-width:380px){#scr-predict .td-card .td-logo{width:30px;height:30px}}
-#scr-predict .td-card .lm-ctitle b{font-size:12px}
-#scr-predict .td-card .lm-ctitle small{font-size:9.5px;white-space:nowrap}
-#scr-predict .td-card .lm-timer{font-size:10.5px;padding:3px 7px;flex:none}
-#scr-predict .td-card .lm-q{white-space:normal;text-overflow:clip;font-size:13px;line-height:1.35}
-#scr-predict .td-yn b{font-size:11px}
-#scr-predict .td-yn b{font-size:10.5px}
-#scr-predict .td-yn span.win b{color:#ffd84d}
-#scr-predict .td-card .lm-q{height:auto;min-height:0;overflow:visible;display:block;-webkit-line-clamp:unset;font-size:12.5px}
+/* lf-pred-per-bracket-30des (Bos 30 Des 05:51): seksi per bracket,
+   daftar match KE BAWAH satu kolom kartu penuh, TANPA geser
+   menyamping (koreksi Bos atas preview menyamping 05:45). UI saja. */
+#scr-predict .td-bracket-sec{margin-top:12px}
+#scr-predict .td-bracket-list{display:flex;flex-direction:column;gap:8px;padding:2px 2px 8px}
+#scr-predict .td-bracket-list>.td-card{width:100%;max-width:none;margin-bottom:0}
+#scr-predict .td-bracket-empty{width:100%;font-size:11.5px;font-weight:700;line-height:1.5;color:#cfe0ff}

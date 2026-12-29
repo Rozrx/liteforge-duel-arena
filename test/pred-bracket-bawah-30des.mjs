@@ -1,7 +1,9 @@
-// Prediction per bracket gaya Crypto (Bos 30 Des 05:48) HP390:
-// Gems Bracket 1 isinya match bracket 1 saja, Bracket 2 bracket 2,
-// kartu compact lm-compact grid 2 kolom ke bawah TANPA geser
-// menyamping, bracket filling tampil, tidak overflow.
+// Prediction per bracket daftar ke bawah (Bos 30 Des 05:51) HP390:
+// Gems Bracket 1 isinya match bracket 1 saja, Bracket 2 isinya
+// bracket 2 saja, daftar tiap bracket ke bawah satu kolom penuh
+// TANPA geser menyamping/swipe, bracket
+// filling tampil, tidak ada seksi campuran/panel terlipat,
+// halaman tidak overflow.
 import { spawn } from "child_process";
 import fs from "fs"; import path from "path";
 let pass=0,fail=0;
@@ -81,9 +83,9 @@ try{
     const w=document.querySelector("#scr-predict");
     const txt=w.textContent.replace(/\\s+/g," ");
     const cards=[...w.querySelectorAll(".td-card")];
-    const rows=[...w.querySelectorAll(".td-bracket-grid")];
+    const rows=[...w.querySelectorAll(".td-bracket-list")];
     const secs=[...w.querySelectorAll(".td-bracket-sec b")].map(x=>x.textContent);
-    const rowCards=rows.map(r=>[...r.querySelectorAll(".td-card")].map(c=>c.querySelector(".lm-ctitle b").textContent));
+    const rowCards=rows.map(r=>[...r.querySelectorAll(".td-card")].map(c=>c.querySelector(".td-head b").textContent));
     const rowBracket=rows.map(r=>r.dataset.bracket);
     const r2=rows[1],rc=r2?[...r2.querySelectorAll(".td-card")]:[];
     const res={txt:txt.slice(0,900),cards:cards.length,secs,rowCards,rowBracket,
@@ -93,11 +95,10 @@ try{
       liveDetails:w.querySelectorAll("details.td-live").length,
       fillingNote:txt.includes("Filling seats"),
       swipeHint:txt.includes("swipe"),
-      compact:cards.every(c=>c.classList.contains("lm-compact")),
-      gridCols:rows[1]?getComputedStyle(rows[1]).gridTemplateColumns.split(" ").length:0,
-      rowScroll:r2?r2.scrollWidth>r2.clientWidth+40:false,
-      sameRow:rc.length>1&&Math.abs(rc[0].getBoundingClientRect().top-rc[1].getBoundingClientRect().top)<3
-        &&rc[1].getBoundingClientRect().left>rc[0].getBoundingClientRect().left+100,
+      rowScroll:r2?r2.scrollWidth>r2.clientWidth+2:false,
+      stacked:rc.length>1&&rc[1].getBoundingClientRect().top>=rc[0].getBoundingClientRect().bottom-1
+        &&Math.abs(rc[1].getBoundingClientRect().left-rc[0].getBoundingClientRect().left)<3
+        &&rc[0].getBoundingClientRect().width>330,
       overflow:document.documentElement.scrollWidth>391||w.scrollWidth>391};
     const sc=w.querySelector(".scroll");if(sc)sc.scrollTop=0;
     return res})()`);
@@ -107,26 +108,26 @@ try{
   ck("bracket 1 hanya match bracket 1",out&&out.rowCards[0].length===2&&out.rowBracket[0]==="1");
   ck("bracket 2 hanya match bracket 2 (open+locked+finished)",out&&out.rowCards[1].length===3&&out.rowBracket[1]==="2");
   ck("bracket 3 filling tampil tanpa match",out&&out.rowCards[2].length===0&&out.fillingNote===true);
-  ck("grid crypto 2 kolom ke bawah, tanpa geser menyamping",out&&out.gridCols===2&&out.sameRow===true&&out.rowScroll===false&&out.swipeHint===false&&out.compact===true);
+  ck("daftar ke bawah satu kolom penuh, tanpa geser menyamping/swipe",out&&out.rowScroll===false&&out.stacked===true&&out.swipeHint===false);
   ck("tidak ada seksi campuran OPEN/RESULTS",out&&out.mixedSections===false);
   ck("panel LIVE TOURNAMENT terlipat hilang",out&&out.liveDetails===0);
   ck("OPEN: 2 tombol pilih pemenang",out&&out.openBtns===2);
   ck("LOCKED/FINISHED tanpa tombol taruhan mati",out&&out.deadBtns===0);
   ck("tidak overflow halaman HP390",out&&out.overflow===false);
   const shot=await cdp("Page.captureScreenshot",{format:"png"});
-  const dir=process.env.HOME+"/workspace/LITEFORGE-REPORTS/GENERAL/pred-bracket-crypto-preview-30des";
+  const dir=process.env.HOME+"/workspace/LITEFORGE-REPORTS/GENERAL/pred-bracket-bawah-preview-30des";
   fs.mkdirSync(dir,{recursive:true});
-  fs.writeFileSync(dir+"/pred-bracket-crypto-hp390.png",
+  fs.writeFileSync(dir+"/pred-bracket-bawah-hp390.png",
     Buffer.from(shot.result.data,"base64"));
-  console.log("SHOT",dir+"/pred-bracket-crypto-hp390.png");
+  console.log("SHOT",dir+"/pred-bracket-bawah-hp390.png");
   await ev(`(()=>{const w=document.querySelector("#scr-predict .scroll");
     const r=[...document.querySelectorAll(".td-bracket-sec")].pop();
     if(w&&r)w.scrollTop=r.offsetTop-70;return true})()`);
   await sleep(700);
   const shot2=await cdp("Page.captureScreenshot",{format:"png"});
-  fs.writeFileSync(dir+"/pred-bracket-crypto-bracket2-hp390.png",
+  fs.writeFileSync(dir+"/pred-bracket-bawah-bracket2-hp390.png",
     Buffer.from(shot2.result.data,"base64"));
-  console.log("SHOT2",dir+"/pred-bracket-crypto-bracket2-hp390.png");
+  console.log("SHOT2",dir+"/pred-bracket-bawah-bracket2-hp390.png");
 }finally{
   chrome.kill(); if(server)server.kill();
 }
