@@ -17251,3 +17251,59 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
 #scr-home .hAnav button .bnic{filter:drop-shadow(0 2px 6px rgba(4,8,40,.85))}
 #scr-home .hAnav button.on{color:#ffd873}
 #scr-home .bottomnav{background:transparent!important;border-top:none!important;box-shadow:none!important}
+
+/* lf-tab-mode-premium-30des (Bos 30 Des 06:09): kotak CASUAL/RANKED/
+   TOURNAMENT gaya mewah/premium — royal crystal segmented: bingkai
+   emas dobel, kaca safir gelap, ikon pedang/mahkota/piala, tab aktif
+   gold-foil terangkat + berlian kecil. Chevron datar lama dibuang.
+   UI saja; handler/aturan mode tidak berubah. */
+#scr-home .hAmodes{
+ display:flex;gap:4px;height:52px;padding:4px;box-sizing:border-box;
+ border-radius:16px;clip-path:none;
+ background:
+  linear-gradient(180deg,rgba(255,240,190,.20),rgba(255,240,190,0) 42%),
+  linear-gradient(180deg,#1b2c5e,#0a1434 58%,#060d28);
+ border:1px solid rgba(240,201,94,.85);
+ box-shadow:
+  0 0 0 1px rgba(58,38,4,.9),
+  inset 0 0 0 1px rgba(255,236,180,.28),
+  inset 0 1px 0 rgba(255,255,255,.22),
+  inset 0 -10px 18px rgba(0,0,0,.45),
+  0 10px 24px rgba(2,6,28,.55),
+  0 0 18px rgba(240,201,94,.20)}
+#scr-home .hAmodes button{
+ position:relative;flex:1;width:auto;min-width:0;margin:0!important;padding:0 2px!important;
+ display:flex;align-items:center;justify-content:center;gap:5px;
+ border-radius:12px;clip-path:none!important;
+ font-family:Cinzel,serif;font-weight:800;font-size:11.5px;letter-spacing:.4px;text-indent:0;
+ color:#c9d8f8;text-shadow:0 1px 6px rgba(2,6,28,.9);
+ background:
+  linear-gradient(180deg,rgba(160,190,255,.16),rgba(160,190,255,0) 46%),
+  linear-gradient(180deg,rgba(38,58,120,.55),rgba(12,22,58,.55));
+ border:1px solid rgba(240,201,94,.34);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -8px 14px rgba(0,0,0,.35);
+ transition:transform .16s ease,filter .16s ease}
+#scr-home .hAmodes button .hAmodeic{display:grid;place-items:center;color:#f0c95e;filter:drop-shadow(0 1px 4px rgba(0,0,0,.7))}
+#scr-home .hAmodes button .hAmodeic svg{width:16px;height:16px;display:block}
+#scr-home .hAmodes button:active{transform:scale(.97)}
+#scr-home .hAmodes button.on{
+ color:#2b1a02!important;text-shadow:0 1px 0 rgba(255,246,210,.8);
+ background:
+  linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 38%),
+  linear-gradient(180deg,#fff0b0,#f8cd5e 52%,#e59d24 82%,#c07f16)!important;
+ border:1px solid rgba(255,240,190,.95)!important;
+ box-shadow:
+  inset 0 1px 0 rgba(255,255,255,.9),
+  inset 0 -2px 0 rgba(122,76,8,.55),
+  0 4px 14px rgba(240,180,50,.45),
+  0 0 16px rgba(255,205,80,.35)!important}
+#scr-home .hAmodes button.on .hAmodeic{color:#6e4a10;filter:none}
+#scr-home .hAmodes button.on::after{
+ content:"";position:absolute;left:50%;bottom:4px;width:5px;height:5px;
+ transform:translateX(-50%) rotate(45deg);
+ background:#6e4a10;box-shadow:0 0 6px rgba(110,74,16,.8)}
+@media(max-width:380px){
+ #scr-home .hAmodes{height:48px}
+ #scr-home .hAmodes button{font-size:10px;gap:4px}
+ #scr-home .hAmodes button .hAmodeic svg{width:14px;height:14px}}
+@media(max-height:740px){#scr-home .hAmodes{height:46px}}
