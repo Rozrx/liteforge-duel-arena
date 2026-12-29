@@ -1,4 +1,4 @@
-// Tab CASUAL/RANKED/TOURNAMENT premium (Bos 30 Des): HP390 screenshot + audit gaya.
+// Tab CASUAL/RANKED/TOURNAMENT premium v2 plakat potong-sudut (Bos 30 Des, v1 jelek): HP390 screenshot + audit gaya.
 import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -52,12 +52,12 @@ try {
   console.log("home", home);
   check("home aktif", home.homeOn === true);
   check("tiga tab utuh", JSON.stringify(home.texts) === JSON.stringify(["CASUAL","RANKED","TOURNAMENT"]), JSON.stringify(home.texts));
-  check("ikon pedang/mahkota/piala ada", home.icons.every(Boolean));
+  check("tanpa ikon, teks bersih", home.icons.every(i=>i===false));
   check("casual aktif awal", JSON.stringify(home.on) === JSON.stringify([true,false,false]));
-  check("bingkai premium membulat, chevron dibuang", home.modeClip === "none" && home.btnClip.every(c=>c==="none") && parseInt(home.modeRadius) >= 14, home.modeRadius);
-  check("tab membulat", home.btnRadius.every(r=>parseInt(r) >= 10), JSON.stringify(home.btnRadius));
-  check("aktif gold-foil", /248, 205, 94|255, 240, 176/.test(home.activeBg || ""), home.activeBg);
-  check("non-aktif kaca safir", /38, 58, 120|12, 22, 58/.test(home.inactiveBg || ""));
+  check("tanpa bingkai kotak besar", home.modeClip === "none" && parseInt(home.modeRadius||"0") === 0, home.modeRadius);
+  check("plakat potong-sudut", home.btnClip.every(c=>/polygon/.test(c||"")), JSON.stringify(home.btnClip));
+  check("aktif kristal perak-biru", /159, 216, 255|244, 251, 255/.test(home.activeBg || ""), home.activeBg);
+  check("non-aktif kaca safir transparan", /16, 30, 74|7, 14, 42/.test(home.inactiveBg || ""), home.inactiveBg);
   check("background dimensi tetap", /home-menu-bg-dimensi-mascot\.webp/.test(home.screenBg || ""));
   check("menu bawah tetap transparan", home.navBg === "rgba(0, 0, 0, 0)");
   check("tidak overflow HP390", home.scrollW <= home.innerW, `${home.scrollW}/${home.innerW}`);
