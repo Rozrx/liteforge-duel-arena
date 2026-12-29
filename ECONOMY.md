@@ -71,17 +71,18 @@ ignores every economy field.
   buy/combine/exchange.
 
 ## Exchange (Wallet menu since 2026-12-21; Shop has 4 tabs)
-- 100 Gems = 5 Coin, 10% fee burned. **Daily Gems → Coin cap by
-  Ranked rank (owner 2026-12-29): Bronze 0, Silver 100, Gold 500,
-  Platinum 1,500, Diamond 3,000, Mythic 4,000 Gems/day.** Holder
-  tier no longer raises this Gems cap. **Coin ⇄ AEGIS caps remain by
+- 100 Gems = 5 Coin, 10% fee burned. **Daily Gems → Coin cap =
+  holder-tier base (Free 1,000, NFT 2,000, Fusion 4,000 Gems/day)
+  + Ranked rank bonus (owner 2026-12-29): Bronze +0, Silver +100,
+  Gold +500, Platinum +1,500, Diamond +3,000, Mythic +4,000.**
+  Example Free Gold = 1,500 Gems/day. **Coin ⇄ AEGIS caps remain by
   holder tier: free 50, ordinary NFT holder 200, Fusion NFT holder
   400 AEGIS/day.** Gameplay, card power and pack odds are identical.
 - **Free Coin cap follows the tier: 50/day free, 100/day NFT,
   200/day Fusion** (owner 2026-12-19/20): duel/PvP/BOT rewards, daily
   mission chest, and legacy prediction Coin bonus. Since 2026-12-20
-  Exchange Gems Coin does **not** consume this cap — the rank Gems
-  cap is its own limit, so Mythic can exchange 4,000 Gems once even
+  Exchange Gems Coin does **not** consume this cap — the tier+rank
+  Gems cap is its own limit, so Free Mythic can exchange 5,000 Gems once even
   when duel/mission Coin is full. Not counted: one-time
   50 welcome Coin, selling $AEGIS (an asset), pari-mutuel prediction
   payouts (player stakes), refunds. Sell AEGIS is capped by tier like buying

@@ -104,7 +104,7 @@ async function main() {
     !html.includes('S.shopTab==="history"') &&
     (html.match(/lfRewardsCapsHTML\(\)/g) || []).length >= 2 &&
     html.includes("S.rewardsToday") &&
-    html.includes("no opposing pool = no bonus") && html.includes("Silver 100 · Gold 500") &&
+    html.includes("no opposing pool = no bonus") && html.includes("Silver +100 · Gold +500") &&
     html.includes("Sell AEGIS") && html.includes("sellAegisUsed") && !html.includes("no daily cap") &&
     html.includes("Resets 00:00 WIB"));
   ck("fungsi panel di JS sebelum renderShop, CSS Profile transparan ada",

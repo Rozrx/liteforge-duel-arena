@@ -1,4 +1,4 @@
-/* UI cap Exchange Gems per rank HP390 (Bos 29 Des).
+/* UI cap Exchange Gems dasar tier + bonus rank HP390 (Bos 29 Des).
    node test/rank-exchange-gems-ui-29des-e2e.mjs */
 import { spawn } from "child_process";
 import fs from "fs";
@@ -53,14 +53,14 @@ try {
   await sleep(3500);
 
   const cases = [
-    ["Bronze", 0, 0, true],
-    ["Silver", 300, 100, false],
-    ["Gold", 700, 500, false],
-    ["Platinum", 1200, 1500, false],
-    ["Diamond", 2000, 3000, false],
-    ["Mythic", 3200, 4000, false],
+    ["Bronze", 0, 0, 1000],
+    ["Silver", 300, 100, 1100],
+    ["Gold", 700, 500, 1500],
+    ["Platinum", 1200, 1500, 2500],
+    ["Diamond", 2000, 3000, 4000],
+    ["Mythic", 3200, 4000, 5000],
   ];
-  for (const [rank, rp, cap, disabled] of cases) {
+  for (const [rank, rp, bonus, cap] of cases) {
     const r = await ev(`(()=>{
       const a=document.querySelector("#lfauth");
       if(a){a.classList.remove("on");a.style.display="none"}
@@ -80,14 +80,14 @@ try {
         overflow:document.documentElement.scrollWidth-innerWidth};
     })()`);
     ck(`HP390 ${rank} label cap ${cap}/day`,
-      r.text && r.text.includes(`${rank} rank · max ${cap.toLocaleString("en-US")}/day`),
+      r.text && r.text.includes(`Free tier 1,000 + ${rank} rank bonus ${bonus.toLocaleString("en-US")} · max ${cap.toLocaleString("en-US")}/day`),
       JSON.stringify(r).slice(0, 400));
-    ck(`HP390 ${rank} input max + tombol ${disabled ? "mati" : "hidup"}`,
-      Number(r.inputMax) === cap && r.disabled === disabled &&
+    ck(`HP390 ${rank} input max + tombol hidup`,
+      Number(r.inputMax) === cap && r.disabled === false &&
       r.overflow <= 1, JSON.stringify(r).slice(0, 400));
-    if (rank === "Bronze")
-      ck("HP390 Bronze petunjuk unlock Silver 300 RP",
-        r.text.includes("Reach Silver (300 RP) to unlock"),
+    if (rank === "Gold")
+      ck("HP390 Free Gold total 1500 = 1000+500",
+        r.text.includes("Free tier 1,000 + Gold rank bonus 500 · max 1,500/day"),
         JSON.stringify(r).slice(0, 400));
     if (rank === "Gold" && process.env.LF_RANK_EXCHANGE_SHOT) {
       await ev(`document.getElementById("exchange-coin")

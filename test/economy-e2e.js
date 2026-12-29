@@ -98,7 +98,7 @@ async function main() {
   r = await A("econ/pack", "POST", { pack: "gods", n: 10, premium: true });
   ck("pack premium box: coin 88 < 400 ditolak", r.status === 400);
 
-  // Exchange rank Gold (700 RP): cap 500 Gems/hari (Bos 29 Des)
+  // Exchange Free Gold (700 RP): cap 1000+500=1500 Gems/hari (Bos 29 Des)
   db._sqlite.prepare("UPDATE economy SET rp=700 WHERE user_id=(SELECT id FROM users WHERE username='econ_a')").run();
   r = await A("econ/exchange", "POST", { kind: "gems" });
   ck("exchange 100 gems -> +5 coin fee termasuk (2245/78)",
@@ -210,13 +210,13 @@ async function main() {
      "pred_bet", "pred_settle", "market_list", "market_buy", "market_sold"]
       .every((k) => kinds.includes(k)));
 
-  // Exchange daily cap Gold: already used 100 today, 4 more OK
+  // Exchange daily cap Free Gold 1500: already used 100, 14 more OK
   let capOk = true;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 14; i++) {
     r = await A("econ/exchange", "POST", { kind: "gems" });
     if (r.status !== 200) capOk = false;
   }
-  ck("exchange sampai cap Gold 500 gems/hari OK", capOk);
+  ck("exchange sampai cap Free Gold 1500 gems/hari OK", capOk);
   r = await A("econ/exchange", "POST", { kind: "gems" });
   ck("exchange lewat cap harian 429", r.status === 429);
 

@@ -1,5 +1,5 @@
 /* lf-rank-exchange-gems-29des (Bos 29 Des): cap harian Exchange
-   Gems -> Coin per rank RP; Coin <-> AEGIS tetap holder tier.
+   Gems -> Coin = dasar holder tier + bonus rank RP; Coin <-> AEGIS tetap holder tier.
    node test/rank-exchange-gems-29des-e2e.js */
 const fs = require("fs");
 const path = require("path");
@@ -91,26 +91,28 @@ async function main() {
   const rankCaps = r.data && r.data.exchange && r.data.exchange.rankCaps;
   ck("config rankCaps Bronze0 Silver100 Gold500 Platinum1500 Diamond3000 Mythic4000",
     JSON.stringify(rankCaps) === JSON.stringify([
-      { name: "Bronze", rp: 0, gemsDailyCap: 0 },
-      { name: "Silver", rp: 300, gemsDailyCap: 100 },
-      { name: "Gold", rp: 700, gemsDailyCap: 500 },
-      { name: "Platinum", rp: 1200, gemsDailyCap: 1500 },
-      { name: "Diamond", rp: 2000, gemsDailyCap: 3000 },
-      { name: "Mythic", rp: 3200, gemsDailyCap: 4000 },
+      { name: "Bronze", rp: 0, gemsBonusDailyCap: 0 },
+      { name: "Silver", rp: 300, gemsBonusDailyCap: 100 },
+      { name: "Gold", rp: 700, gemsBonusDailyCap: 500 },
+      { name: "Platinum", rp: 1200, gemsBonusDailyCap: 1500 },
+      { name: "Diamond", rp: 2000, gemsBonusDailyCap: 3000 },
+      { name: "Mythic", rp: 3200, gemsBonusDailyCap: 4000 },
     ]), JSON.stringify(rankCaps));
 
-  /* Bronze: exchange terkunci, saldo tidak berubah. Coin->AEGIS
-     tetap boleh sampai cap holder Free 50 (Bos: Coin ke AEGIS
-     tidak pakai batas rank). */
+  /* Bronze Free: bonus rank +0, cap dasar tier tetap 1.000.
+     Coin->AEGIS tetap cap holder Free 50. */
   const bronze = await makeUser("rank_bronze", 299);
   r = await bronze("econ/exchange", "POST",
-    { kind: "gems", amount: 20, requestId: "rank-bronze-g1" });
-  ck("Bronze 299 RP exchange Gems ditolak 403 Silver unlock",
-    r.status === 403 && /Silver rank \(300 RP\)/.test(r.data.error || ""),
+    { kind: "gems", amount: 1020, requestId: "rank-bronze-over" });
+  ck("Bronze Free amount 1020 di atas cap dasar 1000 ditolak 400",
+    r.status === 400 && /free tier 1,000 \+ Bronze rank bonus 0/.test(r.data.error || ""),
     JSON.stringify(r.data));
-  ck("Bronze saldo utuh sesudah ditolak",
-    bal("rank_bronze").gems === 10000 && bal("rank_bronze").coin === 100000,
-    JSON.stringify(bal("rank_bronze")));
+  r = await bronze("econ/exchange", "POST",
+    { kind: "gems", amount: 1000, requestId: "rank-bronze-g1" });
+  ck("Bronze Free exchange tepat 1000 lolos (1000+0)",
+    r.status === 200 && r.data.dailyCap === 1000 &&
+    r.data.baseCap === 1000 && r.data.rankBonus === 0 &&
+    r.data.remainingToday === 0, JSON.stringify(r.data));
   r = await bronze("econ/exchange", "POST",
     { kind: "buy-aegis", amount: 51, requestId: "rank-bronze-b0" });
   ck("Bronze buy AEGIS 51 tetap ditolak cap holder Free 50",
@@ -124,11 +126,11 @@ async function main() {
   /* Setiap rank: cap-20 di atas cap ditolak, tepat cap lolos,
      exchange berikutnya 20 ditolak sisa 0. */
   const cases = [
-    ["silver", 300, "Silver", 100],
-    ["gold", 700, "Gold", 500],
-    ["platinum", 1200, "Platinum", 1500],
-    ["diamond", 2000, "Diamond", 3000],
-    ["mythic", 3200, "Mythic", 4000],
+    ["silver", 300, "Silver", 1100],
+    ["gold", 700, "Gold", 1500],
+    ["platinum", 1200, "Platinum", 2500],
+    ["diamond", 2000, "Diamond", 4000],
+    ["mythic", 3200, "Mythic", 5000],
   ];
   for (const [slug, rp, rank, cap] of cases) {
     const name = "rank_" + slug;
@@ -136,7 +138,7 @@ async function main() {
     r = await c("econ/exchange", "POST", { kind: "gems",
       amount: cap + 20, requestId: "rank-" + slug + "-over" });
     ck(rank + " amount cap+20 ditolak 400",
-      r.status === 400 && (r.data.error || "").includes(rank + " rank"),
+      r.status === 400 && (r.data.error || "").includes(rank + " rank bonus"),
       JSON.stringify(r.data));
     r = await c("econ/exchange", "POST", { kind: "gems",
       amount: cap, requestId: "rank-" + slug + "-exact" });
@@ -162,7 +164,7 @@ async function main() {
       JSON.stringify(r.data));
   }
 
-  /* Holder NFT tidak menaikkan cap Gems rank Silver. */
+  /* Holder NFT Silver: dasar 2.000 + bonus rank 100 = 2.100. */
   const holder = await makeUser("rank_nft_silver", 300);
   const cols = sql.prepare("PRAGMA table_info(mint_vouchers)").all()
     .map((c) => c.name);
@@ -175,15 +177,16 @@ async function main() {
   sql.prepare(`INSERT INTO mint_vouchers (${use.join(",")})
     VALUES (${use.map(() => "?").join(",")})`).run(...use.map((c) => vals[c]));
   r = await holder("econ/exchange", "POST", { kind: "gems",
-    amount: 120, requestId: "rank-holder-over" });
-  ck("NFT holder Silver tetap cap Gems 100, bukan 2000",
-    r.status === 400 && /Silver rank/.test(r.data.error || ""),
+    amount: 2120, requestId: "rank-holder-over" });
+  ck("NFT holder Silver cap Gems 2100 (2000+100), 2120 ditolak",
+    r.status === 400 && /Silver rank bonus 100/.test(r.data.error || ""),
     JSON.stringify(r.data));
   r = await holder("econ/exchange", "POST", { kind: "gems",
-    amount: 100, requestId: "rank-holder-exact" });
-  ck("NFT holder Silver exchange 100 lolos tier nft rank Silver",
+    amount: 2100, requestId: "rank-holder-exact" });
+  ck("NFT holder Silver exchange 2100 lolos tier nft rank Silver",
     r.status === 200 && r.data.tier === "nft" &&
-    r.data.rank === "Silver" && r.data.dailyCap === 100,
+    r.data.rank === "Silver" && r.data.dailyCap === 2100 &&
+    r.data.baseCap === 2000 && r.data.rankBonus === 100,
     JSON.stringify(r.data));
 
   /* UI + Docs menyebut rank, bukan holder tier, untuk Gems. */
@@ -191,12 +194,14 @@ async function main() {
     "assets", "app-1.js"), "utf8");
   const docs = fs.readFileSync(path.join(__dirname, "..",
     "docs.html"), "utf8");
-  ck("UI cap Gems per rank + Bronze unlock Silver",
+  ck("UI cap Gems dasar tier + bonus rank",
     ui.includes("lf-rank-exchange-gems-29des") &&
-    ui.includes("Reach Silver (300 RP) to unlock") &&
-    ui.includes("cap.rank} rank"));
-  ck("Docs tabel cap rank Gems lengkap",
-    docs.includes("Bronze 0, Silver 100, Gold 500, Platinum 1,500, Diamond 3,000, Mythic 4,000 Gems/day"));
+    ui.includes("rank bonus") &&
+    ui.includes("cap.gemsBase") && ui.includes("cap.gemsBonus"));
+  ck("Docs tabel cap dasar tier + bonus rank lengkap",
+    docs.includes("Free 1,000, NFT 2,000, Fusion 4,000") &&
+    docs.includes("Bronze +0, Silver +100, Gold +500, Platinum +1,500, Diamond +3,000, Mythic +4,000") &&
+    docs.includes("Free Gold = 1,500 Gems/day"));
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

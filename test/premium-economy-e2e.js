@@ -122,12 +122,15 @@ async function main() {
     cfg.premiumEconomy.burnPct === 20 && cfg.premiumEconomy.treasuryPct === 60 &&
     cfg.premiumEconomy.holderPct === 20 && cfg.holderPool.season === 1 &&
     cfg.holderPool.payout === "season_end");
-  ck("config tukar: Gems per rank, AEGIS holder tier 50/200/400",
+  ck("config tukar: Gems dasar tier + bonus rank, AEGIS holder 50/200/400",
     cfg.exchange.buyAegisCoin === 50 && cfg.exchange.buyAegis === 8 &&
     cfg.exchange.buyAegisDailyCap === 50 &&
-    JSON.stringify(cfg.exchange.rankCaps.map((r) => r.gemsDailyCap)) ===
+    JSON.stringify(cfg.exchange.rankCaps.map((r) => r.gemsBonusDailyCap)) ===
       JSON.stringify([0, 100, 500, 1500, 3000, 4000]) &&
+    cfg.exchange.tiers.free.gemsDailyCap === 1000 &&
     cfg.exchange.tiers.free.buyAegisDailyCap === 50 &&
+    cfg.exchange.tiers.nft.gemsDailyCap === 2000 &&
+    cfg.exchange.tiers.fusion.gemsDailyCap === 4000 &&
     cfg.exchange.tiers.nft.buyAegisDailyCap === 200 &&
     cfg.exchange.tiers.fusion.buyAegisDailyCap === 400 &&
     cfg.exchange.aegisCost === 10 && cfg.exchange.aegisCoin === 50);

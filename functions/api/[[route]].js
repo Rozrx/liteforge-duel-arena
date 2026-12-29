@@ -1177,21 +1177,24 @@ function publicConfig() {
     exchange: { gemsCost: EXCHANGE_GEMS_COST, gemsCoin: EXCHANGE_GEMS_COIN,
       gemsFeePct: EXCHANGE_GEMS_FEE_PCT,
       /* lf-rank-exchange-gems-29des (Bos 29 Des): cap Gems->Coin
-         berdasarkan rank RP, bukan holder tier. Coin<->AEGIS tetap
-         cap holder tier di bawah. */
+         = cap dasar holder tier + bonus rank RP. Coin<->AEGIS
+         tetap cap holder tier di bawah. */
       rankCaps: EXCHANGE_RANK_CAPS.map((r) => ({ name: r.name, rp: r.rp,
-        gemsDailyCap: r.gems })),
+        gemsBonusDailyCap: r.gems })),
       aegisCost: EXCHANGE_AEGIS_COST_TENTHS / 10, aegisCoin: EXCHANGE_AEGIS_COIN,
       buyAegisCoin: BUY_AEGIS_COIN_COST, buyAegis: BUY_AEGIS_TENTHS / 10,
       buyAegisDailyCap: EXCHANGE_TIER_CAPS.free.buyAegisTenths / 10,
       sellAegisDailyCap: EXCHANGE_TIER_CAPS.free.sellAegisTenths / 10,
-      tiers: { free: { buyAegisDailyCap: EXCHANGE_TIER_CAPS.free.buyAegisTenths / 10,
+      tiers: { free: { gemsDailyCap: EXCHANGE_TIER_CAPS.free.gems,
+          buyAegisDailyCap: EXCHANGE_TIER_CAPS.free.buyAegisTenths / 10,
           sellAegisDailyCap: EXCHANGE_TIER_CAPS.free.sellAegisTenths / 10,
           freeCoinDailyCap: EXCHANGE_TIER_CAPS.free.freeCoin },
-        nft: { buyAegisDailyCap: EXCHANGE_TIER_CAPS.nft.buyAegisTenths / 10,
+        nft: { gemsDailyCap: EXCHANGE_TIER_CAPS.nft.gems,
+          buyAegisDailyCap: EXCHANGE_TIER_CAPS.nft.buyAegisTenths / 10,
           sellAegisDailyCap: EXCHANGE_TIER_CAPS.nft.sellAegisTenths / 10,
           freeCoinDailyCap: EXCHANGE_TIER_CAPS.nft.freeCoin },
-        fusion: { buyAegisDailyCap: EXCHANGE_TIER_CAPS.fusion.buyAegisTenths / 10,
+        fusion: { gemsDailyCap: EXCHANGE_TIER_CAPS.fusion.gems,
+          buyAegisDailyCap: EXCHANGE_TIER_CAPS.fusion.buyAegisTenths / 10,
           sellAegisDailyCap: EXCHANGE_TIER_CAPS.fusion.sellAegisTenths / 10,
           freeCoinDailyCap: EXCHANGE_TIER_CAPS.fusion.freeCoin } } },
     cardMarket: { feePct: CARD_MARKET_FEE_PCT, prices: SELL_PRICE,
@@ -5867,7 +5870,8 @@ const DUPE_BURN_RATES = { R: 20, SR: 100, UR: 500 }; // Gems per excess copy (Bo
 const DUPE_BURN_DAILY_CAP = 1500; // max Gems/day duplicate burn (Bos 22 Des; Fusion 1,000 + ruang burn lain)
 /* Exchange (owner decision 2026-12-19): Coin must stay scarce for
    premium gacha. 100 Gems = 5 Coin, 10% fee burned; daily Gems cap
-   by rank below (Bos 29 Des). AEGIS->Coin: 10 = 50 Coin. */
+   = holder-tier base + rank bonus below (Bos 29 Des).
+   AEGIS->Coin: 10 = 50 Coin. */
 const EXCHANGE_GEMS_COST = 100;
 const EXCHANGE_GEMS_COIN = 5;
 const EXCHANGE_GEMS_FEE_PCT = 10;
@@ -5880,30 +5884,32 @@ const EXCHANGE_AEGIS_COIN = 50;
 const BUY_AEGIS_COIN_COST = 50;
 const BUY_AEGIS_TENTHS = 80; // 8 AEGIS
 const BUY_AEGIS_DAILY_CAP_TENTHS = 500; // tier gratis max 50 AEGIS/day/account
-/* lf-exchange-tier-fair (Bos 20 Des 2026): cap Coin <-> AEGIS
-   holder tier gratis 50, NFT biasa 200, Fusion 400 AEGIS/hari.
-   Cap Coin gratis ikut tier (50/100/200); gameplay/odds/kekuatan
-   sama, bedanya hanya kecepatan ekonomi. Cap Gems pindah ke rank
-   (Bos 29 Des, EXCHANGE_RANK_CAPS di bawah). */
+/* lf-exchange-tier-fair (Bos 20 Des 2026): cap dasar Exchange
+   Gems holder tier gratis 1.000, NFT biasa 2.000, Fusion 4.000
+   Gems/hari + cap Coin <-> AEGIS 50/200/400. Cap Coin gratis
+   ikut tier (50/100/200); gameplay/odds/kekuatan sama, bedanya
+   hanya kecepatan ekonomi. Bonus rank Gems ditambah di atas cap
+   dasar ini (Bos 29 Des, EXCHANGE_RANK_CAPS di bawah). */
 /* lf-poin3-transfer: cap jual AEGIS->Coin per hari ikut tier yang
    sama (gratis 50, NFT 200, Fusion 400) supaya burn NFT 1.000
    AEGIS tidak jadi 5.000 Coin sekali jalan. */
 const EXCHANGE_TIER_CAPS = {
-  free:   { buyAegisTenths: 500,  sellAegisTenths: 500,  freeCoin: 50, transferAegisTenths: 5000 },
-  nft:    { buyAegisTenths: 2000, sellAegisTenths: 2000, freeCoin: 100, transferAegisTenths: 20000 },
-  fusion: { buyAegisTenths: 4000, sellAegisTenths: 4000, freeCoin: 200, transferAegisTenths: 40000 },
+  free:   { gems: 1000, buyAegisTenths: 500,  sellAegisTenths: 500,  freeCoin: 50, transferAegisTenths: 5000 },
+  nft:    { gems: 2000, buyAegisTenths: 2000, sellAegisTenths: 2000, freeCoin: 100, transferAegisTenths: 20000 },
+  fusion: { gems: 4000, buyAegisTenths: 4000, sellAegisTenths: 4000, freeCoin: 200, transferAegisTenths: 40000 },
 };
 function exchangeTierCaps(holderInfo) {
   const tier = holderInfo && holderInfo.fusion ? "fusion"
     : holderInfo && holderInfo.holder ? "nft" : "free";
   return { tier, ...EXCHANGE_TIER_CAPS[tier] };
 }
-/* lf-rank-exchange-gems-29des (Bos 29 Des): batas harian khusus
-   Exchange Gems -> Coin mengikuti rank RP server. Bronze belum
-   bisa exchange; Silver 100, Gold 500, Platinum 1.500,
-   Diamond 3.000, Mythic (Master) 4.000 Gems/hari. Holder tier
-   tidak lagi menaikkan cap Gems ini; cap Coin <-> AEGIS dan WD
-   tidak berubah. */
+/* lf-rank-exchange-gems-29des (Bos 29 Des): BONUS batas harian
+   Exchange Gems -> Coin mengikuti rank RP server, DITAMBAH cap
+   dasar holder tier (Free 1.000/NFT 2.000/Fusion 4.000).
+   Bronze +0, Silver +100, Gold +500, Platinum +1.500,
+   Diamond +3.000, Mythic (Master) +4.000 Gems/hari.
+   Contoh Free Gold = 1.000 + 500 = 1.500. Cap Coin <-> AEGIS
+   dan WD tidak berubah. */
 const EXCHANGE_RANK_CAPS = [
   { name: "Bronze", rp: 0, gems: 0 },
   { name: "Silver", rp: 300, gems: 100 },
@@ -6823,13 +6829,15 @@ async function syncMirror(db, user) {
     for (const r of rows.results || []) used[r.claim_key] = Number(r.created_at) || 0;
     const caps = EXCHANGE_TIER_CAPS[state.holderTier] || EXCHANGE_TIER_CAPS.free;
     const rankCap = exchangeRankCap(state.rp);
+    const gemsCapTotal = caps.gems + rankCap.gems;
     const gemsUsed = used[`exchange_gems|${day}`] || 0;
     const buyUsedTenths = used[`buy_aegis|${day}`] || 0;
     const sellUsedTenths = used[`sell_aegis|${day}`] || 0;
     state.exchangeToday = { day, tier: state.holderTier,
       rank: rankCap.name, rankRp: rankCap.rp, rp: rankCap.points,
-      gemsCap: rankCap.gems, gemsUsed,
-      gemsRemaining: Math.max(0, rankCap.gems - gemsUsed),
+      gemsBaseCap: caps.gems, gemsRankBonus: rankCap.gems,
+      gemsCap: gemsCapTotal, gemsUsed,
+      gemsRemaining: Math.max(0, gemsCapTotal - gemsUsed),
       buyAegisUsed: buyUsedTenths / 10,
       buyAegisRemaining: Math.max(0, (caps.buyAegisTenths - buyUsedTenths) / 10),
       sellAegisUsed: sellUsedTenths / 10,
@@ -6858,7 +6866,9 @@ async function syncMirror(db, user) {
       freeCoinRemaining: Math.max(0, caps.freeCoin - usedOf("free_coin")),
       dupeBurnUsed: usedOf("dupe_burn_gems"), dupeBurnCap: DUPE_BURN_DAILY_CAP,
       dupeBurnRemaining: Math.max(0, DUPE_BURN_DAILY_CAP - usedOf("dupe_burn_gems")),
-      exchangeGemsUsed: gemsUsed, exchangeGemsCap: rankCap.gems,
+      exchangeGemsUsed: gemsUsed, exchangeGemsCap: gemsCapTotal,
+      exchangeGemsBaseCap: caps.gems,
+      exchangeGemsRankBonus: rankCap.gems,
       exchangeRank: rankCap.name, exchangeRankRp: rankCap.rp,
       exchangeGemsRemaining: state.exchangeToday.gemsRemaining,
       buyAegisUsed: buyUsedTenths / 10,
@@ -23621,9 +23631,10 @@ export async function onRequest(context) {
           return json({ error: "Invalid exchange." }, 400);
         /* lf-exchange-custom-amount + lf-exchange-tier-fair (Bos
            20 Des) + lf-rank-exchange-gems-29des (Bos 29 Des):
-           Gems -> Coin dibatasi rank RP server (Bronze 0, Silver
-           100, Gold 500, Platinum 1.500, Diamond 3.000, Mythic
-           4.000/hari). Coin <-> AEGIS tetap cap holder tier
+           Gems -> Coin cap = dasar holder tier (Free 1.000, NFT
+           2.000, Fusion 4.000) + bonus rank RP server (Bronze +0,
+           Silver +100, Gold +500, Platinum +1.500, Diamond +3.000,
+           Mythic +4.000/hari). Coin <-> AEGIS tetap cap holder tier
            (gratis 50, NFT 200, Fusion 400 AEGIS/hari).
            Tanpa amount = paket lama.
            gems: kelipatan 20 Gems = 1 Coin (100=5, fee 10%).
@@ -23637,15 +23648,14 @@ export async function onRequest(context) {
         const rankRow = body.kind === "gems" ? await db.prepare(
           "SELECT rp FROM economy WHERE user_id = ?").bind(user.id).first() : null;
         const rankCap = exchangeRankCap(rankRow && rankRow.rp);
+        const gemsCapTotal = tierCaps.gems + rankCap.gems;
         const amtRaw = body.amount == null ? null : Number(body.amount);
         let amt = null, coinOut = 0, coinCost = 0, aegisTenths = 0;
         if (body.kind === "gems") {
           amt = amtRaw == null ? EXCHANGE_GEMS_COST : amtRaw;
-          if (rankCap.gems < 20)
-            return json({ error: `Gems exchange unlocks at Silver rank (300 RP). Current rank: ${rankCap.name} (${rankCap.points.toLocaleString("en-US")} RP).` }, 403);
           if (!Number.isInteger(amt) || amt < 20 ||
-              amt > rankCap.gems || amt % 20 !== 0)
-            return json({ error: `Gems amount must be a multiple of 20, 20-${rankCap.gems.toLocaleString("en-US")} (${rankCap.name} rank daily cap).` }, 400);
+              amt > gemsCapTotal || amt % 20 !== 0)
+            return json({ error: `Gems amount must be a multiple of 20, 20-${gemsCapTotal.toLocaleString("en-US")} (${tierCaps.tier} tier ${tierCaps.gems.toLocaleString("en-US")} + ${rankCap.name} rank bonus ${rankCap.gems.toLocaleString("en-US")} daily cap).` }, 400);
           coinOut = amt / 20;
         } else if (body.kind === "aegis") {
           amt = amtRaw == null ? EXCHANGE_AEGIS_COST_TENTHS / 10 : amtRaw;
@@ -23683,15 +23693,15 @@ export async function onRequest(context) {
               "SELECT created_at FROM claims WHERE user_id = ? AND claim_key = ?")
               .bind(user.id, `exchange_gems|${day}`).first();
             const usedBefore = usedRow ? Number(usedRow.created_at) || 0 : 0;
-            if (usedBefore + amt > rankCap.gems) {
+            if (usedBefore + amt > gemsCapTotal) {
               await econRequestAbort(db, user.id, req);
-              const left = Math.max(0, rankCap.gems - usedBefore);
-              return json({ error: `Only ${left.toLocaleString("en-US")} Gems left to exchange today (${rankCap.gems.toLocaleString("en-US")}/day, ${rankCap.name} rank).` }, 429);
+              const left = Math.max(0, gemsCapTotal - usedBefore);
+              return json({ error: `Only ${left.toLocaleString("en-US")} Gems left to exchange today (${gemsCapTotal.toLocaleString("en-US")}/day, ${tierCaps.tier} tier + ${rankCap.name} rank bonus).` }, 429);
             }
             plan.usedToday = usedBefore + amt;
-            if (plan.usedToday > rankCap.gems) {
+            if (plan.usedToday > gemsCapTotal) {
               await econRequestAbort(db, user.id, req);
-              return json({ error: `Daily exchange cap reached (${rankCap.gems.toLocaleString("en-US")} Gems/day, ${rankCap.name} rank).` }, 429);
+              return json({ error: `Daily exchange cap reached (${gemsCapTotal.toLocaleString("en-US")} Gems/day, ${tierCaps.tier} tier + ${rankCap.name} rank bonus).` }, 429);
             }
             plan.coinAllowed = coinOut; plan.coinReserved = false;
           } else if (body.kind === "buy-aegis") {
@@ -23733,11 +23743,12 @@ export async function onRequest(context) {
         if (body.kind === "gems") {
           result = { ok: true, kind: "gems", amount: amt, coin: coinOut,
             tier: tierCaps.tier, rank: rankCap.name, rp: rankCap.points,
-            dailyCap: rankCap.gems, usedToday: plan.usedToday,
-            remainingToday: rankCap.gems - plan.usedToday };
+            baseCap: tierCaps.gems, rankBonus: rankCap.gems,
+            dailyCap: gemsCapTotal, usedToday: plan.usedToday,
+            remainingToday: gemsCapTotal - plan.usedToday };
           prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
             AND gems >= ${amt}) AND ${capPrereqSql(user.id,
-              `exchange_gems|${plan.capDay || day}`, amt, rankCap.gems)}`;
+              `exchange_gems|${plan.capDay || day}`, amt, gemsCapTotal)}`;
           stmts = [econRequestDoneStmt(db, user.id, req, result, prereq),
             capIncrementStmt(db, user.id, req,
               `exchange_gems|${plan.capDay || day}`, amt),
@@ -23747,7 +23758,8 @@ export async function onRequest(context) {
               amount: amt, coin: coinOut,
               feeBurned: amt * EXCHANGE_GEMS_FEE_PCT / 100,
               tier: tierCaps.tier, rank: rankCap.name, rp: rankCap.points,
-              dailyCap: rankCap.gems,
+              baseCap: tierCaps.gems, rankBonus: rankCap.gems,
+              dailyCap: gemsCapTotal,
               usedToday: plan.usedToday })];
         } else if (body.kind === "aegis") {
           result = { ok: true, kind: "aegis", amount: amt, coin: coinOut,
