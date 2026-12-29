@@ -63,7 +63,7 @@ try {
   check("lebar tiga tab sama", Math.max(...R.map(r=>r.width))-Math.min(...R.map(r=>r.width))<=1, JSON.stringify(R.map(r=>r.width)));
   check("tinggi+atas sejajar", R.every(r=>Math.abs(r.top-R[0].top)<=0.5&&Math.abs(r.height-R[0].height)<=0.5), JSON.stringify(R));
   check("tumpang sambungan tepat 5px", Math.abs((R[0].right-R[1].left)-5)<=0.5&&Math.abs((R[1].right-R[2].left)-5)<=0.5, JSON.stringify(R));
-  check("background dimensi tetap", /home-menu-bg-dimensi-mascot\.webp/.test(home.screenBg || ""));
+  check("background seram HD tetap", /home-menu-bg-seram-hd\.webp/.test(home.screenBg || ""));
   check("menu bawah tetap transparan", home.navBg === "rgba(0, 0, 0, 0)");
   check("tidak overflow HP390", home.scrollW <= home.innerW, `${home.scrollW}/${home.innerW}`);
   await sleep(700);
