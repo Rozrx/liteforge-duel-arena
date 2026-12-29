@@ -32,4 +32,4 @@ crons = ["*/5 * * * *"]
 
 [env.preview.vars]
 ENVIRONMENT = "preview"
-SWEEP_URL = ""
+SWEEP_URL = "https://preview-cloud-automation-per.liteforge-duel-arena.pages.dev/api/pred/settle-sweep"

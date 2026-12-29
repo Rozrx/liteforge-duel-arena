@@ -5,23 +5,17 @@ cron production sebelum persetujuan Bos.
 
 ## Kenapa belum aktif live
 
-Token Cloudflare Ryu saat ini hanya izin **Account D1 Edit**.
-Token itu tidak bisa mengubah binding Pages dan tidak bisa
-deploy Worker/Cron. Dua langkah di bawah butuh Bos.
+Binding D1 Preview SUDAH selesai tanpa dashboard: `wrangler.toml`
+repo mengikat Preview ke `liteforge-duel-arena-db-preview` dan
+Production ke database production; terbukti leaderboard preview
+beda dari production (30 Des 2026). `SWEEP_URL` preview juga
+sudah diisi URL Pages Preview branch ini.
 
-PENTING: branch preview ini JANGAN di-push sebelum binding D1
-Preview diganti. Pages Preview saat ini masih terikat D1
-production; API preview dari branch ini akan menjalankan
-migrasi v56 ke database production bila ada yang membukanya.
-
-## Langkah 1 — Binding D1 Preview (dashboard Bos, sekali)
-
-1. Cloudflare dashboard → Workers & Pages → `liteforge-duel-arena`.
-2. Settings → Bindings → environment **Preview**.
-3. Binding D1 `DB` → pilih `liteforge-duel-arena-db-preview`
-   (UUID `58e6ecae-af64-4b01-8929-a31ad219e858`, sudah dibuat,
-   skema + migrasi v56 sudah disiapkan Ryu lewat API D1).
-4. Save. Jangan sentuh binding Production.
+Satu-satunya penghambat: token Cloudflare Ryu hanya izin
+**Account D1 Edit** (+ baca daftar Worker). Deploy Worker
+preview via API ditolak 403 "No access to the specified
+resource" (30 Des 2026). Butuh token Workers Scripts Edit
+lewat vault (langkah 2).
 
 ## Langkah 2 — Token Workers Scripts Edit lewat vault
 
