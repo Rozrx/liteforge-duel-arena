@@ -1,4 +1,4 @@
-// Background Home + menu terang Neos Mascot Fusion (Bos 30 Des): HP390 screenshot + audit background.
+// Background Home + menu dimensi Mascot (Bos 30 Des): HP390 screenshot + audit background.
 import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -46,8 +46,8 @@ try {
   console.log("home", home);
   check("home aktif", home.homeOn === true);
   check("lapisan home transparan di atas background layar", home.homeBg === "none");
-  check("background layar home baru", /home-menu-bg-neos-terang\.webp/.test(home.screenBg || ""));
-  check("arena duel tidak memakai background menu", !/home-menu-bg-neos-terang\.webp/.test(home.duelBg || ""));
+  check("background layar home baru", /home-menu-bg-dimensi-mascot\.webp/.test(home.screenBg || ""));
+  check("arena duel tidak memakai background menu", !/home-menu-bg-dimensi-mascot\.webp/.test(home.duelBg || ""));
   check("nav home utuh", JSON.stringify(home.nav) === JSON.stringify(["WALLET","CARDS","DECK BUILDER","EXCHANGE","PROFILE"]), JSON.stringify(home.nav));
   check("tidak overflow HP390", home.scrollW <= home.innerW, `${home.scrollW}/${home.innerW}`);
   await sleep(700);
@@ -60,7 +60,7 @@ try {
     return out})()`);
   console.log("menus", menus);
   for (const id of ["shop","collection","deck","profile","wallet","exchange","story","missions","rank","pvp","tournament","predict"])
-    check("background menu " + id, /home-menu-bg-neos-terang\.webp/.test(menus[id] || ""));
+    check("background menu " + id, /home-menu-bg-dimensi-mascot\.webp/.test(menus[id] || ""));
   check("watermark deck tetap", /aegis-watermark\.webp/.test(menus.deckBefore || ""));
   check("watermark wallet tetap", /aegis-watermark\.webp/.test(menus.walletBefore || ""));
 

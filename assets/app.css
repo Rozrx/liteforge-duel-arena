@@ -17229,17 +17229,16 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
 #scr-predict .td-bracket-list>.td-card{width:100%;max-width:none;margin-bottom:0}
 #scr-predict .td-bracket-empty{width:100%;font-size:11.5px;font-weight:700;line-height:1.5;color:#cfe0ff}
 
-/* lf-background-terang-neos-30des (Bos 30 Des 06:00): background TERANG
-   gaya Neos warna Mascot Fusion (putih mutiara, biru langit, perak,
-   biru royal, emas) untuk Home + semua menu. Arena duel TIDAK disentuh.
-   Tanpa overlay gelap; judul Home jadi navy agar terbaca di langit terang. */
+/* lf-background-dimensi-mascot-30des (Bos 30 Des 06:04): background gaya
+   DIMENSI MASCOT (portal dimensi rantai perak, pulau melayang, kristal
+   biru-ungu) untuk Home + semua menu. Kecerahan menengah: tidak terlalu
+   terang, tidak gelap. Arena duel TIDAK disentuh. Overlay tipis saja
+   agar teks/panel tetap terbaca; judul Home terang ber-bayangan. */
 .screen:not(#scr-duel){
  background:
-  linear-gradient(180deg,rgba(255,255,255,.10),rgba(190,225,255,.05) 45%,rgba(120,180,245,.14)),
-  url("home-menu-bg-neos-terang.webp") center 42%/cover no-repeat!important}
+  linear-gradient(180deg,rgba(10,16,64,.16),rgba(16,24,84,.06) 45%,rgba(8,12,52,.30)),
+  url("home-menu-bg-dimensi-mascot.webp") center 42%/cover no-repeat!important}
 #scr-home #home::after{
- background:linear-gradient(180deg,rgba(255,255,255,.14),transparent 30%,transparent 78%,rgba(90,150,230,.16))!important}
-#scr-home .hAtitle h1{color:#0b2a6b!important;text-shadow:0 1px 0 rgba(255,255,255,.85),0 2px 10px rgba(255,255,255,.65)}
-#scr-home .hAmeta{color:#8a5a00!important;text-shadow:0 1px 0 rgba(255,255,255,.8)}
-#scr-home .hAident .pname{color:#0b2a6b!important;text-shadow:0 1px 0 rgba(255,255,255,.85)}
-#scr-home .hAident small{color:#274b8f!important;text-shadow:0 1px 0 rgba(255,255,255,.8)}
+ background:linear-gradient(180deg,rgba(8,12,52,.24),transparent 30%,transparent 74%,rgba(6,10,44,.42))!important}
+#scr-home .hAtitle h1{text-shadow:0 2px 12px rgba(4,8,40,.75)}
+#scr-home .hAident .pname,#scr-home .hAident small{text-shadow:0 1px 8px rgba(4,8,40,.8)}
