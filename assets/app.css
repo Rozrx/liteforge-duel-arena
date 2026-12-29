@@ -17228,3 +17228,14 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
 #scr-predict .td-bracket-list{display:flex;flex-direction:column;gap:8px;padding:2px 2px 8px}
 #scr-predict .td-bracket-list>.td-card{width:100%;max-width:none;margin-bottom:0}
 #scr-predict .td-bracket-empty{width:100%;font-size:11.5px;font-weight:700;line-height:1.5;color:#cfe0ff}
+
+/* lf-background-home-menu-30des (Bos 30 Des 05:58): background baru
+   Silverchain celestial arena untuk Home + semua menu. Arena duel
+   TIDAK disentuh. Satu aset vertikal ringan dipakai bersama; overlay
+   gelap menjaga teks/panel tetap terbaca di HP. UI saja. */
+.screen:not(#scr-duel){
+ background:
+  linear-gradient(180deg,rgba(2,7,24,.18),rgba(2,7,24,.34) 52%,rgba(1,4,16,.64)),
+  url("home-menu-bg-silverchain.webp") center 42%/cover no-repeat!important}
+#scr-home #home::after{
+ background:linear-gradient(180deg,rgba(2,7,24,.20),transparent 28%,transparent 62%,rgba(1,4,16,.46) 90%,rgba(1,4,16,.72))!important}
