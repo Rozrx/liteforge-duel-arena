@@ -17220,3 +17220,13 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
 #scr-predict .td-live summary span{font-size:10px;color:#9fc3ff;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scr-predict .td-live summary::after{content:"▾";color:#ffd84d;font-weight:900;flex:none}
 #scr-predict .td-live[open] summary::after{content:"▴"}
+
+/* lf-pred-per-bracket-30des (Bos 30 Des 05:45): seksi per bracket,
+   daftar match menyamping geser kanan-kiri, kartu berikutnya
+   mengintip di tepi supaya ketahuan bisa digeser. UI saja. */
+#scr-predict .td-bracket-sec{margin-top:12px}
+#scr-predict .td-bracket-row{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#scr-predict .td-bracket-row::-webkit-scrollbar{display:none}
+#scr-predict .td-bracket-row>.td-card{flex:0 0 88%;max-width:340px;scroll-snap-align:start;margin-bottom:0}
+#scr-predict .td-bracket-empty{flex:0 0 88%;max-width:340px;scroll-snap-align:start;font-size:11.5px;font-weight:700;line-height:1.5;color:#cfe0ff}
+@media(min-width:700px){#scr-predict .td-bracket-row>.td-card,#scr-predict .td-bracket-empty{flex-basis:46%}}

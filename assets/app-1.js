@@ -16871,7 +16871,7 @@ function tdCardHTML(d0){
   :`<div class="td-note">🔒 ${running?"Match underway — prediction locked.":"Prediction window closed."}</div>`;
  return `<div class="pm-card td-card td-${ms}">
   <div class="td-head"><span class="td-badge ${meta.cls}"><img src="${meta.img}" alt="">${meta.label}</span>
-   <b>${bNo?"Bracket "+bNo+" · ":""}${esc(tdRoundLabel(d))}</b>${statusPill}</div>
+   <b>${esc(tdRoundLabel(d))}</b>${statusPill}</div>
   <div class="td-versus">${player(d.p1Name,d.p1Rp,false,d.p1Avatar,"p1")}<div class="pd-vs">VS</div>${player(d.p2Name,d.p2Rp,true,d.p2Avatar,"p2")}</div>
   ${open&&!d.myPick&&!d.isParticipant?`<div class="td-picklbl">Pick the winner</div>
   <div class="lm-yn">
@@ -17048,13 +17048,30 @@ function tdMainHTML(){
   :list.length?`<div class="td-notice">🏆 All ${kindLbl} matches finished — results below. New matches open when the next bracket starts.${otherOpen?" Try another bracket above.":""}</div>`
   :filling?`<div class="td-notice">⏳ ${kindLbl} bracket is filling — matches appear here as soon as the bracket starts.${otherOpen?" Try another bracket above.":""}</div>`
   :`<div class="td-notice">No ${kindLbl} tournament matches yet.${otherOpen?" Another bracket above has matches open for prediction.":" When a tournament bracket starts, its matches appear here for predictions."}</div>`;
- const sec=(label,ds)=>ds.length?`<div class="pred-sec td-sec"><b>${label}</b><span>${ds.length} match${ds.length===1?"":"es"}</span></div>`+ds.map(tdCardHTML).join(""):"";
- const cards=notice
-  +sec("● OPEN FOR PREDICTION",list.filter(d=>tdMarketState(d)==="open"))
-  +sec("🔒 LOCKED",list.filter(d=>tdMarketState(d)==="locked"))
-  +sec("🏆 RESULTS",list.filter(d=>tdMarketState(d)==="finished"));
+ /* lf-pred-per-bracket-30des (Bos 30 Des 05:45): prediksi dipisah
+    PER BRACKET — Gems Bracket 1 isinya semua match bracket 1,
+    Bracket 2 isinya bracket 2, tidak dicampur per status.
+    Daftar match tiap bracket menyamping (geser kanan-kiri),
+    di dalam bracket urut open -> locked -> results. Panel LIVE
+    TOURNAMENT terlipat dihapus: status/kursi/juara bracket kini
+    di kepala seksi bracketnya. UI saja, handler/aturan sama. */
+ const bIdx=new Map(brackets.map((b,i)=>[String(b.id),i]));
+ const groups=new Map();
+ list.forEach(d=>{const i=bIdx.has(String(d.tournamentId))?bIdx.get(String(d.tournamentId)):-1;
+  if(!groups.has(i))groups.set(i,[]);groups.get(i).push(d)});
+ brackets.forEach((b,i)=>{if((b.status==="open"||b.status==="running")&&!groups.has(i))groups.set(i,[])});
+ const order=[...groups.keys()].sort((a,b)=>(a<0?999:a)-(b<0?999:b));
+ const cards=notice+order.map(i=>{
+  const ds=groups.get(i),b=i>=0?brackets[i]:null;
+  const oN=ds.filter(d=>tdMarketState(d)==="open").length;
+  const stat=b?esc(String(b.status||"").toUpperCase())+" · "+(b.seatsTaken||0)+"/"+(b.bracketSize||8)+" seats"+(b.mine?" · YOU":"")+(b.champion?" · 🏆 "+esc(b.champion):""):"";
+  const title=i>=0?kindLbl+" BRACKET "+(i+1):kindLbl+" MATCHES";
+  const body=ds.length?ds.map(tdCardHTML).join("")
+   :`<div class="pm-card td-bracket-empty">⏳ Filling seats — matches appear here as soon as this bracket starts.</div>`;
+  return `<div class="pred-sec td-bracket-sec"><b>${title}</b><span>${stat}${ds.length?" · "+ds.length+" match"+(ds.length===1?"":"es"):""}${oN?" · ● "+oN+" open":""}${ds.length>1?" · swipe →":""}</span></div>`
+   +`<div class="td-bracket-row" data-bracket="${i+1}">${body}</div>`}).join("");
  const champ=T.kind==="king"?champCardHTML():"";
- return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${champ}${tdLiveBracketHTML()}${bracket}${cards}</div>`;
+ return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${champ}${bracket}${cards}</div>`;
 }
 /* lf-pred-anti-kedip (Bos 20 Des): render polling Prediction TIDAK membangun
    ulang DOM. Node lama dipertahankan, hanya teks/atribut yang berubah yang
