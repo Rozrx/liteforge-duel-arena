@@ -13468,8 +13468,14 @@ async function renderTournament(){
    </div>`:"";
    const rounds=bracket;
    const weeklyUsed=!!t.weeklyEntryUsed;
-   const canEnter=!weeklyUsed&&!t.myEntry&&(t.status==="open"||t.status==="finished");
-   const seasonTxt=`<p class="kingnote">Weekly season · opens Monday 00:00 UTC · resets Monday 00:00 UTC · one entry per tournament each week · brackets reopen through the week · ${kind==="zkltc"?"empty seats fill right away":"empty seats fill after 60 seconds"} so brackets keep moving.</p>`+(weeklyUsed&&!t.myEntry?`<p class="kingnote">Weekly entry used — the next entry opens Monday 00:00 UTC.</p>`:"");
+   /* Start per akun (Bos 30 Des): server sumber kebenaran
+      (canEnter dari user_id login). Bracket running orang lain
+      tidak menghilangkan tombol akun yang belum main minggu
+      ini; ia masuk bracket berikutnya. */
+   const canEnter=typeof t.canEnter==="boolean"?t.canEnter
+    :!weeklyUsed&&!t.myEntry&&(t.status==="open"||t.status==="finished");
+   const nextBracket=canEnter&&t.status==="running"&&!t.myEntry;
+   const seasonTxt=`<p class="kingnote">Weekly season · opens Monday 00:00 UTC · resets Monday 00:00 UTC · one entry per tournament each week · brackets reopen through the week · ${kind==="zkltc"?"empty seats fill right away":"empty seats fill after 60 seconds"} so brackets keep moving.</p>`+(weeklyUsed&&!t.myEntry?`<p class="kingnote">Weekly entry used — the next entry opens Monday 00:00 UTC.</p>`:"")+(nextBracket?`<p class="kingnote">This bracket is already running — your weekly entry is still available for the next bracket.</p>`:"");
    /* Bos 23 Des 23:46: claim/prize hanya pemenang manusia
       champion/runner/semifinalis. Persona menang tidak dibayar
       dan tidak ada tampilan claim; kalah quarter juga tidak. */
@@ -13520,7 +13526,7 @@ async function renderTournament(){
     <p class="kingnote dim">Account 24h+ · pay from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""} · no-show = loss</p>
     ${seasonTxt}${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
-     ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="king">REGISTER · 0.001 zkLTC</button>`:""}
+     ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="king">${nextBracket?"REGISTER NEXT BRACKET":"REGISTER"} · 0.001 zkLTC</button>`:""}
     </div></div>`;
    }
    /* Semua Tournament logo besar kayak King (Bos 24 Des) */
@@ -13543,7 +13549,7 @@ async function renderTournament(){
     <p class="kingnote dim">Account 24h+ · entry lost if you lose · no-show = loss</p>
     ${seasonTxt}${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
-     ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":"100 GEMS"}</button>`:""}
+     ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="${kind}">${nextBracket?"ENTER NEXT BRACKET":"ENTER"} · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":"100 GEMS"}</button>`:""}
     </div></div>`;
   }).join("");
   wrap.querySelectorAll("[data-tourney-tab]").forEach(btn=>

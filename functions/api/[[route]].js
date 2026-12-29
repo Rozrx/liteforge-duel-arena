@@ -15306,6 +15306,7 @@ async function tourneyView(db, user) {
     let t = await tourneyDisplayCurrent(db, kind, user.id);
     if (!t) { out[kind] = { kind, status: "open", entries: [], matches: [],
       season, weeklyEntryUsed: weeklyUsed.has(kind),
+      canEnter: !weeklyUsed.has(kind),
       bracketSize: TOURNEY_KINDS[kind].size, predictionClosesAt: null,
       seatsTaken: 0, humans: 0, fillAt: null, champion: null, myMatchId: null,
       myNextMatch: null, myWaitingOpponent: false,
@@ -15367,9 +15368,16 @@ async function tourneyView(db, user) {
     const myPlacement = myRank === 1 ? "Champion"
       : myRank === 2 ? "Runner-up"
       : (myRank === 3 || myRank === 4) ? "Semifinalist" : null;
+    /* Start per akun (Bos 30 Des): kelayakan dari user_id login
+       ini saja. Bracket orang lain yang sedang running tidak
+       menghilangkan tombol pemain yang jatah mingguannya masih
+       ada — ia masuk bracket berikutnya yang open. Bracket open
+       yang sudah penuh (fase prediksi King) tetap tertutup. */
+    const canEnter = !weeklyUsed.has(kind) && !my &&
+      !(t.status === "open" && entries.length >= tourneySize(t));
     out[kind] = {
       kind, id: t.id, status: t.status,
-      season, weeklyEntryUsed: weeklyUsed.has(kind),
+      season, weeklyEntryUsed: weeklyUsed.has(kind), canEnter,
       bracketSize: tourneySize(t),
       predictionClosesAt: t.prediction_closes_at || null,
       entryFee: kind === "aegis" ? 5 : kind === "king" ? 0.001 : kind === "zkltc" ? 0.0001 : 100,
@@ -16307,9 +16315,14 @@ async function pvpRoute(db, request, route, method) {
       return json({ error: "Finish your active duel before entering a tournament." }, 409);
     const built = await pvpBuildDeck(db, user);
     if (built.error) return json({ error: built.error }, 400);
-    let t = await tourneyCurrent(db, kind, season.startsAt);
-    if (t && t.status === "running")
-      return json({ error: "This bracket already started — wait for the next one." }, 409);
+    /* Start per akun (Bos 30 Des): bracket running milik pemain
+       lain bukan penolakan global. Pemain yang jatah mingguannya
+       masih ada masuk bracket berikutnya yang open (dibuat bila
+       belum ada; indeks unik satu-open-per-musim menjaga dua
+       pembuat bersamaan tetap satu bracket). */
+    let t = await db.prepare(`SELECT * FROM tournaments
+      WHERE kind = ? AND season_start = ? AND status = 'open'
+      ORDER BY created_at DESC LIMIT 1`).bind(kind, season.startsAt).first();
     if (!t) {
       const id = "tourney_" + kind + "_" + randomHex(8);
       try {
@@ -16321,10 +16334,10 @@ async function pvpRoute(db, request, route, method) {
       } catch (e) {
         // Dua pemain pertama bersamaan: satu bracket open musim
         // ini saja (unique index), yang kalah memakai bracket itu.
-        t = await tourneyCurrent(db, kind, season.startsAt);
-        if (t && t.status === "running")
-          return json({ error: "This bracket already started — wait for the next one." }, 409);
-        if (!t || t.status !== "open") throw e;
+        t = await db.prepare(`SELECT * FROM tournaments
+          WHERE kind = ? AND season_start = ? AND status = 'open'
+          ORDER BY created_at DESC LIMIT 1`).bind(kind, season.startsAt).first();
+        if (!t) throw e;
       }
     }
     const entries = await tourneyEntries(db, t.id);
