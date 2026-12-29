@@ -17229,22 +17229,23 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
 #scr-predict .td-bracket-list>.td-card{width:100%;max-width:none;margin-bottom:0}
 #scr-predict .td-bracket-empty{width:100%;font-size:11.5px;font-weight:700;line-height:1.5;color:#cfe0ff}
 
-/* lf-background-dimensi-mascot-30des (Bos 30 Des 06:04): background gaya
-   DIMENSI MASCOT (portal dimensi rantai perak, pulau melayang, kristal
-   biru-ungu) untuk Home + semua menu. Kecerahan menengah: tidak terlalu
-   terang, tidak gelap. Arena duel TIDAK disentuh. Overlay tipis saja
-   agar teks/panel tetap terbaca; judul Home terang ber-bayangan. */
+/* lf-background-istana-hd-30des (Bos 30 Des 06:17: dimensi Mascot tidak
+   disukai + kurang HD, dibuat ulang): background ISTANA LANGIT PREMIUM
+   HD 1080x1920 (teras marmer putih-perak, menara kristal safir, aurora,
+   arena melayang) untuk Home + semua menu. Kecerahan menengah. Arena
+   duel TIDAK disentuh. Overlay tipis + gelap bawah agar menu bawah
+   transparan tetap terbaca. */
 .screen:not(#scr-duel){
  background:
-  linear-gradient(180deg,rgba(10,16,64,.16),rgba(16,24,84,.06) 45%,rgba(8,12,52,.30)),
-  url("home-menu-bg-dimensi-mascot.webp") center 42%/cover no-repeat!important}
+  linear-gradient(180deg,rgba(10,16,64,.20),rgba(16,24,84,.04) 42%,rgba(8,12,52,.14) 72%,rgba(6,10,44,.52)),
+  url("home-menu-bg-istana-hd.webp") center 40%/cover no-repeat!important}
 #scr-home #home::after{
  background:linear-gradient(180deg,rgba(8,12,52,.24),transparent 30%,transparent 74%,rgba(6,10,44,.42))!important}
 #scr-home .hAtitle h1{text-shadow:0 2px 12px rgba(4,8,40,.75)}
 #scr-home .hAident .pname,#scr-home .hAident small{text-shadow:0 1px 8px rgba(4,8,40,.8)}
 
 /* lf-menu-bawah-transparan-30des (Bos 30 Des 06:07): kotak menu bawah
-   Home jangan hitam — transparan, background dimensi Mascot tembus.
+   Home jangan hitam — transparan, background istana HD tembus.
    Ikon/label diberi bayangan agar tetap terbaca. UI saja. */
 #scr-home .hAnav{background:transparent!important;border-top:none!important;box-shadow:none!important}
 #scr-home .hAnav button{color:#c9d8f8;text-shadow:0 1px 6px rgba(4,8,40,.9),0 0 14px rgba(4,8,40,.55)}
