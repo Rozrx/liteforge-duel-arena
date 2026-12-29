@@ -4357,6 +4357,16 @@ let schemaReady = null;
    slot global di cleanupExpiredAuth tetap membatasi kerja
    sebenarnya 1x/jam untuk semua isolate. */
 let lastCleanupCheck = Date.now();
+/* Sweep cloud oportunistik (Bos 30 Des): penjadwal eksternal
+   (GitHub Actions/Worker cron) belum bisa dipasang dari token
+   yang ada, dan loop lokal mati saat mesin restart (bracket
+   macet 23-30 Des). Jadi server Pages sendiri memicu settle
+   sweep di background (waitUntil) saat ada request ringan
+   pemain (config/me/leaderboard), maks 1x/60 detik per isolate;
+   klaim global 1x/40 detik di runSettleSweep membatasi kerja
+   sebenarnya untuk semua isolate. Awal 0 supaya kunjungan
+   pertama sesudah sepi langsung menggerakkan bracket. */
+let lastSweepCheck = 0;
 async function ensureSchema(db) {
   if (schemaReady) return schemaReady;
   schemaReady = ensureSchemaOnce(db).catch((e) => { schemaReady = null; throw e; });
@@ -17148,6 +17158,42 @@ async function pvpRoute(db, request, route, method) {
 }
 
 const MAX_BODY_BYTES = 600000; // 600KB cap body API (audit)
+/* Isi settle sweep, dipakai endpoint pred/settle-sweep DAN
+   pemicu oportunistik cloud di onRequest (Bos 30 Des). Klaim
+   global 1x/40 detik: pemicu mana pun yang menang yang bekerja,
+   sisanya skipped tanpa membakar D1/feed. */
+async function runSettleSweep(db) {
+  const slot = await claimRateSlot(db, "pred-settle-sweep", 1, 40000);
+  if (!slot) return { ok: true, skipped: "rate" };
+  const t0 = Date.now();
+  /* King Duel penuh -> jendela Prediction champion 2 menit ->
+     bracket start tepat sesudahnya walau tidak ada pemain yang
+     membuka Tournament/Prediction (Bos 24 Des 01:53: 10/10
+     belum mulai). Sweep berkala menggerakkan bracket. */
+  await tourneyAdvance(db).catch(() => {});
+  await resolveExpiredMarkets(db);
+  await sweepTourneyDuelSettlements(db, null).catch(() => {});
+  await sweepChampionSettlements(db).catch(() => {});
+  await expireStaleForgeOrders(db).catch(() => {});
+  await sweepArenaDuelSettlements(db, null).catch(() => {});
+  /* Rantai market crypto tidak putus walau tidak ada pemain:
+     jendela 5m/1h berikutnya dibuat penjadwal. */
+  const made = await Promise.allSettled([
+    ensurePriceMarket(db, "BTC", 5 * 60 * 1000, "5 min"),
+    ensurePriceMarket(db, "ETH", 5 * 60 * 1000, "5 min"),
+    ensurePriceMarket(db, "LTC", 5 * 60 * 1000, "5 min"),
+    ensurePriceMarket(db, "BTC", 60 * 60 * 1000, "1 hour"),
+    ensurePriceMarket(db, "ETH", 60 * 60 * 1000, "1 hour"),
+    ensurePriceMarket(db, "LTC", 60 * 60 * 1000, "1 hour"),
+  ]);
+  const open = await db.prepare(
+    `SELECT COUNT(*) AS n FROM pred_markets
+     WHERE status IN ('open','locked') AND close_at <= ?`)
+    .bind(Date.now()).first();
+  return { ok: true, ms: Date.now() - t0,
+    ensured: made.filter((r) => r.status === "fulfilled").length,
+    overdueOpen: open ? open.n : null };
+}
 export async function onRequest(context) {
   let { request } = context;
   const { env, params } = context;
@@ -17167,6 +17213,19 @@ export async function onRequest(context) {
   const route = (params.route || []).join("/");
   const method = request.method;
   const ip = clientIp(request);
+  /* Sweep cloud oportunistik (Bos 30 Des): request ringan yang
+     selalu kena saat pemain membuka game (config/me/leaderboard)
+     memicu settle sweep di background, jadi bracket turnamen,
+     Prediction, dan King Duel bergerak tanpa pemain harus membuka
+     halaman Tournament dan tanpa penjadwal lokal Ryu. Hanya bila
+     waitUntil tersedia (production Pages); harness tes tanpa
+     waitUntil tidak terpengaruh. */
+  if (context.waitUntil && method === "GET" &&
+      (route === "config" || route === "me" || route === "leaderboard") &&
+      Date.now() - lastSweepCheck > 60000) {
+    lastSweepCheck = Date.now();
+    context.waitUntil(runSettleSweep(db).catch(() => null));
+  }
 
   // CSRF lapis kedua + cap body: mutasi hanya same-origin, body
   // JSON wajar. SameSite=Lax tetap lapis pertama.
@@ -21406,36 +21465,7 @@ export async function onRequest(context) {
        econRequest), dan klaim global 1x/40 detik di D1 supaya
        tidak bisa di-hammer membakar D1/feed. */
     if (route === "pred/settle-sweep" && method === "POST") {
-      const slot = await claimRateSlot(db, "pred-settle-sweep", 1, 40000);
-      if (!slot) return json({ ok: true, skipped: "rate" });
-      const t0 = Date.now();
-      /* King Duel penuh -> jendela Prediction champion 2 menit ->
-         bracket start tepat sesudahnya walau tidak ada pemain yang
-         membuka Tournament/Prediction (Bos 24 Des 01:53: 10/10
-         belum mulai). Sweep berkala menggerakkan bracket. */
-      await tourneyAdvance(db).catch(() => {});
-      await resolveExpiredMarkets(db);
-      await sweepTourneyDuelSettlements(db, null).catch(() => {});
-      await sweepChampionSettlements(db).catch(() => {});
-      await expireStaleForgeOrders(db).catch(() => {});
-      await sweepArenaDuelSettlements(db, null).catch(() => {});
-      /* Rantai market crypto tidak putus walau tidak ada pemain:
-         jendela 5m/1h berikutnya dibuat penjadwal. */
-      const made = await Promise.allSettled([
-        ensurePriceMarket(db, "BTC", 5 * 60 * 1000, "5 min"),
-        ensurePriceMarket(db, "ETH", 5 * 60 * 1000, "5 min"),
-        ensurePriceMarket(db, "LTC", 5 * 60 * 1000, "5 min"),
-        ensurePriceMarket(db, "BTC", 60 * 60 * 1000, "1 hour"),
-        ensurePriceMarket(db, "ETH", 60 * 60 * 1000, "1 hour"),
-        ensurePriceMarket(db, "LTC", 60 * 60 * 1000, "1 hour"),
-      ]);
-      const open = await db.prepare(
-        `SELECT COUNT(*) AS n FROM pred_markets
-         WHERE status IN ('open','locked') AND close_at <= ?`)
-        .bind(Date.now()).first();
-      return json({ ok: true, ms: Date.now() - t0,
-        ensured: made.filter((r) => r.status === "fulfilled").length,
-        overdueOpen: open ? open.n : null });
+      return json(await runSettleSweep(db));
     }
     if (route === "pred/markets" && method === "GET") {
       // Guest lock (Bos 19 Des 2026): Prediction wajib akun.
