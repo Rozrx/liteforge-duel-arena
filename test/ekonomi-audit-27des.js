@@ -85,10 +85,10 @@ async function main() {
     eco.gems === 1000 && eco.gems_welcome_locked === 1000 && eco.coin === 50 &&
     starter > 0 && !!sq.prepare("SELECT id FROM transactions WHERE user_id=? AND kind='register'").get(uid));
 
-  sq.prepare("UPDATE economy SET gems=5000, gems_welcome_locked=0, coin=1000, token_tenths=100000, zkltc_micro=25000 WHERE user_id=?").run(uid);
-  d = await call("econ/exchange", "POST", { kind: "gems", amount: 1000, requestId: "ekonaudit-ex1" });
+  sq.prepare("UPDATE economy SET gems=5000, gems_welcome_locked=0, coin=1000, token_tenths=100000, zkltc_micro=25000, rp=2000 WHERE user_id=?").run(uid); // Free Diamond cap 1000+3000=4000
+  d = await call("econ/exchange", "POST", { kind: "gems", amount: 4000, requestId: "ekonaudit-ex1" });
   const capRow = sq.prepare("SELECT created_at FROM claims WHERE user_id=? AND claim_key LIKE 'exchange_gems|%'").get(uid);
-  ck("exchange cap naik bersama debit", d.status === 200 && capRow && capRow.created_at === 1000);
+  ck("exchange cap naik bersama debit", d.status === 200 && capRow && capRow.created_at === 4000);
   d = await call("econ/exchange", "POST", { kind: "gems", amount: 20, requestId: "ekonaudit-ex2" });
   ck("exchange lewat cap ditolak tanpa debit", d.status === 429 || d.status === 400);
 

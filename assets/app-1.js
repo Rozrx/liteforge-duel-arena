@@ -3014,13 +3014,13 @@ function walletExchangeHTML(){
   .map(([k,l])=>`<button type="button" class="${t===k?"on":""}" data-lf-onclick="h61" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(k)]))}" aria-pressed="${t===k}">${l}</button>`).join("");
  let act="";
  if(t==="gems"){
-  const def=cap.gemsLeft!=null?Math.min(100,Math.floor(cap.gemsLeft/20)*20):100;
+  const def=cap.gemsLeft!=null?Math.min(100,Math.floor(cap.gemsLeft/20)*20):Math.min(100,cap.gems);
   act=`<div class="wx-rate"><b>20 Gems = 1 Coin</b><span>Fee 10% included in total</span></div>
-   <p class="wx-limit">${cap.label} tier · max ${cap.gems.toLocaleString("en-US")}/day${cap.gemsLeft!=null?" · "+cap.gemsLeft.toLocaleString("en-US")+" left today":""}</p>
+   <p class="wx-limit">${cap.label} tier ${cap.gemsBase.toLocaleString("en-US")} + ${cap.rank} rank bonus ${cap.gemsBonus.toLocaleString("en-US")} · max ${cap.gems.toLocaleString("en-US")}/day${cap.gemsLeft!=null?" · "+cap.gemsLeft.toLocaleString("en-US")+" left today":""}</p>
    <div class="wx-labrow"><label for="exch-gems-amount">AMOUNT (GEMS)</label><span class="wx-out" id="exch-gems-out">= ${def/20} Coin</span></div>
    <div class="wx-inrow"><input id="exch-gems-amount" type="number" inputmode="numeric" min="20" max="${cap.gemsLeft!=null?cap.gemsLeft:cap.gems}" step="20" value="${def}" aria-label="Custom Gems amount" data-lf-oninput="h62">
     <button type="button" class="wx-max" data-lf-onclick="h63" aria-label="Fill the largest Gems exchange amount your balance and daily cap allow" title="Fills the largest amount your balance and daily cap allow">MAX</button></div>
-   <button class="wx-primary" id="exch-gems-btn" ${S.gems<20||(cap.gemsLeft!=null&&cap.gemsLeft<20)?"disabled":""} data-lf-onclick="h64">EXCHANGE GEMS → COIN</button><p class="wx-err" id="exch-err" role="alert"></p>`;
+   <button class="wx-primary" id="exch-gems-btn" ${cap.gems<20||S.gems<20||(cap.gemsLeft!=null&&cap.gemsLeft<20)?"disabled":""} data-lf-onclick="h64">EXCHANGE GEMS → COIN</button><p class="wx-err" id="exch-err" role="alert"></p>`;
  }else if(t==="buy"){
   const def=cap.buyLeft!=null?Math.min(8,cap.buyLeft):8;
   act=`<div class="wx-rate"><b>50 Coin = 8 AEGIS</b><span>Premium &amp; Combine</span></div>
@@ -3412,10 +3412,14 @@ function viewGachaOrder(i){
 }
 /* Rate tukar (Bos 19-20 Des): 100 Gems = 5 Coin, fee 10% dibakar ·
    50 Coin = 8 $AEGIS · 10 $AEGIS = 50 Coin (round-trip rugi).
-   lf-exchange-tier-fair: cap harian gratis 1.000 Gems/50 AEGIS,
-   NFT biasa 2.000/200, Fusion 4.000/400. Server yang menegakkan. */
+   lf-rank-exchange-gems-29des (Bos 29 Des): cap Gems->Coin =
+   dasar holder tier (Free 1.000/NFT 2.000/Fusion 4.000) + bonus
+   rank RP (Bronze +0, Silver +100, Gold +500, Platinum +1.500,
+   Diamond +3.000, Mythic +4.000/hari). Coin<->AEGIS tetap cap
+   holder tier 50/200/400. Server yang menegakkan. */
 function lfExchangeTierCaps(){
- const t=((LF_CFG||{}).exchange||{}).tiers||{};
+ const exCfg=((LF_CFG||{}).exchange||{});
+ const t=exCfg.tiers||{};
  const fusion=typeof predIsFusionHolder==="function"&&predIsFusionHolder();
  const holder=fusion||(typeof predIsHolder==="function"&&predIsHolder());
  const key=fusion?"fusion":holder?"nft":"free";
@@ -3423,16 +3427,27 @@ function lfExchangeTierCaps(){
   nft:{gemsDailyCap:2000,buyAegisDailyCap:200,sellAegisDailyCap:200},
   fusion:{gemsDailyCap:4000,buyAegisDailyCap:400,sellAegisDailyCap:400}}[key];
  const c=t[key]||{};
- /* lf-exchange-4000-sekali: sisa cap hari ini dari server; input max
-    mengikuti sisa nyata (Fusion segar = 4.000 sekali jalan). */
- const ex=(S.exchangeToday&&S.exchangeToday.tier===key)?S.exchangeToday:null;
+ const rank=tierOf(S.rp||0);
+ const fallback={Bronze:0,Silver:100,Gold:500,Platinum:1500,Diamond:3000,Mythic:4000};
+ const rankRow=Array.isArray(exCfg.rankCaps)
+  ?exCfg.rankCaps.find(r=>r&&r.name===rank.name):null;
+ const gemsBase=c.gemsDailyCap??d.gemsDailyCap;
+ const gemsBonus=rankRow&&Number.isFinite(Number(rankRow.gemsBonusDailyCap))
+  ?Number(rankRow.gemsBonusDailyCap):fallback[rank.name];
+ const gemsCap=gemsBase+gemsBonus;
+ /* Sisa cap dari server; cocokkan rank untuk Gems dan holder tier
+    untuk Coin<->AEGIS supaya dua sistem cap tidak tertukar. */
+ const ex=S.exchangeToday||null;
+ const gemsEx=ex&&(!ex.rank||ex.rank===rank.name)?ex:null;
+ const tierEx=ex&&ex.tier===key?ex:null;
  return{tier:key,label:fusion?"Fusion NFT":holder?"NFT":"Free",
-  gems:c.gemsDailyCap??d.gemsDailyCap,
+  rank:rank.name,rankRp:rank.rp,gems:gemsCap,
+  gemsBase,gemsBonus,
   buyAegis:c.buyAegisDailyCap??d.buyAegisDailyCap,
   sellAegis:c.sellAegisDailyCap??d.sellAegisDailyCap,
-  gemsLeft:ex?ex.gemsRemaining:null,
-  buyLeft:ex?ex.buyAegisRemaining:null,
-  sellLeft:ex?ex.sellAegisRemaining:null};
+  gemsLeft:gemsEx?gemsEx.gemsRemaining:null,
+  buyLeft:tierEx?tierEx.buyAegisRemaining:null,
+  sellLeft:tierEx?tierEx.sellAegisRemaining:null};
 }
 
 /* lf-dex-sendiri-22des (Bos 22 Des 23:37 DEX sendiri tidak numpang
@@ -4503,7 +4518,7 @@ function lfExchangeReqId(kind){return lfStableReqId("exchange:"+kind)}
 /* lf-exchange-custom-amount (Bos 20 Des): input angka sendiri,
    rate server: Gems kelipatan 20=1 Coin, buy 50 Coin=8 AEGIS
    (jumlah bulat, Coin dibulatkan ke atas), sell 1 AEGIS=5 Coin;
-   cap harian per tier lfExchangeTierCaps(). */
+   cap Gems dasar tier + bonus rank, cap AEGIS per holder tier. */
 function lfExchAmt(id,def){const el=document.getElementById(id);
  const n=el?Number(el.value):def;return Number.isFinite(n)?n:def}
 /* lf-exchange-max-sekali (Bos 20 Des): tombol MAX mengisi sisa
@@ -4534,7 +4549,7 @@ function lfExchPreview(){
   gate("exch-gems-btn",!ok?"Enter a multiple of 20 Gems (20 Gems = 1 Coin)."
    :g>S.gems?"Not enough Gems — balance "+S.gems.toLocaleString("en-US")+"."
    :(cap.gemsLeft!=null&&g>cap.gemsLeft)?"Daily cap: only "+cap.gemsLeft.toLocaleString("en-US")+" Gems left today."
-   :g>cap.gems?"Daily cap is "+cap.gems.toLocaleString("en-US")+" Gems ("+cap.label+" tier).":"");}
+   :g>cap.gems?"Daily cap is "+cap.gems.toLocaleString("en-US")+" Gems ("+cap.label+" tier "+cap.gemsBase.toLocaleString("en-US")+" + "+cap.rank+" rank bonus "+cap.gemsBonus.toLocaleString("en-US")+").":"");}
  if(document.getElementById("exch-buy-amount")){
   const ok=Number.isInteger(b)&&b>=1,cost=ok?Math.ceil(b*50/8):0;
   set("exch-buy-out","= "+(ok?cost:"—")+" Coin");
@@ -4553,9 +4568,9 @@ async function exchangeGemsCoin(){lfMarkBusy();
  if(lfGuestBlock("exchange currency"))return;
  const amt=lfExchAmt("exch-gems-amount",100),cap=lfExchangeTierCaps();
  if(!Number.isInteger(amt)||amt<20||amt>cap.gems||amt%20!==0){
-  toast("Gems amount must be a multiple of 20 (20-"+cap.gems.toLocaleString("en-US")+", "+cap.label+" tier)");sfx("error");return}
+  toast("Gems amount must be a multiple of 20 (20-"+cap.gems.toLocaleString("en-US")+", "+cap.label+" tier + "+cap.rank+" rank bonus)");sfx("error");return}
  if(cap.gemsLeft!=null&&amt>cap.gemsLeft){
-  toast("Only "+cap.gemsLeft.toLocaleString("en-US")+" Gems left to exchange today ("+cap.label+" tier)");sfx("error");return}
+  toast("Only "+cap.gemsLeft.toLocaleString("en-US")+" Gems left to exchange today ("+cap.label+" tier + "+cap.rank+" rank bonus)");sfx("error");return}
  if(S.gems<amt){toast("Need ◆ "+amt.toLocaleString("en-US")+" Gems to exchange");sfx("error");return}
  if(!(await lfConfirm("Exchange "+amt.toLocaleString("en-US")+" Gems for "+(amt/20)+" Coin? Breakdown: "+(amt-amt/10).toLocaleString("en-US")+" Gems exchanged + "+(amt/10).toLocaleString("en-US")+" Gems fee (10%) burned = "+amt.toLocaleString("en-US")+" Gems total, no extra deduction. Example: 100 Gems = 90 exchanged + 10 fee = 5 Coin. Balance after: "+(S.gems-amt).toLocaleString("en-US")+" Gems · "+(S.coin+amt/20)+" Coin.","EXCHANGE · "+amt.toLocaleString("en-US")+" GEMS")))return; /* lf-mat-uncertain-exchange-fee */
  if(lfExchangeBusy){toast("Exchange in progress — please wait");return}lfExchangeBusy=true;
@@ -4963,7 +4978,7 @@ function lfRewardsCapsHTML(){
   ${row("Daily missions",used(r&&r.missionGemsClaimed,300)+" Gems claimed","6 missions 200 Gems + chest 100 Gems / 10 Coin")}
   ${row("Prediction holder bonus",bonusCap?used(r&&r.predBonusUsed,bonusCap)+" Gems":"NFT/rental only","UR NFT 2x cap 1,000/day · Fusion 4x cap 2,000/day · Rental 2x cap 500/day · bonus from real profit (smaller of stake/profit); no opposing pool = no bonus")}
   ${row("Free Coin",used(r&&r.freeCoinUsed,freeCoinCap)+" Coin","Duel + mission chest + legacy Prediction bonus; Exchange &amp; AEGIS sell do not use this cap")}
-  ${row("Exchange Gems",used(r&&r.exchangeGemsUsed,cap.gems)+" Gems","20 Gems = 1 Coin · 10% fee included, no extra charge")}
+  ${row("Exchange Gems",used(r&&r.exchangeGemsUsed,cap.gems)+" Gems","20 Gems = 1 Coin · "+cap.label+" tier "+cap.gemsBase.toLocaleString("en-US")+" + "+cap.rank+" rank bonus "+cap.gemsBonus.toLocaleString("en-US")+" · Silver +100 · Gold +500 · Platinum +1,500 · Diamond +3,000 · Mythic +4,000/day")}
   ${row("Buy AEGIS",used(r&&r.buyAegisUsed,cap.buyAegis)+" AEGIS","50 Coin = 8 AEGIS · smaller amounts round Coin up")}
   ${row("Sell AEGIS",used(r&&r.sellAegisUsed,cap.sellAegis)+" AEGIS","1 AEGIS = 5 Coin · daily cap by tier")}
   ${row("Duplicate burn",used(r&&r.dupeBurnUsed,(r&&r.dupeBurnCap)||1500)+" Gems","Above keep limit: R 20 · SR 100 · UR 500 · Fusion 1,000 Gems")}
