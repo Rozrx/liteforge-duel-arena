@@ -14730,6 +14730,13 @@ async function pvpDuelPublic(db, match, userId) {
    forfeit). Entry hilang bila kalah. */
 const TOURNEY_FILL_MS = 60000; // Bos 29 Des: timer menunggu 60 detik sejak pemain pertama masuk
 const TOURNEY_READY_MS = 300000;
+/* No-show otomasi (evaluasi Bos 30 Des): tenggang 15 menit,
+   bukan 5, supaya gangguan jaringan singkat / aplikasi
+   background tidak langsung kalah. Syarat ganda: match sudah
+   ready >15 menit DAN pemain tidak terlihat >15 menit (poll
+   turnamen/duel memperbarui last_seen). Bracket tetap selesai
+   tanpa pemain online, hanya lebih lambat. */
+const TOURNEY_NOSHOW_MS = 900000;
 const TOURNEY_KINDS = {
   gems: { entry: 100, field: "gems", label: "Gems", size: 8 },
   aegis: { entry: 50, field: "token_tenths", label: "AEGIS", size: 8 }, // 5 AEGIS = 50 tenths
@@ -15273,13 +15280,17 @@ async function tourneyAdvanceOne(db, t) {
            menunggu pemain online. Pemain aktif aman:
            match-nya bergerak/updated_at segar. */
         if (match && match.status === "active" &&
-            Date.now() - (tm.ready_at || tm.created_at) > TOURNEY_READY_MS) {
+            Date.now() - (tm.ready_at || tm.created_at) > TOURNEY_NOSHOW_MS) {
           const absent = (e) => !e.is_bot &&
-            Date.now() - e.last_seen > TOURNEY_READY_MS;
+            Date.now() - e.last_seen > TOURNEY_NOSHOW_MS;
           const aOut = absent(a), bOut = absent(b);
           if (aOut || bOut) {
+            /* Dua-duanya absen: yang terakhir hadir lebih lama
+               yang maju, bukan kursi terkecil. */
             const w = aOut && !bOut ? b.id : bOut && !aOut ? a.id
-              : (a.seat < b.seat ? a.id : b.id);
+              : (a.last_seen !== b.last_seen
+                  ? (a.last_seen > b.last_seen ? a.id : b.id)
+                  : (a.seat < b.seat ? a.id : b.id));
             if (await tourneyMarkWinner(db, tm, w, byId)) changed = true;
             continue;
           }
@@ -15320,18 +15331,27 @@ async function tourneyAdvanceOne(db, t) {
         created = await tourneyTryCreateMatch(db, fresh, tm, a, b);
       }
       if (created) { changed = true; continue; }
-      /* Tidak bisa mulai: pemain sibuk duel lain. Lewat batas
-         ready = tidak hadir = kalah. */
+      /* Tidak bisa mulai: pemain sibuk duel lain lewat batas
+         ready 5 menit = walkover (aturan lama). Pemain yang
+         sekadar tidak terlihat (jaringan/background) dapat
+         tenggang no-show 15 menit sebelum kalah. */
       if (Date.now() - (tm.ready_at || tm.created_at) > TOURNEY_READY_MS) {
+        const readyAge = Date.now() - (tm.ready_at || tm.created_at);
         const absent = async (e) => {
           if (e.is_bot) return false;
           const active = await pvpActiveMatch(db, e.user_id);
-          return !!active || Date.now() - e.last_seen > TOURNEY_READY_MS;
+          if (active) return true;
+          return readyAge > TOURNEY_NOSHOW_MS &&
+            Date.now() - e.last_seen > TOURNEY_NOSHOW_MS;
         };
         const aOut = await absent(a), bOut = await absent(b);
-        const w = aOut && !bOut ? b.id : bOut && !aOut ? a.id
-          : (a.seat < b.seat ? a.id : b.id);
-        if (await tourneyMarkWinner(db, tm, w, byId)) changed = true;
+        if (aOut || bOut) {
+          const w = aOut && !bOut ? b.id : bOut && !aOut ? a.id
+            : (a.last_seen !== b.last_seen
+                ? (a.last_seen > b.last_seen ? a.id : b.id)
+                : (a.seat < b.seat ? a.id : b.id));
+          if (await tourneyMarkWinner(db, tm, w, byId)) changed = true;
+        }
       }
     }
     matches = await tourneyMatches(db, t.id);
@@ -16508,10 +16528,12 @@ async function pvpRoute(db, request, route, method) {
     return json({ ok: true, status: "idle" });
   }
   if (route === "pvp/tournament/state" && method === "GET") {
+    /* Kehadiran untuk no-show, maks 1 tulis D1/menit (poll 5 dtk
+       tidak menulis tiap kali). */
     await db.prepare(`UPDATE tournament_entries SET last_seen = ?
-      WHERE user_id = ? AND tournament_id IN
+      WHERE user_id = ? AND last_seen < ? AND tournament_id IN
         (SELECT id FROM tournaments WHERE status IN ('open','running'))`)
-      .bind(Date.now(), user.id).run().catch(() => null);
+      .bind(Date.now(), user.id, Date.now() - 60000).run().catch(() => null);
     return json({ ok: true, tournaments: await tourneyView(db, user) });
   }
   if (route === "pvp/tournament/claim" && method === "POST") {

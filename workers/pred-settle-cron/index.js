@@ -12,6 +12,14 @@
 async function callSweep(env) {
   const url = env && env.SWEEP_URL;
   if (!url) return { ok: false, skipped: "no-sweep-url" };
+  /* Pengaman preview: jangan pernah menyapu production dari
+     environment preview, walau SWEEP_URL salah isi. */
+  if (env.ENVIRONMENT === "preview") {
+    let host = "";
+    try { host = new URL(url).hostname; } catch (e) {}
+    if (host === "liteforge-duel-arena.pages.dev" || !host)
+      return { ok: false, skipped: "preview-refuses-production" };
+  }
   let lastError = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {

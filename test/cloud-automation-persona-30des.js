@@ -42,8 +42,11 @@ async function main() {
   const noUrl = await worker.callSweep({});
   ck("worker tanpa SWEEP_URL diam (tidak sentuh production)",
     noUrl.skipped === "no-sweep-url" && fetchCalls === 0);
-  const withUrl = await worker.callSweep({ SWEEP_URL: "https://preview.test/api/pred/settle-sweep" });
+  const withUrl = await worker.callSweep({ ENVIRONMENT: "preview", SWEEP_URL: "https://preview.test/api/pred/settle-sweep" });
   ck("worker preview memanggil sweep sekali", withUrl.ok && fetchCalls === 1);
+  const refused = await worker.callSweep({ ENVIRONMENT: "preview", SWEEP_URL: "https://liteforge-duel-arena.pages.dev/api/pred/settle-sweep" });
+  ck("worker preview menolak host production",
+    refused.skipped === "preview-refuses-production" && fetchCalls === 1);
 
   const jsonRes = (o) => new Response(JSON.stringify(o),
     { status: 200, headers: { "content-type": "application/json" } });
@@ -113,6 +116,12 @@ async function main() {
   ck("persona is_bot internal + aktif + hadiah 0",
     bots.every((b) => b.is_bot === 1 && b.persona_active === 1 &&
       b.prize_amount === 0 && b.user_id === null));
+  ck("roster persona 240 identitas (cap + kombinasi cukup)",
+    src.includes("if (names.length >= 240) break;") &&
+    (src.match(/const BOT_PERSONA_FIRST = \[([\s\S]*?)\];/)[1]
+      .match(/"/g).length / 2) *
+    (src.match(/const BOT_PERSONA_SECOND = \[([\s\S]*?)\];/)[1]
+      .match(/"/g).length / 2) >= 240);
   ck("nama beragam bukan beda angka saja",
     bots.every((b) => !/\d+$/.test(b.name.replace(/\.exe$|\.gg$/, ""))) &&
     new Set(bots.map((b) => b.name.length)).size >= 5);
@@ -137,6 +146,19 @@ async function main() {
   r = await anon("pred/settle-sweep", "POST", {});
   ck("lease kedaluwarsa: retry sweep pulih", r.status === 200 && r.data.ok && !r.data.skipped,
     JSON.stringify(r.data));
+  // No-show adil: absen 10 menit (jaringan/background) belum kalah.
+  sq.prepare(`UPDATE tournament_matches SET ready_at=? WHERE status!='done'`)
+    .run(Date.now() - 10 * 60000);
+  sq.prepare(`UPDATE tournament_entries SET last_seen=? WHERE is_bot=0`)
+    .run(Date.now() - 10 * 60000);
+  clearClaim();
+  await anon("pred/settle-sweep", "POST", {});
+  ck("no-show: absen 10 menit belum kalah (tenggang 15 menit)",
+    sq.prepare(`SELECT COUNT(*) n FROM tournament_matches m
+      JOIN tournament_entries e ON e.id=m.winner_entry
+      WHERE e.is_bot=1 AND m.status='done' AND EXISTS
+        (SELECT 1 FROM tournament_entries h WHERE h.is_bot=0 AND
+          (h.id=m.entry_a OR h.id=m.entry_b))`).get().n === 0);
   // Majukan waktu match: bracket selesai sendiri lewat sweep.
   for (let i = 0; i < 12; i++) {
     sq.prepare("UPDATE tournament_matches SET ready_at=ready_at-3600000 WHERE status!='done'").run();

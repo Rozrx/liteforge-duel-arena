@@ -10,11 +10,20 @@ workers_dev = true
 crons = ["*/5 * * * *"]
 
 [vars]
+ENVIRONMENT = "production"
 SWEEP_URL = ""
 
-# Preview: cron 5 menit ke URL Pages Preview + D1 preview.
-# Isi SWEEP_URL branch preview sebelum deploy preview, mis.
-# "https://<branch-preview>.liteforge-duel-arena.pages.dev/api/pred/settle-sweep"
+# Preview: cron 5 menit ke URL Pages Preview yang binding D1-nya
+# SUDAH menunjuk liteforge-duel-arena-db-preview
+# (58e6ecae-af64-4b01-8929-a31ad219e858), BUKAN production.
+# URUTAN WAJIB (lihat PREVIEW-SETUP.md):
+# 1. Bos ganti binding D1 Preview di dashboard Cloudflare.
+# 2. Push branch preview -> Pages Preview deployment terbuat.
+# 3. Isi SWEEP_URL di bawah dengan URL deployment preview itu:
+#    "https://<deployment>.liteforge-duel-arena.pages.dev/api/pred/settle-sweep"
+#    JANGAN isi host production liteforge-duel-arena.pages.dev;
+#    worker preview menolak host itu (fail closed).
+# 4. wrangler deploy --env preview (token Workers Scripts Edit).
 [env.preview]
 name = "liteforge-cloud-automation-preview"
 
@@ -22,4 +31,5 @@ name = "liteforge-cloud-automation-preview"
 crons = ["*/5 * * * *"]
 
 [env.preview.vars]
+ENVIRONMENT = "preview"
 SWEEP_URL = ""
