@@ -15323,11 +15323,16 @@ async function tourneyGlobalBrackets(db, kind, userId, seasonStart) {
       champion: byId[t.champion_entry]
         ? personaGlobalName(byId[t.champion_entry].name, !!byId[t.champion_entry].is_bot)
         : null,
-      entries: entries.map((e) => ({ seat: e.seat,
+      entries: entries.map((e) => ({ id: e.id, seat: e.seat,
         name: personaGlobalName(e.name, !!e.is_bot),
         status: e.status, me: e.user_id === userId,
         roundReached: e.round_reached || 0 })),
-      matches: matches.map((m) => ({ round: m.round, slot: m.slot,
+      matches: matches.map((m) => ({ id: m.id, tournamentId: t.id,
+        entryA: m.entry_a, entryB: m.entry_b,
+        winnerEntry: m.winner_entry || null,
+        readyAt: m.ready_at || m.created_at,
+        finishedAt: m.finished_at || null,
+        round: m.round, slot: m.slot,
         a: byId[m.entry_a] ? personaGlobalName(byId[m.entry_a].name, !!byId[m.entry_a].is_bot) : null,
         b: byId[m.entry_b] ? personaGlobalName(byId[m.entry_b].name, !!byId[m.entry_b].is_bot) : null,
         winner: byId[m.winner_entry] ? personaGlobalName(byId[m.winner_entry].name, !!byId[m.winner_entry].is_bot) : null,
@@ -15912,7 +15917,14 @@ async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine, market
   const p2Avatar = await predDisplayAvatar(db, b.user_id, b.name,
     bDeck.profile && bDeck.profile.avatar);
   return {
-    id: tm.id, kind: tm.tourney_kind,
+    id: tm.id, matchId: tm.id, tournamentId: tm.tournament_id,
+    entryA: a.id, entryB: b.id, matchStatus: tm.status,
+    tournamentStatus: tm.tourney_status,
+    readyAt: tm.ready_at || tm.created_at,
+    finishedAt: tm.finished_at || null,
+    winnerEntry: tm.winner_entry || null,
+    bettingOpen: betting.open,
+    kind: tm.tourney_kind,
     bracketSize: tm.tourney_bracket_size || 8,
     round: tm.round, slot: tm.slot,
     p1Name: predDisplayName(a.name, !!a.is_bot), p2Name: predDisplayName(b.name, !!b.is_bot),
@@ -22191,6 +22203,18 @@ export async function onRequest(context) {
         holderBonusCurrency: holder.holderBonusCurrency,
         feePct: PRED_FEE_PCT, serverTime: Date.now(),
         champion: await championPublic(db, user),
+        /* Prediction membaca turnamen ASLI yang sama dengan tab
+           Tournament: semua kind, bracket open/running/finished
+           musim ini + musim lalu masih jalan, peserta/match/hasil
+           dari tournaments/tournament_entries/tournament_matches.
+           Bukan data manual/simulasi terpisah. */
+        tournaments: await (async () => {
+          const out = {};
+          for (const kind of Object.keys(TOURNEY_KINDS))
+            out[kind] = await tourneyGlobalBrackets(db, kind, user.id,
+              tourneySeasonStart());
+          return out;
+        })(),
         duels: await listTourneyDuels(db, user, holderInfo) });
     }
 

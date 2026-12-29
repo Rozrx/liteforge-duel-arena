@@ -16752,7 +16752,7 @@ function pdMainHTML(){
    Kontrak backend: GET /api/pred/tournament-duels -> {ok,holder,duels:[...]}
    POST /api/pred/tournament-bet {duelId,pick:'p1'|'p2',stake,currency}.
    Stake/currency ikut pola Player Duels (Gems / $AEGIS holder). */
-PRED.tourn={duels:[],holder:false,at:0,loading:false,err:"",kind:"aegis",sel:{},stake:0,_raw:"",champion:null,champSel:0,champStake:100,champBusy:false};
+PRED.tourn={duels:[],tournaments:{},holder:false,at:0,loading:false,err:"",kind:"aegis",sel:{},stake:0,_raw:"",champion:null,champSel:0,champStake:100,champBusy:false};
 function tdKind(k){k=String(k||"").toLowerCase();
  return k.indexOf("king")>=0?"king":k.indexOf("gem")>=0?"gems":k.indexOf("aegis")>=0?"aegis":(k.indexOf("zk")>=0||k.indexOf("ltc")>=0)?"zkltc":k}
 function tdKindMeta(k){return {gems:{label:"Gems",img:"assets/gems-logo.webp",cls:"gems"},
@@ -16782,7 +16782,7 @@ async function tdFetch(force){
   const r=await fetch("/api/pred/tournament-duels",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok||d.ok===false)throw new Error(d.error||"Tournament predictions unavailable");
-  T.duels=(Array.isArray(d.duels)?d.duels:[]).map(pdCleanDuel).filter(x=>String(x.status||"open").toLowerCase()==="open");T.holder=!!d.holder;T.champion=d.champion||null;T.at=Date.now();T.err="";
+  T.duels=(Array.isArray(d.duels)?d.duels:[]).map(pdCleanDuel).filter(x=>String(x.status||"open").toLowerCase()==="open");T.holder=!!d.holder;T.champion=d.champion||null;T.tournaments=d.tournaments||{};T.at=Date.now();T.err="";
   if(!T._kindTouched&&!T.duels.some(x=>tdKind(x.kind)===T.kind)){
    const first=["aegis","gems","zkltc"].find(k=>T.duels.some(x=>tdKind(x.kind)===k));
    if(first)T.kind=first}
@@ -16957,6 +16957,16 @@ async function champBet(){
   sfx("error");
  }finally{T.champBusy=false;tdFetch(true)}
 }
+function tdLiveBracketHTML(){
+ const T=PRED.tourn,g=(T.tournaments||{})[T.kind]||{},bs=Array.isArray(g.brackets)?g.brackets:[];
+ if(!bs.length)return "";
+ const rows=bs.map((b,i)=>{
+  const ms=(b.matches||[]).map(m=>`<div class="td-meta"><span>R${m.round}·${m.slot} ${esc(m.a||"TBD")} vs ${esc(m.b||"TBD")}</span><span>${m.winner?"🏆 "+esc(m.winner):esc(String(m.status||"pending").toUpperCase())}</span></div>`).join("");
+  const es=(b.entries||[]).map(e=>esc(e.name)+(e.me?" (you)":"")).join(" · ");
+  return `<div class="pm-card"><div class="td-head"><b>${tdKindMeta(T.kind).label} BRACKET ${i+1}</b><span class="td-sub">${esc(String(b.status||"").toUpperCase())} · ${b.seatsTaken||0}/${b.bracketSize||8} seats${b.champion?" · 🏆 "+esc(b.champion):""}</span></div>
+  <div class="td-meta"><span>${es||"No duelists yet"}</span></div>${ms}</div>`}).join("");
+ return `<div class="pred-sec"><b>LIVE TOURNAMENT</b><span>same bracket for every player · server</span></div>${rows}`;
+}
 function tdMainHTML(){
  tdFetch(false);
  const T=PRED.tourn,kinds=["gems","aegis","zkltc","king"];
@@ -16990,7 +17000,7 @@ function tdMainHTML(){
     <p>${T.duels.length?"No "+tdKindMeta(T.kind).label+" bracket matches right now — try another bracket above."
       :"When a tournament bracket starts, its matches appear here for predictions."}</p></div>`;
  const champ=T.kind==="king"?champCardHTML():"";
- return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${champ}${bracket}${cards}</div>`;
+ return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${champ}${tdLiveBracketHTML()}${bracket}${cards}</div>`;
 }
 /* lf-pred-anti-kedip (Bos 20 Des): render polling Prediction TIDAK membangun
    ulang DOM. Node lama dipertahankan, hanya teks/atribut yang berubah yang
