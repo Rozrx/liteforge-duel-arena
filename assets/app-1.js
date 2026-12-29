@@ -13506,6 +13506,14 @@ async function renderTournament(){
     ?`<div class="tourneyenterrow"><button class="claimbtn kingbtn tourneyenterbtn" data-tourney-match="${esc(nextMatch.matchId||"")}" data-tourney-kind="${kind}">⚔ ENTER TOURNAMENT DUEL${nextMatch.opponent?" · vs "+esc(nextMatch.opponent):""}</button></div>`
     :(t.myWaitingOpponent
       ?`<div class="tourneywaitrow">♛ You are still alive — waiting for your next opponent. The ENTER button appears here as soon as your next duel is ready.</div>`:"");
+   /* Turnamen publik global (Bos 30 Des): daftar semua bracket
+      musim ini dari server, sama untuk semua pemain, disegarkan
+      polling 5 detik yang sama. Yang pribadi hanya tanda YOU. */
+   const globalBrackets=Array.isArray(t.brackets)?t.brackets:[];
+   const globalHtml=globalBrackets.length?`<div class="tourneyglobal">
+    <p class="kingnote"><b>🌍 GLOBAL BRACKETS</b> · same for every player · live from server</p>
+    ${globalBrackets.map((b,i)=>`<p class="kingnote">Bracket ${i+1} · ${esc(String(b.status||"").toUpperCase())} · ${b.seatsTaken||0}/${b.bracketSize||8} seats${b.mine?" · <b>YOU</b>":""}${b.champion?" · 🏆 "+esc(b.champion):""}<br><span class="dim">${(b.entries||[]).map(e=>esc(e.name)+(e.me?" (you)":"")).join(" · ")||"No duelists yet"}</span></p>`).join("")}
+   </div>`:"";
    /* King Duel logo besar Bos + teks ringkas (Bos 24 Des:
       lingkari King Duel, kasih logo besar yang dikirim) */
    if(kind==="king"){
@@ -13524,7 +13532,7 @@ async function renderTournament(){
     <div class="kingprizes">${kbox("CHAMPION",0)}${kbox("RUNNER-UP",1)}${kbox("SEMIFINAL",2)}</div>
     <p class="kingnote">Eliminated: <b>+${(kg[kg.length-1]||0).toLocaleString("en-US")} Gems · +${ka[ka.length-1]||0} AEGIS</b> each · Predict champion in Prediction before start</p>
     <p class="kingnote dim">Account 24h+ · pay from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""} · no-show = loss</p>
-    ${seasonTxt}${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
+    ${seasonTxt}${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}${globalHtml}
     <div class="pvprow">
      ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="king">${nextBracket?"REGISTER NEXT BRACKET":"REGISTER"} · 0.001 zkLTC</button>`:""}
     </div></div>`;
@@ -13547,7 +13555,7 @@ async function renderTournament(){
     ${eg.length?`<p class="kingnote">Eliminated: <b>+${Number(eg[eg.length-1]).toLocaleString("en-US")} Gems</b> each · bonus Gems at every finishing position</p>`:""}
     ${kind==="gems"?`<p class="kingnote">Entry pool now: <b>${tourneyPrizeText(kind,t.prizePool||0)}</b> from ${t.humansPaid||0} paid entr${(t.humansPaid||0)===1?"y":"ies"} · prizes grow as more duelists enter</p>`:kind==="aegis"?`<p class="kingnote">Guaranteed minimum 16 / 8 / 4 AEGIS · shortfall subsidized</p>`:`<p class="kingnote">Guaranteed prizes · pay entry from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""}</p>`}
     <p class="kingnote dim">Account 24h+ · entry lost if you lose · no-show = loss</p>
-    ${seasonTxt}${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
+    ${seasonTxt}${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}${globalHtml}
     <div class="pvprow">
      ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="${kind}">${nextBracket?"ENTER NEXT BRACKET":"ENTER"} · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":"100 GEMS"}</button>`:""}
     </div></div>`;

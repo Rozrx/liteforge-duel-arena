@@ -15292,6 +15292,57 @@ async function tourneyUnclaimedPrizes(db, userId) {
   }
   return out;
 }
+/* Turnamen publik global (Bos 30 Des): SEMUA bracket musim ini
+   (open/running/finished) + bracket musim lalu yang masih jalan,
+   sama untuk semua akun dari server. Yang per-akun hanya flag
+   me/mine; identitas persona/bot tidak pernah dikirim (tanpa
+   is_bot/user_id), hadiah/kelayakan tetap divalidasi server. */
+async function tourneyGlobalBrackets(db, kind, userId, seasonStart) {
+  const rows = (await db.prepare(`SELECT * FROM tournaments
+    WHERE kind = ? AND (season_start = ? OR status IN ('open','running'))
+    ORDER BY created_at DESC LIMIT 50`).bind(kind, seasonStart).all()).results || [];
+  rows.reverse();
+  const brackets = [];
+  for (const t of rows) {
+    const entries = await tourneyEntries(db, t.id);
+    const matches = await tourneyMatches(db, t.id);
+    const byId = {}; entries.forEach((e) => { byId[e.id] = e; });
+    const humans = entries.filter((e) => !e.is_bot).length;
+    const oldest = humans ? Math.min(...entries.filter((e) => !e.is_bot)
+      .map((e) => e.created_at)) : null;
+    brackets.push({
+      id: t.id, kind, status: t.status,
+      bracketSize: tourneySize(t), seatsTaken: entries.length, humans,
+      createdAt: t.created_at, startedAt: t.started_at || null,
+      finishedAt: t.finished_at || null,
+      predictionClosesAt: t.prediction_closes_at || null,
+      fillAt: t.status === "open" && oldest &&
+          entries.length < tourneySize(t)
+        ? oldest + TOURNEY_FILL_MS : null,
+      mine: entries.some((e) => e.user_id === userId),
+      champion: byId[t.champion_entry]
+        ? personaGlobalName(byId[t.champion_entry].name, !!byId[t.champion_entry].is_bot)
+        : null,
+      entries: entries.map((e) => ({ seat: e.seat,
+        name: personaGlobalName(e.name, !!e.is_bot),
+        status: e.status, me: e.user_id === userId,
+        roundReached: e.round_reached || 0 })),
+      matches: matches.map((m) => ({ round: m.round, slot: m.slot,
+        a: byId[m.entry_a] ? personaGlobalName(byId[m.entry_a].name, !!byId[m.entry_a].is_bot) : null,
+        b: byId[m.entry_b] ? personaGlobalName(byId[m.entry_b].name, !!byId[m.entry_b].is_bot) : null,
+        winner: byId[m.winner_entry] ? personaGlobalName(byId[m.winner_entry].name, !!byId[m.winner_entry].is_bot) : null,
+        status: m.status })),
+    });
+  }
+  /* Revisi deterministik dari isi publik: sama di semua akun pada
+     data yang sama, berubah begitu slot/hasil berubah. */
+  const raw = JSON.stringify(brackets.map((b) => [b.id, b.status,
+    b.seatsTaken, b.champion,
+    b.matches.map((m) => m.winner || "")]));
+  let h = 0; for (let i = 0; i < raw.length; i++)
+    h = ((h << 5) - h + raw.charCodeAt(i)) | 0;
+  return { brackets, revision: (h >>> 0).toString(36) + "-" + brackets.length };
+}
 async function tourneyView(db, user) {
   await tourneyAdvance(db);
   const unclaimed = await tourneyUnclaimedPrizes(db, user.id);
@@ -15304,7 +15355,10 @@ async function tourneyView(db, user) {
   const out = {};
   for (const kind of Object.keys(TOURNEY_KINDS)) {
     let t = await tourneyDisplayCurrent(db, kind, user.id);
+    const global = await tourneyGlobalBrackets(db, kind, user.id, season.startsAt);
     if (!t) { out[kind] = { kind, status: "open", entries: [], matches: [],
+      public: true, brackets: global.brackets, revision: global.revision,
+      serverTime: Date.now(),
       season, weeklyEntryUsed: weeklyUsed.has(kind),
       canEnter: !weeklyUsed.has(kind),
       bracketSize: TOURNEY_KINDS[kind].size, predictionClosesAt: null,
@@ -15377,6 +15431,8 @@ async function tourneyView(db, user) {
       !(t.status === "open" && entries.length >= tourneySize(t));
     out[kind] = {
       kind, id: t.id, status: t.status,
+      public: true, brackets: global.brackets, revision: global.revision,
+      serverTime: Date.now(),
       season, weeklyEntryUsed: weeklyUsed.has(kind), canEnter,
       bracketSize: tourneySize(t),
       predictionClosesAt: t.prediction_closes_at || null,
