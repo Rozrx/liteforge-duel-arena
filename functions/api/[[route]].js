@@ -16543,8 +16543,16 @@ async function pvpRoute(db, request, route, method) {
       }
       const now = Date.now();
       const size = tourneySize(t);
-      const seatList = Array.from({ length: size },
-        (_, i) => `SELECT ${i + 1} AS n`).join(" UNION ALL ");
+      /* Kursi kosong terkecil dipilih atomik di INSERT batch yang
+         sama. JANGAN compound SELECT daftar kursi: D1 membatasi
+         compound SELECT maks 5 term, bracket 8 kursi ditolak
+         code 7500 di production (entry Mat gagal 30 Des) walau
+         sqlite lokal lolos. Rantai CASE NOT EXISTS setara persis
+         dan tanpa compound SELECT. */
+      const seatCase = "CASE " + Array.from({ length: size }, (_, i) =>
+        `WHEN NOT EXISTS (SELECT 1 FROM tournament_entries
+            WHERE tournament_id = ? AND seat = ${i + 1}) THEN ${i + 1}`)
+        .join(" ") + " END";
       const prereq = `EXISTS (SELECT 1 FROM economy WHERE user_id = ${user.id}
           AND ${kind === "gems"
             ? `gems - gems_welcome_locked >= ${spec.entry}`
@@ -16570,12 +16578,10 @@ async function pvpRoute(db, request, route, method) {
           db.prepare(`INSERT INTO tournament_entries
             (tournament_id, user_id, name, seat, is_bot, deck, status,
              created_at, last_seen)
-            SELECT ?, ?, ?,
-              (SELECT MIN(n) FROM (${seatList})
-                WHERE n NOT IN (SELECT seat FROM tournament_entries
-                  WHERE tournament_id = ?)),
+            SELECT ?, ?, ?, (${seatCase}),
               0, ?, 'waiting', ?, ? WHERE ${gate}`)
-            .bind(t.id, user.id, user.username, t.id,
+            .bind(t.id, user.id, user.username,
+              ...Array(size).fill(t.id),
               JSON.stringify({ deck: built.deck, extra: built.extra || [] }),
               now, now),
           db.prepare(`INSERT INTO tournament_weekly_entries

@@ -52,6 +52,14 @@ function makeDb() {
 }
 async function main() {
   const src = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "[[route]].js"), "utf8");
+  /* Guard D1 production (entry Mat gagal 30 Des): D1 menolak
+     compound SELECT >5 term (code 7500) walau sqlite lokal
+     menerima. Pilihan kursi entry wajib rantai CASE NOT EXISTS,
+     bukan daftar kursi UNION ALL. */
+  ck("guard D1: kursi entry tanpa compound SELECT UNION ALL",
+    !/seatList|SELECT \$\{i \+ 1\} AS n/.test(src) &&
+    /const seatCase = "CASE "/.test(src) &&
+    /WHEN NOT EXISTS \(SELECT 1 FROM tournament_entries/.test(src));
   const tmp = path.join(os.tmpdir(), "lf-route-race-kursi-test.mjs");
   fs.writeFileSync(tmp, src);
   const { onRequest } = await import("file://" + tmp + "?t=" + Date.now());
