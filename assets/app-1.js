@@ -16770,9 +16770,14 @@ function tdRoundLabel(d){const k=tdRoundKey(d.round,tdKind(d.kind)),slot=d.slot!
   ?{king1:"Upper R1",king2:"Lower R1",king3:"Upper R2",king4:"Lower R2",king5:"Upper R3",king6:"Lower R3",king7:"Upper Final",king8:"Lower Semifinal",king9:"Lower Final",king10:"Grand Final",king11:"Grand Final Reset"}
   :{king1:"Upper R1",king2:"Lower R1",king3:"Upper R2",king4:"Lower R2",king5:"Upper Final",king6:"Lower R3",king7:"Lower Final",king8:"Grand Final",king9:"Grand Final Reset"};
  return (kingLbl[k]||(k==="quarter"?"Quarterfinal":k==="semi"?"Semifinal":k==="final"?"Final":String(d.round||"Match")))+slot}
-function tdOpen(d){const st=String(d.status||"open").toLowerCase();
+function tdOpen(d){/* server sumber kebenaran keadaan pasar (Bos 30 Des) */
+ if(d.marketState)return d.marketState==="open"&&d.bettingOpen!==false&&
+  (!d.closesAt||predServerNow()<d.closesAt);
+ const st=String(d.status||"open").toLowerCase();
  if(["finished","resolved","closed","done","void","cancelled","canceled"].includes(st))return false;
  return !d.closesAt||predServerNow()<d.closesAt}
+function tdMarketState(d){return tdOpen(d)?"open":
+ (d.marketState==="finished"||d.matchState==="finished"||d.status==="done")?"finished":"locked"}
 async function tdFetch(force){
  const T=PRED.tourn;
  if(T.loading){if(force)T.needForce=true;return}
@@ -16782,9 +16787,11 @@ async function tdFetch(force){
   const r=await fetch("/api/pred/tournament-duels",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok||d.ok===false)throw new Error(d.error||"Tournament predictions unavailable");
-  T.duels=(Array.isArray(d.duels)?d.duels:[]).map(pdCleanDuel).filter(x=>String(x.status||"open").toLowerCase()==="open");T.holder=!!d.holder;T.champion=d.champion||null;T.tournaments=d.tournaments||{};T.at=Date.now();T.err="";
-  if(!T._kindTouched&&!T.duels.some(x=>tdKind(x.kind)===T.kind)){
-   const first=["aegis","gems","zkltc"].find(k=>T.duels.some(x=>tdKind(x.kind)===k));
+  /* Bos 30 Des: simpan SEMUA kartu match (terbuka/terkunci/selesai),
+     jangan buang yang terkunci/selesai sampai halaman terlihat kosong. */
+  T.duels=(Array.isArray(d.duels)?d.duels:[]).map(pdCleanDuel);T.holder=!!d.holder;T.champion=d.champion||null;T.tournaments=d.tournaments||{};T.at=Date.now();T.err="";
+  if(!T._kindTouched&&!T.duels.some(x=>tdKind(x.kind)===T.kind&&tdOpen(x))){
+   const first=["aegis","gems","zkltc","king"].find(k=>T.duels.some(x=>tdKind(x.kind)===k&&tdOpen(x)));
    if(first)T.kind=first}
  }catch(e){T.err=e.message;T.at=Date.now()}
  T.loading=false;
@@ -16816,7 +16823,9 @@ function tdStakeHTML(d){
 function tdCardHTML(d0){
  const d=pdCleanDuel(d0);
  const T=PRED.tourn,kind=tdKind(d.kind),meta=tdKindMeta(kind);
- const sel=T.sel[String(d.id)]||d.myPick||"p1",stake=T.stake,open=tdOpen(d);
+ const sel=T.sel[String(d.id)]||d.myPick||"p1",stake=T.stake,open=tdOpen(d),
+  ms=tdMarketState(d),finished=ms==="finished",locked=ms==="locked",
+  running=d.matchState==="running";
  const p1=Number(d.poolP1)||0,p2=Number(d.poolP2)||0;
  const y=p1+p2>0?Math.max(1,Math.min(99,Math.round(p1/(p1+p2)*100))):50;
  const unit=d.poolUnit||meta.label;
@@ -16824,8 +16833,8 @@ function tdCardHTML(d0){
    <span class="td-pinfo"><b>${esc(name||"TBD")}</b><small>${rp!=null?Number(rp).toLocaleString("en-US")+" RP":"Ranked"}</small></span></div>`;
  return `<div class="pm-card td-card">
   <div class="td-head"><span class="td-badge ${meta.cls}"><img src="${meta.img}" alt="">${meta.label}</span>
-   <b>${esc(tdRoundLabel(d))}</b><span class="td-sub">${open?"Winner advances":esc(String(d.status||"Closed"))}</span>
-   <span class="lm-timer">${open&&d.closesAt?`<span data-countdown="${d.closesAt}" data-lockat="${d.closesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,d.closesAt-predServerNow()))}</span>`:open?"OPEN":"CLOSED"}</span></div>
+   <b>${esc(tdRoundLabel(d))}</b><span class="td-sub">${finished?"🏆 "+esc(d.winnerName||"Winner")+" won":open?(running?"● Live · prediction open":"Winner advances"):running?"● Live · prediction locked":"Prediction locked"}</span>
+   <span class="lm-timer">${open&&d.closesAt?`<span data-countdown="${d.closesAt}" data-lockat="${d.closesAt}" data-cd-short="1">${fmtCountdown(Math.max(0,d.closesAt-predServerNow()))}</span>`:open?"OPEN":finished?"FINISHED":"🔒 LOCKED"}</span></div>
   <div class="td-versus">${player(d.p1Name,d.p1Rp,false,d.p1Avatar)}<div class="pd-vs">VS</div>${player(d.p2Name,d.p2Rp,true,d.p2Avatar)}</div>
   <span class="lm-poolbar2"><i data-lf-style="width:${y}%"></i></span>
   <div class="lm-yn">
@@ -16833,10 +16842,12 @@ function tdCardHTML(d0){
    <button type="button" class="n ${sel==="p2"?"sel":""}" ${!open||d.myPick?"disabled":""} data-lf-onclick="h210" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id),"p2"]))}">NO · ${esc(d.p2Name||"P2")} ${100-y}%</button>
   </div>
   <div class="td-meta"><span>Prediction pool <b>${(p1+p2).toLocaleString("en-US")} ${esc(unit)}</b> · ${((d.pool||{}).bettors||0)} predictors</span><span>${d.entryLabel?"Entry "+esc(d.entryLabel):""}</span></div>
-  ${d.myPick?`<div class="pm-position">Your position: <b>${esc(d.myPick==="p1"?d.p1Name:d.p2Name)}</b>${d.myStake?" "+curAmt(d.myCurrency==="aegis"?"aegis":"gems",d.myStake):""} · ${open?"open":esc(String(d.status||"closed"))}</div>`
+  ${d.myPick?`<div class="pm-position">Your position: <b>${esc(d.myPick==="p1"?d.p1Name:d.p2Name)}</b>${d.myStake?" "+curAmt(d.myCurrency==="aegis"?"aegis":"gems",d.myStake):""} · ${finished?(d.myPayout!=null?"payout "+curAmt(d.myCurrency==="aegis"?"aegis":"gems",d.myPayout):"finished"):open?"open":"🔒 locked"}</div>`
+   :d.isParticipant?`<div class="pm-position">Your match — you cannot predict your own match.</div>`
    :open?`${tdStakeHTML(d)}
    <button class="pm-cta" data-pred-cta data-cta-amt="1" data-cta-label="Place prediction · ${esc(sel==="p1"?d.p1Name:d.p2Name)}" ${!predStakeValid(false,T.holder,stake)||(predCur(T.holder)==="aegis"?S.token:S.gems)<stake?"disabled":""} data-lf-onclick="h211" data-lf-args-click="${encodeURIComponent(JSON.stringify(["t:"+String(d.id)]))}">${predStakeValid(false,T.holder,stake)?"Place prediction · "+esc(sel==="p1"?d.p1Name:d.p2Name)+" · "+curAmt(predCur(T.holder),stake):"Enter amount first"}</button>`
-   :`<div class="pm-position">Betting closed for this match.</div>`}
+   :finished?`<div class="pm-position">Finished — 🏆 ${esc(d.winnerName||"Winner")} won this match.</div>`
+   :`<div class="pm-position">🔒 Prediction locked — this match is already underway.</div>`}
  </div>`;
 }
 
@@ -16970,7 +16981,7 @@ function tdLiveBracketHTML(){
 function tdMainHTML(){
  tdFetch(false);
  const T=PRED.tourn,kinds=["gems","aegis","zkltc","king"];
- const counts={};kinds.forEach(k=>counts[k]=T.duels.filter(d=>tdKind(d.kind)===k).length);
+ const counts={};kinds.forEach(k=>counts[k]=T.duels.filter(d=>tdKind(d.kind)===k&&tdOpen(d)).length);
  const liveKinds=kinds.filter(k=>counts[k]>0).length;
  const head=`<div class="pred-sec"><b>TOURNAMENT PREDICTIONS</b><span>${liveKinds?"● "+liveKinds+" bracket"+(liveKinds===1?"":"s")+" live":"Bracket duels"}</span></div>`;
  const types=`<div class="td-types">${kinds.map(k=>{const m=tdKindMeta(k);
@@ -16981,8 +16992,9 @@ function tdMainHTML(){
  if(!T.at)
   return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}
    <div class="pm-card pred-empty"><h3>Loading tournament matches…</h3><p>Checking the bracket server.</p></div></div>`;
+ const msRank=d=>({open:0,locked:1,finished:2}[tdMarketState(d)]);
  const list=T.duels.filter(d=>tdKind(d.kind)===T.kind)
-   .sort((a,b)=>(tdOpen(b)-tdOpen(a))||({r16:0,quarter:1,semi:2,final:3}[tdRoundKey(a.round,T.kind)]??4)-({r16:0,quarter:1,semi:2,final:3}[tdRoundKey(b.round,T.kind)]??4)
+   .sort((a,b)=>(msRank(a)-msRank(b))||({r16:0,quarter:1,semi:2,final:3}[tdRoundKey(a.round,T.kind)]??4)-({r16:0,quarter:1,semi:2,final:3}[tdRoundKey(b.round,T.kind)]??4)
      ||(Number(a.slot)||0)-(Number(b.slot)||0)||(a.closesAt||0)-(b.closesAt||0));
  let bracket="";
  if(list.length){
@@ -16995,10 +17007,28 @@ function tdMainHTML(){
    <div class="td-steps">${step("quarter","QUARTER")}<span class="td-arrow">›</span>${step("semi","SEMI")}<span class="td-arrow">›</span>${step("final","FINAL")}<span class="td-arrow">›</span>
     <div class="td-step champ"><b>♛ CHAMPION</b><span>${fin&&fin.entryLabel?"Entry "+esc(fin.entryLabel):"Takes pool"}</span></div></div></div>`;
  }
- const cards=list.length?list.map(tdCardHTML).join("")
-  :`<div class="pm-card pred-empty"><h3>No tournament matches open for prediction yet</h3>
-    <p>${T.duels.length?"No "+tdKindMeta(T.kind).label+" bracket matches right now — try another bracket above."
+ /* Bos 30 Des: pesan kosong menjelaskan sebabnya — belum ada
+    match, bracket masih mengisi kursi, semua pasar terkunci,
+    atau semua match sudah selesai. Kartu terkunci/selesai tetap
+    tampil di bawah pemberitahuan ini. */
+ const openN=list.filter(tdOpen).length,
+  lockedN=list.filter(d=>tdMarketState(d)==="locked").length,
+  finN=list.filter(d=>tdMarketState(d)==="finished").length,
+  brackets=((T.tournaments||{})[T.kind]||{}).brackets||[],
+  filling=brackets.some(b=>b.status==="open"),
+  otherOpen=kinds.some(k=>k!==T.kind&&counts[k]>0),
+  kindLbl=tdKindMeta(T.kind).label;
+ const notice=openN?""
+  :list.length&&lockedN?`<div class="pm-card pred-empty"><h3>No ${kindLbl} matches open for prediction</h3>
+    <p>${lockedN} match${lockedN===1?" is":"es are"} already underway and prediction is locked${finN?" · "+finN+" finished":""}. New matches open here when the next round is ready${otherOpen?" — or try another bracket above":""}.</p></div>`
+  :list.length?`<div class="pm-card pred-empty"><h3>All ${kindLbl} matches finished</h3>
+    <p>Every match in this bracket is done — results are below. New matches open here when the next bracket starts${otherOpen?" — or try another bracket above":""}.</p></div>`
+  :filling?`<div class="pm-card pred-empty"><h3>${kindLbl} bracket is filling</h3>
+    <p>Seats are still being filled, so there are no matches to predict yet. Matches appear here as soon as the bracket starts${otherOpen?" — or try another bracket above":""}.</p></div>`
+  :`<div class="pm-card pred-empty"><h3>No ${kindLbl} tournament matches yet</h3>
+    <p>${otherOpen?"No "+kindLbl+" matches right now — another bracket above has matches open for prediction."
       :"When a tournament bracket starts, its matches appear here for predictions."}</p></div>`;
+ const cards=notice+list.map(tdCardHTML).join("");
  const champ=T.kind==="king"?champCardHTML():"";
  return `<div class="pm-main td-list" data-lf-style="display:block">${head}${types}${champ}${tdLiveBracketHTML()}${bracket}${cards}</div>`;
 }

@@ -209,8 +209,9 @@ async function main() {
   const tm2 = sq.prepare("SELECT * FROM tournament_matches WHERE id = ?")
     .get(slot2.id);
   const done2 = (r.data.duels || []).find((d) => d.id === slot2.id);
-  ck("slot2 done disembunyikan dari daftar aktif (Bos 23 Des 19:44)",
-    tm2.status === "done" && !done2,
+  ck("slot2 done tampil selesai + pemenang, pasar tertutup (Bos 30 Des)",
+    tm2.status === "done" && done2 && done2.marketState === "finished" &&
+    done2.bettingOpen === false && !!done2.winnerName,
     JSON.stringify(r.data.duels).slice(0, 240));
   const p1Won = tm2.winner_entry === tm2.entry_a;
   ck("settle menang dapat reward pool lawan+seed, kalah hangus",
@@ -235,8 +236,8 @@ async function main() {
     WHERE id = ?`).run(slot4.id);
   r = await G("pred/tournament-duels", "GET");
   const done4 = (r.data.duels || []).find((d) => d.id === slot4.id);
-  ck("slot4 done disembunyikan, AEGIS settle lawan seed terbatas",
-    !done4 && tokenOf("pt_gina") !== 200,
+  ck("slot4 done tampil selesai, AEGIS settle lawan seed terbatas",
+    done4 && done4.marketState === "finished" && tokenOf("pt_gina") !== 200,
     `token=${tokenOf("pt_gina")} ` + JSON.stringify(r.data.duels).slice(0, 200));
 
   /* --- sweep Activity: match ditandai done tanpa settle (crash),

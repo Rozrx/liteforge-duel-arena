@@ -66,7 +66,7 @@ async function main(){
  const tm2=sq.prepare("SELECT * FROM tournament_matches WHERE id=?").get(duel.id);
  const shown=r.data.tournaments.gems.brackets[0].matches.find(m=>m.id===duel.id);
  ck("hasil match asli tampil di bracket prediction",tm2.status==="done"&&shown.winnerEntry===tm2.winner_entry&&!!shown.winner,JSON.stringify(shown));
- ck("duel selesai keluar daftar bet aktif",!r.data.duels.some(d=>d.id===duel.id));
+ ck("duel selesai tampil hasil, pasar tertutup",(()=>{const d=r.data.duels.find(x=>x.id===duel.id);return d&&d.marketState==="finished"&&d.bettingOpen===false&&!!d.winnerName})());
  const balD=gems("pd1"),balE=gems("pe1");
  const pos=sq.prepare("SELECT status,payout_gems FROM pred_positions WHERE market_id=? ORDER BY user_id").all("tourneyduel-"+duel.id);
  ck("posisi settle dari hasil server",pos.length===2&&pos.every(p=>p.status==="settled"),JSON.stringify(pos));

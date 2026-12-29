@@ -15700,8 +15700,10 @@ async function championBetContext(db, user, tournamentId, entryId, stakeMicro) {
      sweep di GET pred/tournament-duels dan Activity. Hadiah/entry
      Tournament dan RP/reward duel tidak diubah sama sekali. */
 const PRED_TOURNEY_PENDING_MS = 120000;
-/* lf-pred-natural-23des: duel selesai tidak tampil lagi di
-   daftar aktif Prediction; riwayatnya tetap di Activity. */
+/* Bos 30 Des (menggantikan lf-pred-natural-23des): match pending/
+   running yang jendela prediksinya masih terbuka bisa dipredict;
+   sesudah jendela terkunci kartu tampil terkunci tanpa taruhan
+   baru; match selesai tampil hasil/pemenangnya saja. */
 function tourneyDuelMarketId(tmId) { return "tourneyduel-" + tmId; }
 function tourneyPersonaDelayMs(tm) {
   return 45000 + tm.round * 30000 + tm.slot * 12000;
@@ -15897,9 +15899,18 @@ function tourneyEntryLabel(kind) {
 async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine, market) {
   const { tm, a, b } = ctx;
   const marketId = tourneyDuelMarketId(tm.id);
-  if (!market) market = await ensureTourneyDuelMarket(db, ctx);
+  /* market === false: match terkunci/selesai yang belum pernah
+     punya pasar — jangan buat market/seed baru hanya untuk tampil,
+     pool-nya memang kosong. market undefined = jalur bet, buat. */
+  if (market === undefined) market = await ensureTourneyDuelMarket(db, ctx);
   if (!pool) pool = await marketPools(db, marketId);
-  if (pool.houseGemsTotal == null) applyPredHouseSeed(pool, market);
+  if (market && pool.houseGemsTotal == null) applyPredHouseSeed(pool, market);
+  if (!market && pool.houseGemsTotal == null) {
+    pool.houseGemsYes = 0; pool.houseGemsNo = 0;
+    pool.houseAegisYes = 0; pool.houseAegisNo = 0;
+    pool.houseGemsTotal = 0; pool.houseAegisTotal = 0;
+    pool.personaBettors = 0;
+  }
   if (mine === undefined) {
     mine = userId ? await db.prepare(
       "SELECT * FROM pred_positions WHERE user_id = ? AND market_id = ?")
@@ -15924,6 +15935,16 @@ async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine, market
     finishedAt: tm.finished_at || null,
     winnerEntry: tm.winner_entry || null,
     bettingOpen: betting.open,
+    /* Bos 30 Des: kartu match tampil di semua keadaan pasar.
+       matchState = keadaan pertandingan asli (pending/running/
+       finished), marketState = keadaan pasar prediksi (open/
+       locked/finished) + alasan kunci dari server. */
+    matchState: tm.status === "done" ? "finished"
+      : tm.status === "active" ? "running" : "pending",
+    marketState: betting.open ? "open"
+      : betting.reason === "finished" || tm.status === "done"
+        ? "finished" : "locked",
+    lockReason: betting.open ? null : betting.reason,
     kind: tm.tourney_kind,
     bracketSize: tm.tourney_bracket_size || 8,
     round: tm.round, slot: tm.slot,
@@ -15954,20 +15975,37 @@ async function tourneyDuelPublic(db, ctx, userId, holderInfo, pool, mine, market
   };
 }
 async function listTourneyDuels(db, user, holderInfo) {
-  const rows = await db.prepare(`SELECT tm.id AS tm_id
+  /* Bos 30 Des: SEMUA match asli musim ini (pending/running/done)
+     tampil sebagai kartu — yang jendela prediksinya masih terbuka
+     bisa dipredict, yang terkunci tampil terkunci, yang selesai
+     tampil hasil/pemenangnya. Dulu yang terkunci/selesai dibuang
+     dari daftar sehingga halaman kosong padahal bracket jalan.
+     Bracket musim lalu yang masih running ikut; bracket selesai
+     musim lalu tidak membanjiri daftar. Market hanya dibuat untuk
+     pasar yang benar-benar terbuka. */
+  const rows = await db.prepare(`SELECT tm.id AS tm_id,
+      t.created_at AS t_created
     FROM tournament_matches tm
     JOIN tournaments t ON t.id = tm.tournament_id
     WHERE tm.entry_a IS NOT NULL AND tm.entry_b IS NOT NULL
-      AND t.status = 'running' AND tm.status != 'done'
-    ORDER BY t.created_at, tm.round, tm.slot LIMIT 40`).all();
+      AND (t.season_start = ? OR t.status = 'running')
+    ORDER BY t.created_at DESC, tm.round, tm.slot LIMIT 160`)
+    .bind(tourneySeasonStart()).all();
   const ctxs = [];
   for (const r of rows.results || []) {
     const ctx = await tourneyDuelContext(db, r.tm_id);
     if (!ctx) continue;
-    if (!tourneyDuelBettingState(ctx).open) continue;
-    ctx.market = await ensureTourneyDuelMarket(db, ctx);
+    if (tourneyDuelBettingState(ctx).open)
+      ctx.market = await ensureTourneyDuelMarket(db, ctx);
+    else
+      ctx.market = await db.prepare(
+        "SELECT * FROM pred_markets WHERE id = ?")
+        .bind(tourneyDuelMarketId(ctx.tm.id)).first() || false;
+    ctx.tCreated = r.t_created;
     ctxs.push(ctx);
   }
+  ctxs.sort((x, y) => x.tCreated - y.tCreated ||
+    x.tm.round - y.tm.round || x.tm.slot - y.tm.slot);
   const marketIds = ctxs.map((c) => tourneyDuelMarketId(c.tm.id));
   const pools = await marketPoolsBatch(db, marketIds);
   const mineByMarket = {};
@@ -22358,7 +22396,12 @@ export async function onRequest(context) {
         return json({ error: betting.reason === "finished" ||
             ctx.tm.status === "done"
           ? "This tournament duel already finished."
-          : "Betting is closed — this tournament duel is already underway." }, 409);
+          : "Prediction locked — this tournament match is already underway.",
+          code: betting.reason === "finished" || ctx.tm.status === "done"
+            ? "match_finished" : "market_locked",
+          marketState: betting.reason === "finished" ||
+            ctx.tm.status === "done" ? "finished" : "locked",
+          lockReason: betting.reason }, 409);
       const market = await ensureTourneyDuelMarket(db, ctx);
       if (!market || market.status !== "open")
         return json({ error: "Betting is closed — this tournament duel is already underway." }, 409);
@@ -22393,7 +22436,12 @@ export async function onRequest(context) {
         return json({ error: betting.reason === "finished" ||
             ctx.tm.status === "done"
           ? "This tournament duel already finished."
-          : "Betting is closed — this tournament duel is already underway." }, 409);
+          : "Prediction locked — this tournament match is already underway.",
+          code: betting.reason === "finished" || ctx.tm.status === "done"
+            ? "match_finished" : "market_locked",
+          marketState: betting.reason === "finished" ||
+            ctx.tm.status === "done" ? "finished" : "locked",
+          lockReason: betting.reason }, 409);
       const snap = predBonusSnapshot(holderInfo, Date.now());
       if (aegisStake && (await predOpenAegisStake(db, user.id)) + stake >
           PRED_OPEN_AEGIS_CAP)

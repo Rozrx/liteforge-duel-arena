@@ -151,14 +151,20 @@ async function main() {
 
   r = await viewer("pred/tournament-duels", "GET");
   const tduels = r.data.duels || [];
-  ck("Tournament hanya match open tampil, done disembunyikan",
-    r.status === 200 && tduels.length === 1 && tduels[0].id === openTm &&
-    tduels[0].status === "open", JSON.stringify(r.data).slice(0, 400));
+  /* Bos 30 Des: match done tampil hasil/pemenang, pasar tertutup. */
+  const openDuel = tduels.find((d) => d.id === openTm);
+  const doneDuel = tduels.find((d) => d.id !== openTm);
+  ck("Tournament match open + done tampil hasil (Bos 30 Des)",
+    r.status === 200 && tduels.length === 2 && openDuel &&
+    openDuel.status === "open" && openDuel.marketState === "open" &&
+    doneDuel && doneDuel.marketState === "finished" &&
+    doneDuel.bettingOpen === false && !!doneDuel.winnerName,
+    JSON.stringify(r.data).slice(0, 400));
   ck("tim_a/tim_b tampil yui.moon/seoyeon + avatar",
-    tduels[0] && tduels[0].p1Name === "yui.moon" &&
-    tduels[0].p2Name === "seoyeon" &&
-    !!tduels[0].p1Avatar && !!tduels[0].p2Avatar,
-    JSON.stringify(tduels[0]).slice(0, 300));
+    openDuel && openDuel.p1Name === "yui.moon" &&
+    openDuel.p2Name === "seoyeon" &&
+    !!openDuel.p1Avatar && !!openDuel.p2Avatar,
+    JSON.stringify(openDuel).slice(0, 300));
   ck("tidak ada nama tes di respons Tournament",
     !BAD.test(JSON.stringify(r.data)), JSON.stringify(r.data).slice(0, 300));
 
