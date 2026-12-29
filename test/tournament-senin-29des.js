@@ -78,9 +78,21 @@ async function main() {
   const tRow = sq.prepare("SELECT * FROM tournaments WHERE id=?").get(wk.tournament_id);
   ck("bracket berpenanda musim", tRow.season_start === season.startsAt);
 
-  sq.prepare("UPDATE tournament_entries SET created_at = created_at - 121000 WHERE user_id=?").run(uid);
+  /* Timer menunggu 60 detik (Bos 29 Des): 59 detik belum terisi,
+     fillAt tepat entry pertama + 60000; 61 detik terisi. */
+  sq.prepare("UPDATE tournament_entries SET created_at = ? WHERE user_id=?")
+    .run(Date.now() - 59000, uid);
   T = await state();
-  ck("kursi kosong terisi sesudah 2 menit, bracket jalan",
+  const firstAt = sq.prepare(
+    "SELECT created_at FROM tournament_entries WHERE user_id=?").get(uid).created_at;
+  ck("59 detik kursi kosong belum terisi",
+    T.gems.status === "open" && T.gems.seatsTaken === 1,
+    T.gems.status + " " + T.gems.seatsTaken);
+  ck("fillAt = entry pertama + 60 detik", T.gems.fillAt === firstAt + 60000,
+    String(T.gems.fillAt - firstAt));
+  sq.prepare("UPDATE tournament_entries SET created_at = created_at - 2000 WHERE user_id=?").run(uid);
+  T = await state();
+  ck("kursi kosong terisi sesudah 60 detik, bracket jalan",
     T.gems.status === "running" && T.gems.seatsTaken === 8,
     T.gems.status + " " + T.gems.seatsTaken);
   ck("nama peserta tanpa kata bot",

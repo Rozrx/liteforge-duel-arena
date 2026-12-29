@@ -14558,7 +14558,7 @@ async function pvpDuelPublic(db, match, userId) {
      20 burn/60 treasury/20 holder, hadiah juara 40% pool /
      runner-up 20% / semifinalis 10% masing-masing
      (8 manusia = 16/8/4, fee 8). Akun <24 jam dilarang.
-   Antre >2 menit: kursi kosong diisi challenger (bot roster
+   Antre >60 detik: kursi kosong diisi challenger (bot roster
    Casual) supaya bracket tetap jalan. Challenger tidak pernah
    mengambil hadiah: tier hadiah turun ke manusia peringkat
    tertinggi berikutnya, sisa tier bergabung ke manusia teratas
@@ -14567,7 +14567,7 @@ async function pvpDuelPublic(db, match, userId) {
    (pemain sibuk duel lain / tidak terlihat) = kalah walkover;
    di dalam duel berlaku timer giliran PvP biasa (timeout =
    forfeit). Entry hilang bila kalah. */
-const TOURNEY_FILL_MS = 120000;
+const TOURNEY_FILL_MS = 60000; // Bos 29 Des: timer menunggu 60 detik sejak pemain pertama masuk
 const TOURNEY_READY_MS = 300000;
 const TOURNEY_KINDS = {
   gems: { entry: 100, field: "gems", label: "Gems", size: 8 },

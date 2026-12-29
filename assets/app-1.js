@@ -13454,7 +13454,7 @@ async function renderTournament(){
    const rounds=bracket;
    const weeklyUsed=!!t.weeklyEntryUsed;
    const canEnter=!weeklyUsed&&!t.myEntry&&(t.status==="open"||t.status==="finished");
-   const seasonTxt=`<p class="kingnote">Weekly season · opens Monday 00:00 UTC · resets Monday 00:00 UTC · one entry per tournament each week · brackets reopen through the week · ${kind==="zkltc"?"empty seats fill right away":"empty seats fill after 2 minutes"} so brackets keep moving.</p>`+(weeklyUsed&&!t.myEntry?`<p class="kingnote">Weekly entry used — the next entry opens Monday 00:00 UTC.</p>`:"");
+   const seasonTxt=`<p class="kingnote">Weekly season · opens Monday 00:00 UTC · resets Monday 00:00 UTC · one entry per tournament each week · brackets reopen through the week · ${kind==="zkltc"?"empty seats fill right away":"empty seats fill after 60 seconds"} so brackets keep moving.</p>`+(weeklyUsed&&!t.myEntry?`<p class="kingnote">Weekly entry used — the next entry opens Monday 00:00 UTC.</p>`:"");
    /* Bos 23 Des 23:46: claim/prize hanya pemenang manusia
       champion/runner/semifinalis. Persona menang tidak dibayar
       dan tidak ada tampilan claim; kalah quarter juga tidak. */
@@ -13618,7 +13618,7 @@ async function tourneyEnter(kind){
   }
   if(!d)throw lastErr||new Error("Entry verification pending — tap ENTER again, do not pay again");
   try{localStorage.removeItem(pendingKey)}catch(e){}
-  toast((kind==="king"?"King Duel registration":"Tournament seat")+" #"+d.seat+" secured — bracket fills, duelists take empty seats after 2 minutes.");
+  toast((kind==="king"?"King Duel registration":"Tournament seat")+" #"+d.seat+" secured — bracket fills, duelists take empty seats after 60 seconds.");
   if(typeof lfRefreshEcon==="function")lfRefreshEcon();
   await renderTournament();
  }catch(e){toast(e.message,6000);sfx("error")}
