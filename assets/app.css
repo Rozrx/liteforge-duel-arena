@@ -17178,3 +17178,37 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
 @media(min-width:768px) and (max-width:1023px){
  #scr-home .hAnav{padding-top:30px}
 }
+
+/* lf-pred-ui-rapi-30des (Bos 30 Des 03:47): Prediction turnamen rapi.
+   Kartu OPEN menonjol, LOCKED/FINISHED ringkas, pemenang jelas,
+   pemberitahuan satu strip, bracket global terlipat. UI saja. */
+#scr-predict .td-card{padding:10px 11px;margin-bottom:8px}
+#scr-predict .td-card.td-finished{opacity:.92}
+#scr-predict .td-head{flex-wrap:nowrap}
+#scr-predict .td-head>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#scr-predict .td-pill{margin-left:auto;flex:none;white-space:nowrap;font-size:9.5px;font-weight:900;letter-spacing:.6px;padding:4px 8px;border-radius:999px;border:1px solid;font-variant-numeric:tabular-nums}
+#scr-predict .td-pill.open{color:#52ffa5;background:rgba(47,191,113,.14);border-color:rgba(80,255,170,.5)}
+#scr-predict .td-pill.lock{color:#ffb3ba;background:rgba(230,72,77,.12);border-color:rgba(255,120,145,.45)}
+#scr-predict .td-pill.fin{color:#ffd84d;background:rgba(255,190,40,.12);border-color:rgba(255,210,80,.45)}
+#scr-predict .td-versus{margin:8px 0 6px}
+#scr-predict .td-player.win .td-pinfo b{color:#ffe083}
+#scr-predict .td-player.win .pd-ava{box-shadow:0 0 0 2px rgba(255,210,80,.75)}
+#scr-predict .td-player.lose{opacity:.55}
+#scr-predict .td-picklbl{font-size:10px;font-weight:900;letter-spacing:1px;color:#9fc3ff;margin:4px 0 6px;text-align:center}
+#scr-predict .td-pool .lm-poolbar2{margin:4px 0 5px}
+#scr-predict .td-poolrow{display:flex;justify-content:space-between;gap:8px;color:#8fa2c9;font-size:10px;margin-top:5px}
+#scr-predict .td-poolrow b{color:#dbe7ff}
+#scr-predict .td-poolrow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-predict .td-poolrow.dim{justify-content:center;color:#7787ad}
+#scr-predict .td-note{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:11.5px;font-weight:700;line-height:1.45;color:#dbe7ff;background:rgba(20,30,70,.5);border:1px solid rgba(120,140,255,.32)}
+#scr-predict .td-note.win{background:rgba(47,191,113,.13);border-color:rgba(80,255,170,.5);color:#b9f2d4}
+#scr-predict .td-note.lose{background:rgba(230,72,77,.1);border-color:rgba(255,120,145,.42);color:#ffc9cb}
+#scr-predict .td-notice{margin-bottom:8px;padding:9px 11px;border-radius:12px;font-size:11.5px;font-weight:700;line-height:1.5;color:#cfe0ff;background:linear-gradient(165deg,rgba(35,16,72,.75),rgba(6,3,20,.85));border:1px solid rgba(145,120,255,.4)}
+#scr-predict .td-sec{margin-top:10px}
+#scr-predict .td-live{padding:9px 11px;margin-bottom:8px}
+#scr-predict .td-live summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none}
+#scr-predict .td-live summary::-webkit-details-marker{display:none}
+#scr-predict .td-live summary b{font-size:11px;letter-spacing:1px;color:#ffd84d;white-space:nowrap}
+#scr-predict .td-live summary span{font-size:10px;color:#9fc3ff;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-predict .td-live summary::after{content:"▾";color:#ffd84d;font-weight:900;flex:none}
+#scr-predict .td-live[open] summary::after{content:"▴"}
