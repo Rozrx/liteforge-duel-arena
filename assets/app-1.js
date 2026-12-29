@@ -13452,7 +13452,9 @@ async function renderTournament(){
     <div class="tbchamp"><b>🏆 CHAMPION</b><span>${esc(t.champion||"Waiting Final")}</span></div>
    </div>`:"";
    const rounds=bracket;
-   const canEnter=!t.myEntry&&(t.status==="open"||t.status==="finished");
+   const weeklyUsed=!!t.weeklyEntryUsed;
+   const canEnter=!weeklyUsed&&!t.myEntry&&(t.status==="open"||t.status==="finished");
+   const seasonTxt=`<p class="kingnote">Weekly season · opens Monday 00:00 UTC · resets Monday 00:00 UTC · one entry per tournament each week · brackets reopen through the week · ${kind==="zkltc"?"empty seats fill right away":"empty seats fill after 2 minutes"} so brackets keep moving.</p>`+(weeklyUsed&&!t.myEntry?`<p class="kingnote">Weekly entry used — the next entry opens Monday 00:00 UTC.</p>`:"");
    /* Bos 23 Des 23:46: claim/prize hanya pemenang manusia
       champion/runner/semifinalis. Persona menang tidak dibayar
       dan tidak ada tampilan claim; kalah quarter juga tidak. */
@@ -13501,7 +13503,7 @@ async function renderTournament(){
     <div class="kingprizes">${kbox("CHAMPION",0)}${kbox("RUNNER-UP",1)}${kbox("SEMIFINAL",2)}</div>
     <p class="kingnote">Eliminated: <b>+${(kg[kg.length-1]||0).toLocaleString("en-US")} Gems · +${ka[ka.length-1]||0} AEGIS</b> each · Predict champion in Prediction before start</p>
     <p class="kingnote dim">Account 24h+ · pay from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""} · no-show = loss</p>
-    ${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
+    ${seasonTxt}${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="king">REGISTER · 0.001 zkLTC</button>`:""}
     </div></div>`;
@@ -13521,10 +13523,10 @@ async function renderTournament(){
      </div>
     </div>
     <div class="kingprizes">${pbox("CHAMPION",0)}${pbox("RUNNER-UP",1)}${pbox("SEMIFINAL",2)}</div>
-    ${eg.length?`<p class="kingnote">Eliminated: <b>+${Number(eg[eg.length-1]).toLocaleString("en-US")} Gems</b> each · bonus Gems all human positions</p>`:""}
-    ${kind==="gems"?`<p class="kingnote">Entry pool now: <b>${tourneyPrizeText(kind,t.prizePool||0)}</b> from ${t.humansPaid||0} paid human${(t.humansPaid||0)===1?"":"s"} · prizes grow as more humans enter</p>`:kind==="aegis"?`<p class="kingnote">Guaranteed minimum 16 / 8 / 4 AEGIS · shortfall subsidized</p>`:`<p class="kingnote">Guaranteed prizes · pay entry from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""}</p>`}
+    ${eg.length?`<p class="kingnote">Eliminated: <b>+${Number(eg[eg.length-1]).toLocaleString("en-US")} Gems</b> each · bonus Gems at every finishing position</p>`:""}
+    ${kind==="gems"?`<p class="kingnote">Entry pool now: <b>${tourneyPrizeText(kind,t.prizePool||0)}</b> from ${t.humansPaid||0} paid entr${(t.humansPaid||0)===1?"y":"ies"} · prizes grow as more duelists enter</p>`:kind==="aegis"?`<p class="kingnote">Guaranteed minimum 16 / 8 / 4 AEGIS · shortfall subsidized</p>`:`<p class="kingnote">Guaranteed prizes · pay entry from wallet${(S.zkltcBalance||0)>0?" · prize balance "+S.zkltcBalance+" zkLTC usable":""}</p>`}
     <p class="kingnote dim">Account 24h+ · entry lost if you lose · no-show = loss</p>
-    ${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
+    ${seasonTxt}${claimRow}${enterRow}${rounds}${myTxt}${fillTxt}
     <div class="pvprow">
      ${canEnter?`<button class="claimbtn kingbtn" data-tourney-enter="${kind}">ENTER · ${kind==="aegis"?"5 AEGIS":kind==="zkltc"?"0.0001 zkLTC":"100 GEMS"}</button>`:""}
     </div></div>`;

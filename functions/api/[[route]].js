@@ -4292,6 +4292,56 @@ const MIGRATIONS = [
        AND (SELECT COUNT(*) FROM tournament_entries
             WHERE tournament_id = tournaments.id) <= 8`,
   ]},
+  { version: 55, statements: [
+    // lf-turnamen-senin-29des (Bos 29 Des): semua Tournament
+    // musim mingguan buka Senin 00:00 UTC, reset Senin berikut.
+    // Bracket boleh berulang selama seminggu; jatah entry satu
+    // kali per pemain per jenis per musim dijaga PK tabel ini.
+    // Aditif saja: bracket lama season_start NULL tetap selesai
+    // lewat tourneyAdvance, hadiah lama tidak disentuh.
+    `ALTER TABLE tournaments ADD COLUMN season_start INTEGER`,
+    `CREATE TABLE IF NOT EXISTS tournament_weekly_entries (
+      season_start INTEGER NOT NULL, kind TEXT NOT NULL,
+      user_id INTEGER NOT NULL, tournament_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (season_start, kind, user_id))`,
+    `CREATE INDEX IF NOT EXISTS idx_tourney_weekly_user
+     ON tournament_weekly_entries (user_id, season_start)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_tourney_one_open_season
+     ON tournaments (kind, season_start)
+     WHERE status = 'open' AND season_start IS NOT NULL`,
+    // Masa peralihan: entry minggu berjalan sebelum fitur ini
+    // dipasang tetap menghabiskan jatah minggu ini, dan bracket
+    // aktif terbaru minggu ini menjadi bracket musim ini supaya
+    // pemain berikutnya masuk bracket yang sama, bukan paralel.
+    `INSERT OR IGNORE INTO tournament_weekly_entries
+       (season_start, kind, user_id, tournament_id, created_at)
+     SELECT CAST(strftime('%s', date('now',
+        '-' || ((CAST(strftime('%w','now') AS INTEGER) + 6) % 7)
+        || ' days') || ' 00:00:00') AS INTEGER) * 1000, t.kind, e.user_id, e.tournament_id,
+       MIN(e.created_at)
+     FROM tournament_entries e
+     JOIN tournaments t ON t.id = e.tournament_id
+     WHERE e.is_bot = 0 AND e.user_id IS NOT NULL
+       AND e.created_at >= CAST(strftime('%s', date('now',
+        '-' || ((CAST(strftime('%w','now') AS INTEGER) + 6) % 7)
+        || ' days') || ' 00:00:00') AS INTEGER) * 1000
+     GROUP BY t.kind, e.user_id`,
+    `UPDATE tournaments SET season_start = CAST(strftime('%s', date('now',
+        '-' || ((CAST(strftime('%w','now') AS INTEGER) + 6) % 7)
+        || ' days') || ' 00:00:00') AS INTEGER) * 1000
+     WHERE season_start IS NULL
+       AND created_at >= CAST(strftime('%s', date('now',
+        '-' || ((CAST(strftime('%w','now') AS INTEGER) + 6) % 7)
+        || ' days') || ' 00:00:00') AS INTEGER) * 1000
+       AND status IN ('open','running')
+       AND NOT EXISTS (SELECT 1 FROM tournaments newer
+         WHERE newer.kind = tournaments.kind
+           AND newer.status IN ('open','running')
+           AND (newer.created_at > tournaments.created_at
+             OR (newer.created_at = tournaments.created_at
+               AND newer.id > tournaments.id)))`,
+  ]},
 ];
 
 let schemaReady = null;
@@ -14537,10 +14587,53 @@ function tourneySize(t) {
   return (t && t.bracket_size) || TOURNEY_KINDS[t.kind].size || 8;
 }
 function tourneyFinalRound(t) { return Math.round(Math.log2(tourneySize(t))); }
-async function tourneyCurrent(db, kind) {
+/* Musim mingguan: Senin 00:00 UTC sampai Senin berikut 00:00 UTC
+   (koreksi Bos 29 Des). Waktu server acuan.
+   season_start = epoch ms Senin 00:00 UTC. */
+function tourneySeasonStart(now = Date.now()) {
+  const d = new Date(now);
+  const diff = (d.getUTCDay() + 6) % 7; // Senin = 0
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(),
+    d.getUTCDate() - diff);
+}
+function tourneySeason(now = Date.now()) {
+  const startsAt = tourneySeasonStart(now);
+  return { startsAt, resetsAt: startsAt + 7 * 86400000 };
+}
+async function tourneyCurrent(db, kind, seasonStart = tourneySeasonStart()) {
   return db.prepare(`SELECT * FROM tournaments WHERE kind = ?
+    AND season_start = ? AND status IN ('open','running')
+    ORDER BY created_at DESC LIMIT 1`)
+    .bind(kind, seasonStart).first();
+}
+/* Bracket yang ditampilkan: musim ini dulu; bracket musim lalu
+   yang masih open/running tetap ditampilkan supaya peserta bisa
+   menyelesaikan duelnya sesudah reset Senin. */
+async function tourneyDisplayCurrent(db, kind, userId = null) {
+  if (userId) {
+    const mine = await db.prepare(`SELECT t.* FROM tournaments t
+      JOIN tournament_entries e ON e.tournament_id = t.id
+      WHERE t.kind = ? AND e.user_id = ?
+        AND t.status IN ('open','running')
+      ORDER BY t.created_at DESC LIMIT 1`).bind(kind, userId).first();
+    if (mine) return mine;
+  }
+  if (kind === "king") {
+    const predicting = await db.prepare(`SELECT * FROM tournaments
+      WHERE kind = 'king' AND status = 'open'
+        AND prediction_closes_at > ?
+      ORDER BY created_at LIMIT 1`).bind(Date.now()).first();
+    if (predicting) return predicting;
+  }
+  const cur = await tourneyCurrent(db, kind);
+  if (cur) return cur;
+  const old = await db.prepare(`SELECT * FROM tournaments WHERE kind = ?
     AND status IN ('open','running') ORDER BY created_at DESC LIMIT 1`)
     .bind(kind).first();
+  if (old) return old;
+  return db.prepare(`SELECT * FROM tournaments WHERE kind = ?
+    AND season_start = ? ORDER BY created_at DESC LIMIT 1`)
+    .bind(kind, tourneySeasonStart()).first();
 }
 async function tourneyEntries(db, tid) {
   const r = await db.prepare(`SELECT * FROM tournament_entries
@@ -14575,10 +14668,10 @@ function tourneyPrizeNote(kind) {
   if (kind === "king")
     return "8 duelists · double elimination · register first · Champion 0.01 zkLTC +3500 Gems +50 AEGIS · Runner-up 0.005 +2500 +25 · Semifinalists 0.0025 +1000 +10 each · eliminated +500 Gems +5 AEGIS each · 10,000 Gems total · predict champion before start";
   if (kind === "aegis")
-    return "Guaranteed prizes · 5 AEGIS entry · Champion 16 · Runner-up 8 · Semifinalists 4 each AEGIS even with few humans · shortfall subsidized · 20% fee to Holder Pool · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
+    return "Guaranteed prizes · 5 AEGIS entry · Champion 16 · Runner-up 8 · Semifinalists 4 each AEGIS even with few entries · shortfall subsidized · 20% fee to Holder Pool · +Gems at every finishing position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
   if (kind === "zkltc")
-    return "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC · +Gems every human position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
-  return "Prizes from the human entry pool only · 100 Gems entry · pool split Champion 50% · Runner-up 25% · Semifinalists 12.5% each · +Gems every human position: Champion +200 · Runner-up +100 · Semifinalists +50 each · eliminated +25 each";
+    return "8 duelists · Champion 0.001 · Runner-up 0.0005 · Semifinalists 0.00025 zkLTC · +Gems at every finishing position: Champion +500 · Runner-up +300 · Semifinalists +200 each · eliminated +100 each";
+  return "Prizes from the entry pool only · 100 Gems entry · pool split Champion 50% · Runner-up 25% · Semifinalists 12.5% each · +Gems at every finishing position: Champion +200 · Runner-up +100 · Semifinalists +50 each · eliminated +25 each";
 }
 function tourneyPrizeTiers(kind, humans = 8) {
   /* Bos 24 Des 01:20: Gems hadiah utama dari pool taruhan
@@ -15156,12 +15249,17 @@ async function tourneyUnclaimedPrizes(db, userId) {
 async function tourneyView(db, user) {
   await tourneyAdvance(db);
   const unclaimed = await tourneyUnclaimedPrizes(db, user.id);
+  const season = tourneySeason();
+  const weeklyRows = (await db.prepare(
+    `SELECT kind FROM tournament_weekly_entries
+     WHERE user_id = ? AND season_start = ?`)
+    .bind(user.id, season.startsAt).all()).results || [];
+  const weeklyUsed = new Set(weeklyRows.map((r) => r.kind));
   const out = {};
   for (const kind of Object.keys(TOURNEY_KINDS)) {
-    let t = await tourneyCurrent(db, kind);
-    if (!t) t = await db.prepare(`SELECT * FROM tournaments
-      WHERE kind = ? ORDER BY created_at DESC LIMIT 1`).bind(kind).first();
+    let t = await tourneyDisplayCurrent(db, kind, user.id);
     if (!t) { out[kind] = { kind, status: "open", entries: [], matches: [],
+      season, weeklyEntryUsed: weeklyUsed.has(kind),
       bracketSize: TOURNEY_KINDS[kind].size, predictionClosesAt: null,
       seatsTaken: 0, humans: 0, fillAt: null, champion: null, myMatchId: null,
       myNextMatch: null, myWaitingOpponent: false,
@@ -15169,7 +15267,7 @@ async function tourneyView(db, user) {
         .map((v) => kind === "aegis" ? v / 10 : (kind === "zkltc" || kind === "king") ? v / 1000000 : v),
       extraGems: tourneyExtraGems(kind, kind === "king" && t ? tourneySize(t) : 8),
       extraAegis: tourneyExtraAegisTenths(kind, kind === "king" && t ? tourneySize(t) : 8).map((v) => v / 10),
-      prizePool: tourneyPrizePool(kind, 8), humansPaid: 0,
+      prizePool: tourneyPrizePool(kind, 0), humansPaid: 0,
       prizeNote: tourneyPrizeNote(kind),
       myEntry: null, myUnclaimedPrize: unclaimed[kind], entryFee: kind === "aegis" ? 5 : kind === "king" ? 0.001 : kind === "zkltc" ? 0.0001 : 100 }; continue; }
     const entries = await tourneyEntries(db, t.id);
@@ -15225,6 +15323,7 @@ async function tourneyView(db, user) {
       : (myRank === 3 || myRank === 4) ? "Semifinalist" : null;
     out[kind] = {
       kind, id: t.id, status: t.status,
+      season, weeklyEntryUsed: weeklyUsed.has(kind),
       bracketSize: tourneySize(t),
       predictionClosesAt: t.prediction_closes_at || null,
       entryFee: kind === "aegis" ? 5 : kind === "king" ? 0.001 : kind === "zkltc" ? 0.0001 : 100,
@@ -15283,15 +15382,12 @@ async function tourneyView(db, user) {
    wallet di menu Wallet). Persona champion: hadiah Tournament
    persona tetap tidak dibayar; bettor yang memilihnya menang pool. */
 const PRED_CHAMPION_STAKES = [100, 500, 1000]; // micro zkLTC
-async function championTournament(db) {
+async function championTournament(db, user) {
   await tourneyAdvance(db).catch(() => {});
-  let t = await tourneyCurrent(db, "king");
-  if (!t) t = await db.prepare(`SELECT * FROM tournaments
-    WHERE kind = 'king' ORDER BY created_at DESC LIMIT 1`).first();
-  return t;
+  return tourneyDisplayCurrent(db, "king", user.id);
 }
 async function championPublic(db, user) {
-  const t = await championTournament(db);
+  const t = await championTournament(db, user);
   if (!t) return { status: "waiting", bracketSize: 8, entries: [],
     poolMicro: 0, bettors: 0, closesAt: null, myBet: null,
     isParticipant: false, stakes: PRED_CHAMPION_STAKES };
@@ -16146,6 +16242,14 @@ async function pvpRoute(db, request, route, method) {
       if (gb && gb.gems >= spec.entry && gb.gems - (gb.locked || 0) < spec.entry)
         return json({ error: "Welcome Gems cannot pay Tournament entry — earn 100 Gems from playing first." }, 403);
     }
+    const season = tourneySeason();
+    const weekly = await db.prepare(
+      `SELECT tournament_id FROM tournament_weekly_entries
+       WHERE season_start = ? AND kind = ? AND user_id = ?`)
+      .bind(season.startsAt, kind, user.id).first();
+    if (weekly) return json({ error: "Weekly " + spec.label +
+      " Tournament entry already used — entries reset Monday 00:00 UTC.",
+      code: "tournament_weekly_entry_used", resetsAt: season.resetsAt }, 409);
     await tourneyAdvance(db);
     const mine = await db.prepare(`SELECT e.id FROM tournament_entries e
       JOIN tournaments t ON t.id = e.tournament_id
@@ -16157,15 +16261,25 @@ async function pvpRoute(db, request, route, method) {
       return json({ error: "Finish your active duel before entering a tournament." }, 409);
     const built = await pvpBuildDeck(db, user);
     if (built.error) return json({ error: built.error }, 400);
-    let t = await tourneyCurrent(db, kind);
+    let t = await tourneyCurrent(db, kind, season.startsAt);
     if (t && t.status === "running")
       return json({ error: "This bracket already started — wait for the next one." }, 409);
     if (!t) {
       const id = "tourney_" + kind + "_" + randomHex(8);
-      await db.prepare(`INSERT INTO tournaments
-        (id, kind, status, created_at, bracket_size)
-        VALUES (?, ?, 'open', ?, ?)`).bind(id, kind, Date.now(), spec.size).run();
-      t = await db.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
+      try {
+        await db.prepare(`INSERT INTO tournaments
+          (id, kind, status, created_at, bracket_size, season_start)
+          VALUES (?, ?, 'open', ?, ?, ?)`)
+          .bind(id, kind, Date.now(), spec.size, season.startsAt).run();
+        t = await db.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
+      } catch (e) {
+        // Dua pemain pertama bersamaan: satu bracket open musim
+        // ini saja (unique index), yang kalah memakai bracket itu.
+        t = await tourneyCurrent(db, kind, season.startsAt);
+        if (t && t.status === "running")
+          return json({ error: "This bracket already started — wait for the next one." }, 409);
+        if (!t || t.status !== "open") throw e;
+      }
     }
     const entries = await tourneyEntries(db, t.id);
     if (entries.length >= tourneySize(t))
@@ -16223,7 +16337,10 @@ async function pvpRoute(db, request, route, method) {
       AND NOT EXISTS (SELECT 1 FROM tournament_entries e
         JOIN tournaments tt ON tt.id = e.tournament_id
         WHERE e.user_id = ${user.id}
-          AND tt.status IN ('open','running'))`;
+          AND tt.status IN ('open','running'))
+      AND NOT EXISTS (SELECT 1 FROM tournament_weekly_entries
+        WHERE season_start = ${season.startsAt} AND kind = '${kind}'
+          AND user_id = ${user.id})`;
     let results;
     try {
       results = await db.batch([
@@ -16237,6 +16354,10 @@ async function pvpRoute(db, request, route, method) {
           .bind(t.id, user.id, user.username, seat,
             JSON.stringify({ deck: built.deck, extra: built.extra || [] }),
             now, now),
+        db.prepare(`INSERT INTO tournament_weekly_entries
+          (season_start, kind, user_id, tournament_id, created_at)
+          SELECT ?, ?, ?, ?, ? WHERE ${gate}`)
+          .bind(season.startsAt, kind, user.id, t.id, now),
         gatedLedgerStmt(db, user.id, req, "tournament_entry",
           { tournamentId: t.id, kind,
             amount: kind === "aegis" ? 5 : (kind === "zkltc" || kind === "king") ? spec.entry / 1000000 : 100, currency: kind, seat }),
@@ -16249,13 +16370,22 @@ async function pvpRoute(db, request, route, method) {
     }
     if (!results[0].meta || results[0].meta.changes !== 1 ||
         !results[1].meta || results[1].meta.changes !== 1 ||
-        !results[2].meta || results[2].meta.changes !== 1) {
+        !results[2].meta || results[2].meta.changes !== 1 ||
+        !results[3].meta || results[3].meta.changes !== 1) {
       await econRequestAbort(db, user.id, req);
       if (paidDirect) await releasePaymentTx(db, paidTxHash,
         "tournament_entry", t.id + ":" + user.id, user.id);
       const bal = await db.prepare(`SELECT ${spec.field} AS v,
           gems_welcome_locked AS locked FROM economy
         WHERE user_id = ?`).bind(user.id).first();
+      const weeklyNow = await db.prepare(
+        `SELECT tournament_id FROM tournament_weekly_entries
+         WHERE season_start = ? AND kind = ? AND user_id = ?`)
+        .bind(season.startsAt, kind, user.id).first();
+      if (weeklyNow)
+        return json({ error: "Weekly " + spec.label +
+          " Tournament entry already used — entries reset Monday 00:00 UTC.",
+          code: "tournament_weekly_entry_used", resetsAt: season.resetsAt }, 409);
       if (kind === "gems" && bal && bal.v >= spec.entry &&
           bal.v - (bal.locked || 0) < spec.entry)
         return json({ error: "Welcome Gems cannot pay Tournament entry — earn 100 Gems from playing first." }, 403);
