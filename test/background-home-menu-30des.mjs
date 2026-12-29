@@ -41,6 +41,7 @@ try {
     return {homeOn:document.querySelector("#scr-home").classList.contains("on"),
       homeBg:bg("#home"), screenBg:bg("#scr-home"), duelBg:bg("#scr-duel"),
       nav:[...document.querySelectorAll(".hAnav button")].map(b=>b.textContent.trim()),
+      navBg:(()=>{const n=document.querySelector(".hAnav");const c=getComputedStyle(n);return {bg:c.backgroundColor,img:c.backgroundImage,borderTop:c.borderTopWidth,shadow:c.boxShadow}})(),
       scrollW:document.documentElement.scrollWidth,innerW:innerWidth,
       homeRect:(()=>{const r=document.querySelector("#home").getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)]})()}})()`);
   console.log("home", home);
@@ -49,6 +50,7 @@ try {
   check("background layar home baru", /home-menu-bg-dimensi-mascot\.webp/.test(home.screenBg || ""));
   check("arena duel tidak memakai background menu", !/home-menu-bg-dimensi-mascot\.webp/.test(home.duelBg || ""));
   check("nav home utuh", JSON.stringify(home.nav) === JSON.stringify(["WALLET","CARDS","DECK BUILDER","EXCHANGE","PROFILE"]), JSON.stringify(home.nav));
+  check("menu bawah transparan", home.navBg.bg==="rgba(0, 0, 0, 0)"&&home.navBg.img==="none"&&home.navBg.borderTop==="0px", JSON.stringify(home.navBg));
   check("tidak overflow HP390", home.scrollW <= home.innerW, `${home.scrollW}/${home.innerW}`);
   await sleep(700);
   await shot("background-home-hp390.png");
