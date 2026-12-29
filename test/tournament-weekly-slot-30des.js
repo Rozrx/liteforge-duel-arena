@@ -1,6 +1,6 @@
 /* Weekly Tournament Entry Slot (Bos 30 Des, preview):
    4 slot/akun/minggu (1 Gems + 1 AEGIS + 1 zkLTC + 1 King),
-   reset Senin 00:00 WIB server, validasi server atomik,
+   reset Senin 00:00 UTC server, validasi server atomik,
    bot persona 1 slot/kategori, UI slot. Handler asli + D1
    in-memory. node test/tournament-weekly-slot-30des.js */
 const fs = require("fs"), path = require("path"), os = require("os");
@@ -71,25 +71,41 @@ async function main() {
   const A = await mkUser("slotA", 1000);
   ck("register A", A.reg === 201);
 
-  /* Batas Senin WIB + pergantian tahun (jam server dimock
-     sesaat; sesi masa depan tidak kedaluwarsa). */
+  /* Batas Senin UTC + pergantian tahun (jam server dimock
+     sesaat; sesi masa depan tidak kedaluwarsa). Senin 00:00
+     WIB = Minggu 17:00 UTC TIDAK boleh mereset. */
   const realNow = Date.now;
   const seasonAt = async (isoUtc) => {
     Date.now = () => Date.parse(isoUtc);
     try { return (await state("slotA")).gems.season; }
     finally { Date.now = realNow; }
   };
-  let season = await seasonAt("2026-12-27T16:59:59Z"); // Min 23:59 WIB
-  ck("Minggu 23:59 WIB siklus lama", season.cycleId === "2026-12-21", season.cycleId);
-  season = await seasonAt("2026-12-27T17:00:00Z"); // Senin 00:00 WIB
-  ck("Senin 00:00 WIB siklus baru", season.cycleId === "2026-12-28" &&
-    season.timezone === "Asia/Jakarta", JSON.stringify(season));
-  season = await seasonAt("2026-12-29T03:00:00Z"); // Selasa WIB
+  let season = await seasonAt("2026-12-27T17:00:00Z"); // Senin 00:00 WIB
+  ck("Senin 00:00 WIB belum reset (masih siklus UTC lama)",
+    season.cycleId === "2026-12-21", season.cycleId);
+  season = await seasonAt("2026-12-27T23:59:59Z"); // Minggu 23:59:59 UTC
+  ck("Minggu 23:59:59 UTC siklus lama", season.cycleId === "2026-12-21" &&
+    season.startsAt === Date.parse("2026-12-21T00:00:00Z"), JSON.stringify(season));
+  season = await seasonAt("2026-12-28T00:00:00Z"); // Senin 00:00 UTC
+  ck("Senin 00:00 UTC siklus baru", season.cycleId === "2026-12-28" &&
+    season.timezone === "UTC" && season.resetLabel === "Monday 00:00 UTC" &&
+    season.startsAt === Date.parse("2026-12-28T00:00:00Z") &&
+    season.resetsAt === Date.parse("2027-01-04T00:00:00Z"),
+    JSON.stringify(season));
+  season = await seasonAt("2026-12-29T03:00:00Z"); // Selasa UTC
   ck("Selasa tidak ada siklus baru", season.cycleId === "2026-12-28", season.cycleId);
-  season = await seasonAt("2025-12-28T17:00:00Z"); // Senin 29 Des 2025 WIB
-  ck("minggu ISO pergantian tahun 2025", season.cycleId === "2025-12-29", season.cycleId);
-  season = await seasonAt("2027-01-03T17:00:00Z"); // Senin 4 Jan 2027 WIB
-  ck("reset sesudah tahun baru", season.cycleId === "2027-01-04", season.cycleId);
+  season = await seasonAt("2025-12-28T23:59:59Z"); // Minggu UTC
+  ck("minggu ISO sebelum pergantian tahun 2025",
+    season.cycleId === "2025-12-22", season.cycleId);
+  season = await seasonAt("2025-12-29T00:00:00Z"); // Senin UTC
+  ck("minggu ISO pergantian tahun 2025", season.cycleId === "2025-12-29" &&
+    season.startsAt === Date.parse("2025-12-29T00:00:00Z"), JSON.stringify(season));
+  season = await seasonAt("2027-01-03T23:59:59Z"); // Minggu UTC
+  ck("Minggu sesudah tahun baru siklus lama",
+    season.cycleId === "2026-12-28", season.cycleId);
+  season = await seasonAt("2027-01-04T00:00:00Z"); // Senin UTC
+  ck("reset sesudah tahun baru", season.cycleId === "2027-01-04" &&
+    season.startsAt === Date.parse("2027-01-04T00:00:00Z"), JSON.stringify(season));
 
   let T = await state("slotA");
   ck("4 slot tersedia di state",
@@ -102,6 +118,18 @@ async function main() {
   let r = await enter("slotA", "gems", { userId: 9999, cycleId: "1999-01-04", slot: 99 });
   ck("entry Gems + manipulasi client diabaikan", r.status === 200 &&
     slotCount(A.uid, "gems") === 1, r.status + " " + JSON.stringify(r.data).slice(0, 160));
+  const slotRowA = sq.prepare(
+    "SELECT cycle_id, tournament_id FROM tournament_weekly_slots WHERE user_id=? AND kind='gems'")
+    .get(A.uid);
+  const bracketSeasonA = sq.prepare(
+    "SELECT season_start FROM tournaments WHERE id=?").get(slotRowA.tournament_id).season_start;
+  ck("siklus slot identik siklus bracket (Senin UTC)",
+    slotRowA.cycle_id === new Date(bracketSeasonA).toISOString().slice(0, 10) &&
+    new Date(bracketSeasonA).getUTCDay() === 1 &&
+    new Date(bracketSeasonA).getUTCHours() === 0 &&
+    T.gems.season.cycleId === slotRowA.cycle_id &&
+    T.gems.season.startsAt === bracketSeasonA,
+    slotRowA.cycle_id + " vs " + bracketSeasonA);
   /* Bot slot: bracket Gems terisi persona sesudah 60 detik. */
   sq.prepare("UPDATE tournament_entries SET created_at=created_at-61000 WHERE user_id=?").run(A.uid);
   T = await state("slotA");
@@ -198,7 +226,7 @@ async function main() {
   sq.prepare("UPDATE tournament_weekly_entries SET season_start=season_start-604800000 WHERE user_id=?").run(A.uid);
   sq.prepare("UPDATE tournaments SET season_start=season_start-604800000").run();
   r = await enter("slotA", "gems");
-  ck("sesudah reset Senin WIB entry boleh lagi", r.status === 200, r.status);
+  ck("sesudah reset Senin UTC entry boleh lagi", r.status === 200, r.status);
   const histAfter = sq.prepare(
     "SELECT COUNT(*) AS n FROM tournament_weekly_entries WHERE user_id=?").get(A.uid).n;
   ck("riwayat entry lama utuh + baris baru", histAfter === histBefore + 1,
@@ -212,11 +240,13 @@ async function main() {
   ck("UI panel WEEKLY SLOTS 1/1 AVAILABLE USED NEXT WEEK",
     app.includes("WEEKLY SLOTS") && app.includes("1/1 available") &&
     app.includes("0/1 used") && app.includes("USED · NEXT WEEK") &&
-    app.includes("Monday 00:00 WIB"));
+    app.includes("Monday 00:00 UTC") &&
+    !app.includes("Monday 00:00 WIB"));
   ck("CSS grid slot HP tidak memotong", css.includes(".tourneyslotgrid") &&
     css.includes("repeat(4,1fr)") && css.includes("repeat(2,1fr)"));
-  ck("docs 4 slot Senin WIB", docs.includes("4 weekly entry slots") &&
-    docs.includes("Monday 00:00 WIB"));
+  ck("docs 4 slot Senin UTC", docs.includes("4 weekly entry slots") &&
+    docs.includes("Monday 00:00 UTC") &&
+    !docs.includes("Monday 00:00 WIB"));
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   process.exit(fail ? 1 : 0);

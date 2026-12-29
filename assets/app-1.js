@@ -13476,18 +13476,18 @@ async function renderTournament(){
     :!weeklyUsed&&!t.myEntry&&(t.status==="open"||t.status==="finished");
    const nextBracket=canEnter&&t.status==="running"&&!t.myEntry;
    /* Slot mingguan resmi (Bos 30 Des): 4 slot/akun (1 per
-      kategori), reset Senin 00:00 WIB dari server. Panel sama
+      kategori), reset Senin 00:00 UTC dari server. Panel sama
       di semua tab; status dari slot server, fallback catatan
       mingguan lama bila state lama. */
    const slotLabels={gems:"Gems",aegis:"AEGIS",zkltc:"zkLTC",king:"King"};
    const resetTxt=t.season&&t.season.resetsAt
-    ?new Date(t.season.resetsAt).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" WIB"
-    :"Monday 00:00 WIB";
+    ?new Date(t.season.resetsAt).toLocaleString("en-GB",{timeZone:"UTC",weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" UTC"
+    :"Monday 00:00 UTC";
    const slotsHtml=`<div class="tourneyslots"><p class="kingnote"><b>WEEKLY SLOTS</b> · 4 entries · resets ${esc(resetTxt)}</p><div class="tourneyslotgrid">${["gems","aegis","zkltc","king"].map(k=>{
      const sl=(T[k]&&T[k].slot)||{remaining:(T[k]&&T[k].weeklyEntryUsed)?0:1,status:(T[k]&&T[k].weeklyEntryUsed)?"USED":"AVAILABLE"};
      const used=sl.remaining===0;
      return `<div class="tourneyslot${used?" used":""}"><span>${slotLabels[k]}</span><b>${used?"0/1 used":"1/1 available"}</b><small>${used?"USED · NEXT WEEK":"AVAILABLE"}</small></div>`}).join("")}</div></div>`;
-   const seasonTxt=slotsHtml+`<p class="kingnote">Weekly season · opens Monday 00:00 WIB · resets Monday 00:00 WIB · one entry per tournament each week · brackets reopen through the week · ${kind==="zkltc"?"empty seats fill right away":"empty seats fill after 60 seconds"} so brackets keep moving.</p>`+(weeklyUsed&&!t.myEntry?`<p class="kingnote">Weekly slot used — the next slot opens Monday 00:00 WIB.</p>`:"")+(nextBracket?`<p class="kingnote">This bracket is already running — your weekly slot is still available for the next bracket.</p>`:"");
+   const seasonTxt=slotsHtml+`<p class="kingnote">Weekly season · opens Monday 00:00 UTC · resets Monday 00:00 UTC · one entry per tournament each week · brackets reopen through the week · ${kind==="zkltc"?"empty seats fill right away":"empty seats fill after 60 seconds"} so brackets keep moving.</p>`+(weeklyUsed&&!t.myEntry?`<p class="kingnote">Weekly slot used — the next slot opens Monday 00:00 UTC.</p>`:"")+(nextBracket?`<p class="kingnote">This bracket is already running — your weekly slot is still available for the next bracket.</p>`:"");
    /* Bos 23 Des 23:46: claim/prize hanya pemenang manusia
       champion/runner/semifinalis. Persona menang tidak dibayar
       dan tidak ada tampilan claim; kalah quarter juga tidak. */

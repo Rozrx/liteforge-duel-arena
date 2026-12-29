@@ -4373,8 +4373,8 @@ const MIGRATIONS = [
   { version: 57, statements: [
     // lf-weekly-slot-30des (Bos 30 Des, preview): slot entry
     // mingguan resmi 4 per akun (1 Gems + 1 AEGIS + 1 zkLTC +
-    // 1 King), reset Senin 00:00 WIB (Asia/Jakarta). cycle_id =
-    // tanggal Senin WIB (YYYY-MM-DD) dari server, bukan jam
+    // 1 King), reset Senin 00:00 UTC. cycle_id = tanggal
+    // Senin UTC (YYYY-MM-DD) dari server, bukan jam
     // perangkat. PK (cycle_id, kind, user_id) = unique
     // constraint anti entry kedua; baris hanya lahir di batch
     // atomik entry sukses, jadi error server tidak menghabiskan
@@ -4394,33 +4394,34 @@ const MIGRATIONS = [
       persona_key TEXT NOT NULL, tournament_id TEXT NOT NULL,
       created_at INTEGER NOT NULL,
       PRIMARY KEY (cycle_id, kind, persona_key))`,
-    // Masa peralihan: entry yang sudah terjadi pada siklus WIB
+    // Masa peralihan: entry yang sudah terjadi pada siklus UTC
     // berjalan tetap menghabiskan slot siklus ini (tidak ada
-    // slot gratis tambahan di tengah minggu). Senin WIB =
-    // date('now','+7 hours') digeser ke Senin; epoch Senin
-    // 00:00 WIB = epoch Senin 00:00 UTC tanggal itu - 7 jam.
+    // slot gratis tambahan di tengah minggu). SQLite 'now'
+    // adalah UTC; Senin UTC = date('now') digeser ke Senin,
+    // epoch-nya Senin 00:00:00 UTC persis — identik dengan
+    // season_start bracket dari tourneySeasonStart().
     `INSERT OR IGNORE INTO tournament_weekly_slots
        (cycle_id, kind, user_id, tournament_id, created_at)
-     SELECT date('now', '+7 hours',
-        '-' || ((CAST(strftime('%w', 'now', '+7 hours') AS INTEGER) + 6) % 7)
+     SELECT date('now',
+        '-' || ((CAST(strftime('%w', 'now') AS INTEGER) + 6) % 7)
         || ' days'), kind, user_id, tournament_id, MIN(created_at)
      FROM tournament_weekly_entries
-     WHERE created_at >= CAST(strftime('%s', date('now', '+7 hours',
-        '-' || ((CAST(strftime('%w', 'now', '+7 hours') AS INTEGER) + 6) % 7)
-        || ' days') || ' 00:00:00') AS INTEGER) * 1000 - 25200000
+     WHERE created_at >= CAST(strftime('%s', date('now',
+        '-' || ((CAST(strftime('%w', 'now') AS INTEGER) + 6) % 7)
+        || ' days') || ' 00:00:00') AS INTEGER) * 1000
      GROUP BY kind, user_id`,
     `INSERT OR IGNORE INTO tournament_bot_weekly_slots
        (cycle_id, kind, persona_key, tournament_id, created_at)
-     SELECT date('now', '+7 hours',
-        '-' || ((CAST(strftime('%w', 'now', '+7 hours') AS INTEGER) + 6) % 7)
+     SELECT date('now',
+        '-' || ((CAST(strftime('%w', 'now') AS INTEGER) + 6) % 7)
         || ' days'), t.kind, lower(e.name), e.tournament_id,
        MIN(e.created_at)
      FROM tournament_entries e
      JOIN tournaments t ON t.id = e.tournament_id
      WHERE e.is_bot = 1
-       AND e.created_at >= CAST(strftime('%s', date('now', '+7 hours',
-        '-' || ((CAST(strftime('%w', 'now', '+7 hours') AS INTEGER) + 6) % 7)
-        || ' days') || ' 00:00:00') AS INTEGER) * 1000 - 25200000
+       AND e.created_at >= CAST(strftime('%s', date('now',
+        '-' || ((CAST(strftime('%w', 'now') AS INTEGER) + 6) % 7)
+        || ' days') || ' 00:00:00') AS INTEGER) * 1000
      GROUP BY t.kind, lower(e.name)`,
   ]},
 ];
@@ -14808,28 +14809,29 @@ function tourneySize(t) {
   return (t && t.bracket_size) || TOURNEY_KINDS[t.kind].size || 8;
 }
 function tourneyFinalRound(t) { return Math.round(Math.log2(tourneySize(t))); }
-/* Musim + slot mingguan (Bos 30 Des): Senin 00:00 WIB
-   (Asia/Jakarta, UTC+7 tetap tanpa DST) sampai Senin berikut
-   00:00 WIB. Waktu server acuan, bukan jam perangkat.
-   season_start = epoch ms Senin 00:00 WIB; cycle_id = tanggal
-   Senin WIB itu (YYYY-MM-DD), identitas siklus slot di DB.
+/* Musim + slot mingguan (koreksi Bos 30 Des): Senin 00:00 UTC
+   sampai Senin berikut 00:00 UTC. Waktu server acuan, bukan
+   jam perangkat dan bukan Asia/Jakarta/WIB.
+   season_start = epoch ms Senin 00:00 UTC; cycle_id = tanggal
+   Senin UTC itu (YYYY-MM-DD), identitas siklus slot di DB.
+   Siklus bracket dan slot identik karena keduanya lahir dari
+   tourneySeasonStart() yang sama.
    Slot resmi 4/akun/minggu: 1 Gems + 1 AEGIS + 1 zkLTC +
    1 King; tidak ada slot baru Selasa-Minggu. */
-const TOURNEY_WIB_MS = 7 * 3600000;
 function tourneySeasonStart(now = Date.now()) {
-  const d = new Date(now + TOURNEY_WIB_MS);
-  const diff = (d.getUTCDay() + 6) % 7; // Senin = 0 (kalender WIB)
+  const d = new Date(now);
+  const diff = (d.getUTCDay() + 6) % 7; // Senin = 0 (kalender UTC)
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(),
-    d.getUTCDate() - diff) - TOURNEY_WIB_MS;
+    d.getUTCDate() - diff);
 }
 function tourneyCycleId(startsAt) {
-  return new Date(startsAt + TOURNEY_WIB_MS).toISOString().slice(0, 10);
+  return new Date(startsAt).toISOString().slice(0, 10);
 }
 function tourneySeason(now = Date.now()) {
   const startsAt = tourneySeasonStart(now);
   return { startsAt, resetsAt: startsAt + 7 * 86400000,
-    cycleId: tourneyCycleId(startsAt), timezone: "Asia/Jakarta",
-    resetLabel: "Monday 00:00 WIB" };
+    cycleId: tourneyCycleId(startsAt), timezone: "UTC",
+    resetLabel: "Monday 00:00 UTC" };
 }
 async function tourneyCurrent(db, kind, seasonStart = tourneySeasonStart()) {
   return db.prepare(`SELECT * FROM tournaments WHERE kind = ?
@@ -14985,7 +14987,7 @@ async function tourneyFillAndStart(db, t) {
       for (const r of active.results || [])
         reserved.add(personaGlobalName(r.name, true).toLowerCase());
       /* Slot bot mingguan (Bos 30 Des): persona yang sudah
-         memakai slot kategori ini pada siklus WIB berjalan
+         memakai slot kategori ini pada siklus UTC berjalan
          tidak boleh entry lagi kategori sama minggu ini. */
       const botCycle = tourneyCycleId(
         t.season_start || tourneySeasonStart());
@@ -15638,7 +15640,7 @@ async function tourneyView(db, user) {
     .bind(user.id, season.cycleId).all()).results || [];
   const slotByKind = {};
   for (const r of slotRows) slotByKind[r.kind] = r;
-  /* Terpakai bila slot siklus WIB ini ada ATAU catatan mingguan
+  /* Terpakai bila slot siklus UTC ini ada ATAU catatan mingguan
      musim ini ada (kompatibilitas riwayat lama). */
   const weeklyUsed = new Set([...weeklyRows.map((r) => r.kind),
     ...slotRows.map((r) => r.kind)]);
@@ -16731,7 +16733,7 @@ async function pvpRoute(db, request, route, method) {
       .bind(season.cycleId, kind, user.id,
         season.startsAt, kind, user.id).first();
     if (weekly) return failEntry("Weekly " + spec.label +
-      " Tournament entry already used — weekly slot resets Monday 00:00 WIB.",
+      " Tournament entry already used — weekly slot resets Monday 00:00 UTC.",
       409, { code: "tournament_weekly_entry_used",
         resetsAt: season.resetsAt });
     await tourneyAdvance(db);
@@ -16825,7 +16827,7 @@ async function pvpRoute(db, request, route, method) {
         .bind(season.cycleId, kind, user.id,
           season.startsAt, kind, user.id).first();
       if (weeklyNow0) return failEntry("Weekly " + spec.label +
-        " Tournament entry already used — weekly slot resets Monday 00:00 WIB.",
+        " Tournament entry already used — weekly slot resets Monday 00:00 UTC.",
         409, { code: "tournament_weekly_entry_used",
           resetsAt: season.resetsAt });
       const t = await pickOpenBracket();
@@ -16955,7 +16957,7 @@ async function pvpRoute(db, request, route, method) {
         .bind(season.cycleId, kind, user.id,
           season.startsAt, kind, user.id).first();
       if (weeklyNow) return failEntry("Weekly " + spec.label +
-        " Tournament entry already used — weekly slot resets Monday 00:00 WIB.",
+        " Tournament entry already used — weekly slot resets Monday 00:00 UTC.",
         409, { code: "tournament_weekly_entry_used",
           resetsAt: season.resetsAt });
       const mineNow = await db.prepare(`SELECT e.id FROM tournament_entries e
