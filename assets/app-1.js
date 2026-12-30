@@ -1229,8 +1229,7 @@ function renderMissions(){
      ${done?`<button class="claimbtn" disabled>DONE ✓</button>`
       :can?`<button class="claimbtn" data-lf-onclick="h8" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.id)]))}">CLAIM</button>`
       :pending?`<button class="claimbtn" disabled title="Progress is credited when the duel finishes">FINISH DUEL</button>`
-      :`<button class="claimbtn" disabled><span class="dia">◆</span> ${x.reward}</button>
-        <button class="claimbtn rerollbtn" data-lf-onclick="h269" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.id)]))}" ${(m.rerolls||0)>=(m.rerollMax||3)?"disabled":""} title="Reroll for 50 Gems (max 3/day)">REROLL <span class="dia">◆</span>50</button>`}</div></div>`;
+      :`<button class="claimbtn rerollbtn" data-lf-onclick="h269" data-lf-args-click="${encodeURIComponent(JSON.stringify([String(x.id)]))}" ${(m.rerolls||0)>=(m.rerollMax||3)?"disabled":""} title="Reroll for 50 Gems (max 3/day)">REROLL <span class="dia">◆</span>50</button>`}</div></div>`;
   }).join("");
  window._misAnimDone=true;
 }
@@ -4270,7 +4269,7 @@ async function lfSwapQuoteUpdate(){
   info.textContent=(walletLinked?"":connectMsg+" ")+"LiteForge DEX · fee 1% (0.3% treasury) · slippage max 0.5% · min receive "+lfFmtUnits(lfSwapQuote.minOut,18,8)+" "+lfSwapTo;
   if(btn)btn.disabled=lfSwapBusy||!walletLinked;
  }catch(e){if(seq!==lfSwapQuoteSeq)return;
-  invalid("Quote unavailable: "+(e.message||e))}
+  invalid(walletLinked?"Quote unavailable right now — try again in a moment.":"Connect wallet to see quote.")}
 }
 async function lfEnsureAllowance(token,owner,spender,amt){
  const ret=await lfRpc("eth_call",[{to:token,data:"0xdd62ed3e"+lfPadAddr(owner)+lfPadAddr(spender)},"latest"]);
@@ -17047,7 +17046,7 @@ function tdMainHTML(){
   :list.length&&lockedN?`<div class="td-notice">🔒 No ${kindLbl} matches open for prediction — ${lockedN} match${lockedN===1?" is":"es are"} already underway and prediction is locked${finN?" · "+finN+" finished":""}.${otherOpen?" Try another bracket above.":""}</div>`
   :list.length?`<div class="td-notice">🏆 All ${kindLbl} matches finished — results below. New matches open when the next bracket starts.${otherOpen?" Try another bracket above.":""}</div>`
   :filling?`<div class="td-notice">⏳ ${kindLbl} bracket is filling — matches appear here as soon as the bracket starts.${otherOpen?" Try another bracket above.":""}</div>`
-  :`<div class="td-notice">No ${kindLbl} tournament matches yet.${otherOpen?" Another bracket above has matches open for prediction.":" When a tournament bracket starts, its matches appear here for predictions."}</div>`;
+  :`<div class="td-notice">No ${kindLbl} tournament matches yet.${otherOpen?" Another bracket above has matches open for prediction.":" When a tournament bracket starts, its matches appear here for predictions."}<br><button type="button" class="td-empty-btn" data-lf-onclick="h22">Open Tournament</button></div>`;
  /* lf-pred-per-bracket-30des (Bos 30 Des 05:45): prediksi dipisah
     PER BRACKET — Gems Bracket 1 isinya semua match bracket 1,
     Bracket 2 isinya bracket 2, tidak dicampur per status.

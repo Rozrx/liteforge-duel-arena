@@ -17338,3 +17338,44 @@ body.lf-fx-busy #scr-duel .zone.justsummoned.lf-bs-landed .nameplate{
  #scr-home .hAmodes button{font-size:11.5px;letter-spacing:.3px}
  #scr-home .hAmodes button:nth-child(3){font-size:10.5px;letter-spacing:.2px}}
 @media(max-height:740px){#scr-home .hAmodes{height:42px}}
+
+/* lf-fix-minor-ui-30des (audit visual 30 Des): MINOR saja, identitas
+   visual/layout utama dipertahankan. Prioritas Duel, header global,
+   kontras watermark, subtitle. */
+.actionbar .phasebtn{min-width:0;overflow:hidden;text-overflow:ellipsis;
+ letter-spacing:0;font-size:clamp(11px,3.8vw,15px)}
+.hud .hname{overflow:hidden;text-overflow:ellipsis}
+.topbar{box-sizing:border-box}
+.topbar .pill{min-width:0}
+.topbar .pill b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .iconbtn{flex:none}
+.screen .sub{box-sizing:border-box;color:#c7d7f4;
+ text-shadow:0 1px 6px rgba(0,0,0,.85)}
+#scr-predict .pred-titlerow{box-sizing:border-box;padding-right:18px}
+#scr-predict .pred-titlerow h2.screentitle{min-width:0}
+#scr-predict .pred-live{flex:none}
+.screen:not(#scr-duel):not(#scr-predict)::before{opacity:.12}
+.screen#scr-home::before{opacity:.11}
+#scr-predict .pm-wrap::before{opacity:.11}
+.tierpath .tp{opacity:.78}
+.tierpath .tp small{color:#b9c6e2}
+.tierpath .tp b{text-shadow:0 1px 5px rgba(0,0,0,.8)}
+.deckslotnote{color:#b9c6e2;text-shadow:0 1px 5px rgba(0,0,0,.85)}
+#scr-profile .proftabs button.on{color:#2a1600;
+ background:linear-gradient(168deg,#ffe9a8,#ffb340 60%,#f59a12)}
+#scr-home .showplate b{letter-spacing:.04em}
+#scr-home .lfslab-name.long{font-size:5.6cqw}
+.td-empty-btn{display:inline-block;margin-top:8px;padding:8px 16px;
+ border-radius:999px;border:1px solid rgba(240,199,94,.8);cursor:pointer;
+ background:linear-gradient(180deg,#ffe89a,#f4bd45 55%,#d98f16);
+ color:#2b1a02;font-weight:900;font-size:12px;letter-spacing:.4px}
+@media(max-width:560px){
+ .topbar{padding-left:10px;padding-right:10px;gap:5px}
+ .screen .sub{margin-left:18px;margin-right:18px}
+ #scr-predict .sub{padding-left:18px;padding-right:18px;margin-left:auto;margin-right:auto}
+ .hud .hname{letter-spacing:.4px}
+}
+@media(min-width:768px){
+ .screen:not(#scr-duel):not(#scr-predict)::before{opacity:.11}
+ .screen#scr-home::before{opacity:.10}
+}
