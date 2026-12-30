@@ -7733,7 +7733,7 @@ function beginDuel(cfg){
       if(window._lfDuelToken!==_tok||!D||D.over){clearInterval(window._lfDuelHeartbeat);return}
       fetch("/api/econ/duel-heartbeat",{method:"POST",
        headers:{"content-type":"application/json"},
-       body:JSON.stringify({duelToken:_tok})}).catch(()=>{})},15000)}
+       body:JSON.stringify({duelToken:_tok})}).catch(()=>{})},20000)} /* lf-hemat-d1-31des: heartbeat 15->20 dtk, tetap >=2 beat sebelum 45 dtk syarat menang */
     return window._lfDuelToken})
    .catch(()=>null);
  }else window._lfDuelTokenP=Promise.resolve(null);
@@ -13412,7 +13412,7 @@ async function renderTournament(){
     const scr=$("#scr-tournament");
     if(!scr||!scr.classList.contains("on")){clearInterval(_tourneyTimer);_tourneyTimer=null;return}
     renderTournament();
-   },5000);
+   },10000); /* lf-hemat-d1-31des: poll bracket 5->10 dtk */
    return;
   }
   _tourneySig=sig;
@@ -13605,7 +13605,7 @@ async function renderTournament(){
   const scr=$("#scr-tournament");
   if(!scr||!scr.classList.contains("on")){clearInterval(_tourneyTimer);_tourneyTimer=null;return}
   renderTournament();
- },5000);
+ },10000); /* lf-hemat-d1-31des: poll bracket 5->10 dtk */
 }
 async function tourneyEnter(kind){
  if(_tourneyBusy)return;_tourneyBusy=true;sfx("spell");
@@ -14009,7 +14009,7 @@ async function pvpInviteCreate(){
   toast("Invite code "+d.code+" ready — copy the link below");
   const box=$("#invitebox");if(box)box.scrollIntoView({behavior:"smooth",block:"center"});
   if(PVP.inviteTimer)clearInterval(PVP.inviteTimer);
-  PVP.inviteTimer=setInterval(pvpInvitePoll,4000);
+  PVP.inviteTimer=setInterval(pvpInvitePoll,8000); /* lf-hemat-d1-31des: cek invite 4->8 dtk */
  }catch(e){pvpStatus(e.message,"err");toast(e.message,5000);sfx("error")}
  finally{const b=$("#invitecreate");if(b){b.disabled=false;b.textContent="CREATE INVITE CODE"}}
 }
@@ -16490,7 +16490,7 @@ function lmUsd(n){if(n==null)return "—";const v=Number(n);
  return "$"+v.toLocaleString("en-US",{minimumFractionDigits:dp,maximumFractionDigits:dp})}
 async function lmFetch(force){
  if(PRED.live.loading){if(force)PRED.live.needForce=true;return}
- if(!force&&Date.now()-PRED.live.at<3000)return; /* lf-pred-harga-realtime: polling 3 dtk hanya saat Prediction terbuka; cache crypto server 3 dtk, D1 hemat */
+ if(!force&&Date.now()-PRED.live.at<6000)return; /* lf-hemat-d1-31des: polling harga 3->6 dtk saat Prediction terbuka; label umur harga tetap jujur */
  PRED.live.loading=true;
  const _t0=Date.now();
  try{
@@ -16613,7 +16613,7 @@ async function lmBet(pick){
 PRED.player={duels:[],recent:[],queueCount:0,at:0,loading:false,err:"",sel:{},stake:0,holder:false};
 async function pdFetch(force){
  if(PRED.player.loading){if(force)PRED.player.needForce=true;return}
- if(!force&&Date.now()-PRED.player.at<12000)return; /* lf-d1-hemat: cache polling 6 dtk */
+ if(!force&&Date.now()-PRED.player.at<20000)return; /* lf-hemat-d1-31des: polling player-duels 12->20 dtk */
  PRED.player.loading=true;
  try{
   const r=await fetch("/api/pred/player-duels",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});
@@ -16792,7 +16792,7 @@ function tdMarketState(d){return tdOpen(d)?"open":
 async function tdFetch(force){
  const T=PRED.tourn;
  if(T.loading){if(force)T.needForce=true;return}
- if(!force&&Date.now()-T.at<12000)return; /* hemat D1, ikut pdFetch */
+ if(!force&&Date.now()-T.at<20000)return; /* lf-hemat-d1-31des: polling tournament-duels 12->20 dtk */
  T.loading=true;
  try{
   const r=await fetch("/api/pred/tournament-duels",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(8000)});

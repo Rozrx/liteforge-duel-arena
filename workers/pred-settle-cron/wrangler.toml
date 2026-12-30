@@ -7,13 +7,16 @@ workers_dev = true
 # preview. Kode worker menolak semua host selain host production
 # persis, jadi worker ini tidak bisa memanggil endpoint Preview.
 [triggers]
-crons = ["*/5 * * * *"]
+# lf-hemat-d1-31des (Bos 31 Des, D1 90%): production 5->10 menit.
+# Bracket/settlement tanpa pemain bergerak maks ~10 menit sekali;
+# pemain aktif tetap memicu sweep oportunistik maks 1x/3 menit.
+crons = ["*/10 * * * *"]
 
 [vars]
 ENVIRONMENT = "production"
 SWEEP_URL = "https://liteforge-duel-arena.pages.dev/api/pred/settle-sweep"
 
-# Preview: cron 5 menit ke Pages Preview yang binding D1-nya
+# Preview: cron tetap 5 menit (D1 preview terpisah, tidak membebani production) ke Pages Preview yang binding D1-nya
 # menunjuk liteforge-duel-arena-db-preview
 # (58e6ecae-af64-4b01-8929-a31ad219e858), BUKAN production.
 # Kode worker preview menolak host production (fail closed).

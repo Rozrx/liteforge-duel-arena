@@ -15492,10 +15492,56 @@ async function tourneyAdvanceOne(db, t) {
   }
 }
 async function tourneyAdvance(db) {
+  lastTourneyAdvanceAt = Date.now();
   const rows = await db.prepare(`SELECT * FROM tournaments
     WHERE status IN ('open','running') ORDER BY created_at`).all();
   for (const t of rows.results || [])
     await tourneyAdvanceOne(db, t).catch(() => {});
+}
+/* lf-hemat-d1-31des (Bos: D1 90%, kurangi polling): jalur BACA
+   (poll Tournament/Prediction) tidak lagi menjalankan advance
+   penuh tiap poll — advance memeriksa semua bracket open/running
+   + entries/matches per bracket. Maks 1x/20 detik per isolate;
+   mutasi (enter/claim/bet), duel selesai, dan sweep cron tetap
+   advance penuh seketika. Delay bot match minimum 87 detik dan
+   no-show 15 menit, jadi throttle 20 detik tidak mengubah hasil,
+   hanya tampilan bracket bisa telat maks ~20 detik. */
+let lastTourneyAdvanceAt = 0;
+async function tourneyAdvanceThrottled(db) {
+  if (Date.now() - lastTourneyAdvanceAt >= 20000) {
+    await tourneyAdvance(db);
+    return true;
+  }
+  /* Pengecualian jatuh tempo (1 query EXISTS murah): bracket open
+     yang sudah waktunya diisi/mulai, match manusia yang belum
+     dibuat, match duel yang sudah selesai belum diproses, atau
+     match persona-vs-persona yang delay-nya lewat — advance penuh
+     seketika, throttle tidak menunda kejadian yang sudah due. */
+  const now = Date.now();
+  const due = await db.prepare(`SELECT 1 AS due WHERE
+    EXISTS (SELECT 1 FROM tournaments t
+      JOIN tournament_entries e ON e.tournament_id = t.id AND e.is_bot = 0
+      WHERE t.status = 'open'
+        AND (t.kind = 'zkltc' OR e.created_at <= ?
+          OR (SELECT COUNT(*) FROM tournament_entries x
+              WHERE x.tournament_id = t.id) >= 8))
+    OR EXISTS (SELECT 1 FROM tournament_matches m
+      JOIN tournaments t ON t.id = m.tournament_id AND t.status = 'running'
+      WHERE m.status != 'done' AND m.entry_a IS NOT NULL
+        AND m.entry_b IS NOT NULL AND m.match_id IS NULL)
+    OR EXISTS (SELECT 1 FROM tournament_matches m
+      JOIN pvp_matches p ON p.id = m.match_id AND p.status = 'finished'
+      WHERE m.status != 'done')
+    OR EXISTS (SELECT 1 FROM tournament_matches m
+      JOIN tournament_entries a ON a.id = m.entry_a AND a.is_bot = 1
+      JOIN tournament_entries b ON b.id = m.entry_b AND b.is_bot = 1
+      JOIN tournaments t ON t.id = m.tournament_id AND t.status = 'running'
+      WHERE m.status != 'done'
+        AND COALESCE(m.ready_at, m.created_at) <= ?)`)
+    .bind(now - TOURNEY_FILL_MS, now - 87000).first().catch(() => null);
+  if (!due) return false;
+  await tourneyAdvance(db);
+  return true;
 }
 function tourneyDisplayAmount(kind, amount) {
   return kind === "aegis" ? amount / 10
@@ -15626,7 +15672,7 @@ async function tourneyGlobalBrackets(db, kind, userId, seasonStart) {
   return { brackets, revision: (h >>> 0).toString(36) + "-" + brackets.length };
 }
 async function tourneyView(db, user) {
-  await tourneyAdvance(db);
+  await tourneyAdvanceThrottled(db).catch(() => {});
   const unclaimed = await tourneyUnclaimedPrizes(db, user.id);
   const season = tourneySeason();
   const weeklyRows = (await db.prepare(
@@ -17706,11 +17752,11 @@ async function pvpRoute(db, request, route, method) {
 const MAX_BODY_BYTES = 600000; // 600KB cap body API (audit)
 /* Isi settle sweep, dipakai endpoint pred/settle-sweep DAN
    pemicu oportunistik cloud di onRequest (Bos 30 Des). Klaim
-   global 1x/40 detik: pemicu mana pun yang menang yang bekerja,
+   global 1x/3 menit: pemicu mana pun yang menang yang bekerja,
    sisanya skipped tanpa membakar D1/feed. */
 /* Lease otomasi cloud: satu pemilik sweep pada satu waktu,
    diklaim atomik satu statement. Pemilik crash = lease
-   kedaluwarsa sendiri (4 menit) dan cron 5 menit berikut
+   kedaluwarsa sendiri (4 menit) dan cron berikut
    retry; dua cron bersamaan tidak dobel settlement/reward.
    Settlement sendiri tetap CAS/batch-gate idempoten. */
 async function acquireAutomationLease(db, name, ttlMs) {
@@ -17730,7 +17776,7 @@ async function releaseAutomationLease(db, name, owner) {
     .bind(Date.now(), name, owner).run().catch(() => null);
 }
 async function runSettleSweep(db) {
-  const slot = await claimRateSlot(db, "pred-settle-sweep", 1, 40000);
+  const slot = await claimRateSlot(db, "pred-settle-sweep", 1, 180000); /* lf-hemat-d1-31des: sweep penuh maks 1x/3 menit global (dulu 40 dtk); cron 10 menit tetap selalu kebagian */
   if (!slot) return { ok: true, skipped: "rate" };
   const lease = await acquireAutomationLease(db, "cloud-automation", 240000);
   if (!lease) return { ok: true, skipped: "lease" };
@@ -17795,7 +17841,7 @@ export async function onRequest(context) {
      waitUntil tidak terpengaruh. */
   if (context.waitUntil && method === "GET" &&
       (route === "config" || route === "me" || route === "leaderboard") &&
-      Date.now() - lastSweepCheck > 60000) {
+      Date.now() - lastSweepCheck > 180000) { /* lf-hemat-d1-31des */
     lastSweepCheck = Date.now();
     context.waitUntil(runSettleSweep(db).catch(() => null));
   }
@@ -22599,9 +22645,13 @@ export async function onRequest(context) {
       /* Bracket digerakkan dulu (persona-vs-persona bertahap,
          walkover, match manusia selesai) lalu settle disapu,
          supaya daftar yang tampil = keadaan server terbaru. */
-      await tourneyAdvance(db).catch(() => {});
-      await sweepTourneyDuelSettlements(db, null).catch(() => {});
-      await sweepChampionSettlements(db).catch(() => {});
+      /* lf-hemat-d1-31des: poll baca maks 1 paket advance+sweep
+         settlement per 20 detik per isolate (sweep cron tetap
+         menyapu penuh); daftar tampil bisa telat maks ~20 detik. */
+      if (await tourneyAdvanceThrottled(db).catch(() => false)) {
+        await sweepTourneyDuelSettlements(db, null).catch(() => {});
+        await sweepChampionSettlements(db).catch(() => {});
+      }
       const holderInfo = await isNftHolderOnChain(db, user.id);
       const holder = predHolderPublic(holderInfo);
       return json({ ok: true, holder,

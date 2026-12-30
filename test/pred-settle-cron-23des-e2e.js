@@ -143,7 +143,7 @@ async function main() {
       "SELECT COUNT(*) n FROM pred_markets WHERE kind='price' AND status='open' AND close_at > ?")
       .get(Date.now()).n >= 3, JSON.stringify(sw.data));
   let sw2 = await call("pred/settle-sweep", "POST", {});
-  ck("panggilan rapat ditahan klaim global 40 detik",
+  ck("panggilan rapat ditahan klaim global sweep (3 menit, lf-hemat-d1-31des)",
     sw2.data.skipped === "rate", JSON.stringify(sw2.data));
   global.fetch = realFetch;
   console.log(`\n${pass} pass, ${fail} fail`);

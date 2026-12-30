@@ -248,7 +248,7 @@ async function lfSaveInner(force,retry){
   else if(!retry){await sleep(900);return lfSaveInner(true,true)}
   else markSaveError();
  }catch(e){if(!retry){await sleep(900);return lfSaveInner(true,true)}markSaveError()}}
-setInterval(()=>{if(document.hidden)return;const d=document.getElementById("scr-duel");if(d&&d.classList.contains("on"))return;lfSave(false)},20000); /* lf-d1-hemat */
+setInterval(()=>{if(document.hidden)return;const d=document.getElementById("scr-duel");if(d&&d.classList.contains("on"))return;lfSave(false)},30000); /* lf-hemat-d1-31des: simpan berkala 20->30 dtk, hanya menulis bila berubah; pagehide/visibility tetap paksa */
 document.addEventListener("visibilitychange",()=>{if(document.hidden)lfSave(true)});
 window.addEventListener("pagehide",()=>lfSave(true));
 document.getElementById("lf-pass").addEventListener("keydown",e=>{if(e.key==="Enter")lfSubmit()});

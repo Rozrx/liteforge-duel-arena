@@ -1,5 +1,6 @@
 // Cloudflare Worker Cron (Bos 30 Des 2026):
-// otomasi turnamen/Prediction tiap 5 menit tanpa pemain
+// otomasi turnamen/Prediction berkala tanpa pemain (production
+// 10 menit sejak lf-hemat-d1-31des, preview 5 menit)
 // online. Worker hanya memanggil endpoint settle-sweep
 // server; seluruh pekerjaan server-authoritative di D1
 // (lease otomasi + klaim global + settlement CAS idempoten),
@@ -66,7 +67,7 @@ async function callSweep(env) {
     if (attempt < 2)
       await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
   }
-  // Gagal sementara tidak fatal: cron 5 menit berikut retry,
+  // Gagal sementara tidak fatal: cron berikut retry,
   // lease server kedaluwarsa sendiri sesudah 4 menit.
   return { ok: false, error: String(lastError && lastError.message || lastError) };
 }

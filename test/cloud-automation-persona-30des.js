@@ -26,8 +26,9 @@ function makeDb() {
 async function main() {
   const root = path.join(__dirname, "..");
   const wrangler = fs.readFileSync(path.join(root, "workers/pred-settle-cron/wrangler.toml"), "utf8");
-  ck("cron worker tiap 5 menit, bukan 1 menit",
-    (wrangler.match(/\*\/5 \* \* \* \*/g) || []).length >= 2 &&
+  ck("cron production 10 menit + preview 5 menit, bukan 1 menit (lf-hemat-d1-31des)",
+    wrangler.includes('crons = ["*/10 * * * *"]') &&
+    (wrangler.match(/\*\/5 \* \* \* \*/g) || []).length >= 1 &&
     !wrangler.includes('"* * * * *"'));
   ck("worker production/preview terpisah + SWEEP_URL persis environment",
     wrangler.includes('name = "liteforge-cloud-automation"') &&
