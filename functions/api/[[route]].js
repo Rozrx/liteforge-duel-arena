@@ -14791,6 +14791,15 @@ const TOURNEY_READY_MS = 300000;
    turnamen/duel memperbarui last_seen). Bracket tetap selesai
    tanpa pemain online, hanya lebih lambat. */
 const TOURNEY_NOSHOW_MS = 900000;
+/* Tutup sementara (Bos 31 Des 2026 01:17 WIB, D1 90%):
+   entry + bet turnamen baru ditolak, bracket dibekukan
+   (tourneyAdvance no-op), cron production dimatikan.
+   Data, kursi, dan hadiah TIDAK dihapus; claim hadiah yang
+   sudah terbayar tetap jalan. Buka lagi = ubah flag ini
+   ke false + pasang lagi jadwal cron 5 menit. */
+const TOURNAMENT_CLOSED = true;
+const TOURNAMENT_CLOSED_MSG =
+  "Tournament is temporarily closed. Your seats and prizes are safe.";
 const TOURNEY_KINDS = {
   gems: { entry: 100, field: "gems", label: "Gems", size: 8 },
   aegis: { entry: 50, field: "token_tenths", label: "AEGIS", size: 8 }, // 5 AEGIS = 50 tenths
@@ -15492,6 +15501,7 @@ async function tourneyAdvanceOne(db, t) {
   }
 }
 async function tourneyAdvance(db) {
+  if (TOURNAMENT_CLOSED) return;
   const rows = await db.prepare(`SELECT * FROM tournaments
     WHERE status IN ('open','running') ORDER BY created_at`).all();
   for (const t of rows.results || [])
@@ -16692,6 +16702,9 @@ async function pvpRoute(db, request, route, method) {
     const kind = String(body.kind || "");
     const spec = tourneySpec(kind);
     if (!spec) return json({ error: "Unknown tournament." }, 400);
+    if (TOURNAMENT_CLOSED)
+      return json({ error: TOURNAMENT_CLOSED_MSG,
+        code: "tournament_closed" }, 403);
     /* lf-tournament-sybil-23des (Bos 23 Des 07:29): SEMUA
        Tournament wajib akun >=24 jam + email terverifikasi,
        termasuk Gems. Akun boneka dadakan berhenti di sini. */
@@ -22658,6 +22671,9 @@ export async function onRequest(context) {
     }
 
     if (route === "pred/champion-bet" && method === "POST") {
+      if (TOURNAMENT_CLOSED)
+        return json({ error: TOURNAMENT_CLOSED_MSG,
+          code: "tournament_closed" }, 403);
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
       await ensureEconomy(db, user);
@@ -22745,6 +22761,9 @@ export async function onRequest(context) {
     }
 
     if (route === "pred/tournament-bet" && method === "POST") {
+      if (TOURNAMENT_CLOSED)
+        return json({ error: TOURNAMENT_CLOSED_MSG,
+          code: "tournament_closed" }, 403);
       const user = await currentUser(db, request);
       if (!user) return json({ error: "Not logged in." }, 401);
       await ensureEconomy(db, user);
